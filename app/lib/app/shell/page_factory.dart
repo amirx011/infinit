@@ -1,0 +1,472 @@
+part of '../../main.dart';
+
+/// Stable value hash for a field map, used in page keys.
+///
+/// `Object.hashAll(fields.entries)` hashes the `MapEntry` objects themselves,
+/// and those compare by identity, so the key would change on every rebuild and
+/// reset the page under the reader.  Hashing the sorted key/value pairs keeps
+/// the key stable while still changing when a scanner reading reseeds a field.
+int _fieldsKey(Map<String, String>? fields) {
+  if (fields == null || fields.isEmpty) return 0;
+  final keys = fields.keys.toList()..sort();
+  return Object.hashAll([
+    for (final key in keys) Object.hash(key, fields[key]),
+  ]);
+}
+
+extension _MainPageFactory on HomeScreenState {
+  _DrawerEntry? _findNavGroup(List<_DrawerEntry> entries, String label) {
+    for (final entry in entries) {
+      if (!entry.isGroup) continue;
+      if (entry.label == label) return entry;
+      final nested = _findNavGroup(entry.children, label);
+      if (nested != null) return nested;
+    }
+    return null;
+  }
+
+  /// A section overview: every module in the area is one tap away, so a quick
+  /// access row never drops the reader into a single tool by accident.
+  Widget _sectionHome(int index, L10n l10n) {
+    final sections = _navSections(l10n);
+    final de = _findNavGroup(sections, l10n.t('ui.differential_equations'));
+    final calculus = _findNavGroup(
+      sections,
+      l10n.t('ui.differential_integral'),
+    );
+    final applications =
+        _findNavGroup(sections, l10n.t('ui.applications')) ??
+        _findNavGroup(sections, l10n.t('ui.area.applications'));
+    final series = _findNavGroup(sections, l10n.t('nav.group.calculus_series'));
+    final fourier = _findNavGroup(sections, l10n.t('nav.group.ch10'));
+
+    _DrawerEntry link(int page, IconData icon, String labelKey) =>
+        _DrawerEntry.link(index: page, icon: icon, label: l10n.t(labelKey));
+
+    final group = switch (index) {
+      kDeHomePage => de,
+      kCalculusHomePage => calculus,
+      kApplicationsHomePage => _DrawerEntry.group(
+        icon: Icons.timeline_rounded,
+        label: l10n.t('ui.area.applications'),
+        hint: l10n.t('ui.area.applications.blurb'),
+        children: [
+          ?applications,
+          ?series,
+          link(24, Icons.architecture_rounded, 'ui.integral_applications'),
+          link(
+            97,
+            Icons.integration_instructions_rounded,
+            'topic.integration_techniques.title',
+          ),
+        ],
+      ),
+      kSeriesHomePage => _DrawerEntry.group(
+        icon: Icons.multiline_chart_rounded,
+        label: l10n.t('ui.series_convergence'),
+        hint: l10n.t('ui.area.applications.blurb'),
+        children: [
+          ?series,
+          ?fourier,
+          link(96, Icons.show_chart_rounded, 'topic.transcendental.title'),
+        ],
+      ),
+      kGeometryHomePage => _geometryGroup(l10n),
+      kDiscreteHomePage => _discreteGroup(l10n),
+      kProbabilityHomePage => _probabilityGroup(l10n),
+      _ => null,
+    };
+    if (group == null) {
+      return _HomePage(
+        l10n: l10n,
+        engine: _engine,
+        engineError: _engineError,
+        store: widget.notebookStore,
+        workspace: _notebookWorkspace,
+        scrollController: _scroll,
+        onOpen: _open,
+        onScan: _scanFromHome,
+        onSaved: () => _open(kSavedPage),
+        onStudySite: _openStudySite,
+      );
+    }
+    return _SectionHomePage(
+      key: ValueKey('section-home-$index'),
+      l10n: l10n,
+      group: group,
+      onOpen: (page) => _open(page),
+    );
+  }
+
+  /// Expression to prefill into a workbench opened from the scanner or a home
+  /// card.  The scanner map uses different keys per tool; the first non-empty
+  /// one is the best general answer.
+  String? get _seedExpression {
+    final seed = _odeSeed?.trim();
+    if (seed != null && seed.isNotEmpty) return seed;
+    final fields = _scanFields;
+    if (fields == null) return null;
+    for (final key in const [
+      'input',
+      'expression',
+      'equation',
+      'integrand',
+      'relation',
+      'f',
+    ]) {
+      final value = fields[key]?.trim();
+      if (value != null && value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  Widget _page(L10n l10n) {
+    final topicId = kTopicPages[_index];
+    if (topicId != null) {
+      return TopicWorkbenchPage(
+        key: ValueKey('topic-$topicId-$_index-${_fieldsKey(_scanFields)}'),
+        spec: kTopicCatalog[topicId]!,
+        engine: _engine,
+        l10n: l10n,
+        engineError: _engineError,
+        initial: _scanFields,
+      );
+    }
+    final article = _curriculumArticles[_index];
+    if (article != null) {
+      return CurriculumArticlePage(
+        key: ValueKey('curriculum-${article.index}'),
+        article: article,
+        l10n: l10n,
+        engine: _engine,
+        onSolve: (input) => _open(2, seed: input),
+        onOpen: (page, seed) => _open(page, seed: seed),
+      );
+    }
+    if (kComingSoonIndices.contains(_index)) {
+      return ComingSoonPage(key: ValueKey('coming-soon-$_index'), l10n: l10n);
+    }
+    if (_index == kImplicitSurfacePage) {
+      return ImplicitSurfacePage(
+        key: ValueKey('implicit-surface-${_seedExpression ?? ''}'),
+        engine: _engine,
+        engineError: _engineError,
+        l10n: l10n,
+        initial: _seedExpression,
+      );
+    }
+    if (_index == kCurve3DPage) {
+      return Curve3DPage(
+        key: ValueKey('curve3d-${_seedExpression ?? ''}'),
+        engine: _engine,
+        engineError: _engineError,
+        l10n: l10n,
+        initial: _seedExpression,
+      );
+    }
+    if (_index == kParamSurfacePage) {
+      return ParamSurfacePage(
+        key: ValueKey('param-surface-${_seedExpression ?? ''}'),
+        engine: _engine,
+        engineError: _engineError,
+        l10n: l10n,
+        initial: _seedExpression,
+      );
+    }
+    if (_index == kSavedPage) {
+      return SavedPage(
+        key: const ValueKey('saved'),
+        l10n: l10n,
+        onOpen: (entry) =>
+            _open(entry.page, seed: entry.input, fields: entry.fields),
+        onOpenModule: (page) => _open(page),
+        destinationFor: (page) {
+          final entry = _navEntryFor(page);
+          if (entry == null) return null;
+          return (label: entry.label, icon: entry.icon);
+        },
+        areaFor: _areaFor,
+      );
+    }
+    if (_index == kAboutPage) {
+      return AboutPage(
+        key: const ValueKey('about'),
+        l10n: l10n,
+        engineVersion: _version,
+      );
+    }
+    if (_index == kAssistantPage) {
+      return AssistantPage(
+        key: ValueKey('assistant-$_assistantSeedVersion'),
+        l10n: l10n,
+        controller: _assistantController,
+        activeModelId: widget.settings.activeModelId,
+        llmThreads: widget.settings.llmThreads,
+        llmMaxCtx: widget.settings.llmMaxCtx,
+        hfHost: widget.settings.hfHost,
+        hfToken: widget.settings.hfToken,
+        seed: _assistantSeed,
+        storage: widget.assistantStorage,
+        onActiveModelChanged: widget.settings.setActiveModelId,
+        onHfHostChanged: widget.settings.setHfHost,
+        onHfTokenChanged: widget.settings.setHfToken,
+        notebookEnvProvider: () =>
+            _notebookWorkspace.controller.session.snapshot().toJson(),
+        autoIdleUnload: true,
+      );
+    }
+    if (_index == kUniversalSolverPage || _index == kNotebookPage) {
+      return NotebookPage(
+        key: const ValueKey('notebook'),
+        engine: _engine,
+        engineError: _engineError,
+        l10n: l10n,
+        initial: _odeSeed,
+        store: widget.notebookStore,
+        workspace: _notebookWorkspace,
+        scrollController: _scroll,
+        scrollKey: const ValueKey('home-scroll'),
+      );
+    }
+    if (_index >= kDeHomePage && _index <= kProbabilityHomePage) {
+      return _sectionHome(_index, l10n);
+    }
+    switch (_index) {
+      case 1:
+        return LinearAlgebraPage(
+          key: const ValueKey('linear-algebra'),
+          l10n: l10n,
+          onOpen: (page) => _open(page),
+        );
+      case 2:
+        return OdePage(
+          key: ValueKey('ode-${_odeSeed ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initialEquation: _odeSeed,
+        );
+      case 3:
+        return WronskianPage(
+          key: ValueKey('wronskian-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 4:
+        return EnvelopePage(
+          key: ValueKey('envelope-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 5:
+        return DerivativePage(
+          key: ValueKey('derivative-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 6:
+        {
+          final fields = <String, String>{
+            'integrand': ?_seedExpression,
+            ...?_scanFields,
+          };
+          return IntegralPage(
+            key: ValueKey('integral-${_fieldsKey(fields)}'),
+            engine: _engine,
+            engineError: _engineError,
+            l10n: l10n,
+            initial: fields.isEmpty ? null : fields,
+          );
+        }
+      case 7:
+        {
+          final fields = <String, String>{
+            'expression': ?_seedExpression,
+            ...?_scanFields,
+          };
+          return LimitPage(
+            key: ValueKey('limit-${_fieldsKey(fields)}'),
+            engine: _engine,
+            engineError: _engineError,
+            l10n: l10n,
+            initial: fields.isEmpty ? null : fields,
+          );
+        }
+      case 8:
+        return ContinuityPage(
+          key: ValueKey('continuity-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 9:
+        return DomainRangePage(
+          key: ValueKey('domain-range-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 10:
+        return BehaviourPage(
+          key: ValueKey('behaviour-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 11:
+        return TangentPage(
+          key: ValueKey('tangent-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 12:
+        return OptimizePage(
+          key: ValueKey('optimize-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 13:
+        return RelatedRatesPage(
+          key: ValueKey('related-rates-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 14:
+        return TheoremsPage(
+          key: ValueKey('lhopital-${_seedExpression ?? ''}'),
+          mode: TheoremMode.lhopital,
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 15:
+        return TheoremsPage(
+          key: ValueKey('mvt-${_seedExpression ?? ''}'),
+          mode: TheoremMode.mvt,
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          onOpenCauchy: () => _open(17),
+          initial: _seedExpression,
+        );
+      case 16:
+        return TheoremsPage(
+          key: ValueKey('rolle-${_seedExpression ?? ''}'),
+          mode: TheoremMode.rolle,
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 17:
+        return TheoremsPage(
+          key: ValueKey('cauchy-${_seedExpression ?? ''}'),
+          mode: TheoremMode.cauchy,
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 18:
+        return TheoremsPage(
+          key: ValueKey('theorem-catalogue-${_seedExpression ?? ''}'),
+          mode: TheoremMode.catalogue,
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 20:
+        return EnvelopePage(
+          key: ValueKey('orthogonal-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          orthogonalOnly: true,
+          initial: _seedExpression,
+        );
+      case 21:
+        return EnvelopePage(
+          key: ValueKey('oblique-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          obliqueOnly: true,
+          initial: _seedExpression,
+        );
+      case 22:
+        return SettingsPage(
+          key: const ValueKey('settings'),
+          settings: widget.settings,
+          l10n: l10n,
+        );
+      case 23:
+        return TaylorPage(
+          key: ValueKey('taylor-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 24:
+        return IntegralAppsPage(
+          key: ValueKey('integral-apps-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 25:
+        return PartialPage(
+          key: ValueKey('partial-${_seedExpression ?? ''}'),
+          engine: _engine,
+          engineError: _engineError,
+          l10n: l10n,
+          initial: _seedExpression,
+        );
+      case 26:
+        {
+          final fields = <String, String>{
+            'term': ?_seedExpression,
+            ...?_scanFields,
+          };
+          return SeriesPage(
+            key: ValueKey('series-${_fieldsKey(fields)}'),
+            engine: _engine,
+            engineError: _engineError,
+            l10n: l10n,
+            initial: fields.isEmpty ? null : fields,
+          );
+        }
+      default:
+        return _HomePage(
+          l10n: l10n,
+          engine: _engine,
+          engineError: _engineError,
+          store: widget.notebookStore,
+          workspace: _notebookWorkspace,
+          scrollController: _scroll,
+          onOpen: _open,
+          onScan: _scanFromHome,
+          onSaved: () => _open(kSavedPage),
+          onStudySite: _openStudySite,
+        );
+    }
+  }
+}

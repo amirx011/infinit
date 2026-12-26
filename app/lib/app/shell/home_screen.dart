@@ -1,0 +1,598 @@
+part of '../../main.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({
+    super.key,
+    required this.settings,
+    required this.notebookStore,
+    this.assistantStorage,
+  });
+
+  final AppSettings settings;
+  final NotebookStore notebookStore;
+  final ModelStorage? assistantStorage;
+
+  @override
+  State<HomeScreen> createState() => HomeScreenState();
+}
+
+/// Where the reader was before a forward navigation. The shell keeps its own
+/// stack instead of pushing Navigator routes, so Back has to restore the page,
+/// its seed and its scroll offset by hand.
+class _PageLocation {
+  const _PageLocation({
+    required this.index,
+    this.seed,
+    this.fields,
+    this.assistantSeed,
+    this.scrollOffset = 0,
+  });
+
+  final int index;
+  final String? seed;
+  final Map<String, String>? fields;
+  final AssistantSeed? assistantSeed;
+  final double scrollOffset;
+}
+
+class HomeScreenState extends State<HomeScreen> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final _desktopImport = DesktopImageImport();
+  final _scroll = ScrollController();
+  final List<_PageLocation> _history = <_PageLocation>[];
+  int _index = 0;
+  String? _odeSeed;
+
+  /// Fields a scanner reading wants prefilled in the target workbench.
+  Map<String, String>? _scanFields;
+
+  /// Seed handed to the assistant when explaining a solved result.
+  AssistantSeed? _assistantSeed;
+  int _assistantSeedVersion = 0;
+
+  /// Live page reading published by ResultView and other shared widgets.
+  final AssistantPageReading _pageReading = AssistantPageReading();
+  late final AssistantEngineController _assistantController;
+  late final ModelMemoryLifecycle _assistantMemoryLifecycle;
+  bool _assistantWasEnabled = false;
+  NativeEngine? _engine;
+  String? _engineError;
+  String _version = '';
+
+  /// One active notebook shared by Home and the dedicated notebook route.
+  late final NotebookWorkspace _notebookWorkspace;
+
+  @override
+  void initState() {
+    super.initState();
+    // The desktop runners deliver OS drops here, outside any scan sheet, so a
+    // dropped image still reaches the modern review flow after the standalone
+    // scanner page was removed.
+    _desktopImport.start(_onDesktopDrop);
+    _index = widget.settings.resumePage.clamp(0, kLastPageIndex);
+    try {
+      _engine = NativeEngine.instance;
+      _version = _engine!.version;
+    } catch (e) {
+      _engineError = e.toString();
+    }
+    _notebookWorkspace = NotebookWorkspace(
+      l10n: L10n(widget.settings.locale),
+      engine: _engine,
+      engineError: _engineError,
+      store: widget.notebookStore,
+    );
+    unawaited(_notebookWorkspace.ensureLoaded());
+    _assistantWasEnabled = widget.settings.assistantEnabled;
+    _assistantController = AssistantEngineController(
+      storage: widget.assistantStorage,
+      idleTimeout: const Duration(minutes: 5),
+    );
+    _configureAssistantController();
+    _assistantMemoryLifecycle = ModelMemoryLifecycle(
+      controller: _assistantController,
+    );
+    unawaited(
+      _assistantController.detectResourceProfile().then((profile) {
+        _assistantMemoryLifecycle.setProfile(profile);
+      }),
+    );
+    unawaited(_assistantController.resolveSelection());
+  }
+
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _notebookWorkspace.setL10n(L10n(widget.settings.locale));
+    _configureAssistantController();
+    if (_assistantWasEnabled && !widget.settings.assistantEnabled) {
+      unawaited(_assistantController.unloadModel());
+    }
+    _assistantWasEnabled = widget.settings.assistantEnabled;
+  }
+
+
+
+  /// Routes an expression from a worked example into the notebook.
+  void _openNotebookWithInitial(String expression) {
+    _open(kNotebookPage, seed: expression);
+  }
+
+  /// Sends a solved problem from a guided workbench into the active notebook
+  /// and brings the reader to the recomputed cell.
+  Future<void> _sendToNotebook(String source) async {
+    final trimmed = source.trim();
+    if (trimmed.isEmpty) return;
+    await _notebookWorkspace.appendSeed(trimmed);
+    if (!mounted) return;
+    _open(kNotebookPage);
+  }
+
+  void _open(
+    int index, {
+    String? seed,
+    Map<String, String>? fields,
+    AssistantSeed? assistantSeed,
+  }) {
+    index =
+        index < 0 ||
+            index > kLastPageIndex ||
+            kRetiredStudyPages.contains(index)
+        ? 0
+        : index;
+    final nextAssistantSeed = index == kAssistantPage ? assistantSeed : null;
+    final samePage = index == _index;
+    if (samePage &&
+        seed == _odeSeed &&
+        mapEquals(fields, _scanFields) &&
+        identical(nextAssistantSeed, _assistantSeed)) {
+      return;
+    }
+    if (widget.settings.haptics && _isMobilePlatform) {
+      HapticFeedback.selectionClick();
+    }
+    final previous = _location();
+    widget.settings.notePage(index);
+    _pageReading.clearResult();
+    setState(() {
+      // Home is the root, not another stop on the stack.
+      if (index == 0) {
+        _history.clear();
+      } else {
+        _history.add(previous);
+      }
+      _index = index;
+      // A plain navigation must not keep an old scan in the next workbench.
+      _odeSeed = seed;
+      _scanFields = fields;
+      if (!identical(nextAssistantSeed, _assistantSeed)) {
+        _assistantSeed = nextAssistantSeed;
+        if (nextAssistantSeed != null) _assistantSeedVersion++;
+      }
+    });
+    // A new page must start at its own top, never at the previous offset.
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+
+  _PageLocation _location() {
+    return _PageLocation(
+      index: _index,
+      seed: _odeSeed,
+      fields: _scanFields,
+      assistantSeed: _assistantSeed,
+      scrollOffset: _scroll.hasClients ? _scroll.offset : 0,
+    );
+  }
+
+  /// Back walks the shell's own stack. A page opened at launch (resume/start
+  /// page) has an empty stack, so it still lands on Home instead of exiting.
+  void _goBack() {
+    if (_history.isEmpty) {
+      _open(0);
+      return;
+    }
+    final previous = _history.last;
+    if (widget.settings.haptics && _isMobilePlatform) {
+      HapticFeedback.selectionClick();
+    }
+    widget.settings.notePage(previous.index);
+    _pageReading.clearResult();
+    setState(() {
+      _history.removeLast();
+      _index = previous.index;
+      _odeSeed = previous.seed;
+      _scanFields = previous.fields;
+      if (previous.index == kAssistantPage &&
+          previous.assistantSeed != null &&
+          !identical(previous.assistantSeed, _assistantSeed)) {
+        _assistantSeed = previous.assistantSeed;
+        _assistantSeedVersion++;
+      } else if (previous.index != kAssistantPage) {
+        _assistantSeed = null;
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _index != previous.index || !_scroll.hasClients) return;
+      final max = _scroll.position.maxScrollExtent;
+      _scroll.jumpTo(previous.scrollOffset.clamp(0.0, max).toDouble());
+    });
+  }
+
+
+  Future<void> _openModuleDirectory() async {
+    final l10n = L10n(widget.settings.locale);
+    final choice = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(
+        fullscreenDialog: true,
+        builder: (context) => _withAssistantHost(
+          l10n: l10n,
+          contextProvider: () => <String, dynamic>{
+            'title': l10n.t('ui.modules'),
+            'page': 'module_directory',
+          },
+          child: _ModuleDirectoryPage(l10n: l10n),
+        ),
+      ),
+    );
+    if (choice != null && mounted) _open(choice);
+  }
+
+
+  @override
+  void dispose() {
+    _assistantMemoryLifecycle.dispose();
+    _assistantController.dispose();
+    _desktopImport.stop();
+    _notebookWorkspace.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Finds the navigation row that owns a page, so History and the shared
+  /// cards can show the same label and icon the drawer uses.
+  _DrawerEntry? _navEntryFor(int page) {
+    final l10n = L10n(widget.settings.locale);
+    if (page == kUniversalSolverPage || page == kNotebookPage) {
+      return _DrawerEntry.link(
+        index: kNotebookPage,
+        icon: Icons.menu_book_outlined,
+        label: l10n.t('ui.notebook'),
+      );
+    }
+    if (page == kAssistantPage) {
+      return _DrawerEntry.link(
+        index: kAssistantPage,
+        icon: Icons.psychology_alt_rounded,
+        label: l10n.t('ui.assistant'),
+      );
+    }
+    for (final entry in _flattenNav(_navSections(l10n))) {
+      if (entry.index == page) return entry;
+    }
+    return null;
+  }
+
+  /// Title shown in the header. Every destination gets its navigation label,
+  /// so the header and the drawer can never name the same screen differently.
+  String _screenTitle(L10n l10n) {
+    if (_index == 0) return 'infinit';
+    if (_index == kUniversalSolverPage || _index == kNotebookPage) {
+      return l10n.t('ui.notebook');
+    }
+    if (_index == kAssistantPage) return l10n.t('ui.assistant');
+    if (_index == kDeHomePage) return l10n.t('ui.differential_equations');
+    if (_index == kCalculusHomePage) return l10n.t('ui.differential_integral');
+    if (_index == kApplicationsHomePage) return l10n.t('ui.area.applications');
+    if (_index == kSeriesHomePage) return l10n.t('ui.series_convergence');
+    if (_index == kGeometryHomePage) return l10n.t('ui.area.geometry');
+    if (_index == kDiscreteHomePage) return l10n.t('ui.area.discrete');
+    if (_index == kProbabilityHomePage) return l10n.t('ui.area.probability');
+    if (_index == kGeometryLinePage) {
+      return l10n.t('topic.geom_line_2d.title');
+    }
+    if (_index >= kGeomTriangleSolverPage &&
+        _index <= kGeomVoronoiDelaunayPage) {
+      final topic = kTopicPages[_index];
+      if (topic != null) return l10n.t('topic.$topic.title');
+    }
+    if (_index == kGeomGlobalSurfacePage) {
+      return l10n.t('topic.geom_global_surface.title');
+    }
+    if (_index == kGeomPolygonClipPage) {
+      return l10n.t('topic.geom_polygon_clip.title');
+    }
+    if (_index == kGeomConvexHullPage) {
+      return l10n.t('topic.geom_convex_hull.title');
+    }
+    if (_index == kGeomMeshSimplifyPage) {
+      return l10n.t('topic.geom_mesh_simplify.title');
+    }
+    if (_index >= kLinalgArithmeticPage && _index <= kLinalgLastPage) {
+      final topic = kTopicPages[_index];
+      if (topic != null) return l10n.t('topic.$topic.title');
+    }
+    if (_index == 22) return l10n.t('ui.settings');
+    if (_index == kSavedPage) return l10n.t('ui.favorite_problems');
+    if (_index == kAboutPage) return l10n.t('ui.about');
+    if (_index == kImplicitSurfacePage) return l10n.t('ui.implicit_surface');
+    if (_index == kCurve3DPage) return l10n.t('ui.curve_3d');
+    if (_index == kParamSurfacePage) return l10n.t('ui.param_surface_3d');
+    return _navEntryFor(_index)?.label ?? l10n.t('ui.modules');
+  }
+
+  /// The top-level navigation group an entry belongs to; used as the History
+  /// filter and shown as the area in its row.
+  String _areaFor(int page) {
+    final l10n = L10n(widget.settings.locale);
+    if (page == kAssistantPage) return l10n.t('ui.assistant');
+    for (final section in _navSections(l10n)) {
+      for (final entry in _flattenNav([section])) {
+        if (entry.index == page) return section.label;
+      }
+    }
+    return '';
+  }
+
+
+  void _toggleDrawer() {
+    final state = _scaffoldKey.currentState;
+    if (state == null) return;
+    if (state.isDrawerOpen) {
+      state.closeDrawer();
+    } else {
+      state.openDrawer();
+    }
+  }
+
+  Future<void> _openSearch() async {
+    final l10n = L10n(widget.settings.locale);
+    final choice = await showDialog<_DrawerEntry>(
+      context: context,
+      builder: (context) => _CommandPalette(
+        l10n: l10n,
+        entries: [
+          _DrawerEntry.link(
+            index: kAssistantPage,
+            icon: Icons.psychology_alt_rounded,
+            label: l10n.t('ui.assistant'),
+            hint: l10n.t('assistant.subtitle'),
+          ),
+          ..._flattenNav(_navSections(l10n)),
+        ],
+      ),
+    );
+    if (choice?.index != null && mounted) {
+      _open(choice!.index!);
+    }
+  }
+
+  /// Search and settings are also reachable from the floating desktop toolbar,
+  /// which lives above the navigator and cannot navigate on its own.
+  void openSearch() => _openSearch();
+
+  void openSettings() => _open(22);
+
+  /// Shortcut hooks used by the root scope, which is outside this widget.
+  void openShortcuts() => _showShortcuts();
+
+  void toggleSidebar() => _toggleDrawer();
+
+
+
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n(widget.settings.locale);
+    final c = context.colors;
+    // The virtual desktop window is wide, so an edge swipe must not pull the
+    // phone drawer over it.
+    final wide =
+        MediaQuery.sizeOf(context).width >=
+        (widget.settings.desktopMode ? 1000 : 1320);
+    // The home and notebook routes own a sliver scroll view so the notebook
+    // toolbar can pin and cells can virtualize; every other route keeps the
+    // shell's padded list.
+    final notebookRoute =
+        _index == 0 ||
+        _index == kNotebookPage ||
+        _index == kUniversalSolverPage;
+    return Directionality(
+      textDirection: l10n.isRtl ? TextDirection.rtl : TextDirection.ltr,
+      child: PopScope(
+        canPop: _index == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _goBack();
+        },
+        child: Scaffold(
+          key: _scaffoldKey,
+          drawerEnableOpenDragGesture: !wide,
+          drawer: _AppDrawer(
+            l10n: l10n,
+            selected: _index,
+            onSelected: (i) {
+              _open(i);
+              Navigator.of(context).pop();
+            },
+            onBrowse: () {
+              // Close the drawer first: the module directory is a pushed
+              // page, and leaving the drawer underneath it looks broken.
+              Navigator.of(context).pop();
+              _openModuleDirectory();
+            },
+            onSearch: _openSearch,
+            onStudySite: _openStudySite,
+          ),
+          body: GlobalAssistantHost(
+            l10n: l10n,
+            enabled: widget.settings.assistantEnabled,
+            floatingButton: widget.settings.showAssistantFloatingButton,
+            controller: _assistantController,
+            hideOnAssistantPage: _index == kAssistantPage,
+            contextProvider: () => _assistantContext(l10n),
+            activeModelId: widget.settings.activeModelId,
+            llmThreads: widget.settings.llmThreads,
+            llmMaxCtx: widget.settings.llmMaxCtx,
+            hfHost: widget.settings.hfHost,
+            hfToken: widget.settings.hfToken,
+            storage: widget.assistantStorage,
+            onActiveModelChanged: widget.settings.setActiveModelId,
+            onHfHostChanged: widget.settings.setHfHost,
+            onHfTokenChanged: widget.settings.setHfToken,
+            notebookEnvProvider: () =>
+                _notebookWorkspace.controller.session.snapshot().toJson(),
+            child: AssistantPageReadingScope(
+              reading: _pageReading,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Container(
+                      decoration: pageBackground(c),
+                      child: SafeArea(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            // Navigation is drawable on every window class, so
+                            // the content column is the only thing that
+                            // changes with width.
+                            return Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 1120,
+                                ),
+                                // The header stays put while the page scrolls:
+                                // on a phone the back button and the menu used
+                                // to scroll away behind a long solution, and a
+                                // reader at the bottom had no way back except
+                                // the hardware key.
+                                child: Column(
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        24,
+                                        14,
+                                        24,
+                                        0,
+                                      ),
+                                      child: _Header(
+                                        l10n: l10n,
+                                        title: _screenTitle(l10n),
+                                        isHome: _index == 0,
+                                        onMenu: () => _scaffoldKey.currentState
+                                            ?.openDrawer(),
+                                        onBack: _index == 0 ? null : _goBack,
+                                        onSearch: _openSearch,
+                                        onSettings: () => _open(22),
+                                        onShortcuts: _isMobilePlatform
+                                            ? null
+                                            : _showShortcuts,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: notebookRoute
+                                          ? AssistantActionsScope(
+                                              onExplain: _explainWithAssistant,
+                                              child: NotebookActionsScope(
+                                                onSend: _sendToNotebook,
+                                                child: SolveJournal(
+                                                  key: ValueKey(
+                                                    'journal-$_index',
+                                                  ),
+                                                  page: _index,
+                                                  child: _page(l10n),
+                                                ),
+                                              ),
+                                            )
+                                          : ListView(
+                                              key: const ValueKey(
+                                                'home-scroll',
+                                              ),
+                                              controller: _scroll,
+                                              keyboardDismissBehavior:
+                                                  ScrollViewKeyboardDismissBehavior
+                                                      .onDrag,
+                                              padding:
+                                                  const EdgeInsets.fromLTRB(
+                                                    24,
+                                                    20,
+                                                    24,
+                                                    48,
+                                                  ),
+                                              children: [
+                                                AnimatedSwitcher(
+                                                  duration:
+                                                      widget
+                                                          .settings
+                                                          .reduceMotion
+                                                      ? Duration.zero
+                                                      : const Duration(
+                                                          milliseconds: 240,
+                                                        ),
+                                                  switchInCurve:
+                                                      Curves.easeOutCubic,
+                                                  switchOutCurve:
+                                                      Curves.easeInCubic,
+                                                  transitionBuilder:
+                                                      (
+                                                        child,
+                                                        animation,
+                                                      ) => FadeTransition(
+                                                        opacity: animation,
+                                                        child: SlideTransition(
+                                                          position:
+                                                              Tween<Offset>(
+                                                                begin:
+                                                                    const Offset(
+                                                                      0,
+                                                                      0.02,
+                                                                    ),
+                                                                end:
+                                                                    Offset.zero,
+                                                              ).animate(
+                                                                animation,
+                                                              ),
+                                                          child: child,
+                                                        ),
+                                                      ),
+                                                  child: AssistantActionsScope(
+                                                    onExplain:
+                                                        _explainWithAssistant,
+                                                    child: NotebookActionsScope(
+                                                      onSend: _sendToNotebook,
+                                                      child: SolveJournal(
+                                                        key: ValueKey(
+                                                          'journal-$_index',
+                                                        ),
+                                                        page: _index,
+                                                        child: _page(l10n),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  PositionedDirectional(
+                    start: 0,
+                    end: 0,
+                    bottom: 16,
+                    child: SolveStatusBar(l10n: l10n),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
