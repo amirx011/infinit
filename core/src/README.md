@@ -46,6 +46,9 @@ discrete_mathematics/
   workbenches/      discrete-mathematics topic calculators
 probability/
   engine/           exact probability distributions and expectation primitives
+                    (probability.cpp + probability_numeric.cpp, probability_statistics.cpp,
+                    probability_markov.cpp; existing expectation.cpp/joint.cpp; shared hidden
+                    declarations in internal.hpp)
   workbenches/      conditioning, distributions, Markov chains and moments
 statistics/
   workbenches/      estimation, hypothesis tests and multiple regression

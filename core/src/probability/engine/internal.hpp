@@ -34,6 +34,8 @@ bool jointGridSound(const JointPmfTable& table);
 bool discreteLawSound(const std::vector<Rational>& values,
                       const std::vector<Rational>& probabilities);
 
+double regularizedIncompleteGammaUpper(double a, double x);
+
 } // namespace detail
 
 #if defined(__GNUC__) || defined(__clang__)

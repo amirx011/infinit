@@ -167,6 +167,9 @@ set(ODECORE_DISCRETE_SOURCES
 )
 set(ODECORE_PROBABILITY_SOURCES
     src/probability/engine/probability.cpp
+    src/probability/engine/probability_numeric.cpp
+    src/probability/engine/probability_statistics.cpp
+    src/probability/engine/probability_markov.cpp
     src/probability/engine/expectation.cpp
     src/probability/engine/joint.cpp
 )

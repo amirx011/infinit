@@ -63,6 +63,7 @@ Rules for every Flutter slice:
 | `src/differential_equations/pde/pde_advanced.cpp` | Advanced PDE topic workbenches | flat siblings `pde_heat_kernel.cpp`, `pde_characteristics.cpp`, `pde_polar_spherical.cpp`, `pde_poisson_helmholtz.cpp` + `internal.hpp` | complete |
 | `src/geometry/plane/geometry_basic.cpp` | Plane geometry topic workbenches | flat siblings `geometry_lines.cpp`, `geometry_triangles.cpp`, `geometry_circles.cpp`, `geometry_polygons.cpp`, `geometry_similarity.cpp` + `internal.hpp` | complete |
 | `src/differential_equations/boundary_value/bvp_advanced.cpp` | Advanced BVP topic workbenches | flat siblings `bvp_shooting.cpp`, `bvp_collocation.cpp`, `bvp_beam.cpp`, `bvp_symbolic.cpp` + `internal.hpp` | complete |
+| `src/probability/engine/probability.cpp` | Exact/certified probability engine: conditioning, distributions, numeric helpers, statistics, Markov chains | flat siblings `probability_numeric.cpp` (special functions, numeric distributions, quantiles), `probability_statistics.cpp` (descriptive statistics, regression, hypothesis tests, confidence intervals), `probability_markov.cpp` (rational matrices and Markov chains) + `internal.hpp`; `probability.cpp` keeps conditioning, discrete distributions/moments and symbolic topic entry points | complete |
 
 Files reviewed and deliberately left intact:
 
