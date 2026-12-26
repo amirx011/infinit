@@ -7,8 +7,8 @@ against overly rigid license gates that break Flutter builds, fonts, Python
 test tooling, host OS packages, or frequently updated on-demand LLM catalogs.
 
 Repository rules referenced here:
-- `AGENTS.md` (no status/roadmap/handoff files in Git; owner approval before
-  downloads/uploads or release builds).
+- `AGENTS.md` (no status/roadmap/handoff files in Git; builds, packaging and
+  releases only when asked).
 - `docs/infinit-skill/SKILL.md` (`§0`, `§0.1`, `§0.2`, `§3.11`, `§11`).
 
 ---
