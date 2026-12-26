@@ -1,0 +1,249 @@
+part of 'model_manager_page.dart';
+
+mixin _ModelManagerInstalledView on _ModelManagerStateBase {
+  @override
+  List<ModelRegistryEntry> _installedEntries() {
+    final out = <ModelRegistryEntry>[];
+    final seen = <String>{};
+    final registry = _registry;
+    if (registry != null) {
+      for (final entry in registry.entries) {
+        if (seen.add(entry.id)) out.add(entry);
+      }
+    }
+    final storage = _storage;
+    if (storage != null) {
+      for (final spec in widget.catalog) {
+        if (seen.contains(spec.id)) continue;
+        if (storage.modelFile(spec.id).existsSync()) {
+          seen.add(spec.id);
+          out.add(_entryFromSpec(spec));
+        }
+      }
+    }
+    return out;
+  }
+
+
+  @override
+  Widget _installedTab(BuildContext context) {
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    final importer = _importer;
+    final android = importer?.usesContentUris ?? Platform.isAndroid;
+    final importProgress = _importProgress;
+    final importTotal = importProgress?.total ?? 0;
+    final importFraction = importProgress != null && importTotal > 0
+        ? (importProgress.received / importTotal).clamp(0.0, 1.0)
+        : null;
+    final entries = _installedEntries();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SoftCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _l.t('assistant.import.title'),
+                style: theme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: OdeSpace.xs),
+              Text(_l.t('assistant.import.subtitle'), style: theme.bodySmall),
+              const SizedBox(height: OdeSpace.md),
+              Wrap(
+                spacing: OdeSpace.sm,
+                runSpacing: OdeSpace.sm,
+                children: [
+                  if (android)
+                    FilledButton.icon(
+                      key: const ValueKey('import-gguf'),
+                      onPressed: _importBusy
+                          ? null
+                          : () => _importFile(copy: true),
+                      icon: const Icon(Icons.upload_file_rounded, size: 18),
+                      label: Text(_l.t('assistant.import.import')),
+                    )
+                  else ...[
+                    FilledButton.icon(
+                      key: const ValueKey('import-link'),
+                      onPressed: _importBusy
+                          ? null
+                          : () => _importFile(copy: false),
+                      icon: const Icon(Icons.link_rounded, size: 18),
+                      label: Text(_l.t('assistant.import.link')),
+                    ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('import-copy'),
+                      onPressed: _importBusy
+                          ? null
+                          : () => _importFile(copy: true),
+                      icon: const Icon(Icons.file_copy_outlined, size: 18),
+                      label: Text(_l.t('assistant.import.copy')),
+                    ),
+                  ],
+                ],
+              ),
+              if (_importBusy) ...[
+                const SizedBox(height: OdeSpace.md),
+                LinearProgressIndicator(
+                  value: importFraction,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                const SizedBox(height: OdeSpace.xs),
+                Text(_l.t('assistant.import.copying'), style: theme.bodySmall),
+              ],
+              if (_importError != null) _errorRow(context, _importError!),
+            ],
+          ),
+        ),
+        const SizedBox(height: OdeSpace.lg),
+        if (entries.isEmpty)
+          SoftCard(
+            color: c.cardAlt,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline_rounded, size: 20, color: c.info),
+                const SizedBox(width: OdeSpace.md),
+                Expanded(
+                  child: Text(
+                    _l.t('assistant.models.none_installed_import'),
+                    style: theme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final entry in entries) ...[
+            _installedCard(context, entry),
+            const SizedBox(height: OdeSpace.md),
+          ],
+      ],
+    );
+  }
+
+  @override
+  String _sourceKey(ModelRegistryEntry entry) => switch (entry.source) {
+    ModelSource.catalog => 'assistant.models.source_catalog',
+    ModelSource.huggingFace => 'assistant.models.source_hf',
+    _ => 'assistant.models.source_local',
+  };
+
+  @override
+  Widget _installedCard(BuildContext context, ModelRegistryEntry entry) {
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    final missing = !entry.exists;
+    final active = _active == entry.id;
+    final busy = _busy.contains(entry.id);
+    final progress = _progress[entry.id];
+    final error = _errors[entry.id];
+    final total =
+        progress?.total ?? (entry.sizeBytes > 0 ? entry.sizeBytes : 0);
+    final received = progress?.received ?? 0;
+    final fraction = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
+    final meta = <String>[
+      if (entry.quantization.isNotEmpty) entry.quantization,
+      '${entry.overrides.nCtx} ctx',
+      if (entry.sizeBytes > 0) _formatSize(entry.sizeBytes),
+      if (entry.license.isNotEmpty) entry.license,
+      if (entry.filename.isNotEmpty) entry.filename,
+    ];
+    return SoftCard(
+      color: missing ? c.cardAlt : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.name,
+                      style: theme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: OdeSpace.sm),
+                    Wrap(
+                      spacing: OdeSpace.sm,
+                      runSpacing: OdeSpace.xs,
+                      children: [
+                        TypeBadge(_l.t(_sourceKey(entry)), tone: c.accent),
+                        for (final item in meta) TypeBadge(item, tone: c.muted),
+                        if (missing)
+                          TypeBadge(
+                            _l.t('assistant.models.missing_file'),
+                            tone: c.warning,
+                            icon: Icons.broken_image_outlined,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: OdeSpace.md),
+              if (active)
+                Chip(
+                  avatar: Icon(Icons.check_circle_rounded, color: c.success),
+                  label: Text(_l.t('assistant.models.active')),
+                ),
+            ],
+          ),
+          if (progress != null) ...[
+            const SizedBox(height: OdeSpace.md),
+            LinearProgressIndicator(
+              value: fraction,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            const SizedBox(height: OdeSpace.xs),
+            Text(_l.t('assistant.import.copying'), style: theme.bodySmall),
+          ],
+          if (error != null) _errorRow(context, error),
+          if (_ramInsufficient(entry.minRamMb))
+            _ramBanner(context, entry.id, entry.minRamMb),
+          const SizedBox(height: OdeSpace.md),
+          Wrap(
+            spacing: OdeSpace.sm,
+            runSpacing: OdeSpace.sm,
+            children: [
+              if (missing)
+                FilledButton.icon(
+                  key: ValueKey('relocate-${entry.id}'),
+                  onPressed: busy ? null : () => _relocateEntry(entry),
+                  icon: const Icon(Icons.folder_open_rounded, size: 18),
+                  label: Text(_l.t('assistant.models.relocate')),
+                ),
+              if (!missing && !active)
+                FilledButton.icon(
+                  key: ValueKey('installed-use-${entry.id}'),
+                  onPressed: busy ? null : () => _activateEntry(entry),
+                  icon: const Icon(Icons.offline_bolt_outlined, size: 18),
+                  label: Text(_l.t('assistant.models.use')),
+                ),
+              OutlinedButton.icon(
+                key: ValueKey('model-settings-${entry.id}'),
+                onPressed: busy ? null : () => _openEntrySettings(entry),
+                icon: const Icon(Icons.tune_rounded, size: 18),
+                label: Text(_l.t('assistant.models.settings')),
+              ),
+              OutlinedButton.icon(
+                key: ValueKey('installed-delete-${entry.id}'),
+                onPressed: busy ? null : () => _deleteEntry(entry),
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                label: Text(_l.t('assistant.models.delete')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
