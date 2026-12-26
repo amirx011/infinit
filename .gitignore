@@ -108,9 +108,3 @@ references/
 # Product film build cache and review contacts; rebuild with python3 video/make.py
 /video/build/
 /video/proof/
-
-# Local session archives (multi-session exports); never committed.
-/infinit-sessions-backup-*.tar.gz
-/infinit-sessions-backup-*.tar.zst
-/infinit-sessions-backup-*.zip
-/infinit-sessions-backup-*/
