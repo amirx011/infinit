@@ -35,7 +35,7 @@ jobs:
       - name: Install sanitizer toolchain and Python dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang
+          sudo apt-get install -y --no-install-recommends clang fonts-noto-core
           pip install --require-hashes -r python/requirements.lock
 
       - name: Configure ASan+UBSan core
@@ -69,6 +69,11 @@ jobs:
       - name: Fuzz JSON/C ABI driver
         run: bash scripts/audit/fuzz_api.sh --seconds 60 --threads 2
 
+      - name: Build native core for mixed harnesses
+        run: |
+          cmake -S core -B core/build -DODE_BUILD_TESTS=OFF -DODE_BUILD_STATIC=ON
+          cmake --build core/build --parallel "$(nproc)"
+
       - name: Python bug-hunt suites
         run: |
           python3 python/bughunt/calculus_hunt.py --cases 100
@@ -78,11 +83,6 @@ jobs:
           python3 python/bughunt/robustness.py all --slow 5
           python3 python/bughunt/fuzz_api.py --cases 100 --seconds 120
           python3 python/bughunt/metamorphic.py --seed 20261129
-
-      - name: Build native core for mixed harnesses
-        run: |
-          cmake -S core -B core/build -DODE_BUILD_TESTS=OFF -DODE_BUILD_STATIC=ON
-          cmake --build core/build --parallel "$(nproc)"
 
       - name: Mixed Python/Flutter harnesses
         env:

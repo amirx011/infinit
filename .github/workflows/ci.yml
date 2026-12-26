@@ -140,14 +140,6 @@ jobs:
         # Flutter versions whose analyzer defaults differ.
         run: flutter analyze --no-fatal-infos
 
-      # The scanner now lives in the same library, and the widget suite reads
-      # through it. Without OpenCV the engine still builds, but the scanner
-      # tests have nothing to load, so the dev package is required here.
-      - name: Install OpenCV for the scanner
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libopencv-dev
-
       # The golden suite registers Noto Sans Mono as the monospace family.
       # Ubuntu keeps it out of the desktop image; without it the host picks a
       # different fallback and the workbench goldens shift by one text line.
