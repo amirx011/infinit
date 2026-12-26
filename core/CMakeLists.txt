@@ -39,6 +39,10 @@ set(ODECORE_ODE_SOURCES
     src/differential_equations/ode/first_order.cpp
     src/differential_equations/ode/helpers.cpp
     src/differential_equations/ode/higher_order.cpp
+    src/differential_equations/ode/undetermined_coefficients.cpp
+    src/differential_equations/ode/variation_of_parameters.cpp
+    src/differential_equations/ode/order_reduction.cpp
+    src/differential_equations/ode/cauchy_euler.cpp
     src/differential_equations/ode/properties.cpp
     src/differential_equations/ode/trajectories.cpp
     src/differential_equations/ode/variable_coefficients.cpp
