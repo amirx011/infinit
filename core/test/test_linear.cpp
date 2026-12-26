@@ -901,6 +901,14 @@ static void testExtendedTopics() {
                "an indefinite matrix is rejected");
     }
     {
+        // The leading-minor threshold rejects a matrix whose Cholesky pivot
+        // is tiny but still above the factorization's own numeric cutoff.
+        Result r = solve("linalg_positive_definite",
+                         {{"matrix", "1/100000000000, 0; 0, 1"}});
+        expect(!r.ok && r.errorCode == "linalg_not_positive_definite",
+               "a near-singular matrix is rejected as not positive definite");
+    }
+    {
         Result r = solve("linalg_positive_definite",
                          {{"matrix", "a, 0; 0, a"}});
         expect(r.ok, "a symbolic positive definite matrix is factored");
@@ -927,6 +935,11 @@ static void testExtendedTopics() {
                    "sigma = (sigma_1 = 1,   sigma_2 = 0),   rank = 1,   "
                    "cond(A) = inf",
                "the zero singular value makes the matrix singular");
+        expect(allFunctions(r).find("A^+ = [[1, 0]; [0, 0]]") !=
+                   std::string::npos,
+               "the rank-deficient pseudoinverse drops zero singular directions");
+        expect(r.checks.size() == 3 && allChecksOk(r),
+               "the rank-deficient SVD still satisfies all checks");
     }
     {
         Result r = solve("linalg_svd", {{"matrix", "a, 0; 0, 1"}});
@@ -945,6 +958,14 @@ static void testExtendedTopics() {
                "the infinity-norm is the largest row sum");
         expect(r.checks.size() == 2 && allChecksOk(r),
                "the norm inequalities hold");
+    }
+    {
+        Result r = solve("linalg_norm", {{"matrix", "3, 0; 0, 4"}});
+        expect(r.ok, "a diagonal matrix's norms are computed");
+        expect(allStepMath(r).find("||A||_F = 5") != std::string::npos,
+               "the Frobenius norm takes the square root");
+        expect(r.checks.size() == 2 && allChecksOk(r),
+               "the norm inequalities hold for a diagonal matrix");
     }
 
     // Power iteration on a symmetric matrix.

@@ -895,6 +895,12 @@ def test_positive_definite(engine: Engine) -> None:
         assert response["error_code"] in (
             "linalg_not_positive_definite", "linalg_not_symmetric")
 
+    near_singular = sympy.Matrix([[sympy.Rational(1, 10**11), 0], [0, 1]])
+    response = call(engine, "linalg_positive_definite",
+                    matrix=_text(near_singular))
+    assert not response["ok"]
+    assert response["error_code"] == "linalg_not_positive_definite"
+
 
 # ---------------------------------------------------------------- SVD
 def test_svd(engine: Engine) -> None:
@@ -920,6 +926,13 @@ def test_svd(engine: Engine) -> None:
             assert len(reported) == len(values)
             for got, want in zip(reported, values):
                 assert abs(got - want) < 1e-5
+
+    rank_one = sympy.Matrix([[1, 0], [0, 0]])
+    response = call(engine, "linalg_svd", matrix=_text(rank_one))
+    assert response["ok"], response
+    functions = _functions(response)
+    assert _same(_matrix(functions["A^+"]), rank_one)
+    assert all(check["ok"] for check in response["checks"])
 
 
 # ---------------------------------------------------------------- norms
@@ -954,6 +967,15 @@ def test_norm(engine: Engine) -> None:
             else:
                 assert match.group(4) == "inf"
             assert spectral <= frobenius + 1e-9
+            norm_steps = [
+                step["math"]["plain"]
+                for step in response.get("steps", [])
+                if step.get("title_key") == "step.title.compute_the_norms"
+            ]
+            assert len(norm_steps) == 1
+            fro_match = re.search(r"\|\|A\|\|_F = ([^,\s]+)", norm_steps[0])
+            assert fro_match, norm_steps[0]
+            assert _close(_expr(fro_match.group(1)), frobenius, 1e-4)
 
 
 # ---------------------------------------------------------------- power iteration

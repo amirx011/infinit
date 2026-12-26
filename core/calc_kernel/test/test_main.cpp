@@ -387,6 +387,28 @@ int main() {
           "error function at infinity");
     check(eval("lim(ln(x) - ln(x + 1), x->inf)"), "lim(ln(x) - ln(x + 1), x->inf)",
           "0", "difference of logarithms tends to zero");
+    check(eval("lim((tan(x) - x)/x^3, x->0)"), "lim((tan(x) - x)/x^3, x->0)",
+          "1/3", "quadratic cancellation in tan(x) - x");
+    check(eval("lim((sin(x) - tan(x))/x^3, x->0)"),
+          "lim((sin(x) - tan(x))/x^3, x->0)", "-1/2",
+          "reciprocal series sign in sin(x) - tan(x)");
+    check(eval("lim((exp(x) - 1 - x)/x^2, x->0)"),
+          "lim((exp(x) - 1 - x)/x^2, x->0)", "1/2",
+          "exponential series divides by the factorial");
+    check(eval("lim((x - sin(x))/x^3, x->0)"), "lim((x - sin(x))/x^3, x->0)",
+          "1/6", "sine series alternates signs");
+    check(eval("lim((ln(1 + x) - x)/x^2, x->0)"),
+          "lim((ln(1 + x) - x)/x^2, x->0)", "-1/2",
+          "logarithm series alternates signs");
+    check(eval("lim((sqrt(1 + x) - 1 - x/2)/x^2, x->0)"),
+          "lim((sqrt(1 + x) - 1 - x/2)/x^2, x->0)", "-1/8",
+          "binomial series keeps the second-order term");
+    check(eval("lim(exp(x)/x^x, x->inf)"), "lim(exp(x)/x^x, x->inf)", "0",
+          "x^x outgrows exp(x)");
+    check(eval("lim(1/x, x->0-)"), "lim(1/x, x->0-)", "-inf",
+          "left-hand finite limit keeps its direction");
+    check(eval("lim(abs(x)/x, x->0-)"), "lim(abs(x)/x, x->0-)", "-1",
+          "left-hand absolute value keeps its sign");
 
     // ------------------------------------------------------------- integration
     check(eval("integral(x^2, x)"), "integral(x^2, x)", "1/3*x^3", "power rule");
