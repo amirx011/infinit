@@ -36,7 +36,10 @@ differential_equations/
                     order_reduction.cpp, cauchy_euler.cpp)
   pde/              heat, wave, Fourier and separation-of-variables series
                     (pde_advanced.cpp + pde_heat_kernel.cpp, pde_characteristics.cpp,
-                    pde_polar_spherical.cpp, pde_poisson_helmholtz.cpp, internal.hpp)
+                    pde_polar_spherical.cpp, pde_poisson_helmholtz.cpp, internal.hpp;
+                    pde_numeric.cpp covers Crank–Nicolson/ADI heat, pde_numeric_explicit.cpp
+                    covers explicit wave/MOL/Poisson solvers, pde_numeric_topics.cpp covers
+                    series helpers and numeric PDE topic workbenches)
   boundary_value/   BVP and orthogonal special series
                     (bvp_advanced.cpp + bvp_shooting.cpp, bvp_collocation.cpp, bvp_beam.cpp,
                     bvp_symbolic.cpp, internal.hpp)
