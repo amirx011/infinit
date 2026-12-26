@@ -16,7 +16,9 @@ algebra/
                     (advanced.cpp keeps the public linalg_adv sparse-solve API; advanced_exact_topics.cpp,
                     advanced_dense_decompositions.cpp, advanced_eigenvalues.cpp, advanced_sparse_matrix.cpp,
                     advanced_sparse_preconditioners.cpp, advanced_sparse_iterative.cpp and
-                    advanced_sparse_complex.cpp hold the implementation; shared hidden declarations in internal.hpp)
+                    advanced_sparse_complex.cpp hold the implementation; shared hidden declarations in internal.hpp.
+                    numeric_methods.cpp covers iterative solvers/LP/matrix games; numeric_decompositions.cpp covers
+                    positive definite/SVD/norms; numeric_spectral.cpp covers power iteration/QR)
 analysis/
   calculus/         differentiation, integration, limits, calculus applications/topics
   special_functions/ Bessel, Legendre, Laguerre, Chebyshev, quadrature helpers
