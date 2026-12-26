@@ -109,7 +109,11 @@ std::string resultJson(const ode::Result& r) {
     // Only `format` fills this; every other mode leaves it empty so clients
     // can use it without checking the mode.
     text("latex", r.latex);
-    flag("closed_form", r.closedForm);
+    // A failed run is an honest refusal, never a closed-form answer.  Some
+    // handlers leave the Result default (true) on their failure path, so the
+    // wire contract compares `ok` as well: unsupported inputs must report
+    // `closed_form = false` alongside their stable `error_code`.
+    flag("closed_form", r.ok && r.closedForm);
     put("time_ms", std::to_string(r.timeMs));
     expr("normalized", r.normalized);
     // `solution` is part of the wire contract even when a run has none: the
