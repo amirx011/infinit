@@ -661,6 +661,7 @@ def probability_moments(session: Session, rng: random.Random) -> None:
     p_float = float(sp.N(sp.Rational(p)))
     k = rng.randint(0, n)
     binomial = stats.binom(n, p_float)
+    engine_moments: dict[str, float] = {}
     for kind, want in (("pmf", float(binomial.pmf(k))),
                        ("mean", float(binomial.mean())),
                        ("variance", float(binomial.var()))):
@@ -669,6 +670,7 @@ def probability_moments(session: Session, rng: random.Random) -> None:
         response = _require_ok(session.call(request), request)
         got = float(sp.N(_sympy(_text(response))))
         _close(got, want, 1e-9, f"binomial {kind}")
+        engine_moments[kind] = got
 
     support = list(range(n + 1))
     weights = [float(binomial.pmf(point)) for point in support]
@@ -677,6 +679,10 @@ def probability_moments(session: Session, rng: random.Random) -> None:
            "statsmodels binomial mean")
     _close(float(weighted.var), float(binomial.var()), 1e-9,
            "statsmodels binomial variance")
+    _close(float(weighted.mean), engine_moments["mean"], 1e-9,
+           "statsmodels vs engine binomial mean")
+    _close(float(weighted.var), engine_moments["variance"], 1e-9,
+           "statsmodels vs engine binomial variance")
 
     lam = rng.choice(["1.5", "2.5", "4"])
     lam_float = float(sp.N(sp.Rational(lam)))
