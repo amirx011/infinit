@@ -68,6 +68,11 @@ set(ODECORE_CALCULUS_SOURCES
 set(ODECORE_GEOMETRY_SOURCES
     src/geometry/geometry.cpp
     src/geometry/plane/geometry_basic.cpp
+    src/geometry/plane/geometry_lines.cpp
+    src/geometry/plane/geometry_triangles.cpp
+    src/geometry/plane/geometry_circles.cpp
+    src/geometry/plane/geometry_polygons.cpp
+    src/geometry/plane/geometry_similarity.cpp
     src/geometry/plane/complex_geometry.cpp
     src/geometry/differential/geometry_diff.cpp
     src/geometry/analytic/geometry_lin.cpp
