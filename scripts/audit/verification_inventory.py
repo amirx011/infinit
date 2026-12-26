@@ -86,7 +86,7 @@ SOURCE_ROOTS = {
     "abi_ffi_auxiliary": [
         "core/include/odecore.h",
         "core/include/infinit_assistant_core.h",
-        "core/calc_kernel/include/c_api.h",
+        "core/calc_kernel/include/calc_kernel/c_api.h",
         "core/src/api",
         "scanner/src/scanner_api.cpp",
     ],
@@ -188,6 +188,8 @@ FILENAME_DOMAINS = {
     "test_latex_doc.cpp": "algebra_parser",
     "human_parser_test.cpp": "algebra_parser",
     "test_assistant_bridge.cpp": "abi_ffi_auxiliary",
+    "test_assistant_contract.cpp": "abi_ffi_auxiliary",
+    "test_ffi_leaks.cpp": "abi_ffi_auxiliary",
     "assistant_core_bridge_test.dart": "abi_ffi_auxiliary",
     "assistant_verification_test.dart": "abi_ffi_auxiliary",
     "native_engine_test.dart": "abi_ffi_auxiliary",
@@ -440,12 +442,17 @@ def _parse_ctest_targets() -> dict[str, str]:
     ]
     for cmake in cmake_files:
         text = _read_text(cmake)
+        # Paths in calc_kernel/CMakeLists.txt are relative to that subdirectory;
+        # keep the prefix so core/<source> resolves to the real test file.
+        prefix = "calc_kernel/" if cmake.parent.name == "calc_kernel" else ""
         for match in re.finditer(
             r"add_executable\(\s*([A-Za-z0-9_]+)\s+([^\)]+)\)", text
         ):
             target = match.group(1)
             args = [arg.strip() for arg in match.group(2).split() if arg.strip()]
             source = args[0] if args else ""
+            if prefix and source and not source.startswith(prefix):
+                source = prefix + source
             target_source[target] = source
     test_target: dict[str, str] = {}
     for cmake in cmake_files:
