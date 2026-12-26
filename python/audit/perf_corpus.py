@@ -88,9 +88,10 @@ def main() -> int:
     lines.append("")
     lines.append(
         "The app never solves on the UI thread: `native_engine.dart` wraps every "
-        "call in `Isolate.run`. The slowest corpus case (17.5 ms) and the 310 ms "
-        "debug-build solve measured in `reports/ux_perf.md` therefore cannot "
-        "stall a frame; the phase 8 scroll trace stayed at 4.2 ms mean."
+        "call in `Isolate.run`, so the slowest corpus case above "
+        f"({rows[0][0]:.1f} ms) cannot stall a frame. The debug-build widget "
+        "solve and scroll timings are measured separately in `reports/ux_perf.md` "
+        "by `app/tool/ux_perf_test.dart`."
     )
 
     reports = ROOT / "reports"

@@ -17,6 +17,9 @@ else
   # its cached ONNXRUNTIME_* paths and links the engine even when it is off.
   CMAKE_ARGS+=(-DODE_SCANNER_ONNX=OFF)
 fi
+if [[ -n "${INFINIT_BENCHMARK_DIR:-}" ]]; then
+  CMAKE_ARGS+=(-DINFINIT_BENCHMARK_DIR="$INFINIT_BENCHMARK_DIR")
+fi
 
 cmake -S "$ROOT/core" -B "$BUILD_DIR" -G Ninja \
   -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
