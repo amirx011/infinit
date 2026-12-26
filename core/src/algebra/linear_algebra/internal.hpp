@@ -360,6 +360,135 @@ Result linalgGame(const TopicRequest& req);
 
 Result linalgSymmetric(const TopicRequest& req);
 
+// ---------------------------------------------------------------- advanced numeric/sparse internals
+constexpr int kExactMax = 8;
+constexpr int kNumericMax = 200;
+constexpr int kSparseMaxN = 20000;
+constexpr size_t kSparseMaxNnz = 400000;
+constexpr size_t kMaxMatrixInput = 2'000'000;
+
+using DMat = std::vector<std::vector<double>>;
+using DVec = std::vector<double>;
+using CMatD = std::vector<std::vector<std::complex<double>>>;
+using CVec = std::vector<std::complex<double>>;
+
+bool parseNumericMatrixText(const std::string& raw, DMat& A, std::string& code,
+                           int maxN = kNumericMax);
+bool parseNumericVectorText(const std::string& raw, DVec& v, std::string& code,
+                            int maxN);
+std::string numericMatrixText(const DMat& A, int digits = 6);
+std::string numericVectorText(const DVec& v, int digits = 6,
+                              size_t maxEntries = 40);
+double denseMaxAbs(const DMat& A);
+double vectorNorm2(const DVec& v);
+bool denseSymmetric(const DMat& A, double tol = 1e-12);
+void fillApproxVector(Result& r, const std::string& name, const DVec& v);
+std::string lowerAscii(std::string s);
+
+struct SparseMatrix {
+    int n = 0;
+    std::vector<int> rowPtr;
+    std::vector<int> col;
+    std::vector<double> val;
+    size_t nnz() const { return val.size(); }
+};
+
+DVec sparseMultiply(const SparseMatrix& A, const DVec& x);
+double sparseResidual(const SparseMatrix& A, const DVec& x, const DVec& b);
+bool parseSparseMatrix(const std::string& raw, SparseMatrix& A,
+                       std::string& code, bool& hadHeader);
+
+struct SparsePrecond {
+    enum class Kind { None, IC0, ILU0 };
+    Kind kind = Kind::None;
+    int n = 0;
+    SparseMatrix L;          // IC(0): lower triangular factor incl. diagonal
+    SparseMatrix Lt;         // IC(0): transpose of L for the back solve
+    SparseMatrix W;          // ILU(0): combined L (unit) and U pattern/values
+    std::vector<int> diag;   // IC(0): position of L[i][i] in L.val; ILU(0): U[i][i] in W.val
+    std::vector<double> diagVal;  // IC(0): L[i][i]
+
+    bool apply(const DVec& r, DVec& z) const {
+        if (kind == Kind::None) {
+            z = r;
+            return true;
+        }
+        if (n <= 0 || (int)r.size() != n) return false;
+        z.assign(n, 0.0);
+        if (kind == Kind::IC0) {
+            DVec y(n, 0.0);
+            for (int i = 0; i < n; ++i) {
+                double s = r[i];
+                for (int k = L.rowPtr[i]; k < L.rowPtr[i + 1]; ++k) {
+                    const int j = L.col[k];
+                    if (j >= i) break;
+                    s -= L.val[k] * y[j];
+                }
+                const double d = diagVal[i];
+                if (!(std::fabs(d) > 1e-300) || !std::isfinite(d)) return false;
+                y[i] = s / d;
+            }
+            for (int i = n - 1; i >= 0; --i) {
+                double s = y[i];
+                for (int k = Lt.rowPtr[i]; k < Lt.rowPtr[i + 1]; ++k) {
+                    const int j = Lt.col[k];
+                    if (j <= i) continue;
+                    s -= Lt.val[k] * z[j];
+                }
+                const double d = diagVal[i];
+                z[i] = s / d;
+            }
+            return true;
+        }
+        // ILU(0): forward solve with the unit lower factor, backward with U.
+        DVec y(n, 0.0);
+        for (int i = 0; i < n; ++i) {
+            double s = r[i];
+            for (int k = W.rowPtr[i]; k < W.rowPtr[i + 1]; ++k) {
+                const int j = W.col[k];
+                if (j >= i) break;
+                s -= W.val[k] * y[j];
+            }
+            y[i] = s;
+        }
+        for (int i = n - 1; i >= 0; --i) {
+            double s = y[i];
+            for (int k = W.rowPtr[i]; k < W.rowPtr[i + 1]; ++k) {
+                const int j = W.col[k];
+                if (j <= i) continue;
+                s -= W.val[k] * z[j];
+            }
+            const double d = W.val[diag[i]];
+            if (!(std::fabs(d) > 1e-300) || !std::isfinite(d)) return false;
+            z[i] = s / d;
+        }
+        return true;
+    }
+};
+
+bool buildIC0(const SparseMatrix& A, SparsePrecond& P, std::string& code);
+bool buildILU0(const SparseMatrix& A, SparsePrecond& P, std::string& code);
+
+struct IterResult {
+    bool converged = false;
+    bool breakdown = false;
+    DVec x;
+    int iterations = 0;
+    double residual = 0.0;
+};
+
+IterResult sparseCg(const SparseMatrix& A, const DVec& b, double tol,
+                    int maxIter, const SparsePrecond* pre = nullptr);
+IterResult sparseBiCGStab(const SparseMatrix& A, const DVec& b, double tol,
+                          int maxIter, const SparsePrecond* pre = nullptr);
+IterResult sparseGmres(const SparseMatrix& A, const DVec& b, double tol,
+                       int maxIter, int restart = 30,
+                       const SparsePrecond* pre = nullptr);
+IterResult sparseRelaxation(const SparseMatrix& A, const DVec& b, double tol,
+                            int maxIter, bool gaussSeidel);
+bool looksComplexText(const std::string& raw);
+Result linalgSparseSolveComplex(const TopicRequest& req);
+
 // ---------------------------------------------------------------- advanced exact & numeric
 Result linalgMatrixAdd(const TopicRequest& req);
 Result linalgMatrixSubtract(const TopicRequest& req);

@@ -117,6 +117,13 @@ set(ODECORE_LINEAR_SOURCES
     src/algebra/linear_algebra/numeric_methods.cpp
     src/algebra/linear_algebra/vector_applications.cpp
     src/algebra/linear_algebra/advanced.cpp
+    src/algebra/linear_algebra/advanced_exact_topics.cpp
+    src/algebra/linear_algebra/advanced_dense_decompositions.cpp
+    src/algebra/linear_algebra/advanced_eigenvalues.cpp
+    src/algebra/linear_algebra/advanced_sparse_matrix.cpp
+    src/algebra/linear_algebra/advanced_sparse_preconditioners.cpp
+    src/algebra/linear_algebra/advanced_sparse_iterative.cpp
+    src/algebra/linear_algebra/advanced_sparse_complex.cpp
     src/algebra/linear_algebra/advanced_common.cpp
     src/algebra/linear_algebra/advanced_complex.cpp
     src/algebra/linear_algebra/advanced_schur.cpp
