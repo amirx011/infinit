@@ -1166,20 +1166,22 @@ Notes:
   builds without OpenCV, so videoio is off, and Dart camera tests use a fake
   `MethodChannel` or skip when no desktop feed is available.
 - Release: `.github/workflows/release.yml`. `workflow_dispatch` bumps the
-  version in `app/pubspec.yaml`, commits, tags and builds. Pushing a `v*` tag
-  builds the version already in `pubspec.yaml`; the tag must match it.
+  version in `app/pubspec.yaml`, commits, tags and builds. Tags use the `v`
+  prefix and omit a zero patch (`vX.Y` for app version `X.Y.0`; non-zero
+  patches keep all three parts). Pushing a `v*` tag builds the version already
+  in `pubspec.yaml`; the tag must match it.
 - Asset set is fixed at **10 files**: Linux 4 (`.tar.gz`, `.deb`, RPM,
   AppImage), Android 3 (universal, `arm64-v8a`, `x86_64` — 32-bit Android was
   dropped), Windows 2 (`Setup.exe`, portable zip), plus `SHA256SUMS`. The
   Persian-default APK is a local build (`scripts/android/build_android_fa.sh`), not a
-  CI asset. Latest published release is `v1.1.6`; `v1.1.5` is a tag without a
+  CI asset. Latest published release is `v1.1.9`; `v1.1.5` is a tag without a
   published GitHub Release.
 - Do not create a release tag unless the user asks.
 - Moving an existing tag (for example after a packaging fix) is allowed only
   with explicit approval. Move the annotated tag, not just the ref, then
   expect a full rebuild:
-  `git tag -f -a vX.Y.Z -m "infinit X.Y.Z" HEAD &&
-  git push --force origin vX.Y.Z`.
+  `git tag -f -a <tag> -m "infinit <label>" HEAD &&
+  git push --force origin <tag>`.
   The tag push triggers `release.yml`, which replaces every asset from the new
   commit in about 10–11 minutes; `gh run watch <id> --exit-status` is the
   simplest check.
@@ -1192,7 +1194,7 @@ Notes:
 - A tag build checks `scripts/common/bump_version.py --show` against the tag. A
   mismatch fails in "Version and tag" before any build starts.
 - Verify a finished release through the GitHub API without `gh`:
-  `/repos/<owner>/<repo>/releases/tags/vX.Y.Z` lists asset sizes and upload
+  `/repos/<owner>/<repo>/releases/tags/<tag>` lists asset sizes and upload
   times, and `/actions/runs?per_page=5` shows the workflow conclusion.
 - To inspect a large Windows zip without downloading it, request the last few
   MB with an HTTP Range request, build a sparse file of the full size and read

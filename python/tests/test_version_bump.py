@@ -77,7 +77,7 @@ def test_the_formula_still_wins_when_it_is_ahead():
 
 
 def test_main_prints_only_the_version(tmp_path, monkeypatch):
-    """The release workflow captures stdout as the tag name."""
+    """The release workflow captures stdout as the app version."""
     (tmp_path / "app" / "lib" / "src").mkdir(parents=True)
     (tmp_path / "scripts" / "common").mkdir(parents=True)
     shutil.copy(
