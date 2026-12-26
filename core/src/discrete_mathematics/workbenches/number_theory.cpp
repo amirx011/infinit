@@ -33,6 +33,21 @@ void multiplyUnsigned64To128(unsigned long long a, unsigned long long b,
     *high = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
 }
 
+bool multiplyU128ByU64(unsigned long long aHigh, unsigned long long aLow,
+                       unsigned long long factor,
+                       unsigned long long* high, unsigned long long* low) {
+    unsigned long long lowPartHigh = 0, lowPart = 0;
+    unsigned long long highPartHigh = 0, highPart = 0;
+    multiplyUnsigned64To128(aLow, factor, &lowPartHigh, &lowPart);
+    multiplyUnsigned64To128(aHigh, factor, &highPartHigh, &highPart);
+    if (highPartHigh != 0 ||
+        lowPartHigh > std::numeric_limits<unsigned long long>::max() - highPart)
+        return false;
+    if (high) *high = lowPartHigh + highPart;
+    if (low) *low = lowPart;
+    return true;
+}
+
 void multiplySigned64To128(long long a, long long b,
                            unsigned long long* high,
                            unsigned long long* low) {

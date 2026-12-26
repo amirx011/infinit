@@ -118,6 +118,18 @@ bool parseEdges(const std::string& text, std::vector<EdgeSpec>* out);
 bool intParam(const TopicRequest& req, const std::string& key, long long fallback,
               long long* out);
 
+// Portable 128-bit helpers for workbenches that need exact products wider than
+// 64 bits; MSVC has no __int128.
+void multiplyUnsigned64To128(unsigned long long a, unsigned long long b,
+                             unsigned long long* high,
+                             unsigned long long* low);
+void multiplySigned64To128(long long a, long long b,
+                           unsigned long long* high,
+                           unsigned long long* low);
+bool multiplyU128ByU64(unsigned long long aHigh, unsigned long long aLow,
+                       unsigned long long factor,
+                       unsigned long long* high, unsigned long long* low);
+
 // Hyndman–Fan quantile definitions 1–9.  The names match the methods NumPy
 // exposes, so the oracle can compare them one-to-one.
 enum class QuantileMethod {

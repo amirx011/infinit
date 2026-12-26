@@ -61,8 +61,9 @@ Result isPrimeTopic(const TopicRequest& req) {
     const bool sqrtDone = infinit::discrete::isqrtRem(
         static_cast<uint64_t>(n), &root, &rem);
     const bool sqrtIdentity =
-        sqrtDone && static_cast<__int128>(root) * root + rem ==
-                        static_cast<uint64_t>(n);
+        sqrtDone && rem <= static_cast<uint64_t>(n) &&
+        root <= 0xFFFFFFFFULL &&
+        root * root == static_cast<uint64_t>(n) - rem;
     const bool sqrtBounds = sqrtDone && rem <= 2 * root;
     addStep(r, "step.title.discrete_isqrt",
             Sym("isqrtrem(" + std::to_string(n) + ") = (" +

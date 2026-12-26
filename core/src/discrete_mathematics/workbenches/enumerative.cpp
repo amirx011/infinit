@@ -569,6 +569,24 @@ Result partitionsTopic(const TopicRequest& req) {
 }
 
 // --------------------------------------------------- Fibonacci / Pell tasks
+namespace {
+
+bool pellNormIsOne(unsigned long long x, unsigned long long y,
+                   unsigned long long D) {
+    unsigned long long hiX = 0, loX = 0, hiY = 0, loY = 0;
+    multiplyUnsigned64To128(x, x, &hiX, &loX);
+    multiplyUnsigned64To128(y, y, &hiY, &loY);
+    unsigned long long hiD = 0, loD = 0;
+    if (!multiplyU128ByU64(hiY, loY, D, &hiD, &loD)) return false;
+    if (hiX < hiD || (hiX == hiD && loX < loD)) return false;
+    const unsigned long long lo = loX - loD;
+    const unsigned long long borrow = loX < loD ? 1ULL : 0ULL;
+    const unsigned long long hi = hiX - hiD - borrow;
+    return hi == 0 && lo == 1;
+}
+
+} // namespace
+
 Result fibonacciIdentitiesTopic(const TopicRequest& req) {
     Result r = baseResult("discrete_recurrence");
     long long m = 0, n = 0;
@@ -593,14 +611,21 @@ Result fibonacciIdentitiesTopic(const TopicRequest& req) {
             "step.note.discrete_fibonacci_identities");
     const long long gcdFib = std::gcd(Fm, Fn);
     const bool gcdOk = gcdFib == Fg;
-    const __int128 cassini =
-        static_cast<__int128>(Fnp1) * Fnm1 - static_cast<__int128>(Fn) * Fn;
+    unsigned long long hi1 = 0, lo1 = 0, hi2 = 0, lo2 = 0;
+    multiplySigned64To128(Fnp1, Fnm1, &hi1, &lo1);
+    multiplySigned64To128(Fn, Fn, &hi2, &lo2);
+    const unsigned long long diffLo = lo1 - lo2;
+    const unsigned long long borrow = lo1 < lo2 ? 1ULL : 0ULL;
+    const unsigned long long diffHi = hi1 - hi2 - borrow;
     const long long sign = (n % 2 == 0) ? 1 : -1;
-    const bool cassiniOk = cassini == sign;
+    const bool cassiniOk =
+        sign > 0 ? (diffHi == 0 && diffLo == 1)
+                 : (diffHi == ~0ULL && diffLo == ~0ULL);
+    const long long cassiniValue = cassiniOk ? sign : 0;
     addStep(r, "step.title.discrete_fibonacci_cassini",
             Sym("F_{n-1} F_{n+1} - F_n^2 = " + std::to_string(Fnp1) + "*" +
                 std::to_string(Fnm1) + " - " + std::to_string(Fn) + "^2 = " +
-                std::to_string(static_cast<long long>(cassini)) +
+                std::to_string(cassiniValue) +
                 " = (-1)^" + std::to_string(n) + " = " + std::to_string(sign)),
             "step.note.discrete_fibonacci_cassini");
     answerText(r,
@@ -633,19 +658,22 @@ Result pellTopic(const TopicRequest& req) {
     // Continued fraction of sqrt(D): the first convergent with norm +1 is
     // the fundamental solution of x^2 - D y^2 = 1.
     const long long a0 = static_cast<long long>(droot);
-    __int128 m = 0, d = 1, a = a0;
-    __int128 pprev = 0, pcur = 1, qprev = 1, qcur = 0;
+    long long m = 0, d = 1, a = a0;
+    long long pprev = 0, pcur = 1, qprev = 1, qcur = 0;
     long long x1 = 0, y1 = 0;
     bool found = false;
     for (int iter = 0; iter < 10000; ++iter) {
-        const __int128 pnext = a * pcur + pprev;
-        const __int128 qnext = a * qcur + qprev;
-        if (pnext > std::numeric_limits<long long>::max() ||
-            qnext > std::numeric_limits<long long>::max())
+        long long pnext = 0, qnext = 0, term = 0;
+        if (mulOverflows(a, pcur, &term) ||
+            addOverflows(term, pprev, &pnext) || pnext < 0 ||
+            mulOverflows(a, qcur, &term) ||
+            addOverflows(term, qprev, &qnext) || qnext < 0)
             return codedFailure("integer_overflow");
-        if (pnext * pnext - static_cast<__int128>(D) * qnext * qnext == 1) {
-            x1 = static_cast<long long>(pnext);
-            y1 = static_cast<long long>(qnext);
+        if (pellNormIsOne(static_cast<unsigned long long>(pnext),
+                          static_cast<unsigned long long>(qnext),
+                          static_cast<unsigned long long>(D))) {
+            x1 = pnext;
+            y1 = qnext;
             found = true;
             break;
         }
@@ -669,14 +697,14 @@ Result pellTopic(const TopicRequest& req) {
         fundamental = false;
     } else {
         for (long long y = 1; y < y1 && fundamental; ++y) {
-            const __int128 value =
-                1 + static_cast<__int128>(D) * y * y;
-            if (value > static_cast<__int128>(std::numeric_limits<uint64_t>::max()))
-                continue;
+            const unsigned long long yy = static_cast<unsigned long long>(y);
+            const unsigned long long Dy2 =
+                static_cast<unsigned long long>(D) * yy * yy;
+            const unsigned long long value = Dy2 + 1ULL;
             uint64_t rr = 0, rm = 0;
-            infinit::discrete::isqrtRem(static_cast<uint64_t>(value), &rr, &rm);
-            if (rm == 0 && static_cast<__int128>(rr) * rr -
-                                   static_cast<__int128>(D) * y * y == 1)
+            infinit::discrete::isqrtRem(value, &rr, &rm);
+            if (rm == 0 &&
+                static_cast<unsigned long long>(rr) * rr == value)
                 fundamental = false;
         }
     }
@@ -684,24 +712,32 @@ Result pellTopic(const TopicRequest& req) {
     std::vector<std::pair<long long, long long>> solutions;
     solutions.push_back({x1, y1});
     long long xk = x1, yk = y1;
-    bool normOk = (static_cast<__int128>(x1) * x1 -
-                       static_cast<__int128>(D) * y1 * y1 == 1);
+    bool normOk = pellNormIsOne(static_cast<unsigned long long>(x1),
+                                static_cast<unsigned long long>(y1),
+                                static_cast<unsigned long long>(D));
     bool overflow = false;
     for (long long k = 2; k <= count; ++k) {
-        const __int128 nx = static_cast<__int128>(xk) * x1 +
-                            static_cast<__int128>(D) * yk * y1;
-        const __int128 ny = static_cast<__int128>(xk) * y1 +
-                            static_cast<__int128>(yk) * x1;
-        if (nx > std::numeric_limits<long long>::max() ||
-            ny > std::numeric_limits<long long>::max()) {
+        long long nx = 0, ny = 0, term1 = 0, term2 = 0, term3 = 0;
+        const bool nxOverflow =
+            mulOverflows(xk, x1, &term1) ||
+            mulOverflows(D, yk, &term2) ||
+            mulOverflows(term2, y1, &term3) ||
+            addOverflows(term1, term3, &nx) || nx < 0;
+        const bool nyOverflow =
+            mulOverflows(xk, y1, &term1) ||
+            mulOverflows(yk, x1, &term2) ||
+            addOverflows(term1, term2, &ny) || ny < 0;
+        if (nxOverflow || nyOverflow) {
             overflow = true;
             break;
         }
-        xk = static_cast<long long>(nx);
-        yk = static_cast<long long>(ny);
+        xk = nx;
+        yk = ny;
         solutions.push_back({xk, yk});
-        normOk = normOk && (static_cast<__int128>(xk) * xk -
-                                static_cast<__int128>(D) * yk * yk == 1);
+        normOk = normOk &&
+                 pellNormIsOne(static_cast<unsigned long long>(xk),
+                               static_cast<unsigned long long>(yk),
+                               static_cast<unsigned long long>(D));
     }
     if (overflow) return codedFailure("integer_overflow");
 

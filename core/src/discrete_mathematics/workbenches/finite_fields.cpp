@@ -22,8 +22,13 @@ namespace {
 
 using FpPoly = std::vector<long long>;
 
-long long fpNorm(__int128 v, long long p) {
-    long long r = static_cast<long long>(v % p);
+struct FpExp {
+    unsigned long long hi;
+    unsigned long long lo;
+};
+
+long long fpNorm(long long v, long long p) {
+    long long r = v % p;
     if (r < 0) r += p;
     return r;
 }
@@ -39,7 +44,7 @@ bool fpIsOne(const FpPoly& a) {
 }
 
 long long fpMulScalar(long long a, long long b, long long p) {
-    return fpNorm(static_cast<__int128>(a) * b, p);
+    return fpNorm(a * b, p);
 }
 
 FpPoly fpAdd(const FpPoly& a, const FpPoly& b, long long p) {
@@ -71,8 +76,7 @@ FpPoly fpMul(const FpPoly& a, const FpPoly& b, long long p) {
         if (a[i] == 0) continue;
         for (size_t j = 0; j < b.size(); ++j) {
             if (b[j] == 0) continue;
-            out[i + j] = fpNorm(out[i + j] +
-                                    static_cast<__int128>(a[i]) * b[j], p);
+            out[i + j] = fpNorm(out[i + j] + a[i] * b[j], p);
         }
     }
     fpTrim(out);
@@ -113,8 +117,7 @@ bool fpDivMod(const FpPoly& a, const FpPoly& b, long long p, FpPoly* q,
         quot[shift] = coef;
         for (size_t i = 0; i < b.size(); ++i) {
             const size_t idx = i + shift;
-            rem[idx] = fpNorm(rem[idx] -
-                                  static_cast<__int128>(coef) * b[i], p);
+            rem[idx] = fpNorm(rem[idx] - coef * b[i], p);
         }
         fpTrim(rem);
     }
@@ -152,7 +155,8 @@ FpPoly fpDeriv(const FpPoly& a, long long p) {
     if (a.size() <= 1) return {};
     FpPoly out(a.size() - 1, 0);
     for (size_t i = 1; i < a.size(); ++i) {
-        out[i - 1] = fpNorm(static_cast<__int128>(a[i]) * (i % static_cast<size_t>(p)), p);
+        out[i - 1] = fpNorm(
+            a[i] * static_cast<long long>(i % static_cast<size_t>(p)), p);
     }
     fpTrim(out);
     return out;
@@ -163,16 +167,16 @@ FpPoly fpMulMod(const FpPoly& a, const FpPoly& b, const FpPoly& mod,
     return fpMod(fpMul(a, b, p), mod, p);
 }
 
-FpPoly fpPowMod(FpPoly base, unsigned __int128 exp, const FpPoly& mod,
-                long long p) {
+FpPoly fpPowMod(FpPoly base, FpExp exp, const FpPoly& mod, long long p) {
     FpPoly result{1};
     if (mod.empty()) return {};
     if (mod.size() == 1) return {};
     base = fpMod(base, mod, p);
-    while (exp != 0) {
-        if ((exp & 1) != 0) result = fpMulMod(result, base, mod, p);
-        exp >>= 1;
-        if (exp != 0) base = fpMulMod(base, base, mod, p);
+    while (exp.hi != 0 || exp.lo != 0) {
+        if ((exp.lo & 1ULL) != 0) result = fpMulMod(result, base, mod, p);
+        exp.lo = (exp.lo >> 1) | (exp.hi << 63);
+        exp.hi >>= 1;
+        if (exp.hi != 0 || exp.lo != 0) base = fpMulMod(base, base, mod, p);
     }
     return result;
 }
@@ -222,22 +226,31 @@ bool fpFactorEqualDegree(const FpPoly& h0, int d, long long p,
             FpPoly term = a;
             FpPoly sum = a;
             for (int i = 1; i < d; ++i) {
-                term = fpPowMod(term, 2, h, p);
+                term = fpPowMod(term, FpExp{0ULL, 2ULL}, h, p);
                 sum = fpAdd(sum, term, p);
             }
             b = sum;
         } else {
-            unsigned __int128 q = 1;
+            FpExp q{0ULL, 1ULL};
             bool overflow = false;
             for (int i = 0; i < d; ++i) {
-                if (q > static_cast<unsigned __int128>(-1) / static_cast<unsigned __int128>(p)) {
+                if (!multiplyU128ByU64(q.hi, q.lo,
+                                       static_cast<unsigned long long>(p),
+                                       &q.hi, &q.lo)) {
                     overflow = true;
                     break;
                 }
-                q *= static_cast<unsigned __int128>(p);
             }
             if (overflow) return false;
-            const unsigned __int128 exp = (q - 1) / 2;
+            FpExp exp = q;
+            if (exp.lo == 0) {
+                exp.lo = ~0ULL;
+                --exp.hi;
+            } else {
+                --exp.lo;
+            }
+            exp.lo = (exp.lo >> 1) | (exp.hi << 63);
+            exp.hi >>= 1;
             b = fpPowMod(a, exp, h, p);
             b = fpSub(b, FpPoly{1}, p);
         }
@@ -262,7 +275,8 @@ bool fpFactorSquareFree(const FpPoly& f, long long p,
     int d = 1;
     FpPoly xp{0, 1};
     while (!rem.empty() && 2 * d <= fpDeg(rem)) {
-        xp = fpPowMod(xp, static_cast<unsigned __int128>(p), rem, p);
+        xp = fpPowMod(
+            xp, FpExp{0ULL, static_cast<unsigned long long>(p)}, rem, p);
         FpPoly diff = fpSub(xp, FpPoly{0, 1}, p);
         FpPoly h = fpGcd(rem, diff, p);
         if (fpDeg(h) > 0) {
@@ -348,7 +362,7 @@ bool fpSquareFreeDecomposition(const FpPoly& f0, long long p,
 long long fpEval(const FpPoly& f, long long x, long long p) {
     long long value = 0;
     for (size_t i = f.size(); i-- > 0;)
-        value = fpNorm(static_cast<__int128>(value) * x + f[i], p);
+        value = fpNorm(value * x + f[i], p);
     return value;
 }
 
