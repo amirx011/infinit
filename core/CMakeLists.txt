@@ -30,6 +30,10 @@ set(ODECORE_ODE_SOURCES
     src/differential_equations/pde/pde_series.cpp
     src/differential_equations/pde/pde_numeric.cpp
     src/differential_equations/pde/pde_advanced.cpp
+    src/differential_equations/pde/pde_heat_kernel.cpp
+    src/differential_equations/pde/pde_characteristics.cpp
+    src/differential_equations/pde/pde_polar_spherical.cpp
+    src/differential_equations/pde/pde_poisson_helmholtz.cpp
     src/differential_equations/boundary_value/bvp.cpp
     src/differential_equations/boundary_value/bvp_advanced.cpp
     src/differential_equations/ode/linear_systems.cpp
