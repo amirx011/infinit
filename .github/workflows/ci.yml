@@ -24,11 +24,46 @@ jobs:
       - name: Test
         run: ctest --test-dir core/build --output-on-failure
 
+      - name: Upload native build for dependent jobs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: core-build
+          path: |
+            core/build/lib/
+            core/build/libodecore.a
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Build and test the scanner
         run: |
           cmake -S scanner -B scanner/build
           cmake --build scanner/build --parallel "$(nproc)"
           ctest --test-dir scanner/build --output-on-failure
+
+  assistant:
+    name: Assistant runtime (llama.cpp pinned cache)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # third_party/llama.cpp is git-ignored; on a cache miss assistant/
+      # fetches the pinned v1.2.0 tarball (41.3 MB, under the 50 MB rule),
+      # verifies its SHA-256 from CMakeLists.txt, and the cache keeps later
+      # runs offline. Ordinary core builds never touch this job.
+      - name: Cache pinned llama.cpp source
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: third_party/llama.cpp
+          key: llama-cpp-v1.2.0-7b923e60af99239b876f33c192b736623ab573cf
+
+      - name: Configure, build and test assistant
+        run: |
+          cmake -S assistant -B assistant/build \
+            -DINFINIT_LLM_BUILD_TESTS=ON \
+            -DINFINIT_LLM_VULKAN=OFF
+          cmake --build assistant/build --parallel "$(nproc)"
+          ctest --test-dir assistant/build --output-on-failure
 
   compliance:
     name: License compliance and SBOM
@@ -66,10 +101,11 @@ jobs:
       - name: Install dependencies
         run: pip install --require-hashes -r python/requirements.lock
 
-      - name: Build native core
-        run: |
-          cmake -S core -B core/build -DODE_BUILD_TESTS=OFF -DODE_BUILD_STATIC=ON
-          cmake --build core/build --parallel "$(nproc)"
+      - name: Download native core built by the native job
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: core-build
+          path: core/build
 
       - name: Oracle tests
         working-directory: python
@@ -134,10 +170,11 @@ jobs:
             echo "::warning title=Study library not staged::STUDY_REPO_TOKEN or STUDY_SITE_REF is unavailable; asset-bound Flutter tests will be skipped."
           fi
 
-      - name: Build native core for FFI tests
-        run: |
-          cmake -S core -B core/build -DODE_BUILD_TESTS=OFF -DODE_BUILD_STATIC=ON
-          cmake --build core/build --parallel "$(nproc)"
+      - name: Download native core built by the native job
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: core-build
+          path: core/build
 
       - name: Test
         working-directory: app

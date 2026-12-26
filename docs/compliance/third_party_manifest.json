@@ -820,7 +820,8 @@
       "pin_status": "pinned_phase2_40char_sha",
       "workflows": [
         ".github/workflows/ci.yml",
-        ".github/workflows/release.yml"
+        ".github/workflows/release.yml",
+        ".github/workflows/nightly.yml"
       ],
       "actions": [
         {
@@ -857,6 +858,11 @@
           "repo": "softprops/action-gh-release",
           "current_ref": "v2",
           "pinned_sha": "3bb12739c298aeb8a4eeaf626c5b8d85266b0e65"
+        },
+        {
+          "repo": "actions/cache",
+          "current_ref": "v4.2.3",
+          "pinned_sha": "5a3ec84eff668545956fd18022155c47e93e2684"
         }
       ]
     },
