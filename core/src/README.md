@@ -18,7 +18,10 @@ algebra/
                     advanced_sparse_preconditioners.cpp, advanced_sparse_iterative.cpp and
                     advanced_sparse_complex.cpp hold the implementation; shared hidden declarations in internal.hpp.
                     numeric_methods.cpp covers iterative solvers/LP/matrix games; numeric_decompositions.cpp covers
-                    positive definite/SVD/norms; numeric_spectral.cpp covers power iteration/QR)
+                    positive definite/SVD/norms; numeric_spectral.cpp covers power iteration/QR;
+                    matrix_dynamics_topics.cpp covers linear systems, with matrix_dynamics_algebra.cpp,
+                    matrix_dynamics_eigen.cpp, matrix_dynamics_phase_portrait.cpp and
+                    matrix_dynamics_critical_points.cpp for matrix/eigen/plane-dynamics topics)
 analysis/
   calculus/         differentiation, integration, limits, calculus applications/topics
   special_functions/ Bessel, Legendre, Laguerre, Chebyshev, quadrature helpers

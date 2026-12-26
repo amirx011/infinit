@@ -180,6 +180,10 @@ set(ODECORE_TOPICS_SOURCES
     src/differential_equations/workbenches/boundary_value.cpp
     src/workbenches/helpers.cpp
     src/algebra/linear_algebra/matrix_dynamics_topics.cpp
+    src/algebra/linear_algebra/matrix_dynamics_algebra.cpp
+    src/algebra/linear_algebra/matrix_dynamics_eigen.cpp
+    src/algebra/linear_algebra/matrix_dynamics_phase_portrait.cpp
+    src/algebra/linear_algebra/matrix_dynamics_critical_points.cpp
     src/differential_equations/workbenches/ode_applications.cpp
     src/differential_equations/workbenches/geometric_ode.cpp
     src/differential_equations/workbenches/applied_modeling.cpp
