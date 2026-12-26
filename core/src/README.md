@@ -23,6 +23,10 @@ analysis/
   calculus/         differentiation, integration, limits, calculus applications/topics
   special_functions/ Bessel, Legendre, Laguerre, Chebyshev, quadrature helpers
   transforms/       Laplace/Fourier transform workbench
+                    (transforms.cpp covers trig normalization and forward Laplace;
+                    transforms_inverse_laplace.cpp inverse Laplace/rational decomposition;
+                    transforms_laplace_properties.cpp derivative/IVP/step/forcing/impulse;
+                    transforms_fourier.cpp convolution and Fourier transforms)
 differential_equations/
   ode/              classification, first/higher-order solvers, series, linear systems
                     (higher_order.cpp + undetermined_coefficients.cpp, variation_of_parameters.cpp,

@@ -188,6 +188,9 @@ set(ODECORE_TOPICS_SOURCES
     src/differential_equations/workbenches/series_and_pde.cpp
     src/differential_equations/pde/pde_input.cpp
     src/analysis/transforms/transforms.cpp
+    src/analysis/transforms/transforms_inverse_laplace.cpp
+    src/analysis/transforms/transforms_laplace_properties.cpp
+    src/analysis/transforms/transforms_fourier.cpp
     src/analysis/transforms/advanced_transforms.cpp
 )
 set(ODECORE_TOPICS_DISCRETE_SOURCES
