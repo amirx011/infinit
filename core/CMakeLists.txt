@@ -36,6 +36,10 @@ set(ODECORE_ODE_SOURCES
     src/differential_equations/pde/pde_poisson_helmholtz.cpp
     src/differential_equations/boundary_value/bvp.cpp
     src/differential_equations/boundary_value/bvp_advanced.cpp
+    src/differential_equations/boundary_value/bvp_shooting.cpp
+    src/differential_equations/boundary_value/bvp_collocation.cpp
+    src/differential_equations/boundary_value/bvp_beam.cpp
+    src/differential_equations/boundary_value/bvp_symbolic.cpp
     src/differential_equations/ode/linear_systems.cpp
     src/differential_equations/dynamical_systems/dynamical_systems.cpp
     src/differential_equations/dynamical_systems/advanced_dynamics.cpp
