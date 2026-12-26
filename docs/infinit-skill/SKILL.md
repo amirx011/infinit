@@ -80,6 +80,10 @@ These apply whenever the owner hands over a multi-phase task.
 
 ## 0.2 Living memory: save every durable lesson in this skill
 
+Oracle independence, domain tolerances, Exact-First refusal soundness
+(`closed_form = false`, stable codes like `ode.f16`) and performance-reporting
+rules live in `docs/verification/policy.md`.
+
 This skill is not a one-off briefing; it is the project's durable memory and must
 stay current. At the end of every task that changes the project — bug fix,
 debugging session, release, UI/golden update, dependency fix, scanner or

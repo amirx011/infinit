@@ -92,4 +92,8 @@ else
 fi
 
 echo
+echo "== verification inventory =="
+python3 "$ROOT/scripts/audit/verification_inventory.py"
+
+echo
 echo "All checks completed."
