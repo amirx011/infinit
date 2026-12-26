@@ -75,6 +75,40 @@ Files reviewed and deliberately left intact:
 - `app/lib/app/shell/navigation/navigation.dart` is a coherent drawer/route
   table; further splitting would separate entries from the routes they point
   at.
+- `core/calc_kernel/src/probability_statistics/discrete_probability/plugin.cpp`
+  (1,655 lines): one `DiscreteProbabilityPlugin` class defines its handlers
+  inline; splitting would require restructuring the class or adding a friend
+  handler API, which is a medium-risk structural change rather than a verbatim
+  move.
+- `core/src/differential_equations/ode/linear_systems.cpp` (2,008 lines): all
+  matrix types, exact/irrational/complex fundamental-matrix helpers and topic
+  handlers share one anonymous namespace; exposing that helper surface across
+  files would change linkage and require a broad internal header.
+- `core/src/differential_equations/pde/pde_input.cpp` (2,010 lines): one
+  parsing pipeline shares anonymous-namespace structs and helpers with a
+  single public entry point (`solvePDE`); splitting would expose parsing
+  internals and change linkage.
+- `core/src/differential_equations/numerical/ode_numeric.cpp` (1,830 lines):
+  the DOPRI5/BDF2/Radau/DOP853 integrators share 17 anonymous-namespace
+  helpers and state; only small independent wrappers (`denseSolve`,
+  `integrateSymbolicRhs`, `symbolicRhsResidual`) could be moved without
+  changing linkage, which would be a micro-split leaving the engine file
+  oversized.
+- `app/lib/src/features/settings/pages/settings_page.dart` (1,613 lines): one
+  stateful page owns section builders and private widgets through `AppSettings`
+  callbacks and shared state; extracting sections requires new widget/state
+  boundaries and full Flutter widget/golden verification.
+- `app/lib/src/features/notebook/pages/notebook_page.dart` (1,453 lines): one
+  stateful page owns controllers, timers, undo state and private inspector
+  widgets; splitting requires reshaping private state ownership.
+- `app/lib/src/engine/native_engine.dart` (1,495 lines): one `NativeEngine`
+  FFI/isolate bridge class with thin typed API wrappers; this is a single
+  responsibility, and splitting would fragment its public API class.
+- `app/lib/src/features/scanner/board/board_page.dart` (1,159 lines): a
+  `part of 'board.dart'` library file containing one private board state class
+  for gestures and recognition; `board_ink.dart` and `board_store.dart`
+  already isolate ink rendering and persistence, and further splitting would
+  disturb the part-library/private-state boundary.
 
 The earlier decision to keep `topic_catalog.dart` and `result_view.dart`
 unified was overridden with owner approval on 2026-12-26; the catalogue
