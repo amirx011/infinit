@@ -52,6 +52,9 @@ probability/
                     probability_markov.cpp; existing expectation.cpp/joint.cpp; shared hidden
                     declarations in internal.hpp)
   workbenches/      conditioning, distributions, Markov chains and moments
+                    (more_distributions.cpp keeps parsing/certificate helpers and the dispatcher;
+                    more_distributions_univariate.cpp covers univariate families;
+                    more_distributions_multivariate.cpp covers multinomial, bivariate normal and family relations)
 statistics/
   workbenches/      estimation, hypothesis tests and multiple regression
 visualization/

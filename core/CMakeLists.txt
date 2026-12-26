@@ -207,6 +207,8 @@ set(ODECORE_TOPICS_DISCRETE_SOURCES
     src/discrete_mathematics/workbenches/logic.cpp
     src/probability/workbenches/markov_moments.cpp
     src/probability/workbenches/more_distributions.cpp
+    src/probability/workbenches/more_distributions_univariate.cpp
+    src/probability/workbenches/more_distributions_multivariate.cpp
     src/discrete_mathematics/workbenches/number_theory.cpp
     src/workbenches/discrete_probability/parsing.cpp
     src/statistics/workbenches/proportion_tests.cpp
