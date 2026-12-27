@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetch and verify the pinned Google Benchmark source tarball for Nightly CI.
+# Fetch and verify the pinned Google Benchmark source tarball for Weekly CI.
 #
 # Usage: scripts/audit/fetch_benchmark.sh [--dest DIR]
 # Prints the verified source directory on the last line of stdout.

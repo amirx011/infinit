@@ -1134,7 +1134,7 @@ Notes:
 - `scripts/common/build_core.sh` forwards `INFINIT_BENCHMARK_DIR` when it is
   set, so the `ODE_BUILD_BENCHMARKS=ON` build used by `run_tests.sh` can point
   at a pinned local checkout instead of the default `~/benchmark`.
-- The Nightly sanitizer job must build `core/build` before the Python bug-hunt
+- The Weekly sanitizer job must build `core/build` before the Python bug-hunt
   suites: `python/bughunt/harness.py` defaults to
   `core/build/lib/libodecore.so`, so an earlier run fails or tests stale code.
   It also installs `fonts-noto-core` alongside `clang` because the mixed
@@ -1161,7 +1161,7 @@ Notes:
 ### 5.3 Release
 
 - CI: `.github/workflows/ci.yml` (native, python, flutter) and
-  `.github/workflows/nightly.yml`. The Flutter job downloads the native
+  `.github/workflows/weekly.yml`. The Flutter job downloads the native
   `core-build` artifact and must not install `libopencv-dev`: the native job
   builds without OpenCV, so videoio is off, and Dart camera tests use a fake
   `MethodChannel` or skip when no desktop feed is available.
@@ -1178,7 +1178,7 @@ Notes:
   published GitHub Release.
 - Do not create a release tag unless the user asks.
 - Before publishing a release (triggering `release.yml` or pushing a release
-  tag), run `Nightly verification` on `main` and wait for it to succeed. CI
+  tag), run `Weekly verification` on `main` and wait for it to succeed. CI
   alone is not enough.
 - Moving an existing tag (for example after a packaging fix) is allowed only
   with explicit approval. Move the annotated tag, not just the ref, then

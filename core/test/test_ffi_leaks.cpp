@@ -9,7 +9,7 @@
 //       infinit_free_result
 //   infinit_cancel_token_create/retain/release/free
 // This test walks success, refusal, invalid-input, cancellation and error
-// paths repeatedly so the dedicated Nightly LSan step fails on a leak.
+// paths repeatedly so the dedicated Weekly LSan step fails on a leak.
 #include "infinit_assistant_core.h"
 #include "odecore.h"
 #include "calc_kernel/c_api.h"

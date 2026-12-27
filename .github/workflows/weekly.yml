@@ -1,15 +1,15 @@
-name: Nightly verification
+name: Weekly verification
 
 on:
   schedule:
-    - cron: "30 2 * * *"
+    - cron: "30 2 * * 0"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: nightly-${{ github.workflow }}-${{ github.ref }}
+  group: weekly-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -95,7 +95,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nightly-sanitizer-reports
+          name: weekly-sanitizer-reports
           path: reports/
           if-no-files-found: ignore
           retention-days: 7
@@ -139,7 +139,7 @@ jobs:
       - name: Upload benchmark report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nightly-benchmark-report
+          name: weekly-benchmark-report
           path: reports/bench_core.json
           if-no-files-found: error
           retention-days: 14
@@ -148,7 +148,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nightly-benchmark-failure
+          name: weekly-benchmark-failure
           path: reports/
           if-no-files-found: ignore
           retention-days: 7
