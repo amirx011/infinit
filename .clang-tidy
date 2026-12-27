@@ -1,0 +1,38 @@
+---
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-branch-clone,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-narrowing-conversions,
+  -bugprone-unchecked-optional-access,
+  clang-analyzer-*,
+  -clang-analyzer-optin.cplusplus.VirtualCall,
+  misc-const-correctness,
+  misc-redundant-expression,
+  misc-unused-using-decls,
+  performance-*,
+  -performance-avoid-endl,
+  -performance-enum-size
+
+WarningsAsErrors: >
+  bugprone-dangling-handle,
+  bugprone-infinite-loop,
+  bugprone-sizeof-expression,
+  bugprone-suspicious-memset-usage,
+  bugprone-use-after-move,
+  clang-analyzer-core.*,
+  clang-analyzer-cplusplus.NewDelete*,
+  clang-analyzer-unix.Malloc*
+
+HeaderFilterRegex: '^(core|scanner|assistant)/(include|src|calc_kernel)/'
+ExcludeHeaderFilterRegex: '.*third_party.*'
+FormatStyle: none
+
+CheckOptions:
+  - key: performance-for-range-copy.WarnOnAllAutoCopies
+    value: 'true'
+  - key: performance-unnecessary-value-param.AllowedTypes
+    value: 'Ex;ode::Ex;Rational;ode::Rational'
+...

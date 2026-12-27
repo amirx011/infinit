@@ -207,7 +207,8 @@ scripts/                   build/test/package scripts, version bump,
                            make_store_assets.py (Myket frames),
                            make_github_assets.py + regenerate_github_images.sh
                            (English README images)
-.github/workflows/         ci.yml, release.yml (Flutter pinned to 3.47.8)
+.github/workflows/         ci.yml, codeql.yml, release.yml (Flutter pinned to
+                           3.47.8), weekly.yml
 release/                   packaging inputs
 ```
 
@@ -1160,11 +1161,13 @@ Notes:
 
 ### 5.3 Release
 
-- CI: `.github/workflows/ci.yml` (native, python, flutter) and
-  `.github/workflows/weekly.yml`. The Flutter job downloads the native
-  `core-build` artifact and must not install `libopencv-dev`: the native job
-  builds without OpenCV, so videoio is off, and Dart camera tests use a fake
-  `MethodChannel` or skip when no desktop feed is available.
+- CI: `.github/workflows/ci.yml` (native, python, flutter, and diff-only
+  `clang_tidy`), `.github/workflows/codeql.yml` (C/C++, Python, Actions
+  security-extended scan), and `.github/workflows/weekly.yml`. The Flutter job
+  downloads the native `core-build` artifact and must not install
+  `libopencv-dev`: the native job builds without OpenCV, so videoio is off, and
+  Dart camera tests use a fake `MethodChannel` or skip when no desktop feed is
+  available.
 - Release: `.github/workflows/release.yml`. `workflow_dispatch` bumps the
   version in `app/pubspec.yaml`, commits, tags and builds. Tags use the `v`
   prefix and omit a zero patch (`vX.Y` for app version `X.Y.0`; non-zero

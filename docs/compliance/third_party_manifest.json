@@ -820,6 +820,7 @@
       "pin_status": "pinned_phase2_40char_sha",
       "workflows": [
         ".github/workflows/ci.yml",
+        ".github/workflows/codeql.yml",
         ".github/workflows/release.yml",
         ".github/workflows/weekly.yml"
       ],
@@ -863,6 +864,11 @@
           "repo": "actions/cache",
           "current_ref": "v4.2.3",
           "pinned_sha": "5a3ec84eff668545956fd18022155c47e93e2684"
+        },
+        {
+          "repo": "github/codeql-action",
+          "current_ref": "v3",
+          "pinned_sha": "107d1bed955603d0450c957e04541fd3660ec063"
         }
       ]
     },

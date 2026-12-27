@@ -173,3 +173,128 @@ jobs:
         env:
           INFINIT_LIB: ${{ github.workspace }}/core/build/lib/libodecore.so
         run: flutter test
+
+  clang_tidy:
+    name: Static analysis (clang-tidy diff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed C/C++ files
+        id: changed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
+            BASE="$PR_BASE_SHA"
+          elif [[ -n "$PUSH_BEFORE_SHA" && ! "$PUSH_BEFORE_SHA" =~ ^0+$ ]]; then
+            BASE="$PUSH_BEFORE_SHA"
+          else
+            BASE="$(git rev-parse HEAD~1 2>/dev/null || git hash-object -t tree /dev/null)"
+          fi
+
+          git diff --name-only --diff-filter=ACMR "$BASE"...HEAD -- \
+            'core/*.c' 'core/*.cpp' 'core/*.h' 'core/*.hpp' \
+            'scanner/*.c' 'scanner/*.cpp' 'scanner/*.h' 'scanner/*.hpp' \
+            'assistant/*.c' 'assistant/*.cpp' 'assistant/*.h' 'assistant/*.hpp' \
+            ':!scanner/third_party/**' ':!third_party/**' \
+            > "$RUNNER_TEMP/changed_cpp.txt" || true
+
+          if [[ ! -s "$RUNNER_TEMP/changed_cpp.txt" ]]; then
+            echo "any=false" >> "$GITHUB_OUTPUT"
+            echo "core=false" >> "$GITHUB_OUTPUT"
+            echo "scanner=false" >> "$GITHUB_OUTPUT"
+            echo "assistant=false" >> "$GITHUB_OUTPUT"
+            echo "No C/C++ source files changed; skipping clang-tidy."
+            exit 0
+          fi
+
+          echo "any=true" >> "$GITHUB_OUTPUT"
+          grep -q '^core/' "$RUNNER_TEMP/changed_cpp.txt" && echo "core=true" >> "$GITHUB_OUTPUT" || echo "core=false" >> "$GITHUB_OUTPUT"
+          grep -q '^scanner/' "$RUNNER_TEMP/changed_cpp.txt" && echo "scanner=true" >> "$GITHUB_OUTPUT" || echo "scanner=false" >> "$GITHUB_OUTPUT"
+          grep -q '^assistant/' "$RUNNER_TEMP/changed_cpp.txt" && echo "assistant=true" >> "$GITHUB_OUTPUT" || echo "assistant=false" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/changed_cpp.txt"
+
+      - name: Install clang-tidy
+        if: steps.changed.outputs.any == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang clang-tidy
+
+      - name: Cache pinned llama.cpp source
+        if: steps.changed.outputs.assistant == 'true'
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: third_party/llama.cpp
+          key: llama-cpp-v1.2.0-7b923e60af99239b876f33c192b736623ab573cf
+
+      - name: Configure compilation databases for touched subprojects
+        if: steps.changed.outputs.any == 'true'
+        run: |
+          set -euo pipefail
+          if [[ "${{ steps.changed.outputs.core }}" == "true" ]]; then
+            cmake -S core -B core/build-tidy \
+              -DCMAKE_C_COMPILER=clang \
+              -DCMAKE_CXX_COMPILER=clang++ \
+              -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+              -DODE_BUILD_TESTS=ON \
+              -DODE_BUILD_STATIC=ON
+          fi
+          if [[ "${{ steps.changed.outputs.scanner }}" == "true" ]]; then
+            cmake -S scanner -B scanner/build-tidy \
+              -DCMAKE_C_COMPILER=clang \
+              -DCMAKE_CXX_COMPILER=clang++ \
+              -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          fi
+          if [[ "${{ steps.changed.outputs.assistant }}" == "true" ]]; then
+            cmake -S assistant -B assistant/build-tidy \
+              -DCMAKE_C_COMPILER=clang \
+              -DCMAKE_CXX_COMPILER=clang++ \
+              -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+              -DINFINIT_LLM_BUILD_TESTS=ON \
+              -DINFINIT_LLM_VULKAN=OFF
+          fi
+
+      - name: Run clang-tidy on changed translation units
+        if: steps.changed.outputs.any == 'true'
+        run: |
+          set -euo pipefail
+          run_subproject() {
+            local sub="$1"
+            local build_dir="$sub/build-tidy"
+            [[ -f "$build_dir/compile_commands.json" ]] || return 0
+
+            local list="$RUNNER_TEMP/tus_${sub}.txt"
+            : > "$list"
+
+            # Direct changed .c/.cpp files
+            grep -E "^${sub}/.*\.(c|cpp)$" "$RUNNER_TEMP/changed_cpp.txt" >> "$list" || true
+
+            # For changed headers, add referencing TUs in the same subproject (capped at 25)
+            while IFS= read -r hdr; do
+              [[ -z "$hdr" ]] && continue
+              base="$(basename "$hdr")"
+              git grep -l -F "$base" -- "${sub}/*.cpp" "${sub}/*.c" 2>/dev/null | head -n 25 >> "$list" || true
+            done < <(grep -E "^${sub}/.*\.(h|hpp)$" "$RUNNER_TEMP/changed_cpp.txt" || true)
+
+            sort -u "$list" -o "$list"
+            if [[ ! -s "$list" ]]; then
+              echo "[$sub] No matching translation units to analyze."
+              return 0
+            fi
+
+            echo "[$sub] Running clang-tidy on $(wc -l < "$list") translation unit(s)..."
+            xargs -r -P "$(nproc)" -n 1 \
+              clang-tidy -p "$build_dir" --config-file=.clang-tidy --quiet \
+              < "$list"
+          }
+
+          run_subproject core
+          run_subproject scanner
+          run_subproject assistant
