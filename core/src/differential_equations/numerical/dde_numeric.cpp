@@ -8,6 +8,7 @@
 #include "foundation/numeric/numeric.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <limits>
 #include <string>
@@ -36,6 +37,38 @@ std::string replaceAll(std::string s, const std::string& from,
     return s;
 }
 
+std::string replaceIdentifier(const std::string& s, const std::string& id,
+                              const std::string& rep) {
+    if (id.empty()) return s;
+    auto isIdentChar = [](unsigned char c) {
+        return std::isalnum(c) || c == '_';
+    };
+    std::string out;
+    out.reserve(s.size());
+    size_t pos = 0;
+    while (pos < s.size()) {
+        const size_t hit = s.find(id, pos);
+        if (hit == std::string::npos) {
+            out.append(s, pos, std::string::npos);
+            break;
+        }
+        const bool leftOk =
+            (hit == 0) || !isIdentChar(static_cast<unsigned char>(s[hit - 1]));
+        const bool rightOk =
+            (hit + id.size() == s.size()) ||
+            !isIdentChar(static_cast<unsigned char>(s[hit + id.size()]));
+        if (leftOk && rightOk) {
+            out.append(s, pos, hit - pos);
+            out.append(rep);
+            pos = hit + id.size();
+        } else {
+            out.append(s, pos, hit - pos + 1);
+            pos = hit + 1;
+        }
+    }
+    return out;
+}
+
 } // namespace
 
 Result ddeTopic(const TopicRequest& req, bool en) {
@@ -45,9 +78,9 @@ Result ddeTopic(const TopicRequest& req, bool en) {
 
     const std::string rawRhs = req.text("rhs", "-yd");
     std::string rhsText = replaceAll(
-        replaceAll(replaceAll(rawRhs, "y_delay", "__yd"), "y(t-tau)", "__yd"),
-        "y(t - tau)", "__yd");
-    rhsText = replaceAll(rhsText, "yd", "__yd");
+        replaceAll(replaceAll(rawRhs, "y(t - tau)", "__yd"), "y(t-tau)", "__yd"),
+        "y_delay", "__yd");
+    rhsText = replaceIdentifier(rhsText, "yd", "__yd");
     const double tau = req.number("tau", 1.0);
     const double t0 = req.number("t0", 0.0);
     const double tend = req.number("tend", req.number("t1", 2.0));
@@ -149,7 +182,7 @@ Result ddeTopic(const TopicRequest& req, bool en) {
         };
 
         bool hOk = true;
-        const double y0 = evalHistory(t0 - tau, &hOk);
+        const double y0 = evalHistory(t0, &hOk);
         if (!hOk) { ok = false; return; }
         bool fOk = true;
         const double yd0 = evalHistory(t0 - tau, &fOk);
@@ -290,8 +323,19 @@ Result ddeTopic(const TopicRequest& req, bool en) {
                          const std::vector<double>& yf, int factor) {
         double maxDiff = 0.0;
         for (size_t i = 0; i < tc.size(); ++i) {
-            const size_t j = i * static_cast<size_t>(factor);
-            if (j >= tf.size()) { maxDiff = std::numeric_limits<double>::infinity(); break; }
+            size_t j = i * static_cast<size_t>(factor);
+            if (j >= tf.size()) {
+                const bool lastCoarse = (i + 1 == tc.size());
+                const bool sameEnd =
+                    lastCoarse && !tf.empty() &&
+                    std::fabs(tc[i] - tf.back()) <=
+                        1e-12 * (1.0 + std::fabs(tc[i]));
+                if (!sameEnd) {
+                    maxDiff = std::numeric_limits<double>::infinity();
+                    break;
+                }
+                j = tf.size() - 1;
+            }
             maxDiff = std::max(maxDiff, std::fabs(yc[i] - yf[j]));
         }
         return maxDiff;

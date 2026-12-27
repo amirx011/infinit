@@ -1074,6 +1074,34 @@ int main() {
                "Pass-3 P1.7 diagonalizable repeated complex root is not flagged");
     }
 
+    // ------------------------------------------------------------- DDE syntax
+    {
+        const char* rhsForms[] = {"-y(t - tau)", "-y(t-tau)", "-y_delay",
+                                  "-yd"};
+        for (const char* rhs : rhsForms) {
+            const Result r =
+                topic("ode_dde", {{"tau", 1.0}, {"t0", 0.0}, {"tend", 2.0},
+                                  {"steps_per_tau", 16.0}},
+                      {{"rhs", rhs}, {"history", "1"}});
+            expect(r.ok && allChecksOk(r) &&
+                       hasCheckWithPrefix(r, "check.dde_first_interval"),
+                   std::string("DDE history syntax solves and verifies: ") + rhs);
+        }
+
+        const Result varying =
+            topic("ode_dde", {{"tau", 1.0}, {"t0", 0.0}, {"tend", 1.0},
+                              {"steps_per_tau", 16.0}},
+                  {{"rhs", "-y(t - tau)"}, {"history", "t"}});
+        const double y0 =
+            varying.trajectoryY.empty() ? 999.0 : varying.trajectoryY.front()[0];
+        const double yEnd =
+            varying.trajectoryY.empty() ? 999.0 : varying.trajectoryY.back()[0];
+        expect(varying.ok && allChecksOk(varying) &&
+                   std::fabs(y0 - 0.0) < 1e-12 &&
+                   std::fabs(yEnd - 0.5) < 1e-4,
+               "DDE non-constant history starts at phi(t0) and matches y(1)=1/2");
+    }
+
     if (failures == 0) {
         std::cout << "All audit regression tests passed.\n";
         return 0;
