@@ -1200,11 +1200,24 @@ int main() {
             {"matrix_log([[2, 0], [0, 3]])", "matrix.matrix_log"},
         };
         for (const auto& item : cases) {
-            Json r = eval(item.expression);
-            expect(flag(r, "ok") && flag(r, "closed_form") &&
-                       hasRule(r, item.rule),
-                   std::string("ADV-LA-001 action succeeds with step: ") +
-                       item.expression);
+            const bool exact =
+                std::string(item.rule) == "matrix.hermitian_transpose";
+            Json r = exact
+                         ? eval(item.expression)
+                         : eval(item.expression, "auto", "explicit_numeric");
+            if (exact) {
+                expect(flag(r, "ok") && flag(r, "closed_form") &&
+                           !flag(r, "numeric_only") &&
+                           hasRule(r, item.rule),
+                       std::string("ADV-LA-001 exact action succeeds with step: ") +
+                           item.expression);
+            } else {
+                expect(flag(r, "ok") && !flag(r, "closed_form") &&
+                           flag(r, "numeric_only") &&
+                           hasRule(r, item.rule),
+                       std::string("ADV-LA-001 numeric action succeeds with step: ") +
+                           item.expression);
+            }
             expect(field(r, "diagnostic_code").empty(),
                    std::string("ADV-LA-001 action has no diagnostic: ") +
                        item.expression);
@@ -1228,7 +1241,7 @@ int main() {
                "ADV-LA-001 predicate steps are recorded");
 
         // Explicit action with bare matrix rows is accepted for raw actions.
-        Json bare = eval("1, i; -i, 2", "complex_cholesky");
+        Json bare = eval("1, i; -i, 2", "complex_cholesky", "explicit_numeric");
         check(bare, "1, i; -i, 2 | complex_cholesky", "[[1, 0]; [-i, 1]]",
               "ADV-LA-001 explicit bare complex matrix action parses");
         expect(hasRule(bare, "matrix.complex_cholesky"),
@@ -1249,7 +1262,7 @@ int main() {
             "randomized_svd([[1, 2, 3], [4, 5, 6], [7, 8, 9]], 2)",
         };
         for (const char* expression : factorExprs) {
-            Json r = eval(expression);
+            Json r = eval(expression, "auto", "explicit_numeric");
             const Json* ir = r.get("result_ir");
             const bool outerList =
                 ir && field(*ir, "kind") == "list" && ir->get("args") &&
@@ -1333,7 +1346,7 @@ int main() {
             {"lanczos([[1, 2, 3], [4, 5, 6]])", "linalg_not_square"},
         };
         for (const auto& item : failures) {
-            const Json r = eval(item.expression);
+            const Json r = eval(item.expression, "auto", "explicit_numeric");
             const std::string got = field(r, "diagnostic_code");
             const bool ok = item.code[0] != '\0'
                                 ? (!flag(r, "closed_form") && got == item.code)
@@ -1342,17 +1355,20 @@ int main() {
                    std::string("ADV-LA-001 action fails cleanly: ") +
                        item.expression + " got=" + got);
         }
-        Json badSqrt = eval("matrix_sqrt([[-1, 0], [0, 1]])");
+        Json badSqrt = eval("matrix_sqrt([[-1, 0], [0, 1]])", "auto",
+                            "explicit_numeric");
         expect(field(badSqrt, "diagnostic_code") ==
                        "linalg_matrix_sqrt_branch_cut" &&
                    !flag(badSqrt, "closed_form"),
                "ADV-LA-001 matrix square root rejects the negative branch");
-        Json badLog = eval("matrix_log([[-1, 0], [0, 1]])");
+        Json badLog = eval("matrix_log([[-1, 0], [0, 1]])", "auto",
+                           "explicit_numeric");
         expect(field(badLog, "diagnostic_code") ==
                        "linalg_matrix_log_branch_cut" &&
                    !flag(badLog, "closed_form"),
                "ADV-LA-001 matrix log rejects the negative real branch");
-        Json badLdlt = eval("ldlt([[1, 2], [3, 4]])");
+        Json badLdlt = eval("ldlt([[1, 2], [3, 4]])", "auto",
+                            "explicit_numeric");
         expect(!flag(badLdlt, "closed_form") &&
                    field(badLdlt, "diagnostic_code") == "linalg_not_symmetric",
                "ADV-LA-001 LDLT rejects a non-symmetric matrix");

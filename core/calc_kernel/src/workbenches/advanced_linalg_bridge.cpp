@@ -111,11 +111,13 @@ SolveOutcome boolOutcome(const SolveRequest& req, bool value,
 }
 
 SolveOutcome matrixOutcome(const SolveRequest& req, const ComplexMatrix& A,
-                           const std::string& title, const std::string& rule) {
+                           const std::string& title, const std::string& rule,
+                           bool is_numeric_only = true) {
+    (void)req;
     SolveOutcome out;
     out.handled = true;
-    out.closed_form = true;
-    out.numeric_only = false;
+    out.closed_form = !is_numeric_only;
+    out.numeric_only = is_numeric_only;
     const IRPtr ir = complexMatrixIR(A);
     out.result_expr = complexMatrixPlain(A);
     out.result_latex = irToLatex(ir);
@@ -132,11 +134,13 @@ struct NamedFactor {
 
 SolveOutcome factorOutcome(const SolveRequest& req,
                            std::vector<NamedFactor> factors,
-                           const std::string& title, const std::string& rule) {
+                           const std::string& title, const std::string& rule,
+                           bool is_numeric_only = true) {
+    (void)req;
     SolveOutcome out;
     out.handled = true;
-    out.closed_form = true;
-    out.numeric_only = false;
+    out.closed_form = !is_numeric_only;
+    out.numeric_only = is_numeric_only;
     std::vector<IRPtr> list;
     std::string plainText;
     std::string tex;
@@ -212,7 +216,8 @@ SolveOutcome runAdvancedAction(const SolveRequest& req, const std::string& call,
         if (!parseUnaryComplexMatrix(callArgs, A, code))
             return failureOutcome(req, code);
         return matrixOutcome(req, adv::adjoint(A), "Hermitian transpose",
-                             "matrix.hermitian_transpose");
+                             "matrix.hermitian_transpose",
+                             /*is_numeric_only=*/false);
     }
 
     if (call == "is_hermitian" || call == "is_unitary") {
@@ -367,8 +372,8 @@ SolveOutcome runAdvancedAction(const SolveRequest& req, const std::string& call,
         const IRPtr tIr = complexMatrixIR(T);
         SolveOutcome out;
         out.handled = true;
-        out.closed_form = true;
-        out.numeric_only = false;
+        out.closed_form = false;
+        out.numeric_only = true;
         out.result_expr = "lambda = " + valuePlain + ", Q = " +
                           complexMatrixPlain(Q) + ", Z = " +
                           complexMatrixPlain(Z) + ", S = " +
