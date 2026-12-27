@@ -19,7 +19,6 @@
   (`.github/workflows/weekly.yml`) on `main` and wait for it to succeed.
 - Never move or force-push a published tag. One release per week at most.
 - Commits: one logical change group, root cause in the message, no drive-by refactors.
-- Replies: Persian prose, English for code, paths, identifiers and commit messages.
 - No raw pasted transcripts from other models; summarize a plan in five lines.
 - If you download, extract, or generate a file the project does not need, remove
   it; if it is a recurring local artifact, add it to `.gitignore` instead of
