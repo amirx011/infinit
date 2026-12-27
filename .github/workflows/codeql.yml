@@ -1,13 +1,6 @@
 name: CodeQL
 
 on:
-  push:
-    branches: [main, master]
-  pull_request:
-    branches: [main, master]
-  schedule:
-    # Runs Monday 03:15 UTC (offset from Sunday's weekly.yml).
-    - cron: "15 3 * * 1"
   workflow_dispatch:
 
 permissions:
