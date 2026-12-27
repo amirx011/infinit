@@ -349,14 +349,15 @@ def _pde_solution(engine: Engine, topic: str, **params):
     return r, u
 
 
-def _sine_series(f, L, n, alpha):
-    """Independent truncation sum b_k sin(k pi x/L) exp(-alpha (k pi/L)^2 t)."""
+def _sine_series(f, L, n, diffusivity_sq):
+    """Independent truncation sum b_k sin(k pi x/L) exp(-diffusivity_sq (k pi/L)^2 t)."""
     total = sympy.Integer(0)
     for k in range(1, n + 1):
         basis = sympy.sin(k * sympy.pi * X / L)
         bk = 2 * sympy.integrate(f * basis, (X, 0, L)) / L
-        total += bk * basis * sympy.exp(-alpha * (k * sympy.pi / L) ** 2 * T)
-    return sympy.simplify(total)
+        total += (bk * basis *
+                  sympy.exp(-diffusivity_sq * (k * sympy.pi / L) ** 2 * T))
+    return total
 
 
 def check_heat(engine: Engine, rng: random.Random) -> None:
@@ -372,14 +373,14 @@ def check_heat(engine: Engine, rng: random.Random) -> None:
     }[kind]
 
     r, u = _pde_solution(engine, "heat", f=f_text, L=L, alpha=alpha, n=n)
-    residual = sympy.diff(u, T) - alpha * sympy.diff(u, X, 2)
+    residual = sympy.diff(u, T) - alpha ** 2 * sympy.diff(u, X, 2)
     worst = max(abs(_value(residual, {X: x0, T: t0}))
                 for x0 in (0.13, 0.37, 0.61) for t0 in (0.2, 0.8))
-    assert worst < 1e-9, f"max |u_t - {alpha} u_xx| = {worst}"
+    assert worst < 1e-9, f"max |u_t - alpha^2 u_xx| = {worst}"
 
     # The coefficients are the sine coefficients of f; compare the engine's
     # truncation against an independent one with the same number of terms.
-    want = _sine_series(f, L, n, alpha)
+    want = _sine_series(f, L, n, alpha ** 2)
     for x0 in (0.21 * L, 0.43 * L, 0.77 * L):
         for t0 in (0.0, 0.3, 0.9):
             got = _value(u, {X: x0, T: t0})
