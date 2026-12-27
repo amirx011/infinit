@@ -1161,12 +1161,13 @@ Notes:
 
 ### 5.3 Release
 
-- CI: `.github/workflows/ci.yml` (native, python, flutter, and diff-only
-  `clang_tidy`), `.github/workflows/codeql.yml` (C/C++, Python, Actions
-  security-extended scan), and `.github/workflows/weekly.yml`. CI and CodeQL
-  are manual-only (`workflow_dispatch`); run them from the Actions tab when
-  needed. Weekly keeps its Sunday schedule plus `workflow_dispatch`. The
-  Flutter job downloads the native `core-build` artifact and must not install
+- CI: `.github/workflows/ci.yml` (native, python, flutter),
+  `.github/workflows/clang-tidy.yml` (diff-only clang-tidy),
+  `.github/workflows/codeql.yml` (C/C++, Python, Actions security-extended
+  scan), and `.github/workflows/weekly.yml`. CI, clang-tidy and CodeQL are
+  manual-only (`workflow_dispatch`); run them from the Actions tab when needed.
+  Weekly keeps its Sunday schedule plus `workflow_dispatch`. The Flutter job
+  downloads the native `core-build` artifact and must not install
   `libopencv-dev`: the native job builds without OpenCV, so videoio is off, and
   Dart camera tests use a fake `MethodChannel` or skip when no desktop feed is
   available.

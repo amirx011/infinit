@@ -820,6 +820,7 @@
       "pin_status": "pinned_phase2_40char_sha",
       "workflows": [
         ".github/workflows/ci.yml",
+        ".github/workflows/clang-tidy.yml",
         ".github/workflows/codeql.yml",
         ".github/workflows/release.yml",
         ".github/workflows/weekly.yml"
