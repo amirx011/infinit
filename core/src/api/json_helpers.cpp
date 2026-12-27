@@ -55,6 +55,7 @@ std::string jvalToJson(const JVal& v) {
     case JVal::Null: return "null";
     case JVal::Bool: return v.b ? "true" : "false";
     case JVal::Num: {
+        if (!std::isfinite(v.n)) return "null";
         std::ostringstream out;
         out << std::setprecision(17) << v.n;
         return out.str();

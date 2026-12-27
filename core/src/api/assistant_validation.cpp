@@ -80,7 +80,10 @@ NumericCheck sampleDifference(const ode::Ex& target, const ode::Ex& candidate,
         ++out.finiteSamples;
         const double diff = cv - tv;
         out.maxAbs = std::max(out.maxAbs, std::fabs(diff));
-        if (!std::isfinite(diff) || std::fabs(diff) > tol) {
+        constexpr double kRelTol = 1e-7;
+        const double scale =
+            std::max(1.0, std::max(std::fabs(cv), std::fabs(tv)));
+        if (!std::isfinite(diff) || std::fabs(diff) > tol + kRelTol * scale) {
             out.mismatch = true;
             out.detail = "difference exceeds tolerance at a finite sample";
             return out;

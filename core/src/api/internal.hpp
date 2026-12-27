@@ -182,6 +182,8 @@ struct JsonParser {
         const double parsed = std::strtod(token.c_str(), &end);
         if (end == token.c_str() || (end && *end != '\0'))
             throw std::runtime_error("invalid JSON number");
+        if (!std::isfinite(parsed))
+            throw std::runtime_error("invalid or non-finite JSON number");
         v.kind = JVal::Num;
         v.n = parsed;
         return v;
