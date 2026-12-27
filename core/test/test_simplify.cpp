@@ -203,6 +203,24 @@ int main() {
         }
     }
 
+    {
+        // rational coefficient GCD must not overflow when denominators are
+        // large and coprime (their LCM exceeds int64).
+        Ex expr = Add(Mul(Num(Rational(1, 10000000019LL)), Sym("x")),
+                      Mul(Num(Rational(1, 1000000007LL)), Sym("y")));
+        bool threw = false;
+        try {
+            Ex out = simplifyStrong(expr);
+            if (!out || toPlain(out).empty()) threw = true;
+        } catch (...) {
+            threw = true;
+        }
+        if (threw) {
+            ++failures;
+            std::cout << "FAIL: large coprime denominator GCD overflowed\n";
+        }
+    }
+
     if (failures) {
         std::cout << failures << " simplification check(s) failed\n";
         return 1;

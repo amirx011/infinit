@@ -15,18 +15,38 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <map>
+#include <numeric>
 #include <vector>
 
 namespace ode {
 namespace {
 
+static bool checkedLcm(long long a, long long b, long long& out) {
+    if (a == 0 || b == 0) {
+        out = 0;
+        return true;
+    }
+    if (a == std::numeric_limits<long long>::min() ||
+        b == std::numeric_limits<long long>::min())
+        return false;
+    if (a < 0) a = -a;
+    if (b < 0) b = -b;
+    const long long g = std::gcd(a, b);
+    const long long q = a / g;
+    if (q > std::numeric_limits<long long>::max() / b) return false;
+    out = q * b;
+    return true;
+}
+
 Rational ratGcd(Rational a, Rational b) {
     a = a.abs(); b = b.abs();
     if (a.isZero()) return b;
     if (b.isZero()) return a;
-    long long n = std::gcd(a.n, b.n);
-    long long d = std::lcm(a.d, b.d);
+    const long long n = std::gcd(a.n, b.n);
+    long long d = 0;
+    if (!checkedLcm(a.d, b.d, d) || d <= 0) return Rational(1, 1);
     return Rational(n, d);
 }
 
