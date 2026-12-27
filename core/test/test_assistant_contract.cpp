@@ -16,6 +16,7 @@
 #include "api/internal.hpp"
 
 #include <iostream>
+#include <limits>
 #include <string>
 
 using namespace api_detail;
@@ -150,16 +151,84 @@ int main() {
         "INVALID_INPUT", false, nullptr, "unknown kind");
 
     {
+        // Large-magnitude equivalent expressions must use relative tolerance
+        // rather than a pure absolute threshold.
+        expectValidate(
+            "{\"version\":1,\"kind\":\"expression\",\"input\":\"exp(10*x)\","
+            "\"candidate\":\"sinh(10*x)+cosh(10*x)\"}",
+            "VERIFIED", true, nullptr,
+            "large-magnitude equivalent expression");
+    }
+
+    {
+        bool rejected = false;
+        try {
+            (void)parseJson("{\"x\":1e9999}");
+        } catch (...) {
+            rejected = true;
+        }
+        expect(rejected, "non-finite JSON number input is rejected");
+
+        JVal inf;
+        inf.kind = JVal::Num;
+        inf.n = std::numeric_limits<double>::infinity();
+        expect(jvalToJson(inf) == "null",
+               "non-finite JSON number serialises as null");
+        JVal nan;
+        nan.kind = JVal::Num;
+        nan.n = std::numeric_limits<double>::quiet_NaN();
+        expect(jvalToJson(nan) == "null", "NaN JSON number serialises as null");
+    }
+
+    {
         infinit_cancel_token_t* token = infinit_cancel_token_create();
         expect(token != nullptr, "cancel token allocated");
         if (token) {
             infinit_cancel_token_cancel(token);
-            expectValidate(
+            const JVal r = callValidate(
                 "{\"version\":1,\"kind\":\"expression\",\"input\":\"x\","
                 "\"candidate\":\"x\"}",
-                "CORE_ERROR", false, token, "cancelled validation");
+                token);
+            expect(str(r, "status") == "CORE_ERROR",
+                   "cancelled validation reports CORE_ERROR");
+            char* rawRead = infinit_core_read_json(
+                "{\"version\":1,\"backend\":\"calc\",\"expression\":\"1+1\"}",
+                token);
+            const JVal cancelled =
+                rawRead ? parseJson(std::string(rawRead)) : JVal();
+            if (rawRead) infinit_free_result(rawRead);
+            expect(str(cancelled, "status") == "CANCELLED",
+                   "cancelled read reports CANCELLED");
+            const JVal* numerical = cancelled.get("numerical");
+            const JVal* values = numerical ? numerical->get("values") : nullptr;
+            expect(values && values->kind == JVal::Arr,
+                   "cancelled read numerical.values is an array");
             infinit_cancel_token_free(token);
         }
+    }
+
+    {
+        // Forwarded ODE/topic requests must preserve topic-specific fields such
+        // as "kind"; otherwise callers silently get the default sub-case.
+        const std::string topic =
+            "\"mode\":\"topic\",\"topic\":\"geom_transform_3d\","
+            "\"kind\":\"so3\","
+            "\"q\":\"0.95831484749990992,0.25555062599997597,0,0.12777531299998798\","
+            "\"v\":\"-2, -2, 1\"";
+        const JVal direct = callOde("{" + topic + "}");
+        char* rawRead = infinit_core_read_json(
+            ("{\"version\":1,\"backend\":\"ode\"," + topic + "}").c_str(),
+            nullptr);
+        const JVal wrapper =
+            rawRead ? parseJson(std::string(rawRead)) : JVal();
+        if (rawRead) infinit_free_result(rawRead);
+        const JVal* raw = wrapper.get("raw_result");
+        const JVal* sol = raw ? raw->get("solution") : nullptr;
+        const JVal* dsol = direct.get("solution");
+        expect(raw && raw->boolean("ok"), "forwarded geom topic succeeds");
+        expect(sol && dsol && str(*sol, "plain") == str(*dsol, "plain") &&
+                   str(*sol, "plain").find("R = [[") != std::string::npos,
+               "forwarded geom topic preserves kind=so3");
     }
 
     if (failures == 0) {

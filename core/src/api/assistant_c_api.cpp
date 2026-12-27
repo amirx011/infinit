@@ -97,7 +97,7 @@ INFINIT_CORE_API char* infinit_core_read_json(
               "\"type_id\":\"\",\"method\":\"\",\"steps\":[],\"raw_result\":{},"
               "\"canonical_result\":null,\"simplified_result\":null,"
               "\"equivalent_forms\":[],\"numerical\":{\"has_numeric\":false,"
-              "\"value\":null},\"domain\":{\"assumptions\":[],\"warnings\":[]},"
+              "\"value\":null,\"values\":[]},\"domain\":{\"assumptions\":[],\"warnings\":[]},"
               "\"assumptions\":[],\"warnings\":[],\"checks\":[],"
               "\"verified\":false,\"error_code\":\"cancelled\","
               "\"error\":\"operation cancelled\","

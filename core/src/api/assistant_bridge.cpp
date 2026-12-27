@@ -79,7 +79,7 @@ std::string readJson(const std::string& requestJson,
                 if (key == "version" || key == "backend" || key == "engine" ||
                     key == "ode_request" || key == "calc_request" ||
                     key == "max_ast_depth" || key == "max_ast_nodes" ||
-                    key == "candidate" || key == "expected" || key == "kind") {
+                    key == "candidate" || key == "expected") {
                     continue;
                 }
                 forwarded.obj[key] = kv.second;
