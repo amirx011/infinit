@@ -66,14 +66,13 @@ it when the file was already unformatted.
 Verify an APK without installing it:
 
 ```bash
-unzip -p app.apk assets/flutter_assets/assets/study/study_site.html | sha256sum
-sha256sum app/assets/study/study_site.html
 unzip -p app.apk lib/arm64-v8a/libapp.so | strings | grep examples-toggle
 bash scripts/verify_apk_signature.sh app.apk
 ```
 
-The two hashes must match, the key proves the Dart change reached the AOT
-snapshot, and the signer must match the release certificate.
+The key proves the Dart change reached the AOT snapshot, and the signer must
+match the release certificate. The study library is hosted on GitHub Pages, so
+no study asset appears in the APK.
 
 ---
 

@@ -17,7 +17,7 @@ class PackedContext {
   final Map<String, dynamic>? activeContext;
   final AssistantRoute route;
 
-  /// Excerpt from the offline study library, or the own-knowledge policy when
+  /// Excerpt from the hosted study library, or the own-knowledge policy when
   /// the library has no match. Appended only to the current user turn.
   final Map<String, dynamic>? referenceContext;
 

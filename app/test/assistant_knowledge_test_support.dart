@@ -71,6 +71,6 @@ class RecordingRanker implements KnowledgeSemanticRanker {
   }) async {
     calls += 1;
     seen = [for (final chunk in candidates) chunk.chunkId];
-    return [...seen.reversed, 'study:invented#999'];
+    return [...seen.reversed, 'INFINIT_USAGE#999'];
   }
 }

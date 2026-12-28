@@ -333,15 +333,14 @@ put the visible label in its `tooltip` plus a compact accent badge. Do not
 
 ### 7.25 Study library expansion changed the contract and release ref
 
-- **Change:** the private study library grew from 25 to 55 articles; stale
-  25-article references and the old asset guards were wrong.
-- **Fix:** study repo `v1.2.0` (`0ac5a49`) raises its CI/publish guard to 4 MiB
-  and checks the 55-article description; the main repo stages it with
-  `STUDY_SITE_REF=site-v1.2.0`, and `check_study_site.sh` checks the
-  55-article asset. Current staged asset: 2,656,806 bytes.
-- **Rule:** when the private study repo changes, update `STUDY_SITE_REF`, the
-  staging/audit guards, and the numbers in both skill files in the same task.
-  The public repo has no `site/` source checkout; only the staged asset.
+- **Change:** the study library grew from 25 to 55 articles; stale 25-article
+  references and the old asset guards were wrong.
+- **Fix:** study repo `v1.2.0` (`0ac5a49`) raised its CI/publish guard to 4 MiB
+  and checked the 55-article description. Later the library moved to its own
+  public repository and GitHub Pages at `https://amirx011.github.io/infinit-study/`;
+  the app no longer stages or bundles a site asset.
+- **Rule:** when the study library changes, update its own guards and build
+  metadata, and keep the app's hosted URL/navigation contract in sync.
 
 ---
 

@@ -23,7 +23,6 @@ REQUIRED_MANIFEST = {
     "chunk_count",
     "sha256",
     "asset",
-    "source_sha256",
     "content_sha256",
     "guide_version",
 }
@@ -31,8 +30,6 @@ REQUIRED_METADATA = {
     "schema_version",
     "document_count",
     "chunk_count",
-    "study_article_count",
-    "study_source_sha256",
     "guide_version",
     "content_sha256",
 }
@@ -70,11 +67,11 @@ def check_manifest(manifest: dict) -> None:
         fail(f"unsupported schema_version: {manifest['schema_version']!r}")
     if manifest["asset"] != "assets/assistant/knowledge/assistant_docs.sqlite":
         fail(f"unexpected asset path: {manifest['asset']!r}")
-    if manifest["document_count"] != 66:
-        fail(f"expected 66 documents, got {manifest['document_count']!r}")
-    if not isinstance(manifest["chunk_count"], int) or manifest["chunk_count"] < 66:
+    if manifest["document_count"] != 1:
+        fail(f"expected 1 document, got {manifest['document_count']!r}")
+    if not isinstance(manifest["chunk_count"], int) or manifest["chunk_count"] < 4:
         fail("manifest chunk_count is invalid")
-    for key in ("sha256", "source_sha256", "content_sha256"):
+    for key in ("sha256", "content_sha256"):
         value = manifest[key]
         if not isinstance(value, str) or len(value) != 64:
             fail(f"manifest {key} is not a sha256 hex digest")
@@ -121,10 +118,6 @@ def check_database(manifest: dict, builder) -> None:
         for key in ("schema_version", "document_count", "chunk_count", "content_sha256"):
             if str(manifest[key]) != metadata.get(key):
                 fail(f"metadata {key} disagrees with manifest")
-        if metadata.get("study_source_sha256") != manifest["source_sha256"]:
-            fail("metadata study_source_sha256 disagrees with manifest")
-        if metadata.get("study_article_count") != str(builder.STUDY_ARTICLE_COUNT):
-            fail("metadata study_article_count is not 65")
         if metadata.get("guide_version") != str(manifest["guide_version"]):
             fail("metadata guide_version disagrees with manifest")
 
@@ -150,19 +143,14 @@ def check_database(manifest: dict, builder) -> None:
             "SELECT document_id, source_uri FROM documents "
             "WHERE document_id LIKE 'study:%'"
         ).fetchall()
-        if len(study_docs) != 65:
-            fail(f"expected 65 study articles, got {len(study_docs)}")
+        if study_docs:
+            fail(f"study articles must be hosted, not bundled: {study_docs[:3]}")
         guide = conn.execute(
             "SELECT document_id, source_uri FROM documents "
             "WHERE document_id = 'INFINIT_USAGE'"
         ).fetchall()
         if len(guide) != 1:
             fail("INFINIT_USAGE document is missing")
-        for document_id, source_uri in study_docs:
-            if not source_uri.startswith("assets/study/study_site.html#"):
-                fail(f"unexpected study source_uri: {source_uri!r}")
-            if not document_id.startswith("study:"):
-                fail(f"unexpected study document_id: {document_id!r}")
         if not guide[0][1].startswith("app://docs/INFINIT_USAGE"):
             fail(f"unexpected usage source_uri: {guide[0][1]!r}")
 
@@ -197,14 +185,13 @@ def check_database(manifest: dict, builder) -> None:
         ).fetchone()[0]
         if mismatched:
             fail(f"{mismatched} chunks disagree with their document title")
-        for document_id, title, section, source_uri in conn.execute(
-            "SELECT document_id, title, section, source_uri FROM chunks"
+        for document_id, source_uri in conn.execute(
+            "SELECT document_id, source_uri FROM chunks"
         ):
-            if document_id == "INFINIT_USAGE":
-                if not source_uri.startswith("app://docs/INFINIT_USAGE#"):
-                    fail(f"usage chunk has bad source_uri: {source_uri!r}")
-            elif not source_uri.startswith("assets/study/study_site.html#"):
-                fail(f"study chunk has bad source_uri: {source_uri!r}")
+            if document_id != "INFINIT_USAGE":
+                fail(f"unexpected chunk document_id: {document_id!r}")
+            if not source_uri.startswith("app://docs/INFINIT_USAGE#"):
+                fail(f"usage chunk has bad source_uri: {source_uri!r}")
 
         rows = [
             [
@@ -232,29 +219,21 @@ def check_database(manifest: dict, builder) -> None:
     if digest != manifest["content_sha256"]:
         fail(f"content digest mismatch: {digest} != {manifest['content_sha256']}")
 
-    study_site = ROOT / "app" / "assets" / "study" / "study_site.html"
-    if study_site.is_file():
-        source_hash = sha256_file(study_site)
-        if source_hash != manifest["source_sha256"]:
-            fail("study_site.html changed; rebuild the knowledge index")
-        if source_hash != metadata["study_source_sha256"]:
-            fail("study source hash disagrees with metadata")
-        rebuilt_docs, rebuilt_chunks, rebuilt_digest = builder.build_chunks()
-        if rebuilt_digest != manifest["content_sha256"]:
-            fail("knowledge extraction is not deterministic with the current source")
-        if (len(rebuilt_docs), len(rebuilt_chunks)) != (
-            manifest["document_count"], manifest["chunk_count"]
-        ):
-            fail("rebuilt document/chunk counts disagree with manifest")
-        with tempfile.TemporaryDirectory() as tmp:
-            temp_db = pathlib.Path(tmp) / "assistant_docs.sqlite"
-            builder.write_database(temp_db, rebuilt_docs, rebuilt_chunks,
-                                   source_hash, rebuilt_digest)
-            if sha256_file(temp_db) != manifest["sha256"]:
-                print(
-                    "check_knowledge_index: note: rebuilt SQLite bytes differ "
-                    "(SQLite version); logical content digest matches"
-                )
+    rebuilt_docs, rebuilt_chunks, rebuilt_digest = builder.build_chunks()
+    if rebuilt_digest != manifest["content_sha256"]:
+        fail("knowledge extraction is not deterministic with the current source")
+    if (len(rebuilt_docs), len(rebuilt_chunks)) != (
+        manifest["document_count"], manifest["chunk_count"]
+    ):
+        fail("rebuilt document/chunk counts disagree with manifest")
+    with tempfile.TemporaryDirectory() as tmp:
+        temp_db = pathlib.Path(tmp) / "assistant_docs.sqlite"
+        builder.write_database(temp_db, rebuilt_docs, rebuilt_chunks, rebuilt_digest)
+        if sha256_file(temp_db) != manifest["sha256"]:
+            print(
+                "check_knowledge_index: note: rebuilt SQLite bytes differ "
+                "(SQLite version); logical content digest matches"
+            )
 
 
 def main() -> None:

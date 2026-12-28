@@ -80,14 +80,15 @@ void main() {
     test('copies the asset once and opens it read-only', () async {
       final manifest = store.manifest;
       expect(manifest.schemaVersion, 1);
-      expect(manifest.documentCount, 66);
-      expect(manifest.chunkCount, greaterThanOrEqualTo(372));
+      expect(manifest.documentCount, 1);
+      expect(manifest.chunkCount, greaterThanOrEqualTo(4));
       expect(bundle.loads[sqliteKey], 1);
       expect(bundle.loads[manifestKey], 1);
 
       final metadata = store.metadata();
       expect(metadata['schema_version'], '1');
-      expect(metadata['study_article_count'], '65');
+      expect(metadata.containsKey('study_article_count'), isFalse);
+      expect(metadata.containsKey('study_source_sha256'), isFalse);
       expect(metadata['document_count'], '${manifest.documentCount}');
       expect(metadata['chunk_count'], '${manifest.chunkCount}');
 
@@ -109,11 +110,11 @@ void main() {
       );
       expect(
         () => store.connection.execute(
-          "DELETE FROM chunks WHERE chunk_id = 'study:derivative#0'",
+          "DELETE FROM chunks WHERE chunk_id = 'INFINIT_USAGE#0'",
         ),
         throwsA(isA<SqliteException>()),
       );
-      expect(store.findChunk('study:derivative#0'), isNotNull);
+      expect(store.findChunk('INFINIT_USAGE#0'), isNotNull);
     });
 
     test('reuses a valid staged copy without reloading the asset', () async {
@@ -225,11 +226,11 @@ void main() {
       );
     });
 
-    test('contains all 65 study articles and the usage guide', () {
+    test('contains only the usage guide and no bundled study articles', () {
       final study = store.connection.select(
         "SELECT count(*) AS n FROM documents WHERE document_id LIKE 'study:%'",
       );
-      expect(study.first['n'], 65);
+      expect(study.first['n'], 0);
       final usage = store.connection.select(
         "SELECT document_id, title, section, source_uri FROM documents "
         "WHERE document_id = 'INFINIT_USAGE'",
@@ -251,28 +252,25 @@ void main() {
       );
     });
 
-    test('ranks study articles and usage sections with BM25', () async {
+    test('ranks usage sections with BM25', () async {
       final retriever = KnowledgeRetriever(store: store);
 
-      final derivative = await retriever.retrieve(
-        'what is the derivative and tangent line',
+      final ranked = await retriever.retrieve(
+        'math syntax editor model assistant local',
       );
-      expect(derivative.isEmpty, isFalse);
-      expect(derivative.hits.first.chunk.documentId, 'study:derivative');
-      for (var i = 1; i < derivative.hits.length; i++) {
+      expect(ranked.isEmpty, isFalse);
+      expect(
+        ranked.hits.every(
+          (hit) => hit.chunk.documentId == 'INFINIT_USAGE',
+        ),
+        isTrue,
+      );
+      for (var i = 1; i < ranked.hits.length; i++) {
         expect(
-          derivative.hits[i - 1].score,
-          greaterThanOrEqualTo(derivative.hits[i].score),
+          ranked.hits[i - 1].score,
+          greaterThanOrEqualTo(ranked.hits[i].score),
         );
       }
-
-      final separable = await retriever.retrieve(
-        'separable differential equation',
-      );
-      expect(
-        separable.hits.take(3).map((hit) => hit.chunk.documentId),
-        contains('study:first_order'),
-      );
 
       final cases = <String, String>{
         'input syntax': 'Infinit usage - Input syntax',
@@ -330,12 +328,12 @@ void main() {
         store.connection.select('SELECT count(*) AS n FROM chunks').first['n'],
         chunkCountBefore,
       );
-      expect(store.findChunk('study:derivative#0'), isNotNull);
+      expect(store.findChunk('INFINIT_USAGE#0'), isNotNull);
     });
 
     test('returns citations with exact stored identity', () async {
       final retriever = KnowledgeRetriever(store: store);
-      final result = await retriever.retrieve('derivative tangent', limit: 4);
+      final result = await retriever.retrieve('input syntax', limit: 4);
       expect(result.hits, isNotEmpty);
       for (final hit in result.hits) {
         final row = store.findChunk(hit.chunk.chunkId);
@@ -356,7 +354,7 @@ void main() {
 
     test('citation integrity rejects altered or fabricated identity', () async {
       final retriever = KnowledgeRetriever(store: store);
-      final result = await retriever.retrieve('derivative tangent', limit: 1);
+      final result = await retriever.retrieve('input syntax', limit: 1);
       final good = result.hits.first.toCitation();
       final altered = <SourceCitation>[
         SourceCitation(
@@ -435,10 +433,13 @@ void main() {
         semanticRanker: recording,
       );
       expect(defaultRetriever.usesSemanticRanker, isFalse);
-      final baseline = await defaultRetriever.retrieve('derivative tangent line', limit: 12);
+      final baseline = await defaultRetriever.retrieve(
+        'math syntax editor model assistant local',
+        limit: 12,
+      );
       expect(recording.calls, 0);
       expect(baseline.semanticApplied, isFalse);
-      expect(baseline.hits, hasLength(12));
+      expect(baseline.hits.length, greaterThan(1));
 
       final disabled = KnowledgeRetriever(
         store: store,
@@ -447,7 +448,10 @@ void main() {
       expect(disabled.usesSemanticRanker, isFalse);
       expect(disabled.semanticRanker.enabled, isFalse);
       expect(disabled.semanticRanker.id, 'disabled');
-      final disabledResult = await disabled.retrieve('derivative tangent line', limit: 4);
+      final disabledResult = await disabled.retrieve(
+        'math syntax editor model assistant local',
+        limit: 4,
+      );
       expect(disabledResult.semanticApplied, isFalse);
       expect(
         disabledResult.hits.map((hit) => hit.chunk.chunkId),
@@ -460,10 +464,15 @@ void main() {
         enableSemantic: true,
       );
       expect(semantic.usesSemanticRanker, isTrue);
-      final reranked = await semantic.retrieve('derivative tangent line', limit: 4);
+      final reranked = await semantic.retrieve(
+        'math syntax editor model assistant local',
+        limit: 4,
+      );
       expect(recording.calls, 1);
       expect(reranked.semanticApplied, isTrue);
-      final candidateIds = baseline.hits.map((hit) => hit.chunk.chunkId).toList();
+      final candidateIds = baseline.hits
+          .map((hit) => hit.chunk.chunkId)
+          .toList();
       expect(recording.seen, candidateIds);
       expect(
         reranked.hits.map((hit) => hit.chunk.chunkId),

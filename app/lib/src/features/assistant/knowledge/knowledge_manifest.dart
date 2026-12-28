@@ -6,7 +6,6 @@ class KnowledgeManifest {
     required this.chunkCount,
     required this.sha256,
     required this.asset,
-    required this.sourceSha256,
     required this.contentSha256,
     required this.guideVersion,
     this.sqliteBytes,
@@ -18,14 +17,13 @@ class KnowledgeManifest {
   static const String sqliteAssetPath =
       'assets/assistant/knowledge/assistant_docs.sqlite';
   static const String expectedAsset = sqliteAssetPath;
-  static const int studyArticleCount = 65;
+  static const int minimumChunkCount = 4;
 
   final int schemaVersion;
   final int documentCount;
   final int chunkCount;
   final String sha256;
   final String asset;
-  final String sourceSha256;
   final String contentSha256;
   final int guideVersion;
   final int? sqliteBytes;
@@ -41,10 +39,10 @@ class KnowledgeManifest {
     }
     final documentCount = _requireInt(json['document_count'], 'document_count');
     final chunkCount = _requireInt(json['chunk_count'], 'chunk_count');
-    if (documentCount < KnowledgeManifest.studyArticleCount + 1) {
+    if (documentCount < 1) {
       throw const FormatException('knowledge manifest document_count too small');
     }
-    if (chunkCount < documentCount) {
+    if (chunkCount < minimumChunkCount || chunkCount < documentCount) {
       throw const FormatException('knowledge manifest chunk_count too small');
     }
     final sha256 = _requireSha256(json['sha256'], 'sha256');
@@ -52,7 +50,6 @@ class KnowledgeManifest {
     if (asset != expectedAsset) {
       throw FormatException('unexpected knowledge asset path: $asset');
     }
-    final sourceSha256 = _requireSha256(json['source_sha256'], 'source_sha256');
     final contentSha256 = _requireSha256(
       json['content_sha256'],
       'content_sha256',
@@ -72,7 +69,6 @@ class KnowledgeManifest {
       chunkCount: chunkCount,
       sha256: sha256,
       asset: asset,
-      sourceSha256: sourceSha256,
       contentSha256: contentSha256,
       guideVersion: guideVersion,
       sqliteBytes: sqliteBytes,

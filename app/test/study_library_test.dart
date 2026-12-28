@@ -1,29 +1,111 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/features/assistant/harness/study_library.dart';
+import 'package:infinit/src/features/study/study_site.dart';
+
+Map<String, dynamic> _article(
+  String id,
+  String title,
+  String section, {
+  String subtitle = '',
+  String search = '',
+}) => <String, dynamic>{
+  'id': id,
+  'section': section,
+  'group': 'fixture',
+  'title': title,
+  'subtitle': subtitle,
+  'shortAnswer': <dynamic>[
+    <String, dynamic>{'type': 'text', 'text': 'Explanation for $title.'},
+  ],
+  'shortMath': <String, dynamic>{'plain': 'x'},
+  'keyIdeas': <dynamic>[
+    <dynamic>[
+      <String, dynamic>{'type': 'text', 'text': 'Key idea for $title.'},
+    ],
+  ],
+  'theory': <dynamic>[
+    <dynamic>[
+      <String, dynamic>{'type': 'text', 'text': 'Theory for $title.'},
+    ],
+  ],
+  'pitfalls': <dynamic>[],
+  'examples': <dynamic>[],
+  'search': '$title $subtitle $search',
+};
+
+String _fixtureHtml() {
+  final data = <String, dynamic>{
+    'sections': <dynamic>[
+      <String, dynamic>{'id': 'linearAlgebra', 'title': 'Linear algebra'},
+    ],
+    'articles': <dynamic>[
+      _article(
+        'la_determinants',
+        'Determinants and the characteristic polynomial',
+        'linearAlgebra',
+        subtitle: 'One alternating multilinear function.',
+        search: 'determinant matrix multilinear volume',
+      ),
+      _article(
+        'la_vector_spaces',
+        'Vector spaces',
+        'linearAlgebra',
+        subtitle: 'Linear algebra foundations',
+        search: 'vector space linear basis span',
+      ),
+      _article(
+        'derivative',
+        'Derivative and tangent line',
+        'calculus',
+        search: 'derivative tangent difference quotient',
+      ),
+      _article('limits', 'Limits and continuity', 'calculus', search: 'limit'),
+      _article('integral', 'Integral', 'calculus', search: 'integral area'),
+      _article(
+        'prob_regression',
+        'Linear regression',
+        'probability',
+        search: 'regression estimating least squares',
+      ),
+      _article(
+        'prob_markov',
+        'Markov chains',
+        'probability',
+        search: 'markov chain transition matrix',
+      ),
+      _article(
+        'laplace_transform',
+        'Laplace transform',
+        'differentialEquations',
+        search: 'laplace transform inverse',
+      ),
+    ],
+  };
+  return '<!doctype html><html><body><script>'
+      'window.STUDY_DATA=${jsonEncode(data)};'
+      '</script></body></html>';
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  final siteFile = File('assets/study/study_site.html');
-  final hasRealSite =
-      siteFile.existsSync() &&
-      siteFile.lengthSync() >= 900 * 1024 &&
-      !siteFile.readAsStringSync().contains('infinit-placeholder');
-  final siteSkip = hasRealSite
-      ? false
-      : 'study library not staged; run scripts/common/stage_study_site.sh';
 
   group('StudyLibrary', () {
     late StudyLibrary library;
 
     setUpAll(() async {
-      library = await StudyLibrary.load();
+      library = await StudyLibrary.load(
+        fetch: (uri) async {
+          expect(uri, StudySiteLauncher.baseUri);
+          return _fixtureHtml();
+        },
+      );
     });
 
-    test('parses the staged asset into searchable articles', () {
-      expect(library.articles, hasLength(65));
+    test('parses the hosted payload into searchable articles', () {
+      expect(library.articles, hasLength(8));
       final derivative = library.articles.firstWhere(
         (article) => article.id == 'derivative',
       );
@@ -32,8 +114,24 @@ void main() {
       expect(derivative.shortMath, isNotEmpty);
       expect(derivative.keyIdeas, isNotEmpty);
       expect(derivative.theory, isNotEmpty);
-      expect(derivative.pitfalls, isNotEmpty);
-    }, skip: siteSkip);
+      expect(derivative.pitfalls, isEmpty);
+    });
+
+    test('loads remote HTML and fails open to an empty index', () async {
+      final html = _fixtureHtml();
+      final loaded = await StudyLibrary.load(fetch: (_) async => html);
+      expect(loaded.articles, hasLength(8));
+
+      final malformed = await StudyLibrary.load(
+        fetch: (_) async => '<html>window.STUDY_DATA={bad</html>',
+      );
+      expect(malformed.articles, isEmpty);
+
+      final unavailable = await StudyLibrary.load(
+        fetch: (_) async => throw const SocketException('offline'),
+      );
+      expect(unavailable.articles, isEmpty);
+    });
 
     test('extracts math annotations as TeX instead of MathML', () {
       final html =
@@ -64,17 +162,7 @@ void main() {
               ],
             ],
             'pitfalls': <dynamic>[],
-            'examples': <dynamic>[
-              <String, dynamic>{
-                'problem': <dynamic>[
-                  <String, dynamic>{'type': 'math', 'html': html},
-                ],
-                'answer': <dynamic>[
-                  <String, dynamic>{'type': 'text', 'text': '3'},
-                ],
-                'steps': <dynamic>[],
-              },
-            ],
+            'examples': <dynamic>[],
             'search': 'fixture determinant matrix',
           },
         ],
@@ -117,7 +205,7 @@ void main() {
         expect(match.excerpt, isNot(contains('<math')));
         expect(match.score, greaterThanOrEqualTo(4));
       }
-    }, skip: siteSkip);
+    });
 
     test('Laplace transform questions hit a Laplace article', () {
       final match = library.search('تبدیل لاپلاس رو توضیح بده');
@@ -126,13 +214,13 @@ void main() {
       expect(match.excerpt, contains('Laplace'));
       expect(match.matchedTerms, contains('laplace'));
       expect(match.matchedTerms, contains('transform'));
-    }, skip: siteSkip);
+    });
 
     test('returns null when the library does not cover the question', () {
       expect(library.search('bake sourdough bread'), isNull);
       expect(StudyLibrary.empty().search('دترمینان چیه'), isNull);
       expect(StudyLibrary.empty().articles, isEmpty);
-    }, skip: siteSkip);
+    });
 
     test('placeholder or malformed HTML yields no data', () {
       expect(StudyLibrary.extractStudyData('<html>not bundled</html>'), isNull);

@@ -1,11 +1,10 @@
 {
   "asset": "assets/assistant/knowledge/assistant_docs.sqlite",
-  "chunk_count": 372,
-  "content_sha256": "e99700366cef42afe0cc3712a055b1098ca0d26f493af83a420c2555bef5950f",
-  "document_count": 66,
+  "chunk_count": 8,
+  "content_sha256": "187eed27532b22b10dccd9b79e9fdc4c1048b72acd737689eb17b6cc2b2c3d2e",
+  "document_count": 1,
   "guide_version": 1,
   "schema_version": 1,
-  "sha256": "037e2f2bf7c317846c58005911948dd2a3cac75223f0416e246f4034ebbd3660",
-  "source_sha256": "02f7fdf930e0a8ae46df0644989f51f50a3125163ce7ecc9e223f4f2f74e59c4",
-  "sqlite_bytes": 610304
+  "sha256": "4716ffcdb0f9fcfffa44ac32458521b7078901ed82ee80f936b4c6200c0a076c",
+  "sqlite_bytes": 73728
 }

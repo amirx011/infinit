@@ -72,10 +72,6 @@ scripts/android/build_android_fa.sh
 # Flutter test golden failure output.
 app/test/failures/
 
-# The study library is a release asset from the private infinit-study repo;
-# scripts/common/stage_study_site.sh writes it here before a build.
-app/assets/study/study_site.html
-
 # The reference library (books, scans, notes) lives in references/ inside the
 # repository checkout and is ignored, never committed or shipped.  Ignore it
 # and every book/scan format in case a copy is dropped in elsewhere.

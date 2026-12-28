@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Build the bundled offline knowledge index for the assistant.
+"""Build the bundled knowledge index for the assistant.
 
 The index is a deterministic SQLite database with an external-content FTS5
-table (BM25 ranking).  Sources are the 65 articles embedded in
-`app/assets/study/study_site.html` plus a short built-in user guide
-(`INFINIT_USAGE`).  Internal engineering documents are intentionally excluded.
+table (BM25 ranking).  Its source is the short built-in user guide
+(`INFINIT_USAGE`); the study library is hosted separately on GitHub Pages and
+is fetched at runtime by the assistant. Internal engineering documents are
+intentionally excluded.
 
 Run from any directory:
 
@@ -22,19 +23,12 @@ import sqlite3
 from typing import Iterable
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-STUDY_SITE = ROOT / "app" / "assets" / "study" / "study_site.html"
 OUT_DIR = ROOT / "app" / "assets" / "assistant" / "knowledge"
 DB_PATH = OUT_DIR / "assistant_docs.sqlite"
 MANIFEST_PATH = OUT_DIR / "knowledge_manifest.json"
 SCHEMA_VERSION = 1
-STUDY_ARTICLE_COUNT = 65
 GUIDE_VERSION = 1
 MAX_CHUNK_CHARS = 1500
-ANNOTATION_RE = re.compile(
-    r'<annotation[^>]*encoding="application/x-tex"[^>]*>(.*?)</annotation>',
-    re.DOTALL,
-)
-TAG_RE = re.compile(r"<[^>]+>")
 
 USAGE_GUIDE = [
     (
@@ -83,11 +77,11 @@ Per-model settings are saved in Model settings: Chat template (Auto from GGUF, C
         "assistant",
         "Assistant usage",
         """
-The assistant is available from the floating assistant button on app pages and from the Assistant page. Ask in English, Persian, or another supported language. It has separate lanes: greetings and small talk stay fast with no tools; questions about the currently visible result explain the page context; conceptual mathematics questions retrieve grounded excerpts from the bundled offline study library; exact calculations such as solve, diff, integral, limit, matrix operations, and ODEs call the native exact core through whitelisted tools; and general questions outside mathematics and the app use general knowledge with an honest source note.
+The assistant is available from the floating assistant button on app pages and from the Assistant page. Ask in English, Persian, or another supported language. It has separate lanes: greetings and small talk stay fast with no tools; questions about the currently visible result explain the page context; conceptual mathematics questions retrieve grounded excerpts from the hosted study library at https://amirx011.github.io/infinit-study/ when it is reachable; exact calculations such as solve, diff, integral, limit, matrix operations, and ODEs call the native exact core through whitelisted tools; and general questions outside mathematics and the app use general knowledge with an honest source note.
 
 The assistant can see a filtered snapshot of the visible ResultView (problem, answer, steps, checks, warnings), the active curriculum article, and the last notebook cells. Use it to ask "why was this step used?" or "explain this result" on a page. For calculations it shows a tool trace and verification badges; exact-core results are authoritative and the model's prose must not contradict them. The harness limits tool calls (at most three per turn), breaks repeated calls, checks arguments before FFI, and keeps structured tool schemas out of greetings to save memory and KV-cache work.
 
-Study-library explanations are grounded in the article excerpt attached under [reference] and should name the article. Citations point to preserved chunks with exact document_id, title, section, source_uri, and chunk_id; do not invent titles, section names, URIs, or chunk ids. If the library has no matching article, the assistant says so and labels the answer as its own knowledge rather than claiming the app provided it. It never invents exact symbolic or numeric computations; those come from the exact core. For differential equations it reports the method family and verification checks from the core, and when a family is unsupported it reports the named refusal instead of a guessed answer.
+Study-library explanations are grounded in the article excerpt attached under [reference] and should name the article. Citations point to preserved chunks with exact document_id, title, section, source_uri, and chunk_id; do not invent titles, section names, URIs, or chunk ids. If the library cannot be reached or has no matching article, the assistant says so and labels the answer as its own knowledge rather than claiming the app provided it. It never invents exact symbolic or numeric computations; those come from the exact core. For differential equations it reports the method family and verification checks from the core, and when a family is unsupported it reports the named refusal instead of a guessed answer.
 
 Model reasoning is streamed separately from the final answer. Reasoning/tool traces can be collapsed; a stopped response should be treated as incomplete. If the local engine is unavailable, out of memory, or the model file is missing, the assistant reports a model error; check the model manager and active model. The assistant is offline-first: documentation retrieval uses a local read-only SQLite FTS5 index copied from the app bundle, and optional semantic reranking is disabled by default to keep mobile memory low.""".strip(),
     ),
@@ -102,71 +96,11 @@ def sha256_file(path: pathlib.Path) -> str:
     return digest.hexdigest()
 
 
-def _load_study_data(path: pathlib.Path) -> dict:
-    html_text = path.read_text(encoding="utf-8")
-    marker = "window.STUDY_DATA="
-    start = html_text.find(marker)
-    if start < 0:
-        raise SystemExit("build_knowledge_index: window.STUDY_DATA not found")
-    begin = html_text.find("{", start + len(marker))
-    if begin < 0:
-        raise SystemExit("build_knowledge_index: malformed STUDY_DATA")
-    data, _ = json.JSONDecoder().raw_decode(html_text[begin:])
-    if not isinstance(data, dict):
-        raise SystemExit("build_knowledge_index: STUDY_DATA is not an object")
-    return data
-
-
 def _clean(text: str) -> str:
     text = html.unescape(text)
     text = text.replace("\u00a0", " ")
     text = "".join(ch for ch in text if ch == "\n" or ord(ch) >= 32)
     return re.sub(r"\s+", " ", text).strip()
-
-
-def _math_tex(html_text: str) -> str:
-    match = ANNOTATION_RE.search(html_text)
-    if match:
-        return _clean(match.group(1))
-    return _clean(TAG_RE.sub("", html_text))
-
-
-def _blocks_text(value: object) -> str:
-    parts: list[str] = []
-
-    def visit(node: object) -> None:
-        if isinstance(node, list):
-            for item in node:
-                visit(item)
-        elif isinstance(node, dict):
-            kind = str(node.get("type", ""))
-            if kind == "text":
-                text = _clean(str(node.get("text", "")))
-                if text:
-                    parts.append(text)
-            elif kind == "math":
-                tex = _math_tex(str(node.get("html", "")))
-                if tex:
-                    parts.append(f"${tex}$")
-            elif "text" in node:
-                visit(node["text"])
-        elif isinstance(node, str):
-            text = _clean(node)
-            if text:
-                parts.append(text)
-
-    visit(value)
-    return " ".join(parts).strip()
-
-
-def _short_math(value: object) -> str:
-    if not isinstance(value, dict):
-        return ""
-    for key in ("plain", "pretty"):
-        text = _clean(str(value.get(key, "")))
-        if text:
-            return text
-    return ""
 
 
 def _split_long(text: str, max_chars: int) -> list[str]:
@@ -209,18 +143,6 @@ def _pack(paragraphs: Iterable[str], max_chars: int = MAX_CHUNK_CHARS) -> list[s
 
 
 def build_chunks() -> tuple[list[dict], list[dict], str]:
-    data = _load_study_data(STUDY_SITE)
-    article_list = data.get("articles")
-    if not isinstance(article_list, list) or len(article_list) != STUDY_ARTICLE_COUNT:
-        count = len(article_list) if isinstance(article_list, list) else 0
-        raise SystemExit(
-            f"build_knowledge_index: expected {STUDY_ARTICLE_COUNT} articles, got {count}"
-        )
-    section_titles = {
-        str(item.get("id", "")): _clean(str(item.get("title", "")))
-        for item in data.get("sections", [])
-        if isinstance(item, dict)
-    }
     documents: list[dict] = []
     chunks: list[dict] = []
     seen_ids: set[str] = set()
@@ -253,85 +175,9 @@ def build_chunks() -> tuple[list[dict], list[dict], str]:
             })
             ordinal += 1
 
-    for order, article in enumerate(article_list):
-        if not isinstance(article, dict):
-            raise SystemExit("build_knowledge_index: article is not an object")
-        article_id = _clean(str(article.get("id", "")))
-        title = _clean(str(article.get("title", "")))
-        if not article_id or not title or article_id in seen_ids:
-            raise SystemExit(f"build_knowledge_index: bad article id {article_id!r}")
-        seen_ids.add(article_id)
-        category_id = _clean(str(article.get("section", "")))
-        category = section_titles.get(category_id, category_id or "Study library")
-        document_id = f"study:{article_id}"
-        source_uri = f"assets/study/study_site.html#{article_id}"
-        add_document(document_id, title, category, source_uri, "study", order)
-
-        overview_parts = [
-            _clean(str(article.get("subtitle", ""))),
-            _blocks_text(article.get("shortAnswer")),
-        ]
-        formula = _short_math(article.get("shortMath"))
-        if formula:
-            overview_parts.append(f"Key formula: {formula}")
-        overview = "\n".join(part for part in overview_parts if part)
-        add_chunks(document_id, title, category, source_uri, "Overview", [overview])
-
-        ideas = [
-            _blocks_text(item) for item in (article.get("keyIdeas") or [])
-            if _blocks_text(item)
-        ]
-        add_chunks(document_id, title, category, source_uri, "Key ideas", _pack(ideas))
-
-        theory = [
-            _blocks_text(item) for item in (article.get("theory") or [])
-            if _blocks_text(item)
-        ]
-        add_chunks(document_id, title, category, source_uri, "Theory", _pack(theory))
-
-        pitfalls = [
-            _blocks_text(item) for item in (article.get("pitfalls") or [])
-            if _blocks_text(item)
-        ]
-        add_chunks(document_id, title, category, source_uri, "Pitfalls", _pack(pitfalls))
-
-        example_texts: list[str] = []
-        for example in article.get("examples") or []:
-            if not isinstance(example, dict):
-                continue
-            parts = []
-            problem = _blocks_text(example.get("problem"))
-            if problem:
-                parts.append(f"Problem: {problem}")
-            answer = _blocks_text(example.get("answer"))
-            if answer:
-                parts.append(f"Answer: {answer}")
-            answer_math = _short_math(example.get("answerMath"))
-            if answer_math:
-                parts.append(f"Answer formula: {answer_math}")
-            try_expr = _clean(str(example.get("tryExpr", "")))
-            if try_expr:
-                parts.append(f"Try: {try_expr}")
-            steps = []
-            for step in example.get("steps") or []:
-                if not isinstance(step, dict):
-                    continue
-                step_title = _blocks_text(step.get("title"))
-                step_detail = _blocks_text(step.get("detail"))
-                if step_title or step_detail:
-                    steps.append(
-                        f"{step_title}: {step_detail}" if step_title and step_detail
-                        else (step_title or step_detail)
-                    )
-            if steps:
-                parts.append("Steps: " + " ".join(steps))
-            if parts:
-                example_texts.append("\n".join(parts))
-        add_chunks(document_id, title, category, source_uri, "Examples", _pack(example_texts))
-
     guide_title = "INFINIT user guide"
     guide_uri = "app://docs/INFINIT_USAGE"
-    add_document("INFINIT_USAGE", guide_title, "Infinit usage", guide_uri, "usage", len(documents))
+    add_document("INFINIT_USAGE", guide_title, "Infinit usage", guide_uri, "usage", 0)
     for slug, heading, body in USAGE_GUIDE:
         add_chunks(
             "INFINIT_USAGE",
@@ -358,7 +204,7 @@ def build_chunks() -> tuple[list[dict], list[dict], str]:
 
 
 def write_database(path: pathlib.Path, documents: list[dict], chunks: list[dict],
-                   study_hash: str, content_digest: str) -> None:
+                   content_digest: str) -> None:
     if path.exists():
         path.unlink()
     conn = sqlite3.connect(path)
@@ -424,8 +270,6 @@ def write_database(path: pathlib.Path, documents: list[dict], chunks: list[dict]
             "schema_version": str(SCHEMA_VERSION),
             "document_count": str(len(documents)),
             "chunk_count": str(len(chunks)),
-            "study_article_count": str(STUDY_ARTICLE_COUNT),
-            "study_source_sha256": study_hash,
             "guide_version": str(GUIDE_VERSION),
             "content_sha256": content_digest,
         }
@@ -437,13 +281,12 @@ def write_database(path: pathlib.Path, documents: list[dict], chunks: list[dict]
 
 def build(out_dir: pathlib.Path = OUT_DIR) -> dict:
     documents, chunks, content_digest = build_chunks()
-    study_hash = sha256_file(STUDY_SITE)
     out_dir.mkdir(parents=True, exist_ok=True)
     db_path = out_dir / "assistant_docs.sqlite"
     manifest_path = out_dir / "knowledge_manifest.json"
     temp_db = db_path.with_name(db_path.name + ".tmp")
     try:
-        write_database(temp_db, documents, chunks, study_hash, content_digest)
+        write_database(temp_db, documents, chunks, content_digest)
         temp_db.replace(db_path)
     finally:
         if temp_db.exists():
@@ -455,7 +298,6 @@ def build(out_dir: pathlib.Path = OUT_DIR) -> dict:
         "sha256": sha256_file(db_path),
         "sqlite_bytes": db_path.stat().st_size,
         "asset": "assets/assistant/knowledge/assistant_docs.sqlite",
-        "source_sha256": study_hash,
         "content_sha256": content_digest,
         "guide_version": GUIDE_VERSION,
     }

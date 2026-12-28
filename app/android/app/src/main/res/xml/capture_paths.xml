@@ -3,5 +3,4 @@
      stays in filesDir, which nothing outside the app can read. -->
 <paths>
     <cache-path name="captures" path="captures/" />
-    <cache-path name="study" path="study/" />
 </paths>

@@ -10,7 +10,7 @@ The interface for the native `libodecore` engine. It ships in six languages, han
 - `lib/src/domains/`: `calculus/`, `differential_equations/`, `geometry/` and `linear_algebra/`, each with its own pages, data and widgets
 - `lib/src/features/`:
   - `scanner/`: `engine/scanner_engine.dart` stages the model and runs reads in an isolate; `flow/` holds the source sheet, crop, review and alternatives; `camera/`, `board/`, `capture/`, `lab/`, `matrix/`, `model/`, `processing/` and `recognition/` hold the rest of the scanner UI and helpers
-  - `study/`: `study_site.dart` (version-stamped offline site and loopback server), `pages/study_browser_page.dart`, `pages/curriculum_article_page.dart`, data and widgets
+  - `study/`: `study_site.dart` (hosted GitHub Pages URL and browser launcher), `pages/study_browser_page.dart`, `pages/curriculum_article_page.dart`, data and widgets
   - `notebook/`: `pages/notebook_page.dart`, `model/`, `controller/`, `data/` and widgets
   - `assistant/`: `pages/assistant_page.dart`, `pages/model_manager_page.dart`, `catalog/`, `data/`, `harness/`, `orchestrator/` and widgets
   - `saved/`, `settings/` (`settings_store.dart`, `pages/settings_page.dart`) and `about/` (`pages/about_page.dart`, `pages/licenses_page.dart`)

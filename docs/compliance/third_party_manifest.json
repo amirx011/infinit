@@ -10,7 +10,7 @@
   },
   "tiers": {
     "tier1_shipped": {
-      "description": "Shipped/linked application code, Flutter/Dart packages, native libraries, bundled fonts, and bundled study-library runtime assets.",
+      "description": "Shipped/linked application code, Flutter/Dart packages, native libraries, and bundled fonts.",
       "code_allowlist_spdx": [
         "Apache-2.0",
         "MIT",
@@ -748,38 +748,6 @@
         "decoder_model.onnx": "5dabf5feb176279b68839ab21988cd9919aa3ea9281e2764765f494d2e8e1868",
         "vocab.txt": "aa4f0f8d239b239f2f4119ac71c0d5974a569e44d412ac97fad247a1e08358e4"
       }
-    },
-    "study_library_bundled_js": {
-      "notice_file": "app/assets/legal/STUDY_NOTICES.txt",
-      "components": [
-        {
-          "name": "three.js",
-          "version": "r187",
-          "spdx": "MIT"
-        },
-        {
-          "name": "React",
-          "version": "18",
-          "spdx": "MIT"
-        },
-        {
-          "name": "ReactDOM",
-          "version": "18",
-          "spdx": "MIT"
-        },
-        {
-          "name": "htm",
-          "version": "3.1.1",
-          "spdx": "Apache-2.0"
-        }
-      ],
-      "build_only_not_shipped": [
-        {
-          "name": "KaTeX",
-          "spdx": "MIT",
-          "notes": "Used only at build time to emit MathML; runtime not shipped."
-        }
-      ]
     }
   },
   "tier2_tooling_inventory": {

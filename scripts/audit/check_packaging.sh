@@ -249,7 +249,7 @@ else
   else
     bad "$RELEASE_APK is missing bundled knowledge assets"
   fi
-  for legal in LICENSE NATIVE_NOTICES.txt STUDY_NOTICES.txt OFL-1.1.txt; do
+  for legal in LICENSE NATIVE_NOTICES.txt OFL-1.1.txt; do
     if grep -q "assets/flutter_assets/assets/legal/$legal" <<<"$apk_entries"; then
       note "APK legal asset $legal present"
     else
@@ -294,7 +294,7 @@ if cmp -s "$ROOT/LICENSE" "$ROOT/licenses/Apache-2.0.txt"; then
 else
   bad "licenses/Apache-2.0.txt differs from LICENSE"
 fi
-for legal in LICENSE NATIVE_NOTICES.txt STUDY_NOTICES.txt OFL-1.1.txt; do
+for legal in LICENSE NATIVE_NOTICES.txt OFL-1.1.txt; do
   if [[ -s "$ROOT/app/assets/legal/$legal" ]]; then
     note "Android asset app/assets/legal/$legal present"
   else

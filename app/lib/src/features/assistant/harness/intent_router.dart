@@ -12,8 +12,8 @@ enum AssistantRoute {
   /// Conceptual or "Explain with Assistant" questions about supplied context.
   contextualExplain,
 
-  /// Definition or "what is" math questions grounded in the offline study
-  /// library. Falls back to [ownKnowledge] when the library has no match.
+  /// Definition or "what is" math questions grounded in the study library.
+  /// Falls back to [ownKnowledge] when the library has no match.
   studyExplain,
 
   /// General questions answered from the model's own knowledge when the app
@@ -299,7 +299,7 @@ class AssistantIntentRouter {
       return RouteDecision.contextualExplain;
     }
 
-    // Conceptual math questions go to the offline study library first; the
+    // Conceptual math questions go to the hosted study library first; the
     // harness falls back to the model's own knowledge when no article matches.
     if (isStudyConceptQuestion(message)) {
       return RouteDecision.studyExplain;

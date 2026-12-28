@@ -212,8 +212,8 @@ files are tracked.
   `licenses/` under their standard documentation/license directories, remove
   the duplicate copies from `/usr/lib/infinit/`, and build the release tarball
   in a temporary staging directory without mutating the build bundle.
-- The Android APK bundles `LICENSE`, `NATIVE_NOTICES.txt`, `STUDY_NOTICES.txt`,
-  and `OFL-1.1.txt` under `assets/flutter_assets/assets/legal/`.
+- The Android APK bundles `LICENSE`, `NATIVE_NOTICES.txt`, and `OFL-1.1.txt`
+  under `assets/flutter_assets/assets/legal/`.
 - Windows builds stage `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, and
   `licenses/` into the portable bundle; `scripts/windows/installer.iss` sets
   `LicenseFile` to `licenses/Apache-2.0.txt`, and the release workflow rejects

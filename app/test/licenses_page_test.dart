@@ -30,7 +30,6 @@ void main() {
     expect(find.textContaining('Apache License 2.0'), findsOneWidget);
     expect(find.text('Vazirmatn'), findsOneWidget);
     expect(find.text('Space Grotesk'), findsOneWidget);
-    expect(find.text('three.js · React · htm'), findsOneWidget);
     expect(find.text('Native components'), findsOneWidget);
     expect(
       find.text('llama.cpp · ggml · ONNX Runtime · stb · OpenCV'),
@@ -46,15 +45,6 @@ void main() {
     expect(notices, contains('stb_image'));
     expect(notices, contains('OpenCV'));
     expect(notices, contains('Apache License'));
-  });
-
-  test('the study library notice names every bundled runtime', () {
-    final notices = File('assets/legal/STUDY_NOTICES.txt').readAsStringSync();
-    expect(notices, contains('three.js r187'));
-    expect(notices, contains('React 18'));
-    expect(notices, contains('htm 3.1.1'));
-    expect(notices, contains('THE SOFTWARE IS PROVIDED "AS IS"'));
-    expect(notices, contains('Apache License 2.0'));
   });
 
   testWidgets('the page renders in Persian without overflow', (tester) async {

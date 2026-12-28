@@ -373,16 +373,6 @@ def validate_manifest_schema(
         if not _is_sha256(digest):
             problems.append(f"manifest: scanner weight {filename} has no pinned SHA-256")
 
-    study = components.get("study_library_bundled_js", {})
-    for key in ("components", "build_only_not_shipped"):
-        for entry in study.get(key, []):
-            if not isinstance(entry, dict):
-                problems.append(f"manifest: study library {key} entry must be an object")
-                continue
-            problem = expression_problem(entry.get("spdx"), manifest)
-            if problem:
-                problems.append(f"manifest: study library {entry.get('name')}: {problem}")
-
     tier2 = manifest["tier2_tooling_inventory"]
     if not isinstance(tier2, dict):
         return problems + ["manifest: tier2_tooling_inventory must be an object"]

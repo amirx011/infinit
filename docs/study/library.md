@@ -1,90 +1,55 @@
 # Study library
 
-The English study library bundled with infinit is one self-contained HTML
-file: 65 articles with formulas, worked examples and 12 interactive figures.
-It works offline and has no runtime network access.
+The English study library is hosted separately at
+<https://amirx011.github.io/infinit-study/> from the public
+[`amirx011/infinit-study`](https://github.com/amirx011/infinit-study)
+repository. It is one self-contained HTML page: 65 articles with formulas,
+worked examples and 12 interactive figures. The `infinit` app does not bundle
+it; it opens the hosted page directly.
 
 ## Where the source lives
 
-The source is private, in [`amirx011/infinit-study`](https://github.com/amirx011/infinit-study).
-The public `infinit` repository keeps only:
+The source and the built Pages artifact live in
+[`amirx011/infinit-study`](https://github.com/amirx011/infinit-study). The
+`infinit` repository keeps only the client integration:
 
-- `scripts/common/stage_study_site.sh` — fetches or builds the artifact;
-- `scripts/audit/check_study_site.sh` — proves the artifact is the real library;
-- `app/assets/study/placeholder.html` — what a public build shows instead;
+- `app/lib/src/features/study/study_site.dart` — hosted URL, reader query
+  parameters, navigation allow-list and system-browser fallback;
+- `app/lib/src/features/study/pages/study_browser_page.dart` — in-app WebView
+  with load-error fallback;
+- `app/lib/src/features/assistant/harness/study_library.dart` — remote
+  `window.STUDY_DATA` loader for conceptual assistant answers;
+- `app/test/study_site_test.dart`, `app/test/study_library_test.dart` — URL,
+  navigation, fallback and fixture tests;
 - this document — the schema and build contract.
 
-The generated `app/assets/study/study_site.html` is never committed. It is
-staged before every release build. The library source is private, but the HTML
-inside a published APK is plain text and can be extracted; privacy here is a
-maintenance boundary, not content protection.
+Nothing from the library ships inside the app or its packages.
 
-## Building
+## Building and publishing
 
 ```sh
-git clone git@github.com:amirx011/infinit-study.git
+git clone https://github.com/amirx011/infinit-study.git
 cd infinit-study
 npm ci
+npm run check
 node build.mjs
 ```
 
 `build.mjs` inlines React, ReactDOM, htm, the article data and the three.js
 scene bundle, and renders every LaTeX formula to MathML with KaTeX. It writes
-`index.html` in the clone. When the clone sits next to the app repository, or
-`INFINIT_APP_ASSETS` points at `app/assets/study`, it also copies the file
-there. A standalone clone only writes `index.html`.
+`index.html` in the clone. The Pages workflow in `infinit-study` runs on every
+push to `main`: it runs the scene checks, builds `index.html`, guards its size
+and structure, and deploys it with GitHub Pages.
 
 Size caps are enforced by the build: 4 MiB for the whole HTML and 700 KiB for
 the three.js scene bundle. `npm run check` runs the scene tests.
 
-## Staging into the app
+## Tests
 
-```sh
-# Prebuilt file (normal local development)
-INFINIT_STUDY_SITE=/path/to/study_site.html ./scripts/common/stage_study_site.sh
-
-# Build from a local clone
-INFINIT_STUDY_REPO=/path/to/infinit-study ./scripts/common/stage_study_site.sh
-
-# Verified release asset
-STUDY_REPO_TOKEN=... STUDY_SITE_REF=site-v1.1.0 ./scripts/common/stage_study_site.sh
-```
-
-The release path downloads `study_site.html` and `study_site.html.sha256` from
-the private repository, verifies the checksum, then copies the file. Without any
-of the three sources the script fails: a release must not ship the placeholder.
-
-`STUDY_SITE_REF` is a repository variable in the app repository, not a secret,
-so the pinned tag appears in the workflow log and the release notes.
-`STUDY_REPO_TOKEN` is a fine-grained token with read-only access to
-`infinit-study` and is stored as a repository secret. One-time setup:
-
-```sh
-gh variable set STUDY_SITE_REF --body site-v1.1.0 -R amirx011/infinit
-gh secret set STUDY_REPO_TOKEN -R amirx011/infinit
-```
-
-The publish workflow in `infinit-study` runs on every `site-v*` tag: `npm ci`,
-`node build.mjs`, the size/content guard, then a GitHub release with
-`study_site.html` and its `.sha256` file.
-
-## Release and tests
-
-Every app release downloads the pinned asset, verifies the SHA-256, stages it
-and runs `RELEASE=1 ./scripts/audit/check_study_site.sh` before Flutter builds.
-The release notes record the tag and checksum.
-
-In the public repository, and in pull requests, the real asset is usually
-absent. `app/test/study_site_test.dart` detects that (no file, or a file below
-900 KiB, or the `infinit-placeholder` meta tag) and skips the tests that need
-the real library with a clear message. The placeholder test always runs.
-`app/test/study_try_expr_test.dart` checks the same content: it reads
-`site/articles.json` when the private clone is present, otherwise the article
-payload inlined in the staged HTML, and skips when neither exists.
-
-Local `flutter test` therefore shows six skips (the five real-library tests
-plus the `tryExpr` check) until the site is staged. On `main` and in releases,
-with `STUDY_REPO_TOKEN` available, the full suite runs.
+`app/test/study_site_test.dart` checks the public URL, reader query builder,
+navigation allow-list and WebView-unavailable fallback. `app/test/study_library_test.dart`
+checks remote payload loading and extraction against inline fixtures, including
+the empty fallback on malformed or unavailable payloads.
 
 ## Content schema
 
@@ -176,19 +141,18 @@ them without updating links.
 
 ## Third-party notices
 
-The app's licence page shows `app/assets/legal/STUDY_NOTICES.txt`, which
-reproduces the MIT licence for three.js and React and the Apache-2.0 licence for
-htm. KaTeX is used only at build time; its runtime is not distributed.
-
+The hosted study library uses React, ReactDOM, htm and three.js; their notices
+are maintained in the `infinit-study` repository. The `infinit` app package
+does not redistribute them. KaTeX is used only at build time; its runtime is not
+shipped by the site.
 
 ## Advanced linear algebra workbenches
 
-The private study-library source carries ten advanced linear-algebra articles
-whose ids match the public app workbenches; they form the `laAdvanced` group of
-the `linearAlgebra` section. In public builds without the private source, the
-same topics remain available through the app workbenches and their CustomPaint
-diagrams. Each topic has an explanation, default worked example, stable check
-keys and a diagram chosen by the catalogue:
+The study-library source carries ten advanced linear-algebra articles whose ids
+match the app workbenches; they form the `laAdvanced` group of the
+`linearAlgebra` section. The same topics are also available in the app through
+its workbenches and their CustomPaint diagrams. Each topic has an explanation,
+default worked example, stable check keys and a diagram chosen by the catalogue:
 
 | Topic id | Subject | Diagram | Primary reference |
 | --- | --- | --- | --- |
@@ -203,6 +167,5 @@ keys and a diagram chosen by the catalogue:
 | `linalg_matrix_equations` | Sylvester and Riccati equations in control | Stabilizing vector field of the Hamiltonian flow toward the solution | Bartels & Stewart (CACM 1972, doi:10.1145/361573.361582); Byers (LAA 1987, doi:10.1016/0024-3795(87)90222-9); Golub & Van Loan §7.6.3 |
 | `linalg_matrix_functions` | Principal matrix square root and logarithm | Complex plane with unit circle, positive-real branch and negative-real branch cut | Higham, “Functions of Matrices” (2005) §1–2, §4, §7–8; Golub & Van Loan §9.4 |
 
-When the private `infinit-study` checkout is available, these entries map to
-the corresponding 65-article library additions; the public workbench pages and
-diagrams remain the offline equivalent for public builds.
+These entries map to the corresponding 65-article library additions; the app
+workbench pages and diagrams remain available without opening the hosted site.

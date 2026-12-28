@@ -6,11 +6,6 @@ name: Release builds
 # Every build bundles the ONNX formula recognizer; the desktop camera remains
 # optional because it pulls in OpenCV and FFmpeg.
 #
-# The English study library is not in this repository. Each build downloads the
-# pinned release asset from the private infinit-study repository, verifies its
-# SHA-256 and stages it before Flutter runs. The release fails when the token or
-# the pinned ref is missing, so a placeholder can never ship.
-#
 # Run it from the Actions tab and it moves app/pubspec.yaml to the next version
 # (1.0.1, 1.0.2, ... 1.0.9, 1.1.0, ... 1.9.9, 2.0.0), commits that, tags it and
 # builds the tagged commit.  Tags keep the `v` prefix and omit a zero patch, so
@@ -53,7 +48,6 @@ env:
   # Pinned to the toolchain the widget tests run against; the stable channel
   # moves, and a newer Flutter has to pass `flutter test` first.
   FLUTTER_VERSION: "3.47.8"
-  STUDY_REPO_SLUG: amirx011/infinit-study
 
 jobs:
   prepare:
@@ -65,24 +59,10 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       release: ${{ steps.version.outputs.release }}
       sha: ${{ steps.version.outputs.sha }}
-      study_ref: ${{ steps.study.outputs.ref }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-
-      - name: Read the pinned study library
-        id: study
-        env:
-          STUDY_SITE_REF: ${{ vars.STUDY_SITE_REF }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${STUDY_SITE_REF:-}" ]]; then
-            echo "::error title=Study library ref missing::Set the repository variable STUDY_SITE_REF to a site-v* tag in $STUDY_REPO_SLUG."
-            exit 1
-          fi
-          echo "Study library: $STUDY_SITE_REF"
-          echo "ref=$STUDY_SITE_REF" >> "$GITHUB_OUTPUT"
 
       - name: Pick the version
         id: version
@@ -166,24 +146,6 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
 
-      - name: Stage the study library
-        env:
-          STUDY_REPO_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
-          STUDY_SITE_REF: ${{ needs.prepare.outputs.study_ref }}
-        run: |
-          # Tags cut before the study migration predate these two scripts.
-          # Read them from the workflow commit so rebuilding an old tag still
-          # stages and verifies the pinned library instead of failing.
-          if [ ! -f scripts/common/stage_study_site.sh ]; then
-            git fetch --depth=1 origin "${GITHUB_SHA}" ||
-              git fetch --depth=1 origin "${GITHUB_REF_NAME}"
-            mkdir -p scripts/common scripts/audit
-            git show "${GITHUB_SHA}:scripts/common/stage_study_site.sh" > scripts/common/stage_study_site.sh
-            git show "${GITHUB_SHA}:scripts/audit/check_study_site.sh" > scripts/audit/check_study_site.sh
-          fi
-          bash scripts/common/stage_study_site.sh
-          RELEASE=1 bash scripts/audit/check_study_site.sh
-
       - name: Install the GTK toolchain
         run: |
           sudo apt-get update
@@ -245,24 +207,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.prepare.outputs.sha }}
-
-      - name: Stage the study library
-        env:
-          STUDY_REPO_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
-          STUDY_SITE_REF: ${{ needs.prepare.outputs.study_ref }}
-        run: |
-          # Tags cut before the study migration predate these two scripts.
-          # Read them from the workflow commit so rebuilding an old tag still
-          # stages and verifies the pinned library instead of failing.
-          if [ ! -f scripts/common/stage_study_site.sh ]; then
-            git fetch --depth=1 origin "${GITHUB_SHA}" ||
-              git fetch --depth=1 origin "${GITHUB_REF_NAME}"
-            mkdir -p scripts/common scripts/audit
-            git show "${GITHUB_SHA}:scripts/common/stage_study_site.sh" > scripts/common/stage_study_site.sh
-            git show "${GITHUB_SHA}:scripts/audit/check_study_site.sh" > scripts/audit/check_study_site.sh
-          fi
-          bash scripts/common/stage_study_site.sh
-          RELEASE=1 bash scripts/audit/check_study_site.sh
 
       - name: Set up Java
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -363,25 +307,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.prepare.outputs.sha }}
-
-      - name: Stage the study library
-        shell: bash
-        env:
-          STUDY_REPO_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
-          STUDY_SITE_REF: ${{ needs.prepare.outputs.study_ref }}
-        run: |
-          # Tags cut before the study migration predate these two scripts.
-          # Read them from the workflow commit so rebuilding an old tag still
-          # stages and verifies the pinned library instead of failing.
-          if [ ! -f scripts/common/stage_study_site.sh ]; then
-            git fetch --depth=1 origin "${GITHUB_SHA}" ||
-              git fetch --depth=1 origin "${GITHUB_REF_NAME}"
-            mkdir -p scripts/common scripts/audit
-            git show "${GITHUB_SHA}:scripts/common/stage_study_site.sh" > scripts/common/stage_study_site.sh
-            git show "${GITHUB_SHA}:scripts/audit/check_study_site.sh" > scripts/audit/check_study_site.sh
-          fi
-          bash scripts/common/stage_study_site.sh
-          RELEASE=1 bash scripts/audit/check_study_site.sh
 
       - name: Set up Flutter
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
@@ -560,21 +485,6 @@ jobs:
           cat SHA256SUMS-* > SHA256SUMS
           ls -l
 
-      - name: Record the study library checksum
-        id: study
-        env:
-          GH_TOKEN: ${{ secrets.STUDY_REPO_TOKEN }}
-          STUDY_SITE_REF: ${{ needs.prepare.outputs.study_ref }}
-        run: |
-          set -euo pipefail
-          tmp="$(mktemp -d)"
-          gh release download "$STUDY_SITE_REF" -R "$STUDY_REPO_SLUG" \
-            -p study_site.html -p study_site.html.sha256 \
-            --clobber -D "$tmp"
-          (cd "$tmp" && sha256sum -c study_site.html.sha256)
-          echo "sha=$(sha256sum "$tmp/study_site.html" | awk '{print $1}')" >> "$GITHUB_OUTPUT"
-          echo "bytes=$(wc -c <"$tmp/study_site.html" | tr -d ' ')" >> "$GITHUB_OUTPUT"
-
       # An earlier run may have attached the Myket build before the guard
       # existed.  Delete it here with the workflow token so the release page
       # only ever carries the public builds.
@@ -603,9 +513,6 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: infinit ${{ needs.prepare.outputs.release }}
           generate_release_notes: true
-          body: |
-            **Study library:** `${{ needs.prepare.outputs.study_ref }}` from the private `infinit-study` repository.
-            SHA-256: `${{ steps.study.outputs.sha }}` (${{ steps.study.outputs.bytes }} bytes)
           files: |
             dist/*.tar.gz
             dist/*.deb

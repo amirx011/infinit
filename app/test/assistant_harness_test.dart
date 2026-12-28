@@ -529,7 +529,7 @@ void main() {
 
   group('Study library grounding and own knowledge', () {
     test(
-      'conceptual math question is grounded in the offline study library',
+      'conceptual math question is grounded in the hosted study library',
       () async {
         final bridge = _FakeBridge();
         final engine = MockLlmEngine(

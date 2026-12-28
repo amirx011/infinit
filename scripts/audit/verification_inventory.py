@@ -751,7 +751,6 @@ def _dart_skip_state(path: pathlib.Path, expr: str) -> tuple[str, str, bool | No
         (model_dir / name).is_file()
         for name in ("encoder_model.onnx", "decoder_model.onnx", "vocab.txt")
     )
-    site = ROOT / "app" / "assets" / "study" / "study_site.html"
     if "_nativeLibrary" in expr:
         active = not assistant_lib.exists()
         return (
@@ -780,13 +779,6 @@ def _dart_skip_state(path: pathlib.Path, expr: str) -> tuple[str, str, bool | No
             "scanner model/runtime assets staged at build time",
             not model_present,
             "active on fork CI unless the scanner model/runtime is staged",
-        )
-    if "siteSkip" in expr or "study" in expr or "study" in path.stem:
-        return (
-            "environment_gating",
-            "private study library requires STUDY_REPO_TOKEN",
-            not site.exists(),
-            "active on fork PRs without STUDY_REPO_TOKEN",
         )
     if "Platform.isLinux" in expr:
         skip_when_linux = not expr.strip().startswith("!")

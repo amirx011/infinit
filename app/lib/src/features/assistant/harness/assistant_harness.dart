@@ -7,7 +7,7 @@ import 'study_library.dart';
 /// Single entry point in front of [MathOrchestrator].
 ///
 /// It classifies the user message before generation, retrieves the relevant
-/// offline study-library article for conceptual math questions (falling back
+/// hosted study-library article for conceptual math questions (falling back
 /// to the model's own knowledge when none matches), packs only the context
 /// the chosen lane needs, and hands the route decision to the orchestrator so
 /// greetings never enter the tool loop.
@@ -23,8 +23,8 @@ class AssistantHarness {
   final AssistantIntentRouter router;
   final ContextPacker packer;
 
-  /// Optional injected index for tests; production lazily loads the staged
-  /// `study_site.html` asset on the first conceptual question.
+  /// Optional injected index for tests; production lazily loads the hosted
+  /// study library on the first conceptual question.
   final StudyLibrary? studyLibrary;
 
   RouteDecision? lastDecision;

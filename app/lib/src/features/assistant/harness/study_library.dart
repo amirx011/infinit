@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// One searchable article from the bundled offline study library.
+import '../../study/study_site.dart';
+
+/// One searchable article from the hosted study library.
 ///
 /// The site is a single React build; its article data sits in the HTML as
 /// `window.STUDY_DATA={...}`.  We read that data instead of the rendered DOM so
@@ -119,7 +122,8 @@ class StudyMatch {
   }
 }
 
-/// Searchable index over the 65 articles in `assets/study/study_site.html`.
+/// Searchable index over the articles hosted at
+/// `https://amirx011.github.io/infinit-study/`.
 class StudyLibrary {
   StudyLibrary(Iterable<StudyArticle> articles)
     : articles = List.unmodifiable(articles),
@@ -179,13 +183,18 @@ class StudyLibrary {
     return StudyLibrary(articles);
   }
 
-  static const assetPath = 'assets/study/study_site.html';
+  static final Uri siteUri = StudySiteLauncher.baseUri;
   static StudyLibrary? _cached;
   static Future<StudyLibrary>? _loading;
 
-  /// Loads and caches the staged asset. A placeholder or missing library
-  /// yields an empty index instead of throwing into a chat turn.
-  static Future<StudyLibrary> load() {
+  /// Loads and caches the hosted library. A network failure, placeholder or
+  /// malformed page yields an empty index instead of throwing into a turn.
+  ///
+  /// Passing [fetch] bypasses the cache and is intended for tests.
+  static Future<StudyLibrary> load({
+    Future<String> Function(Uri uri)? fetch,
+  }) {
+    if (fetch != null) return _load(fetch: fetch);
     final cached = _cached;
     if (cached != null) return Future.value(cached);
     return _loading ??= _load().then((library) {
@@ -194,10 +203,12 @@ class StudyLibrary {
     });
   }
 
-  static Future<StudyLibrary> _load() async {
+  static Future<StudyLibrary> _load({
+    Future<String> Function(Uri uri)? fetch,
+  }) async {
     await StudyConcepts.load();
     try {
-      final html = await rootBundle.loadString(assetPath);
+      final html = await (fetch ?? _fetchHtml)(siteUri);
       final data = extractStudyData(html);
       if (data == null) return StudyLibrary.empty();
       return StudyLibrary.fromStudyData(data);
@@ -206,8 +217,24 @@ class StudyLibrary {
     }
   }
 
-  /// Extracts `window.STUDY_DATA` from the bundled HTML, or null when the
-  /// placeholder is staged.
+  static Future<String> _fetchHtml(Uri uri) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final request = await client.getUrl(uri);
+      request.headers.set(HttpHeaders.acceptHeader, 'text/html');
+      final response = await request.close();
+      if (response.statusCode != HttpStatus.ok) {
+        throw HttpException('unexpected HTTP status ${response.statusCode}');
+      }
+      return await response.transform(utf8.decoder).join();
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Extracts `window.STUDY_DATA` from the hosted HTML, or null when the
+  /// article payload is absent.
   static Map<String, dynamic>? extractStudyData(String html) {
     const marker = 'window.STUDY_DATA=';
     final start = html.indexOf(marker);

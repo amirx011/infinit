@@ -34,7 +34,6 @@ flutter:
     - assets/assistant/
     - assets/assistant/knowledge/
     - assets/i18n/
-    - assets/study/
     - assets/legal/
     - assets/scanner/
     # Weights are staged here by scripts/common/stage_scanner_model.sh; the directory

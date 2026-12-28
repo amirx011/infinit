@@ -41,19 +41,13 @@ The dual-licensed `stb_image` and `stb_image_write` headers are used under the
 selection is recorded in `docs/compliance/third_party_manifest.json` and in
 `app/assets/legal/NATIVE_NOTICES.txt`.
 
-## Bundled study library
+## Hosted study library
 
-The offline study library bundles the following JavaScript components. Their
-full notices live in `app/assets/legal/STUDY_NOTICES.txt`.
-
-| Component | Version | Licence |
-|---|---|---|
-| three.js | r187 | MIT |
-| React / ReactDOM | 18 | MIT |
-| htm | 3.1.1 | Apache-2.0 |
-
-KaTeX is used only while building the library to emit MathML; its runtime is
-not shipped.
+The English study library is hosted separately at
+<https://amirx011.github.io/infinit-study/> from the `amirx011/infinit-study`
+repository. It is not bundled into the app, so its browser runtime components
+(React, ReactDOM, htm and three.js) are not redistributed by this package.
+Their notices are maintained in the `infinit-study` repository.
 
 ## On-demand model catalog (Tier 4)
 

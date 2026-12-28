@@ -211,10 +211,10 @@ Problem → Root Cause → Fix / Guardrail.
   source, could fall into the exact-core tool loop, or risked inventing an app
   citation when the study library did not cover the topic.
 - **Root Cause:** The router only knew app-context, math and fast-chat lanes;
-  `study_site.html` was only a WebView asset, and general questions were
-  routed to fast chat with no own-knowledge instruction.
-- **Fix / Guardrail:** `StudyLibrary` parses `window.STUDY_DATA` from the
-  bundled `study_site.html` and indexes 65 articles; `StudyMatch.excerpt`
+  the study library was only a WebView page, and general questions were routed
+  to fast chat with no own-knowledge instruction.
+- **Fix / Guardrail:** `StudyLibrary` fetches the hosted GitHub Pages page,
+  parses `window.STUDY_DATA` and indexes 65 articles; `StudyMatch.excerpt`
   keeps TeX annotations and clips the grounded excerpt. `AssistantHarness`
   retrieves deterministically for `studyExplain`, attaches a `study_library`
   `[reference]` or turns a miss into `ownKnowledge` with a `model_knowledge`
@@ -260,11 +260,12 @@ Problem → Root Cause → Fix / Guardrail.
   passed to FTS5 `MATCH` is a query language (operators, quotes, colons); and
   BM25 rows carry display metadata that must not be reconstructed upstream.
 - **Fix / Guardrail:** `scripts/common/build_knowledge_index.py` deterministically
-  extracts the 65 `study_site.html` articles plus the four-section
-  `INFINIT_USAGE` guide into an external-content FTS5 database and manifest
-  (`assistant_docs.sqlite`, `knowledge_manifest.json`); `check_knowledge_index.sh`
-  verifies schema, counts, hashes, rows and source rebuild (logical content
-  digest, because SQLite bytes can differ by version). At runtime
+  extracts the four-section `INFINIT_USAGE` guide into an external-content FTS5
+  database and manifest (`assistant_docs.sqlite`, `knowledge_manifest.json`);
+  study articles are hosted on GitHub Pages and are never bundled.
+  `check_knowledge_index.sh` verifies schema, counts, hashes, rows and source
+  rebuild (logical content digest, because SQLite bytes can differ by version).
+  At runtime
   `SqliteFtsStore` verifies the asset SHA-256 before staging a copy to the app
   files dir (Android `ir.infinit/settings` `files_dir`), stamps
   `v<schema>:<sha256>` and opens `OpenMode.readOnly`; it reloads only when the

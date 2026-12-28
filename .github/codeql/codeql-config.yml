@@ -6,7 +6,6 @@ queries:
 paths-ignore:
   - scanner/third_party/**
   - third_party/**
-  - app/assets/study/**
   - app/build/**
   - core/build*/**
   - scanner/build*/**

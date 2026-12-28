@@ -94,14 +94,14 @@ void main() {
         documentId: 'doc-ode',
         title: 'Differential equations',
         section: 'Separable equations',
-        sourceUri: 'study_site.html#ode-1',
+        sourceUri: 'https://amirx011.github.io/infinit-study/#ode-1',
         chunkId: 'doc-ode#section-2',
         excerpt: 'A separable equation can be written as g(y) dy = f(x) dx.',
         score: 0.82,
       );
       final decoded = SourceCitation.fromJson(citation.toJson());
       expect(decoded, citation);
-      expect(decoded.sourceUri, 'study_site.html#ode-1');
+      expect(decoded.sourceUri, 'https://amirx011.github.io/infinit-study/#ode-1');
       expect(decoded.chunkId, 'doc-ode#section-2');
     });
 

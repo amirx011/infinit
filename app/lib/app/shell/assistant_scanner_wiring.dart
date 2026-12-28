@@ -40,7 +40,7 @@ extension _MainAssistantScannerWiring on HomeScreenState {
     );
   }
 
-  /// Opens the bundled study library in the in-app browser, or in the system
+  /// Opens the hosted study library in the in-app browser, or in the system
   /// browser where no WebView implementation is registered. A failed external
   /// launch is reported without disturbing the current page.
   Future<void> _openStudySite({String? articleId}) async {

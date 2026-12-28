@@ -247,22 +247,6 @@ class MainActivity : FlutterActivity() {
                         prefs.edit().putInt(captureCountKey, 0).apply()
                         result.success(null)
                     }
-                    // The study library is one HTML asset. Dart writes it to
-                    // cache/study and hands the path here; the existing
-                    // FileProvider shares it with the browser.
-                    "study_cache_dir" -> result.success(cacheDir.absolutePath)
-                    "open_study_site" -> {
-                        val args = call.arguments as? Map<*, *>
-                        val path = args?.get("path") as? String
-                        val article = (args?.get("article") as? String)
-                            ?: (args?.get("articleId") as? String)
-                        val theme = args?.get("theme") as? String
-                        if (path == null) {
-                            result.error("bad_args", "Expected a file path", null)
-                        } else {
-                            result.success(openStudySite(path, article, theme))
-                        }
-                    }
                     "open_external_url" -> {
                         val args = call.arguments as? Map<*, *>
                         val url = args?.get("url") as? String
@@ -656,46 +640,6 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
             null
         }
-    }
-
-    // Serves the bundled study site through the same FileProvider as the
-    // handwriting export. Only the app's cache/study directory is shareable.
-    private fun openStudySite(
-        path: String,
-        article: String?,
-        theme: String?,
-    ): Boolean = try {
-        val root = File(cacheDir, "study").canonicalFile
-        val file = File(path).canonicalFile
-        if (!file.path.startsWith(root.path + File.separator) || !file.isFile) {
-            false
-        } else {
-            val base = FileProvider.getUriForFile(this, "$packageName.captures", file)
-            val builder = base.buildUpon()
-            if (!article.isNullOrBlank()) {
-                // A browser may drop the fragment of a content URI; the query
-                // parameter is the reliable copy for an in-app deep link.
-                builder.appendQueryParameter("article", article)
-                    .fragment("/article/$article")
-            }
-            if (!theme.isNullOrBlank()) {
-                builder.appendQueryParameter("theme", theme)
-            }
-            val uri = builder.build()
-            val view = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "text/html")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            val chooser = Intent.createChooser(view, null).apply {
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            startActivity(chooser)
-            true
-        }
-    } catch (_: Exception) {
-        false
     }
 
     private fun openExternalUrl(url: String): Boolean = try {
