@@ -5,7 +5,7 @@
 <h1 align="center">infinit</h1>
 
 <p align="center">
-  <a href="https://amirx011.github.io/Root-Store/#apps"><img src="https://amirx011.github.io/Root-Store/badge.svg" alt="Download on Root Store"></a>
+  <a href="https://amirx011.github.io/Root-Store/#app-infinit"><img src="https://amirx011.github.io/Root-Store/badge.svg" alt="Download on Root Store"></a>
 </p>
 
 <p align="center">
