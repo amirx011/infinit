@@ -405,12 +405,6 @@
           "spdx": "BSD-3-Clause"
         },
         {
-          "name": "listen",
-          "version": "1.0.1",
-          "dependency": "transitive",
-          "spdx": "BSD-3-Clause"
-        },
-        {
           "name": "logging",
           "version": "1.3.0",
           "dependency": "transitive",
@@ -550,7 +544,7 @@
         },
         {
           "name": "test_api",
-          "version": "0.7.14",
+          "version": "0.7.12",
           "dependency": "transitive",
           "spdx": "BSD-3-Clause"
         },

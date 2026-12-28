@@ -26,7 +26,7 @@ WarningsAsErrors: >
   clang-analyzer-cplusplus.NewDelete*,
   clang-analyzer-unix.Malloc*
 
-HeaderFilterRegex: '^(core|scanner|assistant)/(include|src|calc_kernel)/'
+HeaderFilterRegex: '(^|/)(core|scanner|assistant)/(include|src|calc_kernel)/'
 ExcludeHeaderFilterRegex: '.*third_party.*'
 FormatStyle: none
 

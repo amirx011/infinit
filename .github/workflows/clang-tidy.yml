@@ -1,7 +1,36 @@
 name: clang-tidy
 
 on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'core/**'
+      - 'scanner/**'
+      - 'assistant/**'
+      - '.clang-tidy'
+      - '.github/workflows/clang-tidy.yml'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "Run mode: diff (changed translation units) or full (all translation units)"
+        type: choice
+        options:
+          - diff
+          - full
+        default: diff
+      base_ref:
+        description: "Base ref for diff mode (defaults to HEAD~1)"
+        type: string
+        default: "HEAD~1"
+      subproject:
+        description: "Subproject to analyze"
+        type: choice
+        options:
+          - all
+          - core
+          - scanner
+          - assistant
+        default: all
 
 permissions:
   contents: read
@@ -12,9 +41,13 @@ concurrency:
 
 jobs:
   clang_tidy:
-    name: Static analysis (clang-tidy diff)
+    name: Static analysis (clang-tidy)
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      MODE: ${{ inputs.mode || 'diff' }}
+      BASE_REF: ${{ inputs.base_ref || 'HEAD~1' }}
+      SUBPROJECT: ${{ inputs.subproject || 'all' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -24,14 +57,32 @@ jobs:
         id: changed
         env:
           EVENT_NAME: ${{ github.event_name }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
-            BASE="$PR_BASE_SHA"
-          elif [[ -n "$PUSH_BEFORE_SHA" && ! "$PUSH_BEFORE_SHA" =~ ^0+$ ]]; then
+          want_subproject() {
+            [[ "$SUBPROJECT" == "all" || "$SUBPROJECT" == "$1" ]]
+          }
+
+          if [[ "$MODE" == "full" ]]; then
+            echo "any=true" >> "$GITHUB_OUTPUT"
+            for sub in core scanner assistant; do
+              if want_subproject "$sub"; then
+                echo "${sub}=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "${sub}=false" >> "$GITHUB_OUTPUT"
+              fi
+            done
+            echo "Full mode: analyzing all translation units for subproject '$SUBPROJECT'."
+            exit 0
+          fi
+
+          BASE=""
+          if [[ "$EVENT_NAME" == "push" && -n "$PUSH_BEFORE_SHA" && ! "$PUSH_BEFORE_SHA" =~ ^0+$ ]] && \
+             git rev-parse --verify --quiet "${PUSH_BEFORE_SHA}^{commit}" >/dev/null; then
             BASE="$PUSH_BEFORE_SHA"
+          elif [[ -n "$BASE_REF" ]] && git rev-parse --verify --quiet "${BASE_REF}^{commit}" >/dev/null; then
+            BASE="$BASE_REF"
           else
             BASE="$(git rev-parse HEAD~1 2>/dev/null || git hash-object -t tree /dev/null)"
           fi
@@ -43,19 +94,29 @@ jobs:
             ':!scanner/third_party/**' ':!third_party/**' \
             > "$RUNNER_TEMP/changed_cpp.txt" || true
 
+          if [[ "$SUBPROJECT" != "all" ]]; then
+            grep "^${SUBPROJECT}/" "$RUNNER_TEMP/changed_cpp.txt" \
+              > "$RUNNER_TEMP/changed_cpp_filtered.txt" || true
+            mv "$RUNNER_TEMP/changed_cpp_filtered.txt" "$RUNNER_TEMP/changed_cpp.txt"
+          fi
+
           if [[ ! -s "$RUNNER_TEMP/changed_cpp.txt" ]]; then
             echo "any=false" >> "$GITHUB_OUTPUT"
             echo "core=false" >> "$GITHUB_OUTPUT"
             echo "scanner=false" >> "$GITHUB_OUTPUT"
             echo "assistant=false" >> "$GITHUB_OUTPUT"
-            echo "No C/C++ source files changed; skipping clang-tidy."
+            echo "No C/C++ source files changed for subproject '$SUBPROJECT'; skipping clang-tidy."
             exit 0
           fi
 
           echo "any=true" >> "$GITHUB_OUTPUT"
-          grep -q '^core/' "$RUNNER_TEMP/changed_cpp.txt" && echo "core=true" >> "$GITHUB_OUTPUT" || echo "core=false" >> "$GITHUB_OUTPUT"
-          grep -q '^scanner/' "$RUNNER_TEMP/changed_cpp.txt" && echo "scanner=true" >> "$GITHUB_OUTPUT" || echo "scanner=false" >> "$GITHUB_OUTPUT"
-          grep -q '^assistant/' "$RUNNER_TEMP/changed_cpp.txt" && echo "assistant=true" >> "$GITHUB_OUTPUT" || echo "assistant=false" >> "$GITHUB_OUTPUT"
+          for sub in core scanner assistant; do
+            if want_subproject "$sub" && grep -q "^${sub}/" "$RUNNER_TEMP/changed_cpp.txt"; then
+              echo "${sub}=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "${sub}=false" >> "$GITHUB_OUTPUT"
+            fi
+          done
           cat "$RUNNER_TEMP/changed_cpp.txt"
 
       - name: Install clang-tidy
@@ -98,10 +159,64 @@ jobs:
               -DINFINIT_LLM_VULKAN=OFF
           fi
 
-      - name: Run clang-tidy on changed translation units
+      - name: Run clang-tidy on translation units
         if: steps.changed.outputs.any == 'true'
         run: |
           set -euo pipefail
+
+          filter_against_compile_commands() {
+            local build_dir="$1"
+            local list="$2"
+            python3 - "$build_dir/compile_commands.json" "$list" <<'PY'
+          import json
+          import os
+          import sys
+
+          compile_commands_path, list_path = sys.argv[1], sys.argv[2]
+          with open(compile_commands_path, encoding="utf-8") as fh:
+              commands = json.load(fh)
+          known = {
+              os.path.realpath(os.path.join(entry.get("directory", ""), entry["file"]))
+              for entry in commands
+              if entry.get("file")
+          }
+          with open(list_path, encoding="utf-8") as fh:
+              candidates = [line.strip() for line in fh if line.strip()]
+          kept = [candidate for candidate in candidates if os.path.realpath(candidate) in known]
+          with open(list_path, "w", encoding="utf-8") as fh:
+              for candidate in kept:
+                  fh.write(candidate + "\n")
+          PY
+          }
+
+          build_all_tus() {
+            local build_dir="$1"
+            local sub="$2"
+            local list="$3"
+            python3 - "$build_dir/compile_commands.json" "$sub" "$list" <<'PY'
+          import json
+          import os
+          import sys
+
+          compile_commands_path, sub, list_path = sys.argv[1], sys.argv[2], sys.argv[3]
+          sub_root = os.path.realpath(sub) + os.sep
+          third_party = os.sep + "third_party" + os.sep
+          with open(compile_commands_path, encoding="utf-8") as fh:
+              commands = json.load(fh)
+          with open(list_path, "w", encoding="utf-8") as fh:
+              for entry in commands:
+                  if not entry.get("file"):
+                      continue
+                  path = os.path.join(entry.get("directory", ""), entry["file"])
+                  resolved = os.path.realpath(path)
+                  if not resolved.startswith(sub_root):
+                      continue
+                  if third_party in resolved:
+                      continue
+                  fh.write(resolved + "\n")
+          PY
+          }
+
           run_subproject() {
             local sub="$1"
             local build_dir="$sub/build-tidy"
@@ -110,17 +225,23 @@ jobs:
             local list="$RUNNER_TEMP/tus_${sub}.txt"
             : > "$list"
 
-            # Direct changed .c/.cpp files
-            grep -E "^${sub}/.*\.(c|cpp)$" "$RUNNER_TEMP/changed_cpp.txt" >> "$list" || true
+            if [[ "$MODE" == "full" ]]; then
+              build_all_tus "$build_dir" "$sub" "$list"
+            else
+              # Direct changed .c/.cpp files
+              grep -E "^${sub}/.*\.(c|cpp)$" "$RUNNER_TEMP/changed_cpp.txt" >> "$list" || true
 
-            # For changed headers, add referencing TUs in the same subproject (capped at 25)
-            while IFS= read -r hdr; do
-              [[ -z "$hdr" ]] && continue
-              base="$(basename "$hdr")"
-              git grep -l -F "$base" -- "${sub}/*.cpp" "${sub}/*.c" 2>/dev/null | head -n 25 >> "$list" || true
-            done < <(grep -E "^${sub}/.*\.(h|hpp)$" "$RUNNER_TEMP/changed_cpp.txt" || true)
+              # For changed headers, add referencing TUs in the same subproject (capped at 25)
+              while IFS= read -r hdr; do
+                [[ -z "$hdr" ]] && continue
+                base="$(basename "$hdr")"
+                git grep -l -F "$base" -- "${sub}/*.cpp" "${sub}/*.c" 2>/dev/null | head -n 25 >> "$list" || true
+              done < <(grep -E "^${sub}/.*\.(h|hpp)$" "$RUNNER_TEMP/changed_cpp.txt" || true)
+            fi
 
             sort -u "$list" -o "$list"
+            filter_against_compile_commands "$build_dir" "$list"
+
             if [[ ! -s "$list" ]]; then
               echo "[$sub] No matching translation units to analyze."
               return 0
@@ -132,6 +253,8 @@ jobs:
               < "$list"
           }
 
-          run_subproject core
-          run_subproject scanner
-          run_subproject assistant
+          for sub in core scanner assistant; do
+            if [[ "$SUBPROJECT" == "all" || "$SUBPROJECT" == "$sub" ]]; then
+              run_subproject "$sub"
+            fi
+          done
