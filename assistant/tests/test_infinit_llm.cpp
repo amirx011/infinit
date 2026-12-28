@@ -178,7 +178,7 @@ void test_inspect_valid_gguf() {
 void test_inspect_rejects_bad_files() {
     const auto dir = temp_dir();
     const auto random_path = dir / "random.bin";
-    write_file(random_path, std::string("\x01\x02\x03\x04not a gguf model", 22));
+    write_file(random_path, std::string("\x01\x02\x03\x04") + "not a gguf model");
     const std::string random_json = inspect(random_path);
     CHECK(random_json.find("\"valid\":false") != std::string::npos);
     CHECK(random_json.find("\"error\":\"invalid_magic\"") != std::string::npos);

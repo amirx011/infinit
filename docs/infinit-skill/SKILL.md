@@ -1173,7 +1173,7 @@ Notes:
   manual-only (`workflow_dispatch`); run them from the Actions tab when needed.
   Every workflow must declare minimal `permissions:` explicitly (`ci.yml` uses
   `contents: read`). CodeQL `paths-ignore` does not suppress compiled C/C++
-  `third_party/` results, so `codeql.yml` analyzes `c-cpp` with `upload: false`,
+  `third_party/` results, so `codeql.yml` analyzes `c-cpp` with `upload: never`,
   strips results under `third_party/` and `scanner/third_party/` from the SARIF
   with Python, then uploads it via the same SHA-pinned `upload-sarif` action.
   Prefer `static_cast<std::size_t>`/`long long` on multiplication operands that

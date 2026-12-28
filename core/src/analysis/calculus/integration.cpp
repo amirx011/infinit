@@ -13,10 +13,26 @@ using namespace calculus_detail;
 
 namespace calculus_detail {
 
+struct IntegrationBudget {
+    // Each top-level integrate() call gets one deterministic work budget.
+    // Recursive substitutions and integration by parts share it, so a
+    // pathological radical expression fails with an unevaluated Integral in
+    // bounded time instead of multiplying work across every candidate.
+    static constexpr size_t kMaxCalls = 128;
+    static constexpr size_t kMaxNodes = 6000;
+    size_t calls = 0;
+    size_t nodes = 0;
+};
+
 struct Integrator {
     std::string x;
     int depth = 0;
     std::string method;
+    IntegrationBudget* budget = nullptr;
+    IntegrationBudget owned;
+
+    explicit Integrator(std::string var, int d = 0, IntegrationBudget* shared = nullptr)
+        : x(std::move(var)), depth(d), budget(shared ? shared : &owned) {}
 
     Ex run(const Ex& f0) {
         try {
@@ -32,7 +48,13 @@ struct Integrator {
         // is not enough: each level can expand the expression, so a modest
         // depth can still produce an astronomical simplify() call.  Bail out
         // with an unevaluated integral instead of hanging the solver.
-        if (depth >= 12 || sizeOf(f) > 1200) return Integral(f, x);
+        const size_t nodes = sizeOf(f);
+        if (depth >= 12 || nodes > 1200) return Integral(f, x);
+        if (budget->calls >= IntegrationBudget::kMaxCalls ||
+            nodes > IntegrationBudget::kMaxNodes - budget->nodes)
+            return Integral(f, x);
+        ++budget->calls;
+        budget->nodes += nodes;
         ++depth;
         Ex res = attempt(f);
         --depth;
@@ -822,7 +844,7 @@ struct Integrator {
             Ex qsub = substituteExpr(q, g, tt);
             if (dependsOn(qsub, x)) continue;
             if (!dependsOn(qsub, "__t")) continue;
-            Ex F = Integrator{ "__t", depth + 1 }.run(qsub);
+            Ex F = Integrator{ "__t", depth + 1, budget }.run(qsub);
             if (hasIntegral(F)) continue;
             Ex out = substituteExpr(F, tt, g);
             return out;
@@ -858,7 +880,7 @@ struct Integrator {
             if (dependsOn(f2, x)) continue;
             Ex q = simplify(Mul(f2, Num(2), u, Pow(a, Num(-1))));
             if (!q || sizeOf(q) > 1200) continue;
-            Ex F = Integrator{"__u", depth + 1}.run(q);
+            Ex F = Integrator{"__u", depth + 1, budget}.run(q);
             if (hasIntegral(F)) continue;
             Ex out = substituteExpr(F, u, root);
             if (hasIntegral(out)) continue;
@@ -892,7 +914,7 @@ struct Integrator {
         if (dependsOn(g, x)) return nullptr;
         Ex q = Mul(g, Pow(tt, Num(-1)));
         if (sizeOf(q) > 1200) return nullptr;
-        Ex F = Integrator{ "__e", depth + 1 }.run(q);
+        Ex F = Integrator{ "__e", depth + 1, budget }.run(q);
         if (hasIntegral(F)) return nullptr;
         Ex out = substituteExpr(F, tt, Fn("exp", {Sym(x)}));
         if (hasIntegral(out)) return nullptr;
@@ -1117,7 +1139,7 @@ struct Integrator {
         Ex u = Sym("__u");
         Ex h = replaceEvenPowers(g, x, u);
         if (!h || dependsOn(h, x)) return nullptr;
-        Ex F = Integrator{"__u", depth + 1}.run(Mul(Num(Rational(1, 2)), h));
+        Ex F = Integrator{"__u", depth + 1, budget}.run(Mul(Num(Rational(1, 2)), h));
         if (hasIntegral(F)) return nullptr;
         return substituteExpr(F, u, Pow(Sym(x), Num(2)));
     }
@@ -1132,7 +1154,7 @@ struct Integrator {
             Ex u = Sym("__u");
             Ex h = replacePowerMultiple(g, x, k, u);
             if (!h || dependsOn(h, x)) continue;
-            Ex F = Integrator{"__u", depth + 1}.run(Mul(Num(Rational(1, k)), h));
+            Ex F = Integrator{"__u", depth + 1, budget}.run(Mul(Num(Rational(1, k)), h));
             if (hasIntegral(F)) continue;
             return substituteExpr(F, u, Pow(Sym(x), Num(k)));
         }
@@ -1378,7 +1400,7 @@ Ex replacePowerMultiple(const Ex& e, const std::string& x, long long k,
 #endif
 
 Ex integrate(const Ex& f, const std::string& x, bool* closed, std::string* method) {
-    Integrator I{x, 0, ""};
+    Integrator I{x};
     Ex r = I.run(f);
     if (closed) *closed = !hasIntegral(r);
     if (method) *method = I.method;
