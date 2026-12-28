@@ -9,6 +9,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white&style=flat-square" alt="Flutter 3.47">
   <img src="https://img.shields.io/badge/C%2B%2B-17-00599C?style=flat-square" alt="C++17">
   <img src="https://img.shields.io/badge/license-Apache%202.0-475569?style=flat-square" alt="Apache 2.0 license">
+  <a href="https://amirx011.github.io/Root-Store/#apps"><img src="https://img.shields.io/badge/Root%20Store-download%20apps-c8f24e?style=flat&amp;labelColor=0b0d0c" alt="Root Store: download apps"></a>
 </p>
 
 infinit is an offline desktop and mobile workbench for differential equations, calculus, linear algebra and a general exact calculator. A native C++17 engine solves each problem symbolically and shows the answer with its steps, graph and the check that puts the result back into the equation. There is no hidden numeric guess behind a symbolic answer: when no exact method fits, the app says so, and only non-linear second-order equations offer a clearly labelled RK4 approximation.
