@@ -823,6 +823,7 @@
         ".github/workflows/clang-tidy.yml",
         ".github/workflows/codeql.yml",
         ".github/workflows/release.yml",
+        ".github/workflows/sanitizers.yml",
         ".github/workflows/weekly.yml"
       ],
       "actions": [

@@ -86,7 +86,7 @@ Vec2 bezierSecondDerivative(const std::vector<Vec2>& points, const Ex& t) {
         out.x = Add({out.x, Mul(b, d[i].x)});
         out.y = Add({out.y, Mul(b, d[i].y)});
     }
-    const Ex scale = Num(n * (n - 1));
+    const Ex scale = Num(static_cast<long long>(n) * (n - 1));
     return {simplifyStrong(Mul(scale, out.x)),
             simplifyStrong(Mul(scale, out.y))};
 }

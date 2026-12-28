@@ -6,12 +6,15 @@
 // the fixed corpora do not reach.
 #include "odecore.h"
 
+#include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
+#include <memory>
 #include <random>
 #include <string>
 #include <thread>
@@ -320,7 +323,7 @@ std::string calculusRequest(std::mt19937_64& rng, const std::string& e) {
 }
 
 std::string request(std::mt19937_64& rng, const std::string& input) {
-    std::uniform_int_distribution<int> modePick(0, 17);
+    std::uniform_int_distribution<int> modePick(0, 18);
     const int mode = modePick(rng);
     const std::string e = escape(input);
     switch (mode) {
@@ -376,11 +379,20 @@ std::string request(std::mt19937_64& rng, const std::string& input) {
     }
 }
 
+using ActivityClock = std::atomic<long long>;
+
+long long steady_now_ns() {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
 // One worker's loop. Each thread owns its RNG, its output file and its
 // iteration count, so the only shared state is the engine itself, which is
 // exactly what the threaded run is meant to stress.
 int worker(long seconds, long callTimeout, bool useAlarm, uint64_t seed,
-           const std::string& lastPath, long long* iterations) {
+           const std::string& lastPath, long long* iterations,
+           ActivityClock* lastActivity) {
     std::mt19937_64 rng(seed);
     const auto start = std::chrono::steady_clock::now();
     std::ofstream last(lastPath, std::ios::trunc);
@@ -402,9 +414,15 @@ int worker(long seconds, long callTimeout, bool useAlarm, uint64_t seed,
         last << "iter " << *iterations << "\n" << payload << "\n";
         last.flush();
 
+        if (lastActivity != nullptr) {
+            lastActivity->store(steady_now_ns(), std::memory_order_relaxed);
+        }
         if (useAlarm) alarm(static_cast<unsigned>(callTimeout));
         char* response = ode_solve(payload.c_str());
         if (useAlarm) alarm(0);
+        if (lastActivity != nullptr) {
+            lastActivity->store(steady_now_ns(), std::memory_order_relaxed);
+        }
         if (!response) {
             std::fprintf(stderr, "null response at iteration %lld\n", *iterations);
             return 2;
@@ -426,6 +444,68 @@ int run(long seconds, long callTimeout, long threads, uint64_t seed,
     const auto start = std::chrono::steady_clock::now();
     std::vector<long long> counts(static_cast<size_t>(threads), 0);
     std::vector<int> codes(static_cast<size_t>(threads), 0);
+    std::unique_ptr<ActivityClock[]> lastActivity;
+    if (threads > 1) {
+        lastActivity =
+            std::make_unique<ActivityClock[]>(static_cast<size_t>(threads));
+        const long long now = steady_now_ns();
+        for (long i = 0; i < threads; ++i) {
+            lastActivity[static_cast<size_t>(i)].store(now,
+                                                       std::memory_order_relaxed);
+        }
+    }
+    std::atomic<bool> done{false};
+    std::thread watchdog;
+    if (threads > 1) {
+        // SIGALRM is process-wide, so a threaded hang needs a watchdog. Each
+        // worker touches its own lastActivity slot before and after every
+        // call; if any one thread never returns, or the whole run overruns
+        // its budget, the process exits promptly with a non-zero status
+        // instead of waiting for CI's job timeout.
+        const long long callBudgetNs =
+            (static_cast<long long>(callTimeout > 0 ? callTimeout : 1) + 2LL) *
+            1000000000LL;
+        const long long totalBudgetNs =
+            (static_cast<long long>(seconds > 0 ? seconds : 1) +
+             (callTimeout > 0 ? callTimeout : 1) + 2LL) *
+            1000000000LL;
+        watchdog = std::thread([&, callBudgetNs, totalBudgetNs, threads] {
+            const long long watchdogStart = steady_now_ns();
+            while (!done.load(std::memory_order_relaxed)) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                if (done.load(std::memory_order_relaxed)) break;
+                const long long now = steady_now_ns();
+                long stalledWorker = -1;
+                for (long i = 0; i < threads; ++i) {
+                    const long long idle =
+                        now - lastActivity[static_cast<size_t>(i)].load(
+                                  std::memory_order_relaxed);
+                    if (idle > callBudgetNs) {
+                        stalledWorker = i;
+                        break;
+                    }
+                }
+                const bool stalled = stalledWorker >= 0;
+                const bool overrun = now - watchdogStart > totalBudgetNs;
+                if (stalled || overrun) {
+                    char message[128];
+                    if (stalled) {
+                        std::snprintf(
+                            message, sizeof message,
+                            "fuzz: call timeout in multi-thread mode "
+                            "(worker %ld)\n",
+                            stalledWorker);
+                    } else {
+                        std::snprintf(
+                            message, sizeof message,
+                            "fuzz: run timeout in multi-thread mode\n");
+                    }
+                    (void)!write(STDERR_FILENO, message, std::strlen(message));
+                    _exit(5);
+                }
+            }
+        });
+    }
     std::vector<std::thread> pool;
     pool.reserve(static_cast<size_t>(threads));
     for (long i = 0; i < threads; ++i) {
@@ -437,10 +517,15 @@ int run(long seconds, long callTimeout, long threads, uint64_t seed,
         pool.emplace_back([&, i, path, workerSeed] {
             codes[static_cast<size_t>(i)] =
                 worker(seconds, callTimeout, threads == 1, workerSeed, path,
-                       &counts[static_cast<size_t>(i)]);
+                       &counts[static_cast<size_t>(i)],
+                       threads > 1
+                           ? &lastActivity[static_cast<size_t>(i)]
+                           : nullptr);
         });
     }
     for (auto& t : pool) t.join();
+    done.store(true, std::memory_order_relaxed);
+    if (watchdog.joinable()) watchdog.join();
 
     long long iterations = 0;
     int code = 0;

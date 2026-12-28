@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <limits>
 #include <map>
@@ -157,7 +158,9 @@ Heat2DGridSolution adiHeat2D(const std::function<double(double, double)>& initia
         if (i < 0 || i > nx || j < 0 || j > ny) return 0.0;
         return u[i * stride + j];
     };
-    std::vector<double> u((nx + 1) * stride, 0.0);
+    std::vector<double> u(static_cast<std::size_t>(nx + 1) *
+                              static_cast<std::size_t>(stride),
+                          0.0);
     for (int i = 1; i < nx; ++i) {
         for (int j = 1; j < ny; ++j) {
             const double fv = initial(out.x[i], out.y[j]);
@@ -178,7 +181,9 @@ Heat2DGridSolution adiHeat2D(const std::function<double(double, double)>& initia
     std::vector<double> upperY(std::max(0, my - 1), -0.5 * ry);
     std::vector<double> diagX(mx, 1.0 + rx);
     std::vector<double> diagY(my, 1.0 + ry);
-    std::vector<double> mid((nx + 1) * stride, 0.0);
+    std::vector<double> mid(static_cast<std::size_t>(nx + 1) *
+                                static_cast<std::size_t>(stride),
+                            0.0);
     for (int step = 0; step < nt; ++step) {
         // First half step: implicit in x, explicit in y.
         for (int j = 1; j < ny; ++j) {

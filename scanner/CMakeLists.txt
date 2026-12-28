@@ -92,6 +92,14 @@ if(SCANNER_BUILD_TESTS)
   target_link_libraries(scanner_camera_test PRIVATE infinit_scanner)
   add_test(NAME scanner_camera COMMAND scanner_camera_test)
 
+  add_executable(scanner_image_test tests/test_image.cpp)
+  target_link_libraries(scanner_image_test PRIVATE infinit_scanner)
+  add_test(NAME scanner_image COMMAND scanner_image_test)
+
+  add_executable(scanner_api_test tests/test_scanner_api.cpp)
+  target_link_libraries(scanner_api_test PRIVATE infinit_scanner)
+  add_test(NAME scanner_api COMMAND scanner_api_test)
+
   if(ONNXRUNTIME_INCLUDE_DIR AND ONNXRUNTIME_LIBRARY)
     add_executable(scanner_tokenizer_test tests/test_tokenizer.cpp)
     target_link_libraries(scanner_tokenizer_test PRIVATE infinit_scanner)

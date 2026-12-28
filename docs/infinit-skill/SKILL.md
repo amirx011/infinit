@@ -207,8 +207,9 @@ scripts/                   build/test/package scripts, version bump,
                            make_store_assets.py (Myket frames),
                            make_github_assets.py + regenerate_github_images.sh
                            (English README images)
-.github/workflows/         ci.yml, codeql.yml, release.yml (Flutter pinned to
-                           3.47.8), weekly.yml
+.github/workflows/         ci.yml, codeql.yml, sanitizers.yml (ASan/UBSan/LSan,
+                           TSan, scanner and assistant suites), release.yml
+                           (Flutter pinned to 3.47.8), weekly.yml
 release/                   packaging inputs
 ```
 
@@ -1162,10 +1163,21 @@ Notes:
 ### 5.3 Release
 
 - CI: `.github/workflows/ci.yml` (native, python, flutter),
-  `.github/workflows/clang-tidy.yml` (diff-only clang-tidy),
+  `.github/workflows/clang-tidy.yml` (manual clang-tidy; diff by default, full
+  with subproject selection via `workflow_dispatch` inputs),
   `.github/workflows/codeql.yml` (C/C++, Python, Actions security-extended
-  scan), and `.github/workflows/weekly.yml`. CI, clang-tidy and CodeQL are
+  scan), `.github/workflows/sanitizers.yml` (weekly plus manual `suite`
+  selector for ASan/UBSan/LSan, TSan, scanner and assistant sanitizer runs),
+  and `.github/workflows/weekly.yml` (Python bug-hunt/harnesses and
+  benchmarks). CI, clang-tidy and CodeQL are
   manual-only (`workflow_dispatch`); run them from the Actions tab when needed.
+  Every workflow must declare minimal `permissions:` explicitly (`ci.yml` uses
+  `contents: read`). CodeQL `paths-ignore` does not suppress compiled C/C++
+  `third_party/` results, so `codeql.yml` analyzes `c-cpp` with `upload: false`,
+  strips results under `third_party/` and `scanner/third_party/` from the SARIF
+  with Python, then uploads it via the same SHA-pinned `upload-sarif` action.
+  Prefer `static_cast<std::size_t>`/`long long` on multiplication operands that
+  index vectors so CodeQL's integer-multiplication-cast rule stays clean.
   Weekly keeps its Sunday schedule plus `workflow_dispatch`. The Flutter job
   downloads the native `core-build` artifact and must not install
   `libopencv-dev`: the native job builds without OpenCV, so videoio is off, and

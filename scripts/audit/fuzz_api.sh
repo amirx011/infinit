@@ -66,7 +66,11 @@ clang++ -std=c++17 -O1 -g "${SAN_FLAGS[@]}" -fno-omit-frame-pointer \
   -I"$ROOT/core/include" "$ROOT/core/fuzz/fuzz_api.cpp" \
   "$BUILD/libodecore.a" -o "$OUT"
 
+# The driver has its own multi-thread watchdog; the outer timeout is a
+# belt-and-braces guard so a broken build cannot hold a CI runner indefinitely.
+WALL_LIMIT=$((SECONDS_ARG + CALL_TIMEOUT + 30))
 env "${RUN_ENV[@]}" \
-  "$OUT" --seconds "$SECONDS_ARG" --seed "$SEED_ARG" \
+  timeout --kill-after=5s "${WALL_LIMIT}s" \
+    "$OUT" --seconds "$SECONDS_ARG" --seed "$SEED_ARG" \
     --call-timeout "$CALL_TIMEOUT" --threads "$THREADS" \
     ${LAST_FILE:+--last-file "$LAST_FILE"}

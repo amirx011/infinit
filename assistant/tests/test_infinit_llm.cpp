@@ -227,7 +227,128 @@ void test_inspect_split_gguf() {
     CHECK(staged_json.find("\"valid\":true") != std::string::npos);
     CHECK(staged_json.find("\"is_split\":true") != std::string::npos);
     CHECK(staged_json.find("\"split_count\":2") != std::string::npos);
-    CHECK(complete.find("\"error\":null") != std::string::npos);
+    CHECK(staged_json.find("\"error\":null") != std::string::npos);
+}
+
+std::string json_escape_expected(const std::string& value) {
+    std::string out;
+    for (unsigned char c : value) {
+        switch (c) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (c < 0x20) {
+                    char buf[8];
+                    std::snprintf(buf, sizeof buf, "\\u%04x", c);
+                    out += buf;
+                } else {
+                    out.push_back(static_cast<char>(c));
+                }
+        }
+    }
+    return out;
+}
+
+void test_inspect_truncated_header() {
+    const auto dir = temp_dir();
+    // Valid magic and version, then EOF exactly at the 8-byte header.  The
+    // parser must report invalid_gguf instead of reading metadata past EOF.
+    ByteWriter w;
+    w.data += "GGUF";
+    w.u32(3);
+    const auto path = dir / "truncated_header.gguf";
+    write_file(path, w.data);
+    const std::string json = inspect(path);
+    CHECK(json.find("\"valid\":false") != std::string::npos);
+    CHECK(json.find("\"error\":\"invalid_gguf\"") != std::string::npos);
+    CHECK(json.find("\"file_size_bytes\":8") != std::string::npos);
+
+    // A file that ends before the version field is a truncated header too.
+    const auto short_path = dir / "short_header.gguf";
+    write_file(short_path, std::string("GGUF", 4));
+    const std::string short_json = inspect(short_path);
+    CHECK(short_json.find("\"valid\":false") != std::string::npos);
+    CHECK(short_json.find("\"error\":\"truncated_header\"") != std::string::npos);
+}
+
+void test_inspect_escape_sensitive_metadata() {
+    const auto dir = temp_dir();
+    std::string architecture = "qwen3";
+    architecture += std::string(300, 'a');
+    std::string chat_template = "start";
+    chat_template += "\n\t\r\b\f";
+    chat_template += static_cast<char>(0x01);
+    chat_template += "\"quoted\"\\backslash\\";
+    chat_template += " \xcf\x80 \xd9\x81\xd8\xa7\xd8\xb1\xd8\xb3\xdb\x8c ";
+    for (int i = 0; i < 2048; ++i) chat_template += "0123456789abcdef";
+    chat_template += "end";
+
+    ByteWriter w;
+    w.data += "GGUF";
+    w.u32(3);
+    w.u64(0);  // n_tensors
+    w.u64(2);  // n_metadata
+    w.kv_string("general.architecture", architecture);
+    w.kv_string("tokenizer.chat_template", chat_template);
+    const auto path = dir / "escape_sensitive.gguf";
+    write_file(path, w.data);
+
+    const std::string json = inspect(path);
+    CHECK(json.find("\"valid\":true") != std::string::npos);
+    const std::string arch_field =
+        "\"architecture\":\"" + json_escape_expected(architecture) + "\"";
+    CHECK(json.find(arch_field) != std::string::npos);
+    const std::string template_field =
+        "\"chat_template\":\"" + json_escape_expected(chat_template) + "\"";
+    CHECK(json.find(template_field) != std::string::npos);
+    CHECK(json.find("\"has_chat_template\":true") != std::string::npos);
+    CHECK(json.find("\"error\":null") != std::string::npos);
+}
+
+void test_inspect_invalid_split_metadata() {
+    const auto dir = temp_dir();
+    {
+        // split.count == 0 is not a split: treat the file as a single shard
+        // rather than dividing by zero or advertising a zero-shard model.
+        ByteWriter w;
+        w.data += "GGUF";
+        w.u32(3);
+        w.u64(0);
+        w.u64(1);
+        w.kv_u32("split.count", 0);
+        const auto path = dir / "split_zero.gguf";
+        write_file(path, w.data);
+        const std::string json = inspect(path);
+        CHECK(json.find("\"valid\":true") != std::string::npos);
+        CHECK(json.find("\"is_split\":false") != std::string::npos);
+        CHECK(json.find("\"split_index\":0") != std::string::npos);
+        CHECK(json.find("\"split_count\":1") != std::string::npos);
+        CHECK(json.find("\"error\":null") != std::string::npos);
+    }
+    {
+        // split.no >= split.count is rejected as a shard position: the parser
+        // keeps the default index and still checks the missing sibling.
+        ByteWriter w;
+        w.data += "GGUF";
+        w.u32(3);
+        w.u64(0);
+        w.u64(2);
+        w.kv_u32("split.count", 2);
+        w.kv_u32("split.no", 2);
+        const auto path = dir / "split_bad_index.gguf";
+        write_file(path, w.data);
+        const std::string json = inspect(path);
+        CHECK(json.find("\"valid\":false") != std::string::npos);
+        CHECK(json.find("\"is_split\":true") != std::string::npos);
+        CHECK(json.find("\"split_index\":0") != std::string::npos);
+        CHECK(json.find("\"split_count\":2") != std::string::npos);
+        CHECK(json.find("\"error\":\"missing_split_shards\"") != std::string::npos);
+    }
 }
 
 void test_real_model_chunking_and_reset() {
@@ -313,6 +434,9 @@ int main() {
     test_inspect_valid_gguf();
     test_inspect_rejects_bad_files();
     test_inspect_split_gguf();
+    test_inspect_truncated_header();
+    test_inspect_escape_sensitive_metadata();
+    test_inspect_invalid_split_metadata();
     test_real_model_chunking_and_reset();
 
     if (g_failures != 0) {

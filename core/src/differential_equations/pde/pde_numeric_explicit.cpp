@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <limits>
 #include <map>
@@ -300,7 +301,9 @@ Poisson2DSolution poisson2DFD(const std::function<double(double, double)>& sourc
         }
     }
     out.iterations = iterations;
-    out.u.assign((nx + 1) * (ny + 1), 0.0);
+    out.u.assign(static_cast<std::size_t>(nx + 1) *
+                      static_cast<std::size_t>(ny + 1),
+                  0.0);
     auto at = [&](int i, int j) -> double& { return out.u[i * (ny + 1) + j]; };
     for (int i = 1; i < nx; ++i)
         for (int j = 1; j < ny; ++j) at(i, j) = sol[idx(i, j)];
@@ -358,9 +361,11 @@ Wave2DGridSolution leapfrogWave2D(const std::function<double(double, double)>& f
         if (i < 0 || i > nx || j < 0 || j > ny) return 0.0;
         return u[i * stride + j];
     };
-    std::vector<double> uOld((nx + 1) * stride, 0.0);
-    std::vector<double> uMid((nx + 1) * stride, 0.0);
-    std::vector<double> uNew((nx + 1) * stride, 0.0);
+    const std::size_t gridSize =
+        static_cast<std::size_t>(nx + 1) * static_cast<std::size_t>(stride);
+    std::vector<double> uOld(gridSize, 0.0);
+    std::vector<double> uMid(gridSize, 0.0);
+    std::vector<double> uNew(gridSize, 0.0);
     for (int i = 1; i < nx; ++i) {
         for (int j = 1; j < ny; ++j) {
             const double fv = f(out.x[i], out.y[j]);

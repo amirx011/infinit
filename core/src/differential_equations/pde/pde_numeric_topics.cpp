@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <limits>
 #include <map>
@@ -161,10 +162,12 @@ SeriesRef2D buildSeriesRef2D(const Ex& f, const Ex& g, double Lx, double Ly,
     s.Lx = Lx;
     s.Ly = Ly;
     s.N = N;
-    s.mu.assign(N * N, 0.0);
-    s.nu.assign(N * N, 0.0);
-    s.A.assign(N * N, 0.0);
-    s.B.assign(N * N, 0.0);
+    const std::size_t cells =
+        static_cast<std::size_t>(N) * static_cast<std::size_t>(N);
+    s.mu.assign(cells, 0.0);
+    s.nu.assign(cells, 0.0);
+    s.A.assign(cells, 0.0);
+    s.B.assign(cells, 0.0);
     s.ok = true;
     for (int m = 1; m <= N; ++m) {
         for (int n = 1; n <= N; ++n) {
@@ -566,13 +569,13 @@ Result pdeHeat2DNumericTopic(const TopicRequest& req, bool en) {
 
     bool boundaryZero = true;
     for (int i = 0; i <= nx; ++i) {
-        if (std::fabs(sol.u[i * stride]) > 1e-12 ||
-            std::fabs(sol.u[i * stride + ny]) > 1e-12)
+        if (std::fabs(sol.u[static_cast<std::size_t>(i) * stride]) > 1e-12 ||
+            std::fabs(sol.u[static_cast<std::size_t>(i) * stride + ny]) > 1e-12)
             boundaryZero = false;
     }
     for (int j = 0; j <= ny; ++j) {
         if (std::fabs(sol.u[j]) > 1e-12 ||
-            std::fabs(sol.u[nx * stride + j]) > 1e-12)
+            std::fabs(sol.u[static_cast<std::size_t>(nx) * stride + j]) > 1e-12)
             boundaryZero = false;
     }
     addCheck(r, "check.boundary_conditions", boundaryZero, "", "",
@@ -716,13 +719,13 @@ Result pdeWave2DNumericTopic(const TopicRequest& req, bool en) {
 
     bool boundaryZero = true;
     for (int i = 0; i <= nx; ++i) {
-        if (std::fabs(sol.u[i * stride]) > 1e-12 ||
-            std::fabs(sol.u[i * stride + ny]) > 1e-12)
+        if (std::fabs(sol.u[static_cast<std::size_t>(i) * stride]) > 1e-12 ||
+            std::fabs(sol.u[static_cast<std::size_t>(i) * stride + ny]) > 1e-12)
             boundaryZero = false;
     }
     for (int j = 0; j <= ny; ++j) {
         if (std::fabs(sol.u[j]) > 1e-12 ||
-            std::fabs(sol.u[nx * stride + j]) > 1e-12)
+            std::fabs(sol.u[static_cast<std::size_t>(nx) * stride + j]) > 1e-12)
             boundaryZero = false;
     }
     addCheck(r, "check.boundary_conditions", boundaryZero, "", "",

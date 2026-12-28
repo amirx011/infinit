@@ -65,7 +65,7 @@ int      scanner_camera_width(void);
 int      scanner_camera_height(void);
 long     scanner_camera_copy_frame(unsigned char* out, size_t capacity);
 size_t   scanner_camera_frame_capacity(void);
-const char* scanner_camera_error(void);
+char*    scanner_camera_error(void);                   /* caller frees */
 ```
 
 The session, template-bank, prototype, override, debug-stage and merge/split

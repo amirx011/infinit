@@ -69,3 +69,55 @@ jobs:
         uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063 # v3
         with:
           category: "/language:${{ matrix.language }}"
+          upload: ${{ matrix.language == 'c-cpp' && 'false' || 'true' }}
+          output: ${{ matrix.language == 'c-cpp' && format('{0}/codeql-sarif', runner.temp) || '' }}
+
+      - name: Filter third-party paths from C/C++ SARIF
+        if: matrix.language == 'c-cpp'
+        env:
+          SARIF_DIR: ${{ runner.temp }}/codeql-sarif
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import sys
+
+          sarif_dir = pathlib.Path(os.environ["SARIF_DIR"])
+          files = sorted(sarif_dir.rglob("*.sarif"))
+          if not files:
+              sys.exit(f"No SARIF files found under {sarif_dir}")
+
+          prefixes = ("third_party/", "scanner/third_party/")
+          total = 0
+          kept = 0
+          for sarif_file in files:
+              with sarif_file.open(encoding="utf-8") as handle:
+                  sarif = json.load(handle)
+              for run in sarif.get("runs", []):
+                  results = run.get("results", [])
+                  filtered = []
+                  for result in results:
+                      locations = result.get("locations") or []
+                      uri = ""
+                      if locations:
+                          physical = locations[0].get("physicalLocation") or {}
+                          artifact = physical.get("artifactLocation") or {}
+                          uri = artifact.get("uri") or ""
+                      if uri.startswith(prefixes):
+                          continue
+                      filtered.append(result)
+                  total += len(results)
+                  kept += len(filtered)
+                  run["results"] = filtered
+              with sarif_file.open("w", encoding="utf-8") as handle:
+                  json.dump(sarif, handle, ensure_ascii=False)
+          print(f"Filtered CodeQL SARIF: kept {kept} of {total} results")
+          PY
+
+      - name: Upload filtered C/C++ SARIF
+        if: matrix.language == 'c-cpp'
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        with:
+          sarif_file: ${{ runner.temp }}/codeql-sarif
+          category: "/language:${{ matrix.language }}"

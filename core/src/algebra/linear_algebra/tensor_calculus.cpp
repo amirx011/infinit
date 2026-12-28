@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <cstddef>
 #include <cstdlib>
 #include <limits>
 #include <string>
@@ -82,7 +83,8 @@ double relativeDifference(const CMat& A, const CMat& B) {
 CMat kron(const CMat& A, const CMat& B) {
     const int ma = (int)A.size(), na = ma ? (int)A.front().size() : 0;
     const int mb = (int)B.size(), nb = mb ? (int)B.front().size() : 0;
-    CMat K(ma * mb, std::vector<C>(na * nb, C(0.0, 0.0)));
+    CMat K(static_cast<std::size_t>(ma) * mb,
+           std::vector<C>(static_cast<std::size_t>(na) * nb, C(0.0, 0.0)));
     for (int i = 0; i < ma; ++i)
         for (int j = 0; j < na; ++j)
             for (int p = 0; p < mb; ++p)

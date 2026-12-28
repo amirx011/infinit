@@ -316,8 +316,10 @@ char* readEncoded(const uint8_t* data, std::size_t size, int top_n) {
     setStage(1);
     return readImage(infinit::scan::decodeImage(data, size), top_n);
   } catch (const std::exception& error) {
+    setStage(0);
     return duplicate(errorJson(error.what()));
   } catch (...) {
+    setStage(0);
     return duplicate(errorJson("unexpected native scanner error"));
   }
 }
@@ -425,18 +427,22 @@ char* scanner_read_ink_with_overrides(const uint8_t* data, std::size_t size,
   (void)overrides_json;
   defaultContext().cancelled.store(false, std::memory_order_relaxed);
   if (data == nullptr || size == 0) {
+    setStage(0);
     return duplicate(errorJson("empty writing area"));
   }
   try {
     const infinit::scan::InkDocument document =
         infinit::scan::decodeInk(data, size);
     if (document.strokes.empty()) {
+      setStage(0);
       return duplicate(errorJson("the writing area is empty"));
     }
     return readImage(infinit::scan::renderInkClean(document), 1);
   } catch (const std::exception& error) {
+    setStage(0);
     return duplicate(errorJson(error.what()));
   } catch (...) {
+    setStage(0);
     return duplicate(errorJson("unexpected native scanner error"));
   }
 }
@@ -560,7 +566,10 @@ int32_t scanner_camera_frame_capacity() {
   return static_cast<int32_t>(infinit::scan::cameraFrameCapacity());
 }
 
-const char* scanner_camera_error() {
+/// Returns a malloc-duplicated copy of the last camera error. The caller owns
+/// the string and releases it with scanner_free(); an empty string is valid
+/// when the feed is healthy.
+char* scanner_camera_error() {
   const std::string message = infinit::scan::cameraError();
   return duplicate(message);
 }

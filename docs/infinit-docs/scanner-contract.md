@@ -79,6 +79,8 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
   `scanner_camera_stop`, `scanner_camera_running`, `scanner_camera_width`,
   `scanner_camera_height`, `scanner_camera_frame`,
   `scanner_camera_frame_capacity`, `scanner_camera_error`.
+  `scanner_camera_error` returns a malloc-duplicated string owned by the
+  caller and released with `scanner_free`.
   `scanner_camera_frame` returns the byte count, `0` before the first frame,
   `-1` when the buffer is too small and `-2` when no camera was started. Use
   `int32_t`, not `long`, in the ABI (Windows LLP64).

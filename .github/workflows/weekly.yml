@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  sanitizers:
-    name: ASan/UBSan/LSan, fuzz, bug-hunt and harnesses
+  harnesses:
+    name: Python bug-hunt and mixed harnesses
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -32,42 +32,11 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Install sanitizer toolchain and Python dependencies
+      - name: Install harness dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang fonts-noto-core
+          sudo apt-get install -y --no-install-recommends fonts-noto-core
           pip install --require-hashes -r python/requirements.lock
-
-      - name: Configure ASan+UBSan core
-        run: |
-          cmake -S core -B core/build-asan \
-            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            -DCMAKE_C_COMPILER=clang \
-            -DCMAKE_CXX_COMPILER=clang++ \
-            -DODE_BUILD_TESTS=ON \
-            -DODE_BUILD_STATIC=ON \
-            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g" \
-            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g" \
-            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
-            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
-          cmake --build core/build-asan --parallel "$(nproc)"
-
-      - name: CTest under ASan+UBSan
-        env:
-          ASAN_OPTIONS: detect_leaks=0:abort_on_error=1
-          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
-        run: ctest --test-dir core/build-asan --output-on-failure
-
-      - name: Dedicated LSan FFI leak check
-        env:
-          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
-          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
-        run: |
-          ctest --test-dir core/build-asan --output-on-failure \
-            -R "^(assistant_bridge|assistant_contract|assistant_ffi_leaks)$"
-
-      - name: Fuzz JSON/C ABI driver
-        run: bash scripts/audit/fuzz_api.sh --seconds 60 --threads 2
 
       - name: Build native core for mixed harnesses
         run: |
@@ -95,7 +64,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: weekly-sanitizer-reports
+          name: weekly-harness-reports
           path: reports/
           if-no-files-found: ignore
           retention-days: 7
