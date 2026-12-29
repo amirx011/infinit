@@ -157,15 +157,15 @@ default worked example, stable check keys and a diagram chosen by the catalogue:
 | Topic id | Subject | Diagram | Primary reference |
 | --- | --- | --- | --- |
 | `linalg_complex_hermitian` | Complex inner products, Hermitian and unitary operators | Unit circle with an orthogonal Hermitian eigenbasis and a rotation/reflection pair | Axler, *Linear Algebra Done Right* (4th ed.) Ch. 7; Trefethen & Bau Lectures 4–5, 24–34 |
-| `linalg_schur_polar` | Schur and polar decompositions | Invariant-subspace flag, then unit circle → stretched ellipse → rotated ellipse | Golub & Van Loan (4th ed.) §7.1–7.2, §8.6; Higham, “Functions of Matrices” (2005) §7 |
-| `linalg_generalized_eigen` | Generalized eigenproblem and QZ | Nested $A$ and $B$ ellipses with a common generalized eigenvector | Golub & Van Loan (4th ed.) §7.7, §8.7 |
-| `linalg_jordan` | Jordan canonical form | Shear-plus-scaling grid of a Jordan block with one invariant eigenline | Horn & Johnson, *Matrix Analysis* (2nd ed.) §3.1–3.4 |
+| `linalg_schur_polar` | Schur and polar decompositions | Invariant-subspace flag, then unit circle → stretched ellipse → rotated ellipse | Golub & Van Loan (4th ed.) section 7.1–7.2, section 8.6; Higham, “Functions of Matrices” (2005) section 7 |
+| `linalg_generalized_eigen` | Generalized eigenproblem and QZ | Nested $A$ and $B$ ellipses with a common generalized eigenvector | Golub & Van Loan (4th ed.) section 7.7, section 8.7 |
+| `linalg_jordan` | Jordan canonical form | Shear-plus-scaling grid of a Jordan block with one invariant eigenline | Horn & Johnson, *Matrix Analysis* (2nd ed.) section 3.1–3.4 |
 | `linalg_preconditioning` | Preconditioning and condition-number geometry | Elongated condition contours collapsing to near-circular contours | Saad, *Iterative Methods* (2nd ed.) Ch. 10 |
 | `linalg_krylov` | Krylov subspaces (Lanczos/Arnoldi) | Krylov vectors $v, Av, A^2v$ spanning a growing subspace | Saad, *Numerical Methods for Large Eigenvalue Problems* (2nd ed.) Ch. 6; Trefethen & Bau Lectures 33–37 |
 | `linalg_low_rank` | Low-rank approximation and randomized SVD | Singular-value spectrum with the rank-$k$ cutoff | Halko, Martinsson & Tropp (SIAM Review 2011); Trefethen & Bau Lecture 5 |
-| `linalg_regularization` | Ill-posed problems and the L-curve | L-curve of residual norm against solution norm with its corner | Trefethen & Bau Lecture 26; Golub & Van Loan §6.1 |
-| `linalg_matrix_equations` | Sylvester and Riccati equations in control | Stabilizing vector field of the Hamiltonian flow toward the solution | Bartels & Stewart (CACM 1972, doi:10.1145/361573.361582); Byers (LAA 1987, doi:10.1016/0024-3795(87)90222-9); Golub & Van Loan §7.6.3 |
-| `linalg_matrix_functions` | Principal matrix square root and logarithm | Complex plane with unit circle, positive-real branch and negative-real branch cut | Higham, “Functions of Matrices” (2005) §1–2, §4, §7–8; Golub & Van Loan §9.4 |
+| `linalg_regularization` | Ill-posed problems and the L-curve | L-curve of residual norm against solution norm with its corner | Trefethen & Bau Lecture 26; Golub & Van Loan section 6.1 |
+| `linalg_matrix_equations` | Sylvester and Riccati equations in control | Stabilizing vector field of the Hamiltonian flow toward the solution | Bartels & Stewart (CACM 1972, doi:10.1145/361573.361582); Byers (LAA 1987, doi:10.1016/0024-3795(87)90222-9); Golub & Van Loan section 7.6.3 |
+| `linalg_matrix_functions` | Principal matrix square root and logarithm | Complex plane with unit circle, positive-real branch and negative-real branch cut | Higham, “Functions of Matrices” (2005) section 1–2, section 4, section 7–8; Golub & Van Loan section 9.4 |
 
 These entries map to the corresponding 65-article library additions; the app
 workbench pages and diagrams remain available without opening the hosted site.

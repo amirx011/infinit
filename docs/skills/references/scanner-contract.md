@@ -1,7 +1,7 @@
 # Scanner and camera contracts
 
 Reference material for the scanner and camera; read it before changing that
-area. The test gates in `SKILL.md` §5 and §11 still apply.
+area. The test gates in `SKILL.md` sections 5 and 11 still apply.
 
 The scanner is a second product inside the same library. It has its own hard
 rules; changing the engine must not break them.

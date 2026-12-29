@@ -1,4 +1,4 @@
-// Camera screen states (§12B.4 and §12B.13). The preview itself is a native
+// Camera screen states (section 12B.4 and section 12B.13). The preview itself is a native
 // texture, so the tests drive the platform channel: permission refused, camera
 // unavailable, and a working preview. Nothing here opens a real camera.
 import 'dart:async';

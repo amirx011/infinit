@@ -38,7 +38,7 @@ Check these in order:
 ## 3. Parsing pipeline
 
 1. Receive the model's text.
-2. Find display math (`$$…$$`) first, then inline math (`$…$`), and replace each with a placeholder such as `§§MATH0§§` (keep a list of the TeX strings).
+2. Find display math (`$$…$$`) first, then inline math (`$…$`), and replace each with a placeholder such as `@@MATH0@@` (keep a list of the TeX strings).
 3. Run Markdown (or your normal text rendering) on the text with placeholders.
 4. When building widgets, replace each placeholder with a math widget.
 

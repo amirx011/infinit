@@ -159,7 +159,7 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     // Personal stroke prototypes for the handwriting path are a
-                    // separate bank (§12A.5), so they get their own key.
+                    // separate bank (section 12A.5), so they get their own key.
                     "load_ink_samples" -> {
                         result.success(prefs.getString(inkSamplesKey, null))
                     }

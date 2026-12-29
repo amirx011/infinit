@@ -50,7 +50,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   int _sourceHeight = 0;
   ImageQuality? _quality;
 
-  /// Optional brightness/contrast (§12B.5). Always applied to the upright
+  /// Optional brightness/contrast (section 12B.5). Always applied to the upright
   /// original so repeated taps never compound.
   double _brightness = 0;
   double _contrast = 1;
@@ -536,7 +536,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
     }
   }
 
-  /// Plan §12B.7: Solve stays disabled until every selected line is valid and
+  /// Plan section 12B.7: Solve stays disabled until every selected line is valid and
   /// the editor has had nothing to complain about. A wrong-but-parseable line
   /// is the dangerous case, so the gate is the parser verdict, not the
   /// confidence.

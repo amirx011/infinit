@@ -7,8 +7,7 @@ against overly rigid license gates that break Flutter builds, fonts, Python
 test tooling, host OS packages, or frequently updated on-demand LLM catalogs.
 
 Repository rules referenced here:
-- `AGENTS.md` (definition of done).
-- `docs/infinit-skills/SKILL.md` (`§0`, `§3.11`, `§11`).
+- `docs/skills/SKILL.md` (sections 0, 3.11, 11 and definition of done).
 
 ---
 
@@ -20,10 +19,10 @@ of four mutually exclusive tiers.
 
 | Tier | Scope & Examples | License Policy | Supply-Chain & Packaging Rules |
 |---|---|---|---|
-| **Tier 1: Shipped / Linked Software & Assets** | `infinit` source, Flutter/Dart SDK & transitive packages in `app/pubspec.lock`, linked native libs (`stb_image`, `stb_image_write`, `onnxruntime`, `llama.cpp`/`ggml`, optional `OpenCV`), `sqlite3_flutter_libs` (bundled SQLite with SPDX `blessing`), bundled fonts (`app/assets/fonts/**`) | **Strict Allowlist** (see §2) | Pinned versions + SHA-256 checksums, listed in `THIRD_PARTY_NOTICES.md`, `app/assets/legal/NATIVE_NOTICES.txt`, `docs/compliance/licenses/`, shipped in Linux and Windows packages/installers, and in the release SBOM |
+| **Tier 1: Shipped / Linked Software & Assets** | `infinit` source, Flutter/Dart SDK & transitive packages in `app/pubspec.lock`, linked native libs (`stb_image`, `stb_image_write`, `onnxruntime`, `llama.cpp`/`ggml`, optional `OpenCV`), `sqlite3_flutter_libs` (bundled SQLite with SPDX `blessing`), bundled fonts (`app/assets/fonts/**`) | **Strict Allowlist** (see section 2) | Pinned versions + SHA-256 checksums, listed in `THIRD_PARTY_NOTICES.md`, `app/assets/legal/NATIVE_NOTICES.txt`, `docs/compliance/licenses/`, shipped in Linux and Windows packages/installers, and in the release SBOM |
 | **Tier 2: Dev, Test, Audit & CI Tooling (Non-Shipped)** | `python/requirements.txt` (`sympy`, `scipy`, `networkx`, `statsmodels`, `pytest`), GitHub Actions, audit scripts, SBOM/header CLI tools | **Permissive/OSS CLI** (never linked or copied into release artifacts; prefer `Apache-2.0`/`MIT` tools over GPL) | Actions pinned to 40-char commit SHAs; Python locked in `python/requirements.lock`; CLI tools version+SHA256 pinned |
 | **Tier 3: Host / Runner OS Environment** | `apt` packages (`libopencv-dev`, `fonts-noto-core`), system compilers, GitHub runner base image | **Out of Allowlist Scope** unless a file is copied into a release bundle | Final bundle inspection only (verify no unintended GPL `.so` or asset was copied into tar.gz/deb/rpm/AppImage/APK) |
-| **Tier 4: Dynamic On-Demand Model Catalog** | `app/assets/assistant/model_catalog.json` and Dart mirror `kModelCatalog` (user-initiated downloads from Hugging Face) | **Excluded from Software Allowlist**; governed by **Rule-Based Transparency & Denylist** (see §3) | Immutable 40-char HF `revision`, 64-char `sha256`, matching `download_url`, and Dart mirror lock-step via `verify_model_catalog.py` |
+| **Tier 4: Dynamic On-Demand Model Catalog** | `app/assets/assistant/model_catalog.json` and Dart mirror `kModelCatalog` (user-initiated downloads from Hugging Face) | **Excluded from Software Allowlist**; governed by **Rule-Based Transparency & Denylist** (see section 3) | Immutable 40-char HF `revision`, 64-char `sha256`, matching `download_url`, and Dart mirror lock-step via `verify_model_catalog.py` |
 
 ---
 
@@ -239,7 +238,7 @@ files are tracked.
 
 ---
 
-## 7. Verification Checklist (Definition of Done — `SKILL.md §11`)
+## 7. Verification Checklist (Definition of Done — `SKILL.md section 11`)
 
 Before merging any compliance or supply-chain change:
 - `bash scripts/audit/check_license.sh` passes.
@@ -250,4 +249,4 @@ Before merging any compliance or supply-chain change:
 - `cd app && flutter analyze --no-fatal-infos` and `flutter test` pass (if
   UI or `model_catalog.dart` changed).
 - No status, roadmap, or handoff files were left tracked in Git, and
-  `docs/infinit-skills/SKILL.md` reflects the updated contract.
+  `docs/skills/SKILL.md` reflects the updated contract.

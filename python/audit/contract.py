@@ -6,7 +6,7 @@ shared by `python/audit/check_contract.py` (every corpus response) and
 
 The contract is intentionally narrower than the full response: it names the
 fields every client may rely on and the invariants between them.  Extra fields
-are allowed, which is what `docs/api.md` §6 promises.
+are allowed, which is what `docs/api.md` section 6 promises.
 """
 
 from __future__ import annotations

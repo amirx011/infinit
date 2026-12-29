@@ -71,8 +71,8 @@ app/test/failures/
 # and every book/scan format in case a copy is dropped in elsewhere.
 references/
 # The project skill under docs/ is tracked; only the external library is ignored.
-!/docs/infinit-skills/references/
-!/docs/infinit-skills/references/**
+!/docs/skills/references/
+!/docs/skills/references/**
 *.pdf
 *.epub
 *.djvu

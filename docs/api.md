@@ -550,7 +550,7 @@ $\gcd(a,b)\nmid c$ باشد گام «بدون جواب» با
 $x=x_0+(b/g)t$، $y=y_0-(a/g)t$ چاپ و با `check.discrete_gcd_diophantine`
 آزموده می‌شود. ورودی غیرصحیح، `gcd(0,0)` و سرریز ضرایب کد
 `bad_arguments` یا `integer_overflow` می‌گیرند. مرجع: Shoup،
-*Computational Number Theory*، §4.1–4.2.
+*Computational Number Theory*، بخش 4.1–4.2.
 
 کارگاه `discrete_genfunc` توابع مولد را در سه حالت می‌آورد. با
 `task=recurrence` ضرایب بازگشتی `coeffs` و مقادیر اولیهٔ `initials` گرفته
@@ -567,7 +567,7 @@ $x=x_0+(b/g)t$، $y=y_0-(a/g)t$ چاپ و با `check.discrete_gcd_diophantine`
 دوجمله‌ای) می‌آمیزد و هر ضریب را با جمع مستقیم روی شکاف‌ها می‌آزماید. شاخص
 `index` منفی یا بزرگ‌تر از یک میلیون، ورودی غیرگویا و تابع گویای ناسره کد
 `bad_arguments` یا `number_too_large` می‌گیرند. مرجع: Wilf،
-*generatingfunctionology*، §1.2 و §2.2–2.3؛ برای توابع مولد نمایی
+*generatingfunctionology*، بخش 1.2 و بخش 2.2–2.3؛ برای توابع مولد نمایی
 Flajolet–Sedgewick، *Analytic Combinatorics*، فصل II.
 
 کارگاه `discrete_group` گروه‌های متناهی را دقیق می‌آورد. با `task=cayley`
@@ -585,7 +585,7 @@ $m-1$ و $m\le 8$ را می‌گیرد و نخستین اصلِ نقض‌شده 
 `check.discrete_group_*` را می‌گذراند. همهٔ محاسبات صحیح‌اند و هیچ گامی به
 ممیز شناور نمی‌افتد. خانوادهٔ بیرون سقف، درایهٔ بیرون بازه یا ورودی ناخوانا
 `bad_arguments` می‌گیرد. مرجع: Dummit–Foote، *Abstract Algebra*،
-§1.1–1.4 و §3.1–3.2؛ Jacobson، *Basic Algebra I*، §1.3–1.4.
+بخش 1.1–1.4 و بخش 3.1–3.2؛ Jacobson، *Basic Algebra I*، بخش 1.3–1.4.
 
 کارگاه `discrete_graph_paths` با `task=order` پیمایش عمق‌اول را کامل می‌کند:
 از ریشهٔ `source` (و سپس رأس‌های دیگر به ترتیب صعودی) یک جنگل DFS می‌سازد،
@@ -630,8 +630,8 @@ $E[g(X,Y)]=\sum g(x,y)P(x,y)$ با گروه‌بندی برج (به‌ازای �
 حساب و سنجیده می‌شود؛ برای تابع غیرچندجمله‌ای (مثل `sin(x)`) مقدار عددی با
 `closedForm = false` برمی‌گردد و نماد ناشناخته یا تقسیم بر متغیر
 `bad_arguments` می‌گیرد. مرجع: Ross، *A First Course in Probability*،
-فصل ۶؛ Bertsekas–Tsitsiklis، *Introduction to Probability*، §۴.۲–۴.۳؛
-Hogg–McKean–Craig، *Introduction to Mathematical Statistics*، §۲.۳.
+فصل ۶؛ Bertsekas–Tsitsiklis، *Introduction to Probability*، بخش ۴.۲–۴.۳؛
+Hogg–McKean–Craig، *Introduction to Mathematical Statistics*، بخش ۲.۳.
 
 کارگاه `prob_expectation` گشتاورها و توابع مولد را از یک قانون می‌سازد. با
 `source=pmf` دو فهرست `values` و `probs` خوانده می‌شود: احتمال‌ها گویا و
@@ -653,8 +653,8 @@ $K''(0)=\operatorname{Var}(X)$ را می‌آورد (مشتق‌ها با تفا
 نمایی بیرون از محدودهٔ double با `number_too_large` رد می‌شود؛ عبارت نامفهوم
 یا نماد ناشناخته، جدول نابهنجار و بازهٔ خالی `bad_arguments` می‌گیرند.
 مرجع: Ross، *A First Course in Probability*، فصل‌های ۴ و ۷؛
-Casella–Berger، *Statistical Inference*، §۲.۲–۲.۳؛ Billingsley،
-*Probability and Measure*، §۲۱ برای تابع مولد گشتاور.
+Casella–Berger، *Statistical Inference*، بخش ۲.۲–۲.۳؛ Billingsley،
+*Probability and Measure*، بخش ۲۱ برای تابع مولد گشتاور.
 
 کارگاه `prob_more_distributions` خانواده‌های توزیع را که کارگاه اختصاصی
 ندارند یک‌جا می‌آورد: `family` یکی از `uniform` (پیوسته روی `[a, b]`)،
@@ -694,9 +694,9 @@ $[-10^4, 10^4]$ باشد؛ پارامتر نامعتبر (بازهٔ خالی، 
 $\lvert\rho\rvert \ge 1$، احتمال‌هایی که به یک جمع نمی‌شوند، شمارش‌هایی که به
 `n` جمع نمی‌شوند) `bad_arguments` می‌گیرد. مرجع: Ross، *A First Course in
 Probability*، فصل‌های ۴ و ۵؛ Casella–Berger، *Statistical Inference*،
-§۲.۲ و §۴.۲؛ Johnson–Kotz–Balakrishnan، *Continuous Univariate
+بخش ۲.۲ و بخش ۴.۲؛ Johnson–Kotz–Balakrishnan، *Continuous Univariate
 Distributions*، جلد ۱ برای وایبل، لگ‌نرمال، کوشی، لاپلاس و پارتو؛
-Hogg–McKean–Craig، *Introduction to Mathematical Statistics*، §۳.۴ برای
+Hogg–McKean–Craig، *Introduction to Mathematical Statistics*، بخش ۳.۴ برای
 نرمال دومتغیره.
 
 کارگاه `prob_estimation` برآورد نقطه‌ای یک پارامتر را از یک نمونهٔ دقیق انجام
@@ -728,7 +728,7 @@ $\lambda^* = (n-1)/T$)؛ یکنواخت خانوادهٔ نامنظم است، �
 یکنواخت، طول کمتر از دو) `bad_arguments` می‌گیرد و سرریز کسرها
 `integer_overflow`. مرجع: Casella–Berger، *Statistical Inference*،
 فصل‌های ۶ و ۷؛ Hogg–McKean–Craig، *Introduction to Mathematical Statistics*،
-§۶.۱–۶.۲ و §۷.۱–۷.۳؛ Lehmann–Casella، *Theory of Point Estimation*،
+بخش ۶.۱–۶.۲ و بخش ۷.۱–۷.۳؛ Lehmann–Casella، *Theory of Point Estimation*،
 فصل‌های ۱، ۲ و ۵.
 
 کارگاه `prob_tests_proportion` آزمون‌های نسبت را روی شمارش‌های صحیح انجام

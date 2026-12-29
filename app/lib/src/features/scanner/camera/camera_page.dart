@@ -503,7 +503,7 @@ class _CameraScanPageState extends State<CameraScanPage>
                 children: [
                   const Expanded(child: SizedBox()),
                   // The shutter is a bare gesture target, so it needs an
-                  // explicit label: §12B.11 asks for semantics on every
+                  // explicit label: section 12B.11 asks for semantics on every
                   // control, and a screen reader would otherwise announce an
                   // unlabelled box.
                   Semantics(

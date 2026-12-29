@@ -10,13 +10,11 @@ parts are contracts, how to test, and which mistakes were already made and
 fixed. Read it before touching the engine. Keep these docs concise and
 categorized; do not make sudden structural changes.
 
-Repository root in this environment: `/home/RooTx/Desktop/infinit`.
-
 How to read it:
 
-- §1–§3 for the project picture and invariants before changing behavior.
-- §5 for build/test/release commands and gates.
-- §8 for hard rules; `references/` for area-specific detail.
+- sections 1–3 for the project picture and invariants before changing behavior.
+- section 5 for build/test/release commands and gates.
+- section 8 for hard rules; `references/` for area-specific detail.
 
 The reference material next to this file:
 
@@ -29,10 +27,10 @@ The reference material next to this file:
   beside it.
 - `references/refactoring-rules.md` — file-length rules: 500 lines triggers a
   review, 800 a high-priority one; neither is an automatic split. Read it
-  before any large-file refactor; §2.1 applies it to this repo.
+  before any large-file refactor; section 2.1 applies it to this repo.
 
 Read the matching reference before starting work that touches it. The durable
-solver rules for campaign tasks are in §3.10–3.12.
+solver rules for campaign tasks are in section 3.10–3.12.
 
 ---
 
@@ -131,7 +129,7 @@ app/
 docs/
   api, classification order, expressions, input guide, i18n gaps,
   notebook-architecture.md, ui_design_system.md, verification policy,
-  study library, license compliance; skill and references under docs/infinit-skills/
+  study library, license compliance; skill and references under docs/skills/
 scripts/                   build/test/package scripts, version bump
 .github/workflows/         ci.yml, codeql.yml, sanitizers.yml (ASan/UBSan/LSan,
                            TSan, scanner and assistant suites), release.yml
@@ -965,7 +963,6 @@ Library lookup order lives in `app/lib/src/engine/native_engine.dart` and starts
 ### 5.1 Build the core
 
 ```bash
-cd /home/RooTx/Desktop/infinit
 ./scripts/common/build_core.sh          # Ninja, Release, tests ON
 ```
 
@@ -1002,11 +999,8 @@ Notes:
 - Flutter is pinned to **3.47.8** in CI. A newer local SDK may add
   `info`-level deprecations (e.g. `material.dart`); errors/warnings are what
   matter.
-- The working Flutter SDK here is `/home/RooTx/flutter/bin/flutter` (3.50.0).
-  The old `~/toolchains/flutter-sdk` is stale and fails with errors such as
-  `Type 'ui.Hyphens' is not found` after pub resolution. Scripts that default
-  to it (`build_linux.sh`, `build_android.sh`) need
-  `FLUTTER_BIN=/home/RooTx/flutter/bin`.
+- Scripts `build_linux.sh` and `build_android.sh` accept `FLUTTER_BIN` pointing
+  to a Flutter SDK `bin` directory when the default SDK is not the desired one.
 - Flutter tests and the native audits need the recognizer library on the
   loader path:
   `LD_LIBRARY_PATH="$PWD/../scanner/third_party/onnxruntime/lib" flutter test`
@@ -1015,7 +1009,7 @@ Notes:
   `check_docs.sh` / `check_contract.sh` from the root.
 - Local APK builds need
   `--android-skip-build-dependency-validation`:
-  `FLUTTER_BIN=/home/RooTx/flutter/bin bash scripts/android/build_android.sh --android-skip-build-dependency-validation`.
+  `bash scripts/android/build_android.sh --android-skip-build-dependency-validation`.
   If the Gradle cache has no `io.flutter:x86_64_release` jar for the active
   Flutter revision (and the network refuses it), build arm64 only:
   `INFINIT_ANDROID_ABIS=arm64-v8a flutter build apk --release --no-pub --split-per-abi --target-platform android-arm64 --dart-define=INFINIT_NEURAL_SCANNER=true --android-skip-build-dependency-validation`
@@ -1024,7 +1018,7 @@ Notes:
   differs. Do not commit that churn unless you intentionally upgrade Flutter.
 - Scanner changes have an extra gate: rebuild `core/build` (readings load
   `core/build/lib/libodecore.so`) and `scanner/build`, then run
-  `scanner/tools/run_corpus.py` (§3.9) and record exact match and timing.
+  `scanner/tools/run_corpus.py` (section 3.9) and record exact match and timing.
 - The audit guards are cheap enough to run with every change:
   `bash scripts/audit/check_i18n.sh`, `check_versions.sh`, `check_license.sh`.
   `run_tests.sh` calls all of them.
@@ -1136,7 +1130,7 @@ Notes:
 - To inspect a large Windows zip without downloading it, request the last few
   MB with an HTTP Range request, build a sparse file of the full size and read
   its central directory with Python `zipfile`. This is how the debug/Java DLL
-  bloat was found; see §3.9.
+  bloat was found; see section 3.9.
 
 ### 5.4 Linux bundle: FlexiBLAS and runtime libraries
 
@@ -1201,7 +1195,7 @@ pipeline is kept in the repository.
 | Flutter goldens | `app/test/goldens/matrix/`, `design_golden_test.dart` | regenerate and inspect; never lower tolerance |
 | Hosted study site | `amirx011/infinit-study` repo (GitHub Pages), `app/lib/src/features/study/study_site.dart`, `app/lib/src/features/study/pages/study_browser_page.dart` | hosted URL/navigation allow-list, WebView-unavailable fallback, fixture payload tests; `infinit-study` guards its own 65-article/4 MiB artifact |
 | Linux bundle runtime | `scripts/linux/build_linux.sh` | FlexiBLAS backends, forbidden system libs, `ldd` checks |
-| Scanner input / preprocessing | `scanner/src/image.cpp` | corpus run (§3.9), 384×384 and EXIF cases |
+| Scanner input / preprocessing | `scanner/src/image.cpp` | corpus run (section 3.9), 384×384 and EXIF cases |
 | Scanner model / decoding | `scanner/src/onnx_engine.cpp`, `tokenizer.cpp` | greedy/beam parity, `scanner_tokenizer` test |
 | Ink path | `scanner/src/ink.cpp`, `scanner_api.cpp` | `scanner_ink`, board goldens |
 | LaTeX conversion | `core/src/foundation/presentation/latex_doc.cpp` | `test_latex_doc`, `test_pipeline`, round trip 324/324 |
@@ -1209,16 +1203,16 @@ pipeline is kept in the repository.
 | Camera (Android) | `MainActivity.kt`, `camera_page.dart` | channel tests, no system-camera intent |
 | Confirmation card | `app/lib/src/features/scanner/flow/scan_confirm.dart` | `scan_confirm_test.dart`, 6 locales |
 | Release packaging | `.github/workflows/release.yml`, `scripts/linux/package_*` | asset-count test, docs |
-| Agent harnesses | `scripts/harness_*.py`, `scripts/run_all_harnesses.py`, `testdata/mathrecog_eval.jsonl` | `scripts/README.md`, `SKILL.md §5.2`, `make harness` |
-| Windows DLLs | `scripts/windows/build_windows.ps1` | zip must contain only release OpenCV DLLs (§3.9) |
-| Skill references | `references/`, `docs/infinit-skills/` | update `SKILL.md`; links relative to each reference folder; no project code |
+| Agent harnesses | `scripts/harness_*.py`, `scripts/run_all_harnesses.py`, `testdata/mathrecog_eval.jsonl` | `scripts/README.md`, `SKILL.md section 5.2`, `make harness` |
+| Windows DLLs | `scripts/windows/build_windows.ps1` | zip must contain only release OpenCV DLLs (section 3.9) |
+| Skill references | `references/`, `docs/skills/` | update `SKILL.md`; links relative to each reference folder; no project code |
 
 ---
 
 
 ## 7. Casebook
 
-Durable lessons from past bugs live in §3 and §8; the assistant casebook is
+Durable lessons from past bugs live in sections 3 and 8; the assistant casebook is
 `docs/ASSISTANT_LESSONS_LEARNED.md`.
 
 ## 8. Do not touch (hard rules)
@@ -1237,7 +1231,7 @@ Durable lessons from past bugs live in §3 and §8; the assistant casebook is
    instead.
 7. **Do not use unguarded `__int128` or unguarded integer arithmetic.** Any
    `__int128` path must be behind `__SIZEOF_INT128__` with a portable fallback
-   (§3.2); MSVC has no `__int128` or GCC overflow builtins.
+   (section 3.2); MSVC has no `__int128` or GCC overflow builtins.
 8. **Do not change the `Deriv` jet semantics** (`dependsOn` false) or the
    canonical `Add`/`Mul` ordering without a full audit of substitution,
    differentiation, printing and the numeric compiler.
@@ -1269,7 +1263,7 @@ Durable lessons from past bugs live in §3 and §8; the assistant casebook is
     unrun test or a "should work" is a fail.
 19. **Do not quote scanner accuracy beyond the measured corpus.** 48/48 on the
     C++ path and 36/36 through Dart are corpus numbers, not a promise for
-    arbitrary handwriting; update `docs/infinit-skills/references/scanner-contract.md`
+    arbitrary handwriting; update `docs/skills/references/scanner-contract.md`
     and `scanner/README.md` when you re-measure.
 20. **Do not copy a reference without fixing its internal links.** Paths are
     relative to the reference's own folder; a link that works in the source can
@@ -1332,7 +1326,7 @@ Before claiming a change is complete:
 7. If classification, API or architecture changed, the matching document is
    updated in the same commit.
 8. If the scanner changed, `ctest --test-dir scanner/build` is green **and** the
-   benchmark in §3.9 has been re-run with before/after numbers.
+   benchmark in section 3.9 has been re-run with before/after numbers.
 9. If the camera or confirmation card changed, the camera/confirm widget tests
    are green and nothing inserts a reading without `Insert`.
 10. The commit message states the root cause, not just the symptom.

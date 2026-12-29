@@ -1,4 +1,4 @@
-// Result-screen states (plan §12B.7 and §12B.13). The review screen is the one
+// Result-screen states (plan section 12B.7 and section 12B.13). The review screen is the one
 // place a wrong reading can slip through, so every state it can show is pinned
 // here: valid, needs review, could not read, multi-line with one bad line, and
 // the disabled Solve gate. Persian and English, light and dark.

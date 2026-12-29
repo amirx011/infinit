@@ -370,7 +370,7 @@ int _sample(img.Image image, double x, double y, int channel) {
   return (top * (1 - fy) + bottom * fy).round().clamp(0, 255);
 }
 
-/// Brightness and contrast, the optional §12B.5 control. Applied to the
+/// Brightness and contrast, the optional section 12B.5 control. Applied to the
 /// upright original, never to an already-adjusted copy, so the sliders do not
 /// compound.
 Uint8List _adjust(Uint8List bytes, double brightness, double contrast) {
