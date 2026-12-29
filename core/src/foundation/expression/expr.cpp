@@ -659,8 +659,14 @@ Ex Fn(const std::string& name, const std::vector<Ex>& args) {
     // asin/acos at +-sqrt(2)/2 and +-sqrt(3)/2 are exact as well; the square
     // is rational, which gives an exact test without evaluating a float.
     if ((name == "asin" || name == "acos") && !args[0]->isNum()) {
-        Ex a2 = Mul(args[0], args[0]);
-        a2 = simplifyStrong(a2);
+        Ex a2;
+        try {
+            a2 = simplifyStrong(Mul(args[0], args[0]));
+        } catch (const std::exception&) {
+            // A high-precision decimal coefficient cannot be squared exactly
+            // in int64; keep the general inverse-function form instead.
+            a2 = nullptr;
+        }
         if (a2 && (a2->isNum())) {
             Rational coef(1);
             Ex rest;

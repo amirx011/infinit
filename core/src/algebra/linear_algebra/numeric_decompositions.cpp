@@ -190,7 +190,11 @@ SvdData computeSvd(const std::vector<std::vector<double>>& A) {
         out.V.assign(n, std::vector<double>(n, 0.0));
         out.S.assign(n, std::vector<double>(n, 0.0));
         const double smax = order.empty() ? 0.0 : order.front().first;
-        const double cutoff = std::numeric_limits<double>::epsilon() *
+        // Rounding noise in the Jacobi iteration leaves singular values of a
+        // rank-deficient matrix around a few eps * smax; a single eps fail
+        // margin mistakes them for nonzero directions.  The conventional
+        // rank-revealing threshold keeps those directions zero.
+        const double cutoff = 64.0 * std::numeric_limits<double>::epsilon() *
                               std::max(m, n) * smax;
         for (int j = 0; j < n; ++j) {
             const int src = order[j].second;

@@ -410,6 +410,11 @@ public:
         }
         Ex value = simplifyRadicals(p.expr);
         value = detail::simplifyExact(value);
+        // Constant log identities such as ln(ab) - ln(a) - ln(b) cancel only
+        // after the log expansion pass; keep it only when it reads shorter.
+        Ex logs = detail::simplifyExact(ode::expandLogIdentities(p.expr));
+        if (logs && (!value || detail::plain(logs).size() < detail::plain(value).size()))
+            value = logs;
         auto out = detail::outcomeFor(req, value);
         out.next_actions = {"factor", "expand", "differentiate", "integrate"};
         return out;

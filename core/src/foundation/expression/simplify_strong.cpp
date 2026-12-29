@@ -871,13 +871,50 @@ Ex simplifyComplex(const Ex& a) {
     return a;
 }
 
-// Expand ln(u v) -> ln u + ln v and ln(u^k) -> k ln(u).  normalRound accepts
-// the result only when it reads shorter, so a lone ln(a*b) is left factored
-// while ln(a*b) - ln(a) - ln(b) collapses to 0.
+// Factor a positive integer into primes with bounded trial division.  Returns
+// false when the factorization is not complete within the bound, so callers can
+// leave the exact logarithm untouched rather than emit a partial split.
+bool factorPositiveInt(long long n, std::map<long long, long long>& factors) {
+    if (n < 0) return false;
+    for (long long p = 2; p <= n / p; p += (p == 2 ? 1 : 2)) {
+        if (p > 1000000) return false;
+        while (n % p == 0) {
+            factors[p] += 1;
+            n /= p;
+        }
+    }
+    if (n > 1) factors[n] += 1;
+    return true;
+}
+
+// Expand ln(u v) -> ln u + ln v and ln(u^k) -> k ln(u).  A positive rational
+// argument is split into its prime powers, which lets numeric log identities
+// such as ln(ab) - ln a - ln b cancel.  normalRound accepts the result only
+// when it reads shorter, so a lone ln(a*b) is left factored while
+// ln(a*b) - ln(a) - ln(b) collapses to 0.
 Ex expandLogs(const Ex& a) {
     if (!a) return a;
     if (a->isFunc("ln") && a->args.size() == 1) {
         Ex arg = expandLogs(a->args[0]);
+        if (arg->isNum() && arg->num.n > 0 && arg->num.d > 0 &&
+            !(arg->num.n == 1 && arg->num.d == 1)) {
+            std::map<long long, long long> primePowers;
+            std::map<long long, long long> numFactors, denFactors;
+            if (factorPositiveInt(arg->num.n, numFactors) &&
+                factorPositiveInt(arg->num.d, denFactors)) {
+                for (const auto& [p, e] : numFactors) primePowers[p] += e;
+                for (const auto& [p, e] : denFactors) primePowers[p] -= e;
+                std::vector<Ex> terms;
+                for (const auto& [p, e] : primePowers) {
+                    if (e == 0) continue;
+                    Ex logp = Fn("ln", {Num(p)});
+                    terms.push_back(e == 1 ? logp : Mul(Num(e), logp));
+                }
+                if (terms.empty()) return Num(0);
+                if (terms.size() == 1) return terms[0];
+                return Add(terms);
+            }
+        }
         if (arg->isMul()) {
             std::vector<Ex> terms;
             for (const auto& f : arg->args) terms.push_back(expandLogs(Fn("ln", {f})));

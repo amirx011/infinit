@@ -528,6 +528,13 @@ struct Integrator {
                 return Mul(Num(a->num.inv()), Add(Mul(u, Fn("asin", {u})),
                                                   Sqrt(Add(Num(1), Mul(Num(-1), Pow(u, Num(2)))))));
             }
+            if (nm == "acos" && linearIn(f->args[0], x, a, b) && a->isNum()) {
+                Ex u = f->args[0];
+                return Mul(Num(a->num.inv()),
+                           Add(Mul(u, Fn("acos", {u})),
+                               Mul(Num(-1),
+                                   Sqrt(Add(Num(1), Mul(Num(-1), Pow(u, Num(2))))))));
+            }
         }
 
         // An integer power of a logarithm: repeated integration by parts gives

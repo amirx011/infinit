@@ -50,7 +50,7 @@ Result predatorPrey(const TopicRequest& req, bool en) {
     steps = std::max(minSteps, std::min(maxSteps, steps));
     const double h = tEnd / steps;
     auto preyRate = [&](double x, double y) { return a * x - b * x * y; };
-    auto predatorRate = [&](double x, double y) { return -c * y + d * x * y; };
+    auto predatorRate = [&](double x, double y) { return c * x * y - d * y; };
 
     double x = x0;
     double y = y0;
@@ -77,23 +77,23 @@ Result predatorPrey(const TopicRequest& req, bool en) {
         return r;
     }
 
-    const double coexistenceX = c / d;
+    const double coexistenceX = d / c;
     const double coexistenceY = a / b;
-    const LinearPortrait originPortrait = classifyLinearPortrait(a, 0.0, 0.0, -c);
+    const LinearPortrait originPortrait = classifyLinearPortrait(a, 0.0, 0.0, -d);
     const LinearPortrait coexistencePortrait =
-        classifyLinearPortrait(0.0, -b * coexistenceX, d * coexistenceY, 0.0);
+        classifyLinearPortrait(0.0, -b * coexistenceX, c * coexistenceY, 0.0);
 
     auto invariant = [&](double X, double Y) {
         if (X <= 0.0 || Y <= 0.0) return std::numeric_limits<double>::quiet_NaN();
-        return d * X - c * std::log(X) + b * Y - a * std::log(Y);
+        return c * X - d * std::log(X) + b * Y - a * std::log(Y);
     };
     const double invariantStart = invariant(x0, y0);
     const double invariantEnd = invariant(x, y);
     const double drift =
         std::fabs(invariantEnd - invariantStart) / (1.0 + std::fabs(invariantStart));
 
-    r.normalized = Sym("x' = " + numStr(a) + " x - " + numStr(b) + " x y,  y' = -" +
-                       numStr(c) + " y + " + numStr(d) + " x y");
+    r.normalized = Sym("x' = " + numStr(a) + " x - " + numStr(b) + " x y,  y' = " +
+                       numStr(c) + " x y - " + numStr(d) + " y");
     r.order = 1;
     r.typeId = "predator_prey";
     r.solution = Sym("(x, y)(" + rawNumStr(tEnd) + ") = (" + rawNumStr(x) + ", " +
@@ -108,7 +108,7 @@ Result predatorPrey(const TopicRequest& req, bool en) {
             "step.note.the_coexistence_equilibrium_balances_birth_and_death");
     addStep(r, "step.title.linearise_at_each_equilibrium",
             Sym("J(x, y) = [[" + numStr(a) + " - " + numStr(b) + " y, -" + numStr(b) +
-                " x], [" + numStr(d) + " y, -" + numStr(c) + " + " + numStr(d) + " x]]"),
+                " x], [" + numStr(c) + " y, -" + numStr(d) + " + " + numStr(c) + " x]]"),
             "step.note.the_jacobian_controls_the_local_behaviour_of_the_populations");
     addStep(r, "step.title.critical_point_at",
             Sym("E0 = (0, 0)"),
@@ -123,7 +123,7 @@ Result predatorPrey(const TopicRequest& req, bool en) {
     addStep(r, "step.title.integrate_the_populations", r.solution,
             "step.note.rk4_advances_both_populations_together");
     addStep(r, "step.title.check_the_conserved_quantity",
-            Sym("H = " + numStr(d) + " x - " + numStr(c) + " ln x + " + numStr(b) +
+            Sym("H = " + numStr(c) + " x - " + numStr(d) + " ln x + " + numStr(b) +
                 " y - " + numStr(a) + " ln y"),
             "step.note.the_lotka_volterra_quantity_stays_constant_on_a_trajectory");
 

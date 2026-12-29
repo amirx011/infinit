@@ -345,6 +345,159 @@ Ex tryExplicit(const Ex& eq, const std::string& x, const std::string& y,
     return nullptr;
 }
 
+// Separable equations frequently integrate to a linear combination of several
+// logarithms, e.g. ln|y+1| - ln|y-1| = 2x + C or a*ln|y| - a*ln|y-K| = r*x.
+// Exponentiating the relation turns it into a polynomial equation in y whose
+// coefficients depend on x through exp(R).  With a fixed initial value this
+// recovers the explicit branch (tanh, logistic, Bernoulli...) while keeping
+// the sign ambiguity resolved by the caller's initial-condition check.
+std::vector<Ex> explicitLogFormulaCandidates(const Ex& eq, const std::string& x,
+                                             const std::string& y,
+                                             bool allowEvenPower) {
+    std::vector<Ex> out;
+    try {
+        Ex s = simplify(eq);
+        if (!s || !dependsOn(s, y)) return out;
+        Ex e = expand(s);
+        std::vector<Ex> terms = e->isAdd() ? e->args : std::vector<Ex>{e};
+        struct LogTerm { Ex arg; Rational k; };
+        std::vector<LogTerm> logs;
+        Ex rest = Num(0);
+        for (const auto& t : terms) {
+            if (!dependsOn(t, y)) {
+                rest = Add(rest, t);
+                continue;
+            }
+            Ex coeff = Num(1), arg = nullptr;
+            std::vector<Ex> facs = t->isMul() ? t->args : std::vector<Ex>{t};
+            bool good = true;
+            for (const auto& f : facs) {
+                if (!dependsOn(f, y)) {
+                    if (!f->isNum()) { good = false; break; }
+                    coeff = Mul(coeff, f);
+                    continue;
+                }
+                if (f->isFunc("ln") && f->args.size() == 1 && !arg) {
+                    Ex inner = f->args[0];
+                    if (inner->isFunc("abs") && inner->args.size() == 1)
+                        inner = inner->args[0];
+                    if (!dependsOn(inner, y)) { good = false; break; }
+                    arg = inner;
+                    continue;
+                }
+                good = false;
+                break;
+            }
+            if (!good || !arg || !coeff->isNum()) return out;
+            Rational kv = coeff->num;
+            if (kv.isZero()) continue;
+            bool merged = false;
+            const std::string key = toPlain(arg);
+            for (auto& lt : logs) {
+                if (!lt.arg) continue;
+                if (toPlain(lt.arg) == key) {
+                    lt.k = lt.k + kv;
+                    merged = true;
+                    break;
+                }
+            }
+            if (!merged) logs.push_back({arg, kv});
+        }
+        logs.erase(std::remove_if(logs.begin(), logs.end(),
+                                  [](const LogTerm& lt) { return lt.k.isZero(); }),
+                   logs.end());
+        if (logs.empty()) return out;
+
+        long long L = 1;
+        for (const auto& lt : logs) {
+            const long long g = std::gcd(L, lt.k.d);
+            const long long factor = lt.k.d / g;
+            long long next = 0;
+            if (mulOverflows(L, factor, &next)) return out;
+            L = next;
+        }
+        std::vector<long long> exps(logs.size(), 0);
+        for (size_t i = 0; i < logs.size(); ++i) {
+            const long long factor = L / logs[i].k.d;
+            if (mulOverflows(logs[i].k.n, factor, &exps[i])) return out;
+        }
+        long long egcd = 0;
+        for (long long v : exps) {
+            const unsigned long long av =
+                v < 0 ? 0ULL - static_cast<unsigned long long>(v)
+                      : static_cast<unsigned long long>(v);
+            egcd = std::gcd(egcd, static_cast<long long>(av));
+        }
+        if (egcd == 0) return out;
+        for (long long& v : exps) v /= egcd;
+
+        const Rational rate(static_cast<long long>(L), egcd);
+        Ex rhs = expand(Mul(Num(-rate), rest));
+        Ex E = simplify(expOfSum(rhs));
+        if (!E) return out;
+
+        auto addCandidate = [&](const Ex& cand) {
+            if (!cand) return;
+            try {
+                Ex c = simplify(cand);
+                if (!c || dependsOn(c, y)) return;
+                const std::string key = toPlain(c);
+                for (const auto& old : out)
+                    if (toPlain(old) == key) return;
+                out.push_back(c);
+            } catch (...) {}
+        };
+        auto coeffZero = [](const Ex& c) {
+            if (!c) return true;
+            try {
+                Ex sc = simplify(c);
+                return sc && sc->isZero();
+            } catch (...) { return false; }
+        };
+
+        for (int sigma : {1, -1}) {
+            Ex P = Num(1), N = Num(1);
+            for (size_t i = 0; i < logs.size(); ++i) {
+                const long long m = exps[i];
+                if (m > 0) P = Mul(P, Pow(logs[i].arg, Num(m)));
+                else if (m < 0) N = Mul(N, Pow(logs[i].arg, Num(-m)));
+            }
+            Ex poly = expand(Add(P, Mul(Num(-1), Mul(Num(sigma), E, N))));
+            std::vector<Ex> cs;
+            if (!polyCoeffs(poly, y, cs) || cs.empty()) continue;
+            while (!cs.empty() && coeffZero(cs.back())) cs.pop_back();
+            if (cs.size() == 2) {
+                if (coeffZero(cs[1])) continue;
+                Ex cand = simplify(Mul(Num(-1), cs[0], Pow(cs[1], Num(-1))));
+                addCandidate(cand);
+            } else if (cs.size() == 3) {
+                Ex c0 = cs[0], c1 = cs[1], c2 = cs[2];
+                if (coeffZero(c2)) continue;
+                if (coeffZero(c1)) {
+                    if (!allowEvenPower) continue;
+                    Ex under = simplify(Mul(Num(-1), c0, Pow(c2, Num(-1))));
+                    Ex root = simplify(Sqrt(under));
+                    addCandidate(root);
+                    addCandidate(simplify(Mul(Num(-1), root)));
+                } else {
+                    Ex disc = simplify(Add(Mul(c1, c1),
+                                           Mul(Num(-4), c2, c0)));
+                    Ex sq = simplify(Sqrt(disc));
+                    Ex den = Mul(Num(2), c2);
+                    addCandidate(simplify(Mul(Add(Mul(Num(-1), c1), sq),
+                                              Pow(den, Num(-1)))));
+                    addCandidate(simplify(Mul(Add(Mul(Num(-1), c1),
+                                                  Mul(Num(-1), sq)),
+                                              Pow(den, Num(-1)))));
+                }
+            }
+        }
+    } catch (...) {
+        return out;
+    }
+    return out;
+}
+
 // ---------------------------------------------------------------- simplification retry
 // When none of the supported forms matches, try a small set of exact
 // normalisations (expand, together, clear denominators) and run the full

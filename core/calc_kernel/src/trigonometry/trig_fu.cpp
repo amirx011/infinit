@@ -8,6 +8,7 @@
 
 #include "calc_kernel/core/plugin.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <map>
@@ -98,36 +99,43 @@ Ex bestPythagorean(const Ex& e) {
 Ex productToSum(const Ex& e) {
     if (!e) return e;
     if (e->isMul()) {
-        Ex sinA, sinB, cosA, cosB;
-        std::vector<Ex> rest;
-        for (const auto& f : e->args) {
-            if (f->isFunc("sin") && f->args.size() == 1 && !sinA) sinA = f->args[0];
-            else if (f->isFunc("cos") && f->args.size() == 1 && !cosA) cosA = f->args[0];
-            else rest.push_back(f);
+        std::vector<int> sins, coss;
+        for (int i = 0; i < (int)e->args.size(); ++i) {
+            const Ex& f = e->args[(size_t)i];
+            if (f->isFunc("sin") && f->args.size() == 1) sins.push_back(i);
+            else if (f->isFunc("cos") && f->args.size() == 1) coss.push_back(i);
         }
-        if (sinA && cosA) {
-            Ex half = ode::Num(ode::Rational(1, 2));
+        Ex result;
+        std::vector<int> used;
+        Ex half = ode::Num(ode::Rational(1, 2));
+        if (!sins.empty() && !coss.empty()) {
+            const Ex& sinA = e->args[(size_t)sins[0]]->args[0];
+            const Ex& cosA = e->args[(size_t)coss[0]]->args[0];
             Ex p = ode::Add(sinA, cosA);
             Ex m = ode::Add(sinA, ode::Mul(ode::Num(-1), cosA));
-            Ex result = ode::Mul({half, ode::Add(ode::Fn("sin", {p}), ode::Fn("sin", {m}))});
-            if (!rest.empty()) {
-                rest.push_back(result);
-                return ode::Mul(rest);
-            }
-            return result;
+            result = ode::Mul({half, ode::Add(ode::Fn("sin", {p}), ode::Fn("sin", {m}))});
+            used = {sins[0], coss[0]};
+        } else if (sins.size() >= 2) {
+            const Ex& a = e->args[(size_t)sins[0]]->args[0];
+            const Ex& b = e->args[(size_t)sins[1]]->args[0];
+            result = ode::Mul({half, ode::Add(ode::Fn("cos", {ode::Add(a, ode::Mul(ode::Num(-1), b))}),
+                                              ode::Mul(ode::Num(-1), ode::Fn("cos", {ode::Add(a, b)})))});
+            used = {sins[0], sins[1]};
+        } else if (coss.size() >= 2) {
+            const Ex& a = e->args[(size_t)coss[0]]->args[0];
+            const Ex& b = e->args[(size_t)coss[1]]->args[0];
+            result = ode::Mul({half, ode::Add(ode::Fn("cos", {ode::Add(a, ode::Mul(ode::Num(-1), b))}),
+                                              ode::Fn("cos", {ode::Add(a, b)}))});
+            used = {coss[0], coss[1]};
         }
-        // sin(a)sin(b), cos(a)cos(b)
-        if (e->args.size() == 2 && e->args[0]->isFunc() && e->args[1]->isFunc() &&
-            e->args[0]->args.size() == 1 && e->args[1]->args.size() == 1) {
-            const std::string f0 = e->args[0]->name, f1 = e->args[1]->name;
-            Ex a = e->args[0]->args[0], b = e->args[1]->args[0];
-            Ex half = ode::Num(ode::Rational(1, 2));
-            if (f0 == "sin" && f1 == "sin")
-                return ode::Mul({half, ode::Add(ode::Fn("cos", {ode::Add(a, ode::Mul(ode::Num(-1), b))}),
-                                                ode::Mul(ode::Num(-1), ode::Fn("cos", {ode::Add(a, b)})))});
-            if (f0 == "cos" && f1 == "cos")
-                return ode::Mul({half, ode::Add(ode::Fn("cos", {ode::Add(a, ode::Mul(ode::Num(-1), b))}),
-                                                ode::Fn("cos", {ode::Add(a, b)}))});
+        if (result) {
+            std::vector<Ex> factors;
+            for (int i = 0; i < (int)e->args.size(); ++i) {
+                if (std::find(used.begin(), used.end(), i) == used.end())
+                    factors.push_back(e->args[(size_t)i]);
+            }
+            factors.push_back(result);
+            return factors.size() == 1 ? factors[0] : ode::Mul(factors);
         }
     }
     return mapArgs(e, productToSum);

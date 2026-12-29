@@ -3392,6 +3392,94 @@ static void testOptimizationPhase52() {
     }
 }
 
+static void testCoreFixRegressions() {
+    {
+        Result r = solve("linalg_numeric_norm",
+                         {{"matrix", "-2, -1.75, -2"}});
+        expectOk(r, "a 1x3 row vector uses vector norms");
+        expect(hasFn(r, "norm_1 = 5.75") && hasFn(r, "norm_inf = 2"),
+               "the row-vector norms are the sum and maximum of magnitudes");
+    }
+    {
+        Result r = solve("linalg_power",
+                         {{"matrix", "-1, -3; 1, -2"}, {"power", "4"}});
+        expectOk(r, "a matrix power with a complex spectrum passes its self-check");
+        expect(allFunctions(r).find("A^4 = [[-23, -9]; [3, -26]]") !=
+                   std::string::npos,
+               "the matrix fourth power is reported");
+    }
+    {
+        Result r = solve(
+            "linalg_qr",
+            {{"matrix", "-i, 0, i; i, 1+1*i, i; 2, -1, 1-2*i"}});
+        expectOk(r, "a complex 3x3 QR decomposition verifies");
+    }
+    {
+        Result r = solve(
+            "linalg_qr",
+            {{"matrix",
+              "1, -1, 0, -1; -2, -2, 3, -3; -2, -1, 1, 1; 0, 0, 1, 0; "
+              "2, 3, -3, 3; -2, 3, -3, 2; 2, 3, 3, -1"}});
+        expectOk(r, "QR accepts a 7x4 matrix above the old 6x6 cap");
+    }
+    {
+        Result r = solve(
+            "linalg_least_squares",
+            {{"matrix", "1, 3, 2; 3, -3, 2; 1, -1, -1; -3, -3, -2; "
+                        "0, 0, 2; 2, 2, -1; 1, 1, 1"},
+             {"rhs", "-2; 1; 2; -2; -3; -1; 0"}});
+        expectOk(r, "least squares accepts a 7x3 matrix above the old 6x6 cap");
+    }
+    {
+        Result r = solve(
+            "linalg_svd",
+            {{"matrix",
+              "0.159751908896421, 0.0622945890464275, 0.0574361836268692; "
+              "-0.785137435635206, -0.306161060833226, -0.282283311899024; "
+              "-0.372132203859462, -0.145111397231548, -0.133794041911586"}});
+        expectOk(r, "a rank-one decimal SVD certifies its reconstruction");
+        expect(r.solution &&
+                   toPlain(r.solution).find("rank = 1") != std::string::npos,
+               "the numerical rank cutoff zeroes rounding-noise directions");
+    }
+    {
+        Result r = solve(
+            "linalg_jordan",
+            {{"matrix",
+              "0.5+0.25*i, 1, 0; 0, 0.5+0.25*i, 1; 0, 0, 0.5+0.25*i"}});
+        expectOk(r, "a complex defective Jordan matrix verifies");
+        expect(r.solution &&
+                   toPlain(r.solution).find("0.5 + 0.25*i") != std::string::npos,
+               "the Jordan block diagonal is 0.5 + 0.25i");
+    }
+    {
+        Result r = solve(
+            "linear_solve",
+            {{"matrix", "0, 1, -1-1*i, -1+1*i, -2-1*i; "
+                        "2+1*i, -1+1*i, -1+2*i, -1-1*i, 0; "
+                        "-2*i, 2+1*i, -1+1*i, -2, 1+1*i; "
+                        "-2*i, -2*i, -2*i, -2-2*i, -i; "
+                        "-1-1*i, 1+1*i, -i, -1+1*i, i"},
+             {"rhs", "-3+3*i, 10, 8-9*i, -6+5*i, 2-2*i"}});
+        expectOk(r, "a 5x5 complex linear system solves numerically");
+    }
+    {
+        Result r = solve(
+            "linear_solve",
+            {{"matrix",
+              "2.6, -0.24, 0, 0, 0, 0, 0, 0; "
+              "-0.4, 2.8, -0.32, 0, 0, 0, 0, 0; "
+              "0, -0.2, 2.4, -0.16, 0, 0, 0, 0; "
+              "0, 0, -0.3, 2.6, -0.24, 0, 0, 0; "
+              "0, 0, 0, -0.4, 2.8, -0.32, 0, 0; "
+              "0, 0, 0, 0, -0.2, 2.4, -0.16, 0; "
+              "0, 0, 0, 0, 0, -0.3, 2.6, -0.24; "
+              "0, 0, 0, 0, 0, 0, -0.4, 2.8"},
+             {"rhs", "-0; -2; 3; 3; 2; 3; 2; -1"}});
+        expectOk(r, "an 8x8 decimal tridiagonal system solves without overflow");
+    }
+}
+
 int main() {
     testSystemTheory();
     testComplexEigen();
@@ -3411,6 +3499,7 @@ int main() {
     testAdvancedLinearAlgebraRoadmap();
     testPhase5Regressions();
     testOptimizationPhase52();
+    testCoreFixRegressions();
     if (failures == 0) {
         std::cout << "all linear tests passed\n";
         return 0;

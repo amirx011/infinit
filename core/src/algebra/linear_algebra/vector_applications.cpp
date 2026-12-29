@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "algebra/linear_algebra/internal.hpp"
+#include "algebra/linear_algebra/advanced_linear.hpp"
 
 namespace ode {
 
@@ -14,6 +15,14 @@ using namespace linalg_detail;
 namespace linalg_detail {
 
 // ---------------------------------------------------------------- applications
+bool entryHasImagUnit(const Ex& e) {
+    if (!e) return false;
+    if (e->isSym("i") || e->isSym("j")) return true;
+    for (const Ex& a : e->args)
+        if (entryHasImagUnit(a)) return true;
+    return false;
+}
+
 Ex conjugateEx(const Ex& e) {
     if (!e) return e;
     if (e->isSym("i")) return Mul(Num(-1), e);
@@ -381,8 +390,8 @@ Result linalgQr(const TopicRequest& req) {
     baseId(r, "linalg_qr", "Q");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "1, 1; 1, 0; 0, 1"), A, code, 6,
-                         6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "1, 1; 1, 0; 0, 1"), A, code, 64,
+                         64)) {
         failCode(r, code);
         return r;
     }
@@ -393,6 +402,55 @@ Result linalgQr(const TopicRequest& req) {
         // factorisation would need Q with more columns than rows.  Say that
         // instead of pretending the columns are dependent.
         failCode(r, "linalg_requires_tall_matrix");
+        return r;
+    }
+    bool complexInput = false;
+    for (const auto& row : A)
+        for (const auto& entry : row)
+            if (entryHasImagUnit(entry)) complexInput = true;
+    if (complexInput) {
+        linalg_adv::CMat C, Qc, Rc;
+        if (!linalg_adv::parseComplexMatrix(
+                req.matrixText("matrix", "1, 1; 1, 0; 0, 1"), C, code, 64)) {
+            failCode(r, code);
+            return r;
+        }
+        if (!linalg_adv::complexQr(C, Qc, Rc, &code, false)) {
+            failCode(r, code.empty() ? "linalg_unavailable" : code);
+            return r;
+        }
+        addStep(r, "step.title.write_the_matrix",
+                Sym("A = " + linalg_adv::complexMatrixText(C)));
+        const double scale = std::max(1e-300, linalg_adv::maxAbs(C));
+        addStep(r, "step.title.build_q_and_r",
+                Sym("Q = " + linalg_adv::complexMatrixText(Qc, 8, scale) +
+                    ",   R = " + linalg_adv::complexMatrixText(Rc, 8, scale)),
+                "step.note.q_has_orthonormal_columns_and_r_is_upper_triangular");
+        const linalg_adv::CMat recon = linalg_adv::multiplyC(Qc, Rc);
+        double diff = 0.0;
+        for (int i = 0; i < m; ++i)
+            for (int j = 0; j < n; ++j)
+                diff = std::max(diff, std::abs(recon[i][j] - C[i][j]));
+        const bool reconstructs = diff <= 1e-7 * scale;
+        const linalg_adv::CMat G =
+            linalg_adv::multiplyC(linalg_adv::adjoint(Qc), Qc);
+        double orthoDiff = 0.0;
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j)
+                orthoDiff = std::max(
+                    orthoDiff,
+                    std::abs(G[i][j] - (i == j ? linalg_adv::C(1.0, 0.0)
+                                               : linalg_adv::C(0.0, 0.0))));
+        const bool orthonormal = orthoDiff <= 1e-7;
+        addCheck(r, "check.qr_reconstructs_the_matrix", reconstructs, "", "",
+                 "Q R = A");
+        addCheck(r, "check.q_has_orthonormal_columns", orthonormal, "", "",
+                 "Q^H Q = I");
+        const std::string qText = linalg_adv::complexMatrixText(Qc, 8, scale);
+        const std::string rText = linalg_adv::complexMatrixText(Rc, 8, scale);
+        r.solution = Sym("Q = " + qText + ",   R = " + rText);
+        r.functions.push_back("Q = " + qText);
+        r.functions.push_back("R = " + rText);
         return r;
     }
     addStep(r, "step.title.write_the_matrix", Sym("A = " + matText(A)));
@@ -483,8 +541,8 @@ Result linalgLeastSquares(const TopicRequest& req) {
     baseId(r, "linalg_least_squares", "x");
     SMat A;
     std::string code;
-    if (!parseMatrixText(req.matrixText("matrix", "1, 0; 0, 1; 1, 1"), A, code, 6,
-                         6)) {
+    if (!parseMatrixText(req.matrixText("matrix", "1, 0; 0, 1; 1, 1"), A, code, 64,
+                         64)) {
         failCode(r, code);
         return r;
     }

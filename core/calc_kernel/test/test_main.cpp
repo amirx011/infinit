@@ -1532,6 +1532,52 @@ int main() {
                "GEO-001 session values expand but geometry keys stay intact");
     }
 
+    // Core regression fixes: root multiplicity, trig/log identities and
+    // long-decimal calculus coefficients.
+    {
+        Json r = eval("(x - 1)^3*(x + 2) = 0");
+        expect(flag(r, "ok") && flag(r, "closed_form"),
+               "polynomial equation with repeated roots is solved");
+        const auto roots = strings(r, "finite_solutions");
+        expect(roots.size() == 4 && roots[0] == "-2" && roots[1] == "1" &&
+                   roots[2] == "1" && roots[3] == "1",
+               "finite_solutions keeps root multiplicity");
+        Json sq = eval("x^2 + 2*x + 1 = 0");
+        const auto sqRoots = strings(sq, "finite_solutions");
+        expect(sqRoots.size() == 2 && sqRoots[0] == "-1" && sqRoots[1] == "-1",
+               "a double root is listed twice");
+    }
+    check(eval("cos(0.713 + 0.631) - (cos(0.713)*cos(0.631) - "
+               "sin(0.713)*sin(0.631))",
+               "simplify"),
+          "cos(0.713 + 0.631) - cos(0.713)cos(0.631) + sin(0.713)sin(0.631)",
+          "0", "cosine addition identity collapses to zero");
+    check(eval("ln(1.774*0.994) - (ln(1.774) + ln(0.994))", "simplify"),
+          "ln(1.774*0.994) - (ln(1.774) + ln(0.994))", "0",
+          "log product identity collapses to zero");
+    check(eval("ln(0.731^2) - 2*ln(0.731)", "simplify"),
+          "ln(0.731^2) - 2*ln(0.731)", "0",
+          "log power identity collapses to zero");
+    check(eval("ln(1.783*1.107) - (ln(1.783) + ln(1.107))", "simplify"),
+          "ln(1.783*1.107) - (ln(1.783) + ln(1.107))", "0",
+          "another log product identity collapses to zero");
+    check(eval("integrate(acos(x), x)"), "integrate(acos(x), x)",
+          "-sqrt((-x^2 + 1)) + x*acos(x)", "integral of acos");
+    {
+        Json r = eval("integrate(asin(0.462210634058615*x), x)");
+        expect(flag(r, "ok") && flag(r, "closed_form") &&
+                   field(r, "result_expr").find("asin") != std::string::npos,
+               "long-decimal asin integral stays exact and elementary");
+        Json parts = eval("integrate(x*exp(0.839543643209811*x), x)");
+        expect(flag(parts, "ok") && flag(parts, "closed_form"),
+               "long-decimal integration by parts stays exact");
+    }
+    check(eval("diff(0.12345678901234567*x^2, x)"), "diff(long decimal*x^2)",
+          "20/81*x", "long-decimal derivative compacts coefficients");
+    check(eval("integrate(0.12345678901234567*x^2, x)"),
+          "integrate(long decimal*x^2)", "10/243*x^3",
+          "long-decimal integral compacts coefficients");
+
     std::cout << (checks - failures) << "/" << checks << " checks passed\n";
     if (failures) {
         std::cout << failures << " failure(s)\n";

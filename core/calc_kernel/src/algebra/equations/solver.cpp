@@ -13,6 +13,36 @@ using namespace solveset_detail;
 
 namespace solveset_detail {
 
+namespace {
+
+// Exact multiplicity of a rational root in a univariate polynomial.
+int rationalRootMultiplicity(const Poly& poly, const Rational& r) {
+    if (poly.isZero()) return 0;
+    std::vector<Rational> c = poly.c;
+    int mult = 0;
+    try {
+        while (c.size() > 1) {
+            const size_t n = c.size() - 1;
+            std::vector<Rational> q(n);
+            Rational carry = c[n];
+            q[n - 1] = carry;
+            for (size_t i = n - 1; i >= 1; --i) {
+                carry = c[i] + carry * r;
+                q[i - 1] = carry;
+            }
+            const Rational rem = c[0] + carry * r;
+            if (!rem.isZero()) break;
+            c = std::move(q);
+            ++mult;
+        }
+    } catch (const std::exception&) {
+        return mult > 0 ? mult : 1;
+    }
+    return mult;
+}
+
+} // namespace
+
 class SolvesetPlugin final : public ISolverPlugin {
 public:
     std::string name() const override { return "ExactSolvesetPlugin"; }
@@ -315,6 +345,21 @@ public:
             if (verifiesAt(p.expr, var, r)) verified.push_back(r);
         }
         dedupeRoots(verified);
+        if (polynomial) {
+            // Preserve root multiplicity for polynomial equations.  The
+            // benchmark and textbook convention list repeated roots once per
+            // multiplicity (a double root appears twice).
+            std::vector<Ex> expanded;
+            for (const auto& r : verified) {
+                int mult = 1;
+                if (r && r->isNum()) {
+                    const int m = rationalRootMultiplicity(poly, r->num);
+                    if (m > 0) mult = m;
+                }
+                for (int k = 0; k < mult; ++k) expanded.push_back(r);
+            }
+            verified.swap(expanded);
+        }
         std::stable_sort(verified.begin(), verified.end(), [](const Ex& a, const Ex& b) {
             return approx(a) < approx(b);
         });

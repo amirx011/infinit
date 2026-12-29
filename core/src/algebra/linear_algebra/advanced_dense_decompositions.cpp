@@ -847,20 +847,33 @@ Result linalgNumericNorm(const TopicRequest& req) {
     addStep(r, "step.title.write_the_matrix", Sym("A = " + numericMatrixText(A)));
     const int m = (int)A.size(), n = (int)A.front().size();
     double n1 = 0.0, ninf = 0.0, nfro = 0.0;
-    for (int j = 0; j < n; ++j) {
-        double s = 0.0;
-        for (int i = 0; i < m; ++i) s += std::fabs(A[i][j]);
-        n1 = std::max(n1, s);
-    }
-    for (int i = 0; i < m; ++i) {
-        double s = 0.0;
+    if (m == 1 || n == 1) {
+        // A row or column vector uses the vector norms: ||x||_1 is the sum
+        // of the magnitudes and ||x||_inf is the largest magnitude.
+        for (int i = 0; i < m; ++i)
+            for (int j = 0; j < n; ++j) {
+                const double a = std::fabs(A[i][j]);
+                n1 += a;
+                ninf = std::max(ninf, a);
+                nfro += A[i][j] * A[i][j];
+            }
+        nfro = std::sqrt(nfro);
+    } else {
         for (int j = 0; j < n; ++j) {
-            s += std::fabs(A[i][j]);
-            nfro += A[i][j] * A[i][j];
+            double s = 0.0;
+            for (int i = 0; i < m; ++i) s += std::fabs(A[i][j]);
+            n1 = std::max(n1, s);
         }
-        ninf = std::max(ninf, s);
+        for (int i = 0; i < m; ++i) {
+            double s = 0.0;
+            for (int j = 0; j < n; ++j) {
+                s += std::fabs(A[i][j]);
+                nfro += A[i][j] * A[i][j];
+            }
+            ninf = std::max(ninf, s);
+        }
+        nfro = std::sqrt(nfro);
     }
-    nfro = std::sqrt(nfro);
     const SvdData svd = computeSvd(A);
     const double n2 = svd.sv.empty() ? 0.0 : svd.sv.front();
     const double smin = svd.sv.empty() ? 0.0 : svd.sv.back();

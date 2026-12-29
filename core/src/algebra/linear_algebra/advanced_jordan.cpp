@@ -186,181 +186,192 @@ bool jordanDecomposition(const CMat& A, CMat& P, CMat& J, std::string* code) {
         return a.imag() < b.imag();
     });
     const double aScale = std::max(detail::kTiny, maxAbs(A));
-    // A defective eigenvalue is numerically split by Schur into a harmless
-    // cluster.  Its spread is governed by the defect size (eps^(1/k)); the
-    // cubic-root floor keeps a repeated block together without merging truly
-    // separated eigenvalues.
+    // A defective block of multiplicity n is numerically split by Schur at
+    // about eps^(1/n).  Keep that cluster together, but retry with a tighter
+    // threshold if the merge could not build a valid Jordan chain (which is
+    // what happens when nearby but distinct eigenvalues were merged).
     const double clusterRef = std::max({1.0, eigScale, 0.25 * aScale});
-    const double clusterTol =
-        16.0 * std::cbrt(detail::kEps) * clusterRef;
+    const double looseTol =
+        16.0 * std::pow(detail::kEps, 1.0 / (double)n) * clusterRef;
+    const double tightTol = 16.0 * std::cbrt(detail::kEps) * clusterRef;
     struct Cluster {
         C lambda;
         int mult = 0;
     };
-    std::vector<Cluster> clusters;
-    for (const C& z : eig) {
-        bool placed = false;
-        for (auto& c : clusters) {
-            if (std::abs(z - c.lambda) <= clusterTol * (1.0 + c.mult)) {
-                c.lambda = (c.lambda * (double)c.mult + z) / (double)(c.mult + 1);
-                ++c.mult;
-                placed = true;
-                break;
+    auto makeClusters = [&](double clusterTol) {
+        std::vector<Cluster> clusters;
+        for (const C& z : eig) {
+            bool placed = false;
+            for (auto& c : clusters) {
+                if (std::abs(z - c.lambda) <= clusterTol * (1.0 + c.mult)) {
+                    c.lambda = (c.lambda * (double)c.mult + z) / (double)(c.mult + 1);
+                    ++c.mult;
+                    placed = true;
+                    break;
+                }
             }
+            if (!placed) clusters.push_back({z, 1});
         }
-        if (!placed) clusters.push_back({z, 1});
-    }
+        return clusters;
+    };
     const double orthoTol = 1e-7;
-    P.clear();
-    std::vector<CVec> ortho;
-    std::vector<int> jordanOrder;  // cluster chain descriptors are rebuilt below
-    CMat Jcols;
-    J.assign(n, std::vector<C>(n, C(0.0, 0.0)));
+    auto tryBuild = [&](const std::vector<Cluster>& clusters) -> bool {
+        std::vector<CVec> Pcols;
+        CMat Jlocal(n, std::vector<C>(n, C(0.0, 0.0)));
+        std::vector<CVec> ortho;
 
-    for (const Cluster& cl : clusters) {
-        const int m = cl.mult;
-        const C lambda = cl.lambda;
-        CMat B = A;
-        for (int i = 0; i < n; ++i) B[i][i] -= lambda;
-        // N[k] is a basis of ker(B^k), k = 1..m.  The right singular
-        // vectors of B^k below the scaled rank threshold give a stable
-        // orthonormal basis even when the shifted power is badly conditioned.
-        std::vector<std::vector<CVec>> N(m + 1);
-        std::vector<int> nk(m + 1, 0);
-        CMat power = B;
-        const double bScale = std::max(detail::kTiny, maxAbs(B));
-        for (int k = 1; k <= m; ++k) {
-            if (k > 1) power = multiplyC(power, B);
-            if (!allFinite(power)) {
-                if (code) *code = "linalg_jordan_not_converged";
-                return false;
-            }
-            const ComplexSvd svd = complexSvd(power);
-            if (!svd.ok) {
-                if (code) *code = svd.code;
-                return false;
-            }
-            const double maxSv = svd.sv.empty() ? 0.0 : svd.sv[0].real();
-            // Relative SVD cutoffs degenerate when B^k is itself rounding
-            // noise from a defective nilpotent block.  Add an absolute floor
-            // proportional to the worst-case rounding in a product of k
-            // shifted matrices.
-            double bPow = 1.0;
-            for (int t = 0; t < k; ++t) bPow *= bScale;
-            if (!std::isfinite(bPow)) bPow = std::max(detail::kTiny, maxSv);
-            const double powerTol =
-                256.0 * detail::kEps * std::max(1, n) * bPow;
-            const double tol = std::max(
-                detail::scaledTol(std::max(detail::kTiny, maxSv), n, 1024.0),
-                powerTol);
-            int rank = 0;
-            for (const C& s : svd.sv)
-                if (s.real() > tol) ++rank;
-            N[k].clear();
-            for (int col = rank; col < n; ++col) {
-                CVec v(n, C(0.0, 0.0));
-                for (int r = 0; r < n; ++r) v[r] = svd.V[r][col];
-                double nv = vecNorm(v);
-                if (nv > 0.0 && detail::finiteV(v)) {
-                    for (C& z : v) z /= nv;
-                    N[k].push_back(std::move(v));
-                }
-            }
-            if (static_cast<int>(N[k].size()) < nk[k - 1]) {
-                N[k] = N[k - 1];
-            }
-            nk[k] = static_cast<int>(N[k].size());
-        }
-        // Number of blocks of exact size k.
-        std::vector<int> exact(m + 1, 0);
-        for (int k = m; k >= 1; --k) {
-            const int atLeast = nk[k] - nk[k - 1];
-            const int nextAtLeast = (k < m) ? (nk[k + 1] - nk[k]) : 0;
-            exact[k] = std::max(0, atLeast - nextAtLeast);
-        }
-        // Nullspace bases for smaller powers are used to create clean
-        // representatives outside the previously selected chains.
-        std::vector<CVec> selectedThisCluster;
-        int expected = 0;
-        for (int k = 1; k <= m; ++k) expected += k * exact[k];
-        (void)expected;
-        for (int k = m; k >= 1; --k) {
-            int need = exact[k];
-            if (need <= 0) continue;
-            std::vector<CVec> candidates = N[k];
-            // Add residuals of N[k] modulo N[k-1] to improve the chance of
-            // finding a fresh block top when the RREF basis is skewed.
-            if (k > 1) {
-                std::vector<CVec> lowerOrtho;
-                for (const CVec& v : N[k - 1]) addOrtho(lowerOrtho, v, 1e-12);
-                for (CVec v : N[k]) {
-                    for (const CVec& q : lowerOrtho) {
-                        C dot(0.0, 0.0);
-                        for (int i = 0; i < n; ++i) dot += std::conj(q[i]) * v[i];
-                        for (int i = 0; i < n; ++i) v[i] -= dot * q[i];
-                    }
-                    if (vecNorm(v) > 1e-8) candidates.push_back(std::move(v));
-                }
-            }
-            for (const CVec& top : candidates) {
-                if (need == 0) break;
-                std::vector<CVec> chain;
-                chain.reserve(k);
-                CVec cur = top;
-                bool bad = false;
-                for (int t = 0; t < k; ++t) {
-                    if (!detail::finiteV(cur) ||
-                        vecNorm(cur) <= 1e-14 * bScale) {
-                        bad = true;
-                        break;
-                    }
-                    chain.push_back(cur);
-                    if (t + 1 < k) cur = matVec(B, cur);
-                }
-                if (bad) continue;
-                if (!chainIndependent(chain, ortho, orthoTol)) continue;
-                // Reverse to bottom-to-top: B p_1 = 0, B p_j = p_{j-1}.
-                std::reverse(chain.begin(), chain.end());
-                const int offset = (int)P.size() + (int)selectedThisCluster.size();
-                for (const CVec& v : chain) {
-                    if (!addOrtho(ortho, v, orthoTol)) {
-                        bad = true;
-                        break;
-                    }
-                    selectedThisCluster.push_back(v);
-                }
-                if (bad) {
+        for (const Cluster& cl : clusters) {
+            const int m = cl.mult;
+            const C lambda = cl.lambda;
+            CMat B = A;
+            for (int i = 0; i < n; ++i) B[i][i] -= lambda;
+            // N[k] is a basis of ker(B^k), k = 1..m.  The right singular
+            // vectors of B^k below the scaled rank threshold give a stable
+            // orthonormal basis even when the shifted power is badly conditioned.
+            std::vector<std::vector<CVec>> N(m + 1);
+            std::vector<int> nk(m + 1, 0);
+            CMat power = B;
+            const double bScale = std::max(detail::kTiny, maxAbs(B));
+            for (int k = 1; k <= m; ++k) {
+                if (k > 1) power = multiplyC(power, B);
+                if (!allFinite(power)) {
                     if (code) *code = "linalg_jordan_not_converged";
                     return false;
                 }
-                for (int j = 0; j < k; ++j) {
-                    J[offset + j][offset + j] = lambda;
-                    if (j + 1 < k) J[offset + j][offset + j + 1] = C(1.0, 0.0);
+                const ComplexSvd svd = complexSvd(power);
+                if (!svd.ok) {
+                    if (code) *code = svd.code;
+                    return false;
                 }
-                --need;
+                const double maxSv = svd.sv.empty() ? 0.0 : svd.sv[0].real();
+                // Relative SVD cutoffs degenerate when B^k is itself rounding
+                // noise from a defective nilpotent block.  Add an absolute floor
+                // proportional to the worst-case rounding in a product of k
+                // shifted matrices.
+                double bPow = 1.0;
+                for (int t = 0; t < k; ++t) bPow *= bScale;
+                if (!std::isfinite(bPow)) bPow = std::max(detail::kTiny, maxSv);
+                const double powerTol =
+                    256.0 * detail::kEps * std::max(1, n) * bPow;
+                const double tol = std::max(
+                    detail::scaledTol(std::max(detail::kTiny, maxSv), n, 1024.0),
+                    powerTol);
+                int rank = 0;
+                for (const C& s : svd.sv)
+                    if (s.real() > tol) ++rank;
+                N[k].clear();
+                for (int col = rank; col < n; ++col) {
+                    CVec v(n, C(0.0, 0.0));
+                    for (int r = 0; r < n; ++r) v[r] = svd.V[r][col];
+                    double nv = vecNorm(v);
+                    if (nv > 0.0 && detail::finiteV(v)) {
+                        for (C& z : v) z /= nv;
+                        N[k].push_back(std::move(v));
+                    }
+                }
+                if (static_cast<int>(N[k].size()) < nk[k - 1]) {
+                    N[k] = N[k - 1];
+                }
+                nk[k] = static_cast<int>(N[k].size());
             }
-            if (need > 0) {
-                if (code) *code = "linalg_jordan_not_converged";
-                return false;
+            // Number of blocks of exact size k.
+            std::vector<int> exact(m + 1, 0);
+            for (int k = m; k >= 1; --k) {
+                const int atLeast = nk[k] - nk[k - 1];
+                const int nextAtLeast = (k < m) ? (nk[k + 1] - nk[k]) : 0;
+                exact[k] = std::max(0, atLeast - nextAtLeast);
             }
+            // Nullspace bases for smaller powers are used to create clean
+            // representatives outside the previously selected chains.
+            std::vector<CVec> selectedThisCluster;
+            int expected = 0;
+            for (int k = 1; k <= m; ++k) expected += k * exact[k];
+            (void)expected;
+            for (int k = m; k >= 1; --k) {
+                int need = exact[k];
+                if (need <= 0) continue;
+                std::vector<CVec> candidates = N[k];
+                // Add residuals of N[k] modulo N[k-1] to improve the chance of
+                // finding a fresh block top when the RREF basis is skewed.
+                if (k > 1) {
+                    std::vector<CVec> lowerOrtho;
+                    for (const CVec& v : N[k - 1]) addOrtho(lowerOrtho, v, 1e-12);
+                    for (CVec v : N[k]) {
+                        for (const CVec& q : lowerOrtho) {
+                            C dot(0.0, 0.0);
+                            for (int i = 0; i < n; ++i) dot += std::conj(q[i]) * v[i];
+                            for (int i = 0; i < n; ++i) v[i] -= dot * q[i];
+                        }
+                        if (vecNorm(v) > 1e-8) candidates.push_back(std::move(v));
+                    }
+                }
+                for (const CVec& top : candidates) {
+                    if (need == 0) break;
+                    std::vector<CVec> chain;
+                    chain.reserve(k);
+                    CVec cur = top;
+                    bool bad = false;
+                    for (int t = 0; t < k; ++t) {
+                        if (!detail::finiteV(cur) ||
+                            vecNorm(cur) <= 1e-14 * bScale) {
+                            bad = true;
+                            break;
+                        }
+                        chain.push_back(cur);
+                        if (t + 1 < k) cur = matVec(B, cur);
+                    }
+                    if (bad) continue;
+                    if (!chainIndependent(chain, ortho, orthoTol)) continue;
+                    // Reverse to bottom-to-top: B p_1 = 0, B p_j = p_{j-1}.
+                    std::reverse(chain.begin(), chain.end());
+                    const int offset = (int)Pcols.size() + (int)selectedThisCluster.size();
+                    for (const CVec& v : chain) {
+                        if (!addOrtho(ortho, v, orthoTol)) {
+                            bad = true;
+                            break;
+                        }
+                        selectedThisCluster.push_back(v);
+                    }
+                    if (bad) {
+                        if (code) *code = "linalg_jordan_not_converged";
+                        return false;
+                    }
+                    for (int j = 0; j < k; ++j) {
+                        Jlocal[offset + j][offset + j] = lambda;
+                        if (j + 1 < k) Jlocal[offset + j][offset + j + 1] = C(1.0, 0.0);
+                    }
+                    --need;
+                }
+                if (need > 0) {
+                    if (code) *code = "linalg_jordan_not_converged";
+                    return false;
+                }
+            }
+            for (const CVec& v : selectedThisCluster) Pcols.push_back(v);
         }
-        for (const CVec& v : selectedThisCluster) P.push_back(v);
-    }
-    if ((int)P.size() != n) {
-        if (code) *code = "linalg_jordan_not_converged";
-        return false;
-    }
-    // P is stored as a list of column vectors; materialize the matrix.
-    CMat Pmat(n, std::vector<C>(n, C(0.0, 0.0)));
-    for (int j = 0; j < n; ++j)
-        for (int i = 0; i < n; ++i) Pmat[i][j] = P[j][i];
-    P = std::move(Pmat);
-    if (!allFinite(P) || !allFinite(J)) {
-        if (code) *code = "linalg_unavailable";
-        return false;
-    }
-    if (code) code->clear();
-    return true;
+        if ((int)Pcols.size() != n) {
+            if (code) *code = "linalg_jordan_not_converged";
+            return false;
+        }
+        // P is stored as a list of column vectors; materialize the matrix.
+        CMat Pmat(n, std::vector<C>(n, C(0.0, 0.0)));
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i) Pmat[i][j] = Pcols[j][i];
+        if (!allFinite(Pmat) || !allFinite(Jlocal)) {
+            if (code) *code = "linalg_unavailable";
+            return false;
+        }
+        P = std::move(Pmat);
+        J = std::move(Jlocal);
+        if (code) code->clear();
+        return true;
+    };
+
+    if (tryBuild(makeClusters(looseTol))) return true;
+    if (n > 3 && tryBuild(makeClusters(tightTol))) return true;
+    if (tryBuild(makeClusters(0.0))) return true;
+    if (code) *code = "linalg_jordan_not_converged";
+    return false;
 }
 
 } // namespace linalg_adv

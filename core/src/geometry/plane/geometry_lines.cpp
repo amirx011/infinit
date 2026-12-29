@@ -297,9 +297,19 @@ Result geomLine2dTopic(const TopicRequest& req) {
     const Ex a1 = geom::parseCoord(req, "a1", "1");
     const Ex b1 = geom::parseCoord(req, "b1", "-1");
     const Ex c1 = geom::parseCoord(req, "c1", "0");
-    const Ex a2 = geom::parseCoord(req, "a2", "1");
-    const Ex b2 = geom::parseCoord(req, "b2", "1");
-    const Ex c2 = geom::parseCoord(req, "c2", "-2");
+    // When the second line is omitted, choose one perpendicular to the first
+    // so the default construction is never degenerate for arbitrary (a1,b1).
+    const Ex defaultA2 = simplifyStrong(Mul(Num(-1), b1));
+    const Ex defaultB2 = a1;
+    const Ex a2 = req.strs.count("a2") || req.nums.count("a2")
+                      ? geom::parseCoord(req, "a2", "1")
+                      : defaultA2;
+    const Ex b2 = req.strs.count("b2") || req.nums.count("b2")
+                      ? geom::parseCoord(req, "b2", "1")
+                      : defaultB2;
+    const Ex c2 = req.strs.count("c2") || req.nums.count("c2")
+                      ? geom::parseCoord(req, "c2", "-2")
+                      : Num(-2);
     const Ex x0 = geom::parseCoord(req, "x0", "3");
     const Ex y0 = geom::parseCoord(req, "y0", "0");
 

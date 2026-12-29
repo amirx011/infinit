@@ -130,6 +130,10 @@ Ex numeratorOf(const Ex& e);
 Ex tryExplicit(const Ex& eq, const std::string& x, const std::string& y,
                       bool allowEvenPower = false, bool keepLogConstant = false);
 
+std::vector<Ex> explicitLogFormulaCandidates(const Ex& eq, const std::string& x,
+                                             const std::string& y,
+                                             bool allowEvenPower = false);
+
 Result trySimplifiedFallback(const Ex& F, const OdeOptions& opt);
 
 void verifyImplicit(Result& r, const Ex& u, const Ex& M, const Ex& N, const std::string& x,

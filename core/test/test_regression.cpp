@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -2601,6 +2602,109 @@ int main() {
         deep += std::string(400, ')');
         expect(toLatexText(deep).empty(),
                "deeply nested display text is refused without crashing");
+    }
+    // Core regression fixes: initial-value problems that integrate to
+    // logarithmic or implicit families now resolve the explicit branch.
+    {
+        struct IvpCase {
+            const char* input;
+            const char* what;
+            double at;
+            double want;
+        };
+        const IvpCase cases[] = {
+            {"y' = (1.22482328119898)*y*(1 - y/(3.16258719718805)), "
+             "y(0) = 0.632517439437611",
+             "logistic IVP with long decimals", 2.0, 2.3508479463},
+            {"y' = -(0.622822929667714)*sqrt(y), y(0) = 2.02774804373356",
+             "sqrt(y) separable IVP", 1.0, 1.23783140603},
+            {"y' = -(0.804982131740849)*y^2, y(0) = 1.22078964851492",
+             "y^2 separable IVP", 1.5, 0.49343359864},
+            {"y' = (1.313)*y - (0.3)*y^2, y(0) = 3.2922",
+             "logistic IVP with short coefficients", 0.8, 3.9244693183234607},
+            {"y' = (0.4693)*y - (0.1146)*y^3, y(0) = 1.0169",
+             "cubic Bernoulli IVP", 0.8, 1.3070603720240126},
+            {"y' = 1 + y^2, y(0) = 0.704702470722123",
+             "Riccati IVP with long-decimal initial value", 0.5, 2.03409062084},
+        };
+        for (const auto& c : cases) {
+            Result r = solve(c.input);
+            expect(r.ok, std::string(c.what) + " solves");
+            expect(r.isExplicit && r.explicitY,
+                   std::string(c.what) + " resolves an explicit branch");
+            bool checksOk = !r.checks.empty();
+            for (const auto& chk : r.checks) checksOk = checksOk && chk.ok;
+            expect(checksOk, std::string(c.what) + " passes its checks");
+            std::map<std::string, double> vars{{"x", c.at}};
+            bool ok = false;
+            const double got =
+                r.explicitY ? evalReal(r.explicitY, vars, &ok) : 0.0;
+            expect(ok && std::fabs(got - c.want) <=
+                             1e-6 * (1.0 + std::fabs(c.want)),
+                   std::string(c.what) + " matches the reference value");
+        }
+    }
+    {
+        const char* highOrders[] = {
+            "y''''' - 3.2*y''' + 1.92*y'' + 0.4864*y' - 0.3072*y = 0, "
+            "y'(0) = 0.64, y''(0) = 2.048, y'''(0) = -0.2816, "
+            "y''''(0) = 4.68992, y(0) = 1.4",
+            "y'''''' + 0.2*y''''' - 6.31*y'''' - 0.652*y''' + 9.656*y'' - "
+            "0.592*y' - 1.664*y = 0, y'(0) = -1.99, y''(0) = 3.855, "
+            "y'''(0) = -7.8721, y''''(0) = 13.40679, "
+            "y'''''(0) = -29.435809, y(0) = 2.1",
+        };
+        for (const char* input : highOrders) {
+            Result r = solve(input);
+            expect(r.ok && r.isExplicit && r.verified,
+                   "order 5/6 constant-coefficient ODE with decimals solves");
+            if (r.explicitY) {
+                std::map<std::string, double> vars{{"x", 0.0}};
+                bool ok = false;
+                const double y0 = evalReal(r.explicitY, vars, &ok);
+                expect(ok, "order 5/6 solution evaluates at zero");
+                (void)y0;
+            }
+        }
+    }
+    {
+        TopicRequest req;
+        req.topic = "predator_prey";
+        req.lang = "en";
+        req.nums = {{"a", 1.1}, {"b", 0.4}, {"c", 0.2}, {"d", 0.3},
+                    {"x0", 2.0}, {"y0", 1.5}, {"t", 1.0}};
+        Result r = solveTopic(req);
+        expect(r.ok && r.verified, "predator-prey solves with explicit rates");
+        expect(r.normalized &&
+                   toPlain(r.normalized) ==
+                       "x' = 1.1 x - 0.4 x y,  y' = 0.2 x y - 0.3 y",
+               "predator-prey uses x' = a x - b x y, y' = c x y - d y");
+        bool invariantOk = false;
+        bool coexistenceOk = false;
+        for (const auto& s : r.steps) {
+            const std::string math = s.math ? toPlain(s.math) : std::string();
+            if (s.titleKey == "step.title.find_the_equilibria" &&
+                math.find("E* = (1.5, 2.75)") != std::string::npos)
+                coexistenceOk = true;
+            if (s.titleKey == "step.title.check_the_conserved_quantity" &&
+                math.find("H = 0.2 x - 0.3 ln x + 0.4 y - 1.1 ln y") !=
+                    std::string::npos)
+                invariantOk = true;
+        }
+        expect(coexistenceOk,
+               "predator-prey coexistence is (d/c, a/b) = (1.5, 2.75)");
+        expect(invariantOk,
+               "predator-prey invariant uses c x - d ln x + b y - a ln y");
+        for (const auto& c : r.checks)
+            expect(c.ok, "predator-prey check passes: " + c.nameKey);
+    }
+    {
+        Ex compact = parseODEExprCompact("0.12345678901234567*x", "x");
+        std::map<std::string, double> vars{{"x", 1.0}};
+        bool ok = false;
+        const double value = evalReal(compact, vars, &ok);
+        expect(ok && std::fabs(value - 0.123456789) < 1e-8,
+               "compact ODE parsing keeps long decimal values accurate");
     }
     if (failures == 0) {
         std::cout << "All ODE regression tests passed.\n";

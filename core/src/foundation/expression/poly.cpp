@@ -165,6 +165,11 @@ static bool findRationalRoot(const Poly& p0, Rational& root) {
                 Rational r(s * num, den);
                 try {
                     if (p.eval(r).isZero()) { root = r; return true; }
+                } catch (const OverflowError&) {
+                    // A large trial denominator can overflow an intermediate
+                    // power even when a nearby candidate is a genuine root.
+                    // Skip it and keep searching instead of aborting.
+                    continue;
                 } catch (const std::exception&) {
                     return false;
                 }

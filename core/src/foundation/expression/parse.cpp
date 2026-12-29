@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "foundation/expression/expr.hpp"
 #include <cctype>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -24,7 +25,9 @@ struct Token {
 struct Lexer {
     std::string s;
     size_t i = 0;
-    explicit Lexer(std::string src) : s(std::move(src)) {}
+    bool compactDecimals = false;
+    explicit Lexer(std::string src, bool compact = false)
+        : s(std::move(src)), compactDecimals(compact) {}
 
     Token next() {
         while (i < s.size() && std::isspace((unsigned char)s[i])) ++i;
@@ -83,10 +86,31 @@ struct Lexer {
                         ++j;
                     }
                     i = j;
-                    Rational scale(1);
-                    for (long long k = 0; k < exp; ++k) scale = scale * Rational(10);
-                    tk.num = expSign > 0 ? tk.num * scale : tk.num / scale;
+                    try {
+                        Rational scale(1);
+                        for (long long k = 0; k < exp; ++k)
+                            scale = scale * Rational(10);
+                        tk.num = expSign > 0 ? tk.num * scale : tk.num / scale;
+                    } catch (const OverflowError&) {
+                        // An exact denominator such as 10^21 does not fit in
+                        // Rational's int64 pair.  Keep the value usable as the
+                        // nearest rational instead of rejecting the literal.
+                        const std::string lit = s.substr(b, i - b);
+                        const double value = std::strtod(lit.c_str(), nullptr);
+                        try {
+                            tk.num = Rational::fromDouble(value);
+                        } catch (const OverflowError&) {
+                            throw EngineError("number_too_large",
+                                              "number too large",
+                                              "number too large: " + lit);
+                        }
+                    }
                 }
+            }
+            if (compactDecimals && !tk.num.isInt() && tk.num.d > 1000000) {
+                try {
+                    tk.num = Rational::fromDouble(tk.num.toDouble(), 10000);
+                } catch (...) {}
             }
             tk.t = Tok::Num; tk.text = num; return tk;
         }
@@ -163,8 +187,9 @@ struct Parser {
     int absDepth = 0; // tracks open `|...|` groups so a closing `|` is not multiplied
 
     Parser(const std::string& s, std::string indepVar,
-           std::vector<std::string> implicitVars = {})
-        : lx(s), indep(std::move(indepVar)), vars(std::move(implicitVars)) {
+           std::vector<std::string> implicitVars = {}, bool compactDecimals = false)
+        : lx(s, compactDecimals), indep(std::move(indepVar)),
+          vars(std::move(implicitVars)) {
         cur = lx.next();
     }
 
@@ -922,7 +947,7 @@ static bool derivativeBase(const Ex& e, const std::string& indep, std::string& o
 
 Ex parseWith(const std::string& raw, const std::string& indep, std::string* depOut,
              const std::vector<std::string>& implicitVars = {},
-             bool allowDerivativePowers = false) {
+             bool allowDerivativePowers = false, bool compactDecimals = false) {
     // Bound the input: the regex preprocessor and the recursive parser should
     // not be exposed to arbitrarily large or adversarial strings.
     if (raw.size() > 1000) throw EngineError("too_long", "expression too long");
@@ -941,7 +966,7 @@ Ex parseWith(const std::string& raw, const std::string& indep, std::string* depO
         else if (s[i] == '=' && par == 0) { eq = i; break; }
     }
     if (eq == std::string::npos) {
-        Parser p(s, indep, implicitVars);
+        Parser p(s, indep, implicitVars, compactDecimals);
         Ex e = p.parse();
         if (depOut) {
             std::string base;
@@ -961,7 +986,8 @@ Ex parseWith(const std::string& raw, const std::string& indep, std::string* depO
     }
     std::string l = s.substr(0, eq), r = s.substr(eq + 1);
     if (trim(l).empty() || trim(r).empty()) throw EngineError("equation_sides", "both sides of the equation are required");
-    Parser pl(l, indep, implicitVars), pr(r, indep, implicitVars);
+    Parser pl(l, indep, implicitVars, compactDecimals),
+        pr(r, indep, implicitVars, compactDecimals);
     Ex L = pl.parse(), R = pr.parse();
     if (depOut) {
         std::string base;
@@ -1003,6 +1029,12 @@ Ex parseEquation(const std::string& s, std::string* lhsOut, std::string* rhsOut)
 Ex parseODEExpr(const std::string& s, const std::string& indep, std::string* depOut,
                 const std::vector<std::string>& implicitVars) {
     return parseWith(s, indep, depOut, implicitVars, /*allowDerivativePowers=*/true);
+}
+Ex parseODEExprCompact(const std::string& s, const std::string& indep,
+                       std::string* depOut,
+                       const std::vector<std::string>& implicitVars) {
+    return parseWith(s, indep, depOut, implicitVars, /*allowDerivativePowers=*/true,
+                     /*compactDecimals=*/true);
 }
 
 } // namespace ode

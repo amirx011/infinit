@@ -83,6 +83,49 @@ bool brentRoot(ode::PreparedReal& f, const std::string& var, double a, double b,
     return std::isfinite(b);
 }
 
+bool isTerminatingDecimalDen(long long d) {
+    while (d % 2 == 0) d /= 2;
+    while (d % 5 == 0) d /= 5;
+    return d == 1;
+}
+
+// Long decimal literals parse as exact rationals whose denominator is a large
+// power of ten.  Exact integration and differentiation can overflow int64 on
+// those coefficients, so compact them to a nearby rational with a small
+// denominator.  Genuine fractions (with non-terminating denominators) and short
+// decimals stay exact.
+Ex compactDecimalCoefficients(const Ex& e) {
+    if (!e) return e;
+    if (e->isNum()) {
+        const Rational& r = e->num;
+        if (r.d > 1000000 && isTerminatingDecimalDen(r.d)) {
+            try {
+                return Num(Rational::fromDouble(r.toDouble(), 10000));
+            } catch (...) {
+                return e;
+            }
+        }
+        return e;
+    }
+    if (e->args.empty()) return e;
+    std::vector<Ex> args;
+    args.reserve(e->args.size());
+    bool changed = false;
+    for (const auto& a : e->args) {
+        Ex next = compactDecimalCoefficients(a);
+        changed = changed || next != a;
+        args.push_back(std::move(next));
+    }
+    if (!changed) return e;
+    switch (e->kind) {
+        case ode::Kind::Add: return ode::Add(args);
+        case ode::Kind::Mul: return ode::Mul(args);
+        case ode::Kind::Pow: return ode::Pow(args[0], args[1]);
+        case ode::Kind::Func: return ode::Fn(e->name, args);
+        default: return e;
+    }
+}
+
 } // namespace
 
 class CalculusPlugin final : public ISolverPlugin {
@@ -114,7 +157,8 @@ public:
             if (p.call_args.size() >= 3) {
                 try { order = std::max(1, std::stoi(p.call_args[2])); } catch (...) {}
             }
-            Ex d = ode::simplifyStrong(ode::diff(sub.expr, var));
+            const Ex compact = compactDecimalCoefficients(sub.expr);
+            Ex d = ode::simplifyStrong(ode::diff(compact, var));
             for (int i = 1; i < order; ++i) d = ode::simplifyStrong(ode::diff(d, var));
             auto out = detail::outcomeFor(req, d);
             detail::addStep(out, "Differentiate exactly", detail::latex(d), "calculus.diff");
@@ -128,14 +172,17 @@ public:
             if (!sub.ok) return {};
             std::string var = req.variable;
             if (p.call_args.size() >= 2 && !p.call_args[1].empty()) var = detail::trim(p.call_args[1]);
+            const Ex compact = compactDecimalCoefficients(sub.expr);
             if (p.call_args.size() >= 4) {
                 bool okLo = false, okHi = false;
                 Ex lo = parsePoint(p.call_args[2], var, &okLo);
                 Ex hi = parsePoint(p.call_args[3], var, &okHi);
                 if (!okLo || !okHi) return {};
-                return integrate(req, sub.expr, var, true, lo, hi);
+                return integrate(req, compact, var, true,
+                                 compactDecimalCoefficients(lo),
+                                 compactDecimalCoefficients(hi));
             }
-            return integrate(req, sub.expr, var, false, ode::Num(0), ode::Num(1));
+            return integrate(req, compact, var, false, ode::Num(0), ode::Num(1));
         }
 
         if (p.is_call && (p.call == "implicit_diff" || p.call == "parametric_diff")) {
@@ -829,7 +876,8 @@ public:
 
         // Action-only requests (no call wrapper): parse the relation/expression.
         if (action == "differentiate") {
-            Ex d = ode::simplifyStrong(ode::diff(p.expr, req.variable));
+            Ex d = ode::simplifyStrong(
+                ode::diff(compactDecimalCoefficients(p.expr), req.variable));
             auto out = detail::outcomeFor(req, d);
             detail::addStep(out, "Differentiate exactly", detail::latex(d), "calculus.diff");
             return out;
@@ -838,7 +886,8 @@ public:
             return mapLimit(req, p.expr, req.variable, ode::Num(0), 0);
         }
         if (action == "integrate") {
-            return integrate(req, p.expr, req.variable, false, ode::Num(0), ode::Num(1));
+            return integrate(req, compactDecimalCoefficients(p.expr), req.variable,
+                             false, ode::Num(0), ode::Num(1));
         }
         if (action == "taylor") {
             Ex value = computeTaylor(p.expr, req.variable, ode::Num(0), 6);

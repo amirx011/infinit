@@ -84,7 +84,7 @@ Result geomSolids3dTopic(const TopicRequest& req) {
         }
         const geom::Vec3Ex circumCenter{sol[0], sol[1], sol[2]};
         const Ex circumR2 = simplifyStrong(
-            Add(geom::normSq3(circumCenter), Mul(Num(-1), sol[3])));
+            Add(geom::normSq3(circumCenter), sol[3]));
         if (geom::realValue(circumR2) < -1e-9) {
             geom::failCode(r, "geom_degenerate_tetrahedron");
             return r;

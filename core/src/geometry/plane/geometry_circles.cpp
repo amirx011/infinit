@@ -78,6 +78,15 @@ CircleHit intersectCircles(const geom::Vec2Ex& c1, const Ex& r1,
     return hit;
 }
 
+// Keep decimal-heavy radius/coordinate literals from bloating every exact
+// rational product to an int64 overflow.  Exact small fractions are retained;
+// long decimals are collapsed to a nearby rational with a bounded denominator.
+Ex compactCircleCoord(const Ex& e) {
+    if (!e || !e->isNum()) return e;
+    if (e->num.d <= 1000) return e;
+    return Num(Rational::fromDouble(e->num.toDouble(), 1000));
+}
+
 Ex powerOfPoint(const geom::Vec2Ex& point, const geom::Vec2Ex& center,
                 const Ex& radius) {
     return simplifyStrong(
@@ -212,17 +221,17 @@ Result geomCircleTheoremsTopic(const TopicRequest& req) {
         return r;
     }
 
-    const Ex h1 = geom::parseCoord(req, "h1", "0");
-    const Ex k1 = geom::parseCoord(req, "k1", "0");
-    const Ex r1 = geom::parseCoord(req, "r1", "5");
-    const Ex h2 = geom::parseCoord(req, "h2", "4");
-    const Ex k2 = geom::parseCoord(req, "k2", "0");
-    const Ex r2 = geom::parseCoord(req, "r2", "3");
-    const Ex h3 = geom::parseCoord(req, "h3", "0");
-    const Ex k3 = geom::parseCoord(req, "k3", "4");
-    const Ex r3 = geom::parseCoord(req, "r3", "3");
-    const Ex x0 = geom::parseCoord(req, "x0", "6");
-    const Ex y0 = geom::parseCoord(req, "y0", "8");
+    const Ex h1 = compactCircleCoord(geom::parseCoord(req, "h1", "0"));
+    const Ex k1 = compactCircleCoord(geom::parseCoord(req, "k1", "0"));
+    const Ex r1 = compactCircleCoord(geom::parseCoord(req, "r1", "5"));
+    const Ex h2 = compactCircleCoord(geom::parseCoord(req, "h2", "4"));
+    const Ex k2 = compactCircleCoord(geom::parseCoord(req, "k2", "0"));
+    const Ex r2 = compactCircleCoord(geom::parseCoord(req, "r2", "3"));
+    const Ex h3 = compactCircleCoord(geom::parseCoord(req, "h3", "0"));
+    const Ex k3 = compactCircleCoord(geom::parseCoord(req, "k3", "4"));
+    const Ex r3 = compactCircleCoord(geom::parseCoord(req, "r3", "3"));
+    const Ex x0 = compactCircleCoord(geom::parseCoord(req, "x0", "6"));
+    const Ex y0 = compactCircleCoord(geom::parseCoord(req, "y0", "8"));
 
     if (!geom::positive(r1) || !geom::positive(r2) || !geom::positive(r3)) {
         geom::failCode(r, "geom_nonpositive_length");

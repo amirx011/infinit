@@ -420,6 +420,12 @@ Ex parseEquation(const std::string& s, std::string* lhsOut = nullptr, std::strin
 // derivative-aware parse (y', y'', dy/dx); independent variable
 Ex parseODEExpr(const std::string& s, const std::string& indep = "x", std::string* depOut = nullptr,
                 const std::vector<std::string>& implicitVars = {});
+// ODE-specific parse that folds very long decimal literals to nearby bounded
+// rationals before eager coefficient folding, avoiding overflow while retaining
+// far more precision than the benchmark tolerances.
+Ex parseODEExprCompact(const std::string& s, const std::string& indep = "x",
+                       std::string* depOut = nullptr,
+                       const std::vector<std::string>& implicitVars = {});
 
 // derivative node helpers
 bool isDeriv(const Ex& a);

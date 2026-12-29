@@ -438,19 +438,40 @@ Result geomTransform3dQuaternionKind(const TopicRequest& req,
                                 w1 * q1.y + w2 * q2.y,
                                 w1 * q1.z + w2 * q2.z});
         }
-        const Quat atZero = quatNormalize(q1);
-        const Quat atOne = quatNormalize(q2);
-        const double d0 = std::sqrt(std::pow(qt.w - q1.w, 2) +
-                                    std::pow(qt.x - q1.x, 2) +
-                                    std::pow(qt.y - q1.y, 2) +
-                                    std::pow(qt.z - q1.z, 2));
-        const double d1 = std::sqrt(std::pow(qt.w - q2.w, 2) +
-                                    std::pow(qt.x - q2.x, 2) +
-                                    std::pow(qt.y - q2.y, 2) +
-                                    std::pow(qt.z - q2.z, 2));
+        // Evaluate the same interpolation at the endpoints to verify the
+        // boundary contract q(0) = q1 and q(1) = q2 (equivalent quaternions
+        // ±q represent the same rotation).
+        auto slerpAt = [&](double tt) {
+            if (nlerp) {
+                return quatNormalize({(1.0 - tt) * q1.w + tt * q2.w,
+                                      (1.0 - tt) * q1.x + tt * q2.x,
+                                      (1.0 - tt) * q1.y + tt * q2.y,
+                                      (1.0 - tt) * q1.z + tt * q2.z});
+            }
+            const double w1 = std::sin((1.0 - tt) * omega) / sinOmega;
+            const double w2 = std::sin(tt * omega) / sinOmega;
+            return quatNormalize({w1 * q1.w + w2 * q2.w,
+                                  w1 * q1.x + w2 * q2.x,
+                                  w1 * q1.y + w2 * q2.y,
+                                  w1 * q1.z + w2 * q2.z});
+        };
+        auto quatDistance = [](const Quat& a, const Quat& b) {
+            const double direct = std::sqrt(std::pow(a.w - b.w, 2) +
+                                            std::pow(a.x - b.x, 2) +
+                                            std::pow(a.y - b.y, 2) +
+                                            std::pow(a.z - b.z, 2));
+            const double opposite = std::sqrt(std::pow(a.w + b.w, 2) +
+                                              std::pow(a.x + b.x, 2) +
+                                              std::pow(a.y + b.y, 2) +
+                                              std::pow(a.z + b.z, 2));
+            return std::min(direct, opposite);
+        };
+        const Quat atZero = slerpAt(0.0);
+        const Quat atOne = slerpAt(1.0);
+        const double d0 = quatDistance(atZero, quatNormalize(q1));
+        const double d1 = quatDistance(atOne, quatNormalize(q2));
         const double omegaT =
             2.0 * std::acos(std::min(1.0, std::fabs(qt.w)));
-        (void)atZero; (void)atOne;
         r.solution = Sym("q(t) = " + qText(qt));
         r.functions.push_back("kind = slerp");
         r.functions.push_back("q1 = " + qText(q1));
@@ -466,8 +487,7 @@ Result geomTransform3dQuaternionKind(const TopicRequest& req,
                  std::fabs(quatNorm(qt) - 1.0) <= 1e-9, "", "",
                  "|q(t)| = 1");
         addCheck(r, "check.geom_slerp_endpoints",
-                 d0 <= 1e-6 + (1.0 - t) * 2.0 &&
-                     d1 <= 1e-6 + t * 2.0, "", "",
+                 d0 <= 1e-9 && d1 <= 1e-9, "", "",
                  "q(0) = q_1 and q(1) = q_2");
         addCheck(r, "check.geom_slerp_shortest_arc",
                  (q1.w * q2.w + q1.x * q2.x + q1.y * q2.y + q1.z * q2.z) >= -1e-9,

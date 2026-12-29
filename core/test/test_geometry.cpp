@@ -4624,6 +4624,101 @@ int main() {
                "listTokens splits bracketed explicit separators");
     }
 
+    // Core regression fixes: complex formatting, Möbius overflow, default
+    // line construction, decimal circle radii, tetrahedron circumsphere and
+    // quaternion interpolation endpoints.
+    {
+        auto allChecksOk = [](const Result& r) {
+            if (r.checks.empty()) return false;
+            for (const auto& c : r.checks)
+                if (!c.ok) return false;
+            return true;
+        };
+        {
+            TopicRequest req;
+            req.topic = "geom_complex_plane";
+            req.lang = "en";
+            req.strs = {{"case", "stereographic"}, {"z", "1/2 - 1/20*i"}};
+            const Result r = solveTopic(req);
+            expect(r.ok && r.verified && allChecksOk(r),
+                   "stereographic projection on a unit-fraction complex point verifies");
+            expect(r.solution &&
+                       toPlain(r.solution).find("1/20*i") != std::string::npos,
+                   "the imaginary unit fraction keeps its denominator");
+        }
+        {
+            TopicRequest req;
+            req.topic = "geom_complex_plane";
+            req.lang = "en";
+            req.strs = {
+                {"case", "mobius"},
+                {"a", "0.59999999999999998+0.20000000000000001*i"},
+                {"b", "-0.29999999999999999+0.45000000000000001*i"},
+                {"c", "0.20000000000000001-0.5*i"},
+                {"d", "0.90000000000000002+0.10000000000000001*i"},
+                {"z1", "0.40000000000000002+0.29999999999999999*i"},
+                {"z2", "-0.20000000000000001+0.69999999999999996*i"},
+                {"z3", "1.1000000000000001-0.29999999999999999*i"},
+                {"z4", "0.5-0.80000000000000004*i"}};
+            const Result r = solveTopic(req);
+            expect(r.ok && r.verified && allChecksOk(r) &&
+                       hasCheck(r, "check.geom_mobius_cross_ratio_invariant"),
+                   "Möbius transformation with high-precision decimals verifies");
+        }
+        {
+            TopicRequest req;
+            req.topic = "geom_line_2d";
+            req.lang = "en";
+            req.strs = {{"a1", "4"}, {"b1", "4"}, {"c1", "0"},
+                        {"x0", "1"}, {"y0", "-2"}};
+            const Result r = solveTopic(req);
+            expect(r.ok && r.verified && allChecksOk(r),
+                   "geom_line_2d with a1 = b1 builds a non-degenerate second line");
+            expect(hasFn(r, "P = (-1/4, 1/4)"),
+                   "the default second line crosses the first at (-1/4, 1/4)");
+        }
+        {
+            TopicRequest req;
+            req.topic = "geom_circle_theorems";
+            req.lang = "en";
+            req.strs = {{"h1", "2"}, {"h2", "4"}, {"k1", "-2"}, {"k2", "-3"},
+                        {"r1", "2.118034"}, {"r2", "2.118034"}};
+            const Result r = solveTopic(req);
+            expect(r.ok && r.verified && allChecksOk(r),
+                   "geom_circle_theorems handles decimal radii without overflow");
+        }
+        {
+            TopicRequest req;
+            req.topic = "geom_solids_3d";
+            req.lang = "en";
+            req.strs = {{"solid", "tetrahedron_vertices"},
+                        {"p1", "0,-2,-2"}, {"p2", "2,-3/2,-2"},
+                        {"p3", "0,0,-7/4"}, {"p4", "1/5,-17/10,1/2"}};
+            const Result r = solveTopic(req);
+            expect(r.ok && r.verified && allChecksOk(r) &&
+                       hasCheck(r, "check.geom_tetrahedron_circumsphere"),
+                   "a rational tetrahedron has a non-degenerate circumsphere");
+            expect(hasFn(r, "volume = 79/48"),
+                   "the tetrahedron volume is reported");
+        }
+        {
+            TopicRequest req;
+            req.topic = "geom_transform_3d";
+            req.lang = "en";
+            req.strs = {
+                {"kind", "slerp"},
+                {"q1", "0.816561131153608,0.333280622043517,"
+                       "-0.333280622043517,0.333280622043517"},
+                {"q2", "0.796034655262035,0.276899757220479,"
+                       "0.276899757220479,-0.461499595367465"},
+                {"t", "11/20"}};
+            const Result r = solveTopic(req);
+            expect(r.ok && r.verified && allChecksOk(r) &&
+                       hasCheck(r, "check.geom_slerp_endpoints"),
+                   "quaternion SLERP verifies its endpoint contract");
+        }
+    }
+
     if (failures == 0) {
         std::cout << "geometry: all checks passed\n";
         return 0;

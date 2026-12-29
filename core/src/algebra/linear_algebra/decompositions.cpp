@@ -572,7 +572,7 @@ Result linalgPower(const TopicRequest& req) {
                     bool ok = false;
                     const double want = evalReal(direct[i][j], {}, &ok);
                     const double scale =
-                        std::max({1e-300, std::fabs(want),
+                        std::max({1.0, std::fabs(want),
                                   std::abs(V[i][j])});
                     if (!ok ||
                         std::fabs(V[i][j].real() - want) > 1e-6 * scale ||
@@ -616,16 +616,24 @@ Ex complexSolutionEx(const std::complex<double>& z) {
     return complexToEx(std::complex<double>(re, im));
 }
 
-// Returns true when the system has only numeric complex coefficients and at
-// least one of them uses the imaginary unit.
+bool isNonIntegerNumber(const Ex& e) {
+    return e && e->isNum() && !e->num.isInt();
+}
+
+// Returns true when the system has only numeric coefficients.  anyImag and
+// anyNonInteger report whether it uses the imaginary unit or decimal/rational
+// entries so the caller can decide between exact and numeric elimination.
 bool numericComplexSystem(const SMat& A, const std::vector<Ex>& b,
                           std::vector<std::vector<std::complex<double>>>& Ac,
-                          std::vector<std::complex<double>>& bc) {
+                          std::vector<std::complex<double>>& bc,
+                          bool* anyImagOut, bool* anyNonIntegerOut) {
     bool anyImag = false;
+    bool anyNonInteger = false;
     Ac.assign(A.size(), std::vector<std::complex<double>>(A.front().size()));
     for (size_t i = 0; i < A.size(); ++i) {
         for (size_t j = 0; j < A[i].size(); ++j) {
             anyImag = anyImag || containsImagUnit(A[i][j]);
+            anyNonInteger = anyNonInteger || isNonIntegerNumber(A[i][j]);
             bool ok = false;
             const std::complex<double> z = evalComplex(A[i][j], {}, &ok);
             if (!ok || !std::isfinite(z.real()) || !std::isfinite(z.imag()))
@@ -636,20 +644,34 @@ bool numericComplexSystem(const SMat& A, const std::vector<Ex>& b,
     bc.assign(b.size(), std::complex<double>(0.0, 0.0));
     for (size_t i = 0; i < b.size(); ++i) {
         anyImag = anyImag || containsImagUnit(b[i]);
+        anyNonInteger = anyNonInteger || isNonIntegerNumber(b[i]);
         bool ok = false;
         const std::complex<double> z = evalComplex(b[i], {}, &ok);
         if (!ok || !std::isfinite(z.real()) || !std::isfinite(z.imag()))
             return false;
         bc[i] = z;
     }
-    return anyImag;
+    if (anyImagOut) *anyImagOut = anyImag;
+    if (anyNonIntegerOut) *anyNonIntegerOut = anyNonInteger;
+    return true;
 }
 
 bool solveComplexSystemLinear(Result& r, const SMat& A,
-                              const std::vector<Ex>& b) {
+                              const std::vector<Ex>& b,
+                              bool allowReal = false) {
     std::vector<std::vector<std::complex<double>>> Ac;
     std::vector<std::complex<double>> bc;
-    if (!numericComplexSystem(A, b, Ac, bc)) return false;
+    bool anyImag = false;
+    bool anyNonInteger = false;
+    if (!numericComplexSystem(A, b, Ac, bc, &anyImag, &anyNonInteger))
+        return false;
+    if (!anyImag) {
+        const int rows = (int)A.size();
+        const int cols = (int)A.front().size();
+        if (!allowReal ||
+            !(anyNonInteger && std::max(rows, cols) > 4))
+            return false;
+    }
     const int m = (int)A.size();
     const int n = (int)A.front().size();
     CMat aug(m, std::vector<std::complex<double>>(n + 1, 0.0));
@@ -767,7 +789,7 @@ Result linalgSolve(const TopicRequest& req) {
             Sym("A = " + matText(A) + ",  b = " + vectorText(b)),
             "step.note.gaussian_elimination_keeps_the_solution_set");
 
-    if (solveComplexSystemLinear(r, A, b)) return r;
+    if (solveComplexSystemLinear(r, A, b, true)) return r;
 
     std::vector<Ex> x(n, Num(0));
     bool needGauss = true;

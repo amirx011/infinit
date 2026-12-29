@@ -278,6 +278,15 @@ bool applyInitialConditions(Result& base, const std::vector<InitialCondition>& i
                 return true;
             }
         }
+        for (const auto& cand :
+             explicitLogFormulaCandidates(family, x, y, true)) {
+            if (holds(cand, ic)) {
+                solOut = cand;
+                explicitOut = cand;
+                isExplicitOut = true;
+                return true;
+            }
+        }
     } catch (...) {
         // A singular family (for example -1/y at y = 0) falls through to the
         // constant branch below.
@@ -304,6 +313,45 @@ bool applyInitialConditions(Result& base, const std::vector<InitialCondition>& i
     return false;
 }
 
+// Decimal literals with many digits parse to exact rationals whose
+// denominators overflow during symbolic differentiation/simplification.  Keep
+// moderately precise rationals exact, but replace very long terminating
+// decimals with a nearby bounded-denominator rational.  This preserves more
+// than enough numeric accuracy for ODE trajectories while avoiding spurious
+// overflow failures.
+bool isDecimalDenominator(long long d) {
+    if (d <= 1) return false;
+    while (d % 2 == 0) d /= 2;
+    while (d % 5 == 0) d /= 5;
+    return d == 1;
+}
+
+Ex compactDecimalExpr(const Ex& e) {
+    if (!e) return e;
+    if (e->isNum()) {
+        if (!e->num.isInt() && e->num.d > 1000000 &&
+            isDecimalDenominator(e->num.d)) {
+            try {
+                return Num(Rational::fromDouble(e->num.toDouble(), 10000));
+            } catch (...) {
+                return e;
+            }
+        }
+        return e;
+    }
+    if (e->isSym() || e->args.empty()) return e;
+    std::vector<Ex> args;
+    args.reserve(e->args.size());
+    for (const auto& a : e->args) args.push_back(compactDecimalExpr(a));
+    switch (e->kind) {
+        case Kind::Add: return Add(args);
+        case Kind::Mul: return Mul(args);
+        case Kind::Pow: return Pow(args[0], args[1]);
+        case Kind::Func: return Fn(e->name, args);
+        default: return e;
+    }
+}
+
 // Numeric answer for an initial value problem with no supported closed form.
 // The highest derivative is isolated, the resulting first-order system is
 // integrated inside the C++ core with adaptive DOPRI5 (or BDF2 when stiffness
@@ -314,7 +362,7 @@ bool tryNumericIVP(Builder& b, const std::string& equation,
                    const std::vector<InitialCondition>& ics) {
     Ex F;
     try {
-        F = parseODEExpr(equation, b.x, nullptr, {b.x, b.y, "c"});
+        F = compactDecimalExpr(parseODEExprCompact(equation, b.x, nullptr, {b.x, b.y, "c"}));
     } catch (...) {
         return false;
     }
@@ -495,6 +543,8 @@ Result solveODE(const std::string& input, const OdeOptions& opt) {
                 for (size_t i = 1; i < parts.size(); ++i) {
                     InitialCondition ic;
                     if (!parseInitialCondition(parts[i], icDep, ic)) { ok = false; break; }
+                    ic.point = compactDecimalExpr(ic.point);
+                    ic.value = compactDecimalExpr(ic.value);
                     parsed.push_back(ic);
                 }
                 if (ok && !parsed.empty()) {
@@ -534,7 +584,7 @@ Result solveODE(const std::string& input, const OdeOptions& opt) {
             return base;
         }
         std::string dep;
-        Ex F = parseODEExpr(input, opt.x, &dep, {opt.x, opt.y, "c"});
+        Ex F = compactDecimalExpr(parseODEExprCompact(input, opt.x, &dep, {opt.x, opt.y, "c"}));
         if (!dep.empty() && dep != opt.y && dep != "dx" && dep != "dy") {
             b.y = dep;
             b.Y = Sym(b.y);

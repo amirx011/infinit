@@ -66,42 +66,202 @@ std::string cText(const CEx& a) {
     if (re->isZero() && im->isZero()) return "0";
     if (im->isZero()) return toPlain(re);
     if (re->isZero()) {
-        if (im->isNum() && im->num.n == 1) return "i";
-        if (im->isNum() && im->num.n == -1) return "-i";
+        if (im->isNum() && im->num.n == 1 && im->num.d == 1) return "i";
+        if (im->isNum() && im->num.n == -1 && im->num.d == 1) return "-i";
         return toPlain(im) + "*i";
     }
     return toPlain(re) + (im->isNum() && im->num.n < 0 ? " - " : " + ") +
-           (im->isNum() && std::llabs(im->num.n) == 1
+           (im->isNum() && std::llabs(im->num.n) == 1 && im->num.d == 1
                 ? "i"
                 : toPlain(im->isNum() && im->num.n < 0 ? Num(-im->num) : im) +
                       "*i");
 }
 
+// Long decimal literals are parsed as exact rationals with huge powers of
+// ten in the denominator.  Repeated complex arithmetic on them overflows the
+// int64 rational representation; collapse such coordinates to a nearby small
+// rational (well within the comparison tolerance) while keeping genuine exact
+// fractions untouched.
+Ex compactComplexPart(const Ex& e) {
+    if (!e || !e->isNum()) return simp(e);
+    if (e->num.d <= 1000) return simp(e);
+    return Num(Rational::fromDouble(e->num.toDouble(), 1000));
+}
+
+bool isTerminatingDecimalDen(long long d) {
+    while (d % 2 == 0) d /= 2;
+    while (d % 5 == 0) d /= 5;
+    return d == 1;
+}
+
+// Compact long decimal literals in the parsed tree before any simplification
+// runs, so repeated complex arithmetic never starts from ~10^17 denominators.
+Ex compactDecimalTree(const Ex& e) {
+    if (!e) return e;
+    if (e->isNum()) {
+        const Rational& r = e->num;
+        if (r.d > 1000 && isTerminatingDecimalDen(r.d)) {
+            try {
+                return Num(Rational::fromDouble(r.toDouble(), 1000));
+            } catch (...) {
+                return e;
+            }
+        }
+        return e;
+    }
+    if (e->args.empty()) return e;
+    std::vector<Ex> args;
+    args.reserve(e->args.size());
+    bool changed = false;
+    for (const auto& a : e->args) {
+        Ex next = compactDecimalTree(a);
+        changed = changed || next != a;
+        args.push_back(std::move(next));
+    }
+    if (!changed) return e;
+    switch (e->kind) {
+        case Kind::Add: return Add(args);
+        case Kind::Mul: return Mul(args);
+        case Kind::Pow: return Pow(args[0], args[1]);
+        case Kind::Func: return Fn(e->name, args);
+        default: return e;
+    }
+}
+
 bool parseComplex(const TopicRequest& req, const std::string& key,
                   const std::string& fallback, CEx* out) {
     const std::string raw = req.text(key, fallback);
-    Ex e = simplify(parseExpr(raw));
+    Ex e = compactDecimalTree(parseExpr(raw));
     if (!e) return false;
-    e = simplifyStrong(e);
+    e = simplifyStrong(simplify(e));
     Ex re, im;
     if (!splitRealImag(e, re, im)) return false;
-    *out = {simp(re), simp(im)};
+    *out = {compactComplexPart(re), compactComplexPart(im)};
     return true;
 }
 
 bool parseComplexText(const std::string& raw, CEx* out) {
-    Ex e = simplify(parseExpr(raw));
+    Ex e = compactDecimalTree(parseExpr(raw));
     if (!e) return false;
-    e = simplifyStrong(e);
+    e = simplifyStrong(simplify(e));
     Ex re, im;
     if (!splitRealImag(e, re, im)) return false;
-    *out = {simp(re), simp(im)};
+    *out = {compactComplexPart(re), compactComplexPart(im)};
     return true;
 }
 
 void addCStep(Result& r, const std::string& titleKey, const CEx& z,
               const std::string& noteKey) {
     geom::addStep(r, titleKey, Sym(cText(z)), noteKey);
+}
+
+std::string cdText(const std::complex<double>& z) {
+    const double re = z.real(), im = z.imag();
+    if (std::fabs(im) < 1e-12) return geom::decimalText(re, 10);
+    if (std::fabs(re) < 1e-12) {
+        if (std::fabs(im - 1.0) < 1e-12) return "i";
+        if (std::fabs(im + 1.0) < 1e-12) return "-i";
+        return geom::decimalText(im, 10) + "*i";
+    }
+    return geom::decimalText(re, 10) +
+           (im < 0 ? " - " : " + ") +
+           geom::decimalText(std::fabs(im), 10) + "*i";
+}
+
+// Numeric Mobius fallback used when repeated exact complex rational
+// arithmetic overflows int64 on high-precision decimal inputs.
+Result geomComplexPlaneMobiusNumeric(const TopicRequest& req) {
+    Result r;
+    geom::baseId(r, "geom_complex_plane", "x");
+    CEx a, b, c, d;
+    if (!parseComplex(req, "a", "1", &a) ||
+        !parseComplex(req, "b", "i", &b) ||
+        !parseComplex(req, "c", "1", &c) ||
+        !parseComplex(req, "d", "i", &d)) {
+        geom::failCode(r, "geom_bad_data");
+        return r;
+    }
+    std::vector<CEx> z(4);
+    const char* zKeys[] = {"z1", "z2", "z3", "z4"};
+    const char* zFalls[] = {"0", "1", "2", "3"};
+    for (int i = 0; i < 4; ++i) {
+        if (!parseComplex(req, zKeys[i], zFalls[i], &z[static_cast<size_t>(i)])) {
+            geom::failCode(r, "geom_bad_data");
+            return r;
+        }
+    }
+    auto toCd = [](const CEx& x, std::complex<double>* out) {
+        bool okr = false, oki = false;
+        const double re = geom::realValue(x.re, &okr);
+        const double im = geom::realValue(x.im, &oki);
+        if (!okr || !oki || !std::isfinite(re) || !std::isfinite(im)) return false;
+        *out = {re, im};
+        return true;
+    };
+    std::complex<double> A, B, C, D;
+    std::complex<double> Z[4];
+    bool parsed = toCd(a, &A) && toCd(b, &B) && toCd(c, &C) && toCd(d, &D);
+    for (int i = 0; i < 4 && parsed; ++i)
+        parsed = toCd(z[static_cast<size_t>(i)], &Z[i]);
+    if (!parsed) {
+        geom::failCode(r, "geom_bad_data");
+        return r;
+    }
+    {
+        const std::complex<double> det = A * D - B * C;
+        if (std::abs(det) < 1e-12) {
+            geom::failCode(r, "geom_singular_mobius");
+            return r;
+        }
+        auto T = [&](std::complex<double> w) { return (A * w + B) / (C * w + D); };
+        auto crossRatio = [](const std::complex<double> v[4]) {
+            return ((v[0] - v[2]) * (v[1] - v[3])) /
+                   ((v[0] - v[3]) * (v[1] - v[2]));
+        };
+        std::complex<double> img[4];
+        for (int i = 0; i < 4; ++i) img[i] = T(Z[i]);
+        const std::complex<double> crBefore = crossRatio(Z);
+        const std::complex<double> crAfter = crossRatio(img);
+        const std::complex<double> invT = T(Z[0]);
+        const std::complex<double> invImage =
+            (D * invT - B) / (-C * invT + A);
+        const bool invOk = std::abs(invImage - Z[0]) < 1e-6;
+        std::vector<std::string> fixed;
+        if (std::abs(C) < 1e-12) {
+            if (std::abs(D - A) > 1e-12) fixed.push_back(cdText(B / (D - A)));
+        } else {
+            const std::complex<double> disc =
+                std::sqrt((D - A) * (D - A) + 4.0 * C * B);
+            fixed.push_back(cdText(((A - D) + disc) / (2.0 * C)));
+            fixed.push_back(cdText(((A - D) - disc) / (2.0 * C)));
+        }
+        r.solution = Sym("T(z1) = " + cdText(img[0]));
+        r.functions.push_back("T(z) = (" + cdText(A) + " z + " + cdText(B) +
+                              ") / (" + cdText(C) + " z + " + cdText(D) + ")");
+        r.functions.push_back("det = " + cdText(det));
+        for (int i = 0; i < 4; ++i)
+            r.functions.push_back("T(z" + std::to_string(i + 1) + ") = " +
+                                  cdText(img[i]));
+        r.functions.push_back("cross_ratio_before = " + cdText(crBefore));
+        r.functions.push_back("cross_ratio_after = " + cdText(crAfter));
+        for (size_t i = 0; i < fixed.size(); ++i)
+            r.functions.push_back("fixed" + std::to_string(i + 1) + " = " + fixed[i]);
+        geom::addStep(r, "step.title.geom_mobius_map", Sym(cdText(img[0])),
+                      "step.note.geom_mobius_map");
+        geom::addStep(r, "step.title.geom_mobius_cross_ratio",
+                      Sym(cdText(crBefore) + " = " + cdText(crAfter)),
+                      "step.note.geom_mobius_cross_ratio");
+        addCheck(r, "check.geom_mobius_determinant_nonzero",
+                 std::abs(det) > 1e-12, "", "", "a d - b c != 0");
+        addCheck(r, "check.geom_mobius_cross_ratio_invariant",
+                 std::abs(crBefore - crAfter) < 1e-6, "", "",
+                 "CR(Tz_1, Tz_2, Tz_3, Tz_4) = CR(z_1, z_2, z_3, z_4)");
+        addCheck(r, "check.geom_mobius_inverse_round_trip", invOk, "", "",
+                 "T^{-1}(T(z_1)) = z_1");
+        addCheck(r, "check.geom_mobius_denominator_nonzero",
+                 std::abs(C * Z[0] + D) > 1e-12, "", "", "c z_1 + d != 0");
+        return r;
+    }
 }
 
 // Differentiate an expression in the symbol z (real formal rules; complex
@@ -237,6 +397,7 @@ Result geomComplexPlaneTopic(const TopicRequest& req) {
         }();
 
     if (mode == "mobius") {
+      try {
         CEx a, b, c, d;
         if (!parseComplex(req, "a", "1", &a) ||
             !parseComplex(req, "b", "i", &b) ||
@@ -317,8 +478,9 @@ Result geomComplexPlaneTopic(const TopicRequest& req) {
             fixed.push_back(fmt(r1));
             fixed.push_back(fmt(r2));
         }
-        r.solution = Sym("T(z) = (" + cText(a) + " z + " + cText(b) +
-                         ") / (" + cText(c) + " z + " + cText(d) + ")");
+        r.solution = Sym("T(z1) = " + cText(img[0]));
+        r.functions.push_back("T(z) = (" + cText(a) + " z + " + cText(b) +
+                              ") / (" + cText(c) + " z + " + cText(d) + ")");
         r.functions.push_back("det = " + cText(det));
         for (int i = 0; i < 4; ++i)
             r.functions.push_back("T(z" + std::to_string(i + 1) + ") = " +
@@ -342,6 +504,10 @@ Result geomComplexPlaneTopic(const TopicRequest& req) {
         addCheck(r, "check.geom_mobius_denominator_nonzero",
                  !cIsZero(cAdd(cMul(c, z[0]), d)), "", "", "c z_1 + d != 0");
         return r;
+      } catch (const std::exception&) {
+        r = Result();
+        return geomComplexPlaneMobiusNumeric(req);
+      }
     }
 
     if (mode == "inversion") {
