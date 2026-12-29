@@ -5,7 +5,8 @@ below are bundled or linked into a release build. Full licence texts for the
 Dart packages are registered with Flutter's `LicenseRegistry` and shown on the
 in-app licence page; the native components' notices and licence texts live in
 `app/assets/legal/NATIVE_NOTICES.txt` and are shown on the same page. The
-canonical licence texts shipped with Linux packages live in `licenses/`.
+canonical licence texts live in `docs/compliance/licenses/` and are shipped as
+`licenses/` with Linux and Windows packages.
 
 Compliance follows the four-tier policy in `docs/license_compliance.md` and
 the declarative manifest in `docs/compliance/third_party_manifest.json`.

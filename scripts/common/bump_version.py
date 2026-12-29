@@ -71,7 +71,7 @@ SKIP_DIRS = {".git", "build", "reports", ".dart_tool"}
 def rewrite_release_names(old: str, new: str) -> int:
     """Move packaged filenames in docs and scripts to the new version.
 
-    The install helpers and the emulator guide print real asset names such as
+    The install helpers and docs print real asset names such as
     ``infinit-1.1.3-linux-x64.tar.gz``.  ``check_versions.sh`` rejects a
     stale name, so the bump has to move them in the same commit.
     """

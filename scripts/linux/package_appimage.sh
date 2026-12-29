@@ -39,7 +39,7 @@ install -m644 "$ROOT/LICENSE" "$APPDIR/usr/share/licenses/infinit/LICENSE"
 install -m644 "$ROOT/NOTICE" "$APPDIR/usr/share/licenses/infinit/NOTICE"
 install -m644 "$ROOT/THIRD_PARTY_NOTICES.md" \
   "$APPDIR/usr/share/licenses/infinit/THIRD_PARTY_NOTICES.md"
-cp -a "$ROOT/licenses" "$APPDIR/usr/share/licenses/infinit/licenses"
+cp -a "$ROOT/docs/compliance/licenses" "$APPDIR/usr/share/licenses/infinit/licenses"
 
 # appimagetool reads the entry and the icon from the AppDir root.
 cp "$DESKTOP" "$APPDIR/infinit.desktop"

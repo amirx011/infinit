@@ -52,7 +52,7 @@ install -Dm644 "$ROOT/LICENSE" "$ROOTDIR/usr/share/doc/infinit/LICENSE"
 install -Dm644 "$ROOT/NOTICE" "$ROOTDIR/usr/share/doc/infinit/NOTICE"
 install -Dm644 "$ROOT/THIRD_PARTY_NOTICES.md" \
   "$ROOTDIR/usr/share/doc/infinit/THIRD_PARTY_NOTICES.md"
-cp -a "$ROOT/licenses" "$ROOTDIR/usr/share/doc/infinit/licenses"
+cp -a "$ROOT/docs/compliance/licenses" "$ROOTDIR/usr/share/doc/infinit/licenses"
 ln -sf /usr/lib/infinit/infinit "$ROOTDIR/usr/bin/infinit"
 install -Dm644 "$ROOT/scripts/linux/infinit.desktop" \
   "$ROOTDIR/usr/share/applications/infinit.desktop"

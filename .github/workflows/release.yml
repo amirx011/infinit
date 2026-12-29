@@ -14,8 +14,7 @@ name: Release builds
 # rebuild that release as it stands, without bumping anything.  Pushing a v* tag
 # instead builds the version that is already in pubspec.yaml.
 #
-# The Persian-default APK for Myket is built only on the maintainer's machine
-# and is never attached to a release here.
+# Local-only Persian builds are never attached to a release here.
 #
 # Android signing reads four repository secrets:
 #   ANDROID_KEYSTORE_BASE64     base64 of app/android/infinit-release.jks
@@ -469,13 +468,13 @@ jobs:
           ls -lh "dist/infinit-$VERSION.spdx.json" \
             "dist/infinit-$VERSION.cdx.json" dist/THIRD_PARTY_NOTICES.md
 
-      # The Persian-default build is for Myket only and must never leave the
-      # maintainer's machine, so a stray copy fails the publish instead of
-      # quietly appearing on the release page.
-      - name: Keep the Persian build out of the release
+      # A local-only Persian build must never leave the maintainer's machine,
+      # so a stray copy fails the publish instead of quietly appearing on the
+      # release page.
+      - name: Keep local-only Persian builds out of the release
         run: |
           if compgen -G 'dist/*-android-fa.apk' > /dev/null; then
-            echo "::error title=Persian build in the release::The Myket APK is local-only and must not be published."
+            echo "::error title=Persian build in the release::A local-only Persian APK must not be published."
             exit 1
           fi
 
@@ -485,10 +484,10 @@ jobs:
           cat SHA256SUMS-* > SHA256SUMS
           ls -l
 
-      # An earlier run may have attached the Myket build before the guard
-      # existed.  Delete it here with the workflow token so the release page
-      # only ever carries the public builds.
-      - name: Remove any published Myket build
+      # An earlier run may have attached a local-only Persian build before the
+      # guard existed. Delete it here with the workflow token so the release
+      # page only ever carries the public builds.
+      - name: Remove any published local-only Persian build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -507,7 +506,7 @@ jobs:
             esac
           done <<< "$assets"
 
-      # The Persian-default Myket build is made locally, so it is not here.
+      # Local-only Persian builds are made locally, so they are not here.
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}

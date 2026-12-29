@@ -115,7 +115,7 @@ scripts/common/fetch_scanner_model.sh                 # verified INT8 pair, ~31 
 ./scripts/common/run_tests.sh                         # full test suite
 ```
 
-`INFINIT_RECOGNIZER=1` (default on Android/Linux) fetches ONNX Runtime, stages the weights and builds the engine against it; `INFINIT_NEURAL_REVIEW=1` adds beam alternatives; `INFINIT_RECOGNIZER=0` omits the recognizer. Windows keeps the recognizer opt-in (`$env:INFINIT_RECOGNIZER = '1'`). All three platforms include the optional assistant runtime by default (`INFINIT_ASSISTANT=0` omits it). Linux sysroot helper: `./scripts/linux/setup_gtk_sysroot.sh`. Android release APKs are signed with `app/android/infinit-release.jks` via `app/android/key.properties` (both git-ignored); `scripts/android/verify_apk_signature.sh` checks the result. Store screenshots regenerate from the real widget tree with `flutter test --no-pub test/store_screens_test.dart` in `app/` (part of the default suite) followed by `python3 scripts/common/make_store_assets.py`; the README composites and GitHub gallery rebuild from the same capture with `scripts/common/regenerate_github_images.sh`.
+`INFINIT_RECOGNIZER=1` (default on Android/Linux) fetches ONNX Runtime, stages the weights and builds the engine against it; `INFINIT_NEURAL_REVIEW=1` adds beam alternatives; `INFINIT_RECOGNIZER=0` omits the recognizer. Windows keeps the recognizer opt-in (`$env:INFINIT_RECOGNIZER = '1'`). All three platforms include the optional assistant runtime by default (`INFINIT_ASSISTANT=0` omits it). Linux sysroot helper: `./scripts/linux/setup_gtk_sysroot.sh`. Android release APKs are signed with `app/android/infinit-release.jks` via `app/android/key.properties` (both git-ignored); `scripts/android/verify_apk_signature.sh` checks the result.
 
 ## Project structure
 
@@ -138,19 +138,16 @@ core/calc_kernel/src/        calculator kernel on the same math branches + runti
 core/test/                   native regression executables (sweep_cases.inc fixture only)
 scanner/                     on-device recognizer, ink and camera code
 python/                      SymPy oracle and cross-checks (test-only, never shipped)
-docs/                        architecture, API and contracts; refactoring-plan.md maps the split
+docs/                        API, contracts, guides and architecture notes
 ```
 
-Flutter facades use `part`/`part of`, keeping private state, widget identity and import paths unchanged. C++ sources are grouped under mathematical domains and included from the `core/src` root; implementation lives in domain `.cpp` files next to `internal.hpp`, private symbols stay in hidden `*_detail` namespaces, and CMake compiles each domain once into an OBJECT library linked into both the static and shared engine. No `.inc` implementation fragments remain (the sweep fixture is the single guard-checked exception). See `core/src/README.md` and [`docs/refactoring-plan.md`](docs/refactoring-plan.md).
+Flutter facades use `part`/`part of`, keeping private state, widget identity and import paths unchanged. C++ sources are grouped under mathematical domains and included from the `core/src` root; implementation lives in domain `.cpp` files next to `internal.hpp`, private symbols stay in hidden `*_detail` namespaces, and CMake compiles each domain once into an OBJECT library linked into both the static and shared engine. No `.inc` implementation fragments remain (the sweep fixture is the single guard-checked exception). See `core/src/README.md`.
 
 ## Verification
 
-The exact calculator is measured against SymPy, used only by development scripts and never linked into the shipped library; a case passes only when the answer is exactly equivalent or the kernel reports `closed_form = false` with a diagnostic code. Current results:
+The exact calculator is measured against SymPy, used only by development scripts and never linked into the shipped library; a case passes only when the answer is exactly equivalent or the kernel reports `closed_form = false` with a diagnostic code.
 
-- **422 / 422** calculator-kernel checks, **1060** SymPy oracle tests passed (5 skipped), **68** native-vs-SymPy cross-check cases passed (1 skipped), **406 / 406** ODE classification cases, **324 / 324** LaTeX round-trip cases.
-- **281 / 281** core `ctest` tests (282 with the ONNX recognizer compiled in), **3 / 3** scanner tests, **1622** Flutter widget tests passed (25 skipped).
-
-Run `./scripts/common/run_tests.sh` for the full suite or `core/build/calc_kernel/calc_kernel_test` for contract tests. The test suites print the measured results.
+Run `./scripts/common/run_tests.sh` for the full suite and measured counts, or `core/build/calc_kernel/calc_kernel_test` for contract tests. The test suites print the measured results.
 
 ## License
 

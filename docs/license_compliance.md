@@ -7,9 +7,8 @@ against overly rigid license gates that break Flutter builds, fonts, Python
 test tooling, host OS packages, or frequently updated on-demand LLM catalogs.
 
 Repository rules referenced here:
-- `AGENTS.md` (no status/roadmap/handoff files in Git; builds, packaging and
-  releases only when asked).
-- `docs/infinit-skill/SKILL.md` (`§0`, `§0.1`, `§0.2`, `§3.11`, `§11`).
+- `AGENTS.md` (definition of done).
+- `docs/infinit-skills/SKILL.md` (`§0`, `§3.11`, `§11`).
 
 ---
 
@@ -21,7 +20,7 @@ of four mutually exclusive tiers.
 
 | Tier | Scope & Examples | License Policy | Supply-Chain & Packaging Rules |
 |---|---|---|---|
-| **Tier 1: Shipped / Linked Software & Assets** | `infinit` source, Flutter/Dart SDK & transitive packages in `app/pubspec.lock`, linked native libs (`stb_image`, `stb_image_write`, `onnxruntime`, `llama.cpp`/`ggml`, optional `OpenCV`), `sqlite3_flutter_libs` (bundled SQLite with SPDX `blessing`), bundled fonts (`app/assets/fonts/**`) | **Strict Allowlist** (see §2) | Pinned versions + SHA-256 checksums, listed in `THIRD_PARTY_NOTICES.md`, `app/assets/legal/NATIVE_NOTICES.txt`, `licenses/`, shipped in Linux and Windows packages/installers, and in the release SBOM |
+| **Tier 1: Shipped / Linked Software & Assets** | `infinit` source, Flutter/Dart SDK & transitive packages in `app/pubspec.lock`, linked native libs (`stb_image`, `stb_image_write`, `onnxruntime`, `llama.cpp`/`ggml`, optional `OpenCV`), `sqlite3_flutter_libs` (bundled SQLite with SPDX `blessing`), bundled fonts (`app/assets/fonts/**`) | **Strict Allowlist** (see §2) | Pinned versions + SHA-256 checksums, listed in `THIRD_PARTY_NOTICES.md`, `app/assets/legal/NATIVE_NOTICES.txt`, `docs/compliance/licenses/`, shipped in Linux and Windows packages/installers, and in the release SBOM |
 | **Tier 2: Dev, Test, Audit & CI Tooling (Non-Shipped)** | `python/requirements.txt` (`sympy`, `scipy`, `networkx`, `statsmodels`, `pytest`), GitHub Actions, audit scripts, SBOM/header CLI tools | **Permissive/OSS CLI** (never linked or copied into release artifacts; prefer `Apache-2.0`/`MIT` tools over GPL) | Actions pinned to 40-char commit SHAs; Python locked in `python/requirements.lock`; CLI tools version+SHA256 pinned |
 | **Tier 3: Host / Runner OS Environment** | `apt` packages (`libopencv-dev`, `fonts-noto-core`), system compilers, GitHub runner base image | **Out of Allowlist Scope** unless a file is copied into a release bundle | Final bundle inspection only (verify no unintended GPL `.so` or asset was copied into tar.gz/deb/rpm/AppImage/APK) |
 | **Tier 4: Dynamic On-Demand Model Catalog** | `app/assets/assistant/model_catalog.json` and Dart mirror `kModelCatalog` (user-initiated downloads from Hugging Face) | **Excluded from Software Allowlist**; governed by **Rule-Based Transparency & Denylist** (see §3) | Immutable 40-char HF `revision`, 64-char `sha256`, matching `download_url`, and Dart mirror lock-step via `verify_model_catalog.py` |
@@ -53,8 +52,9 @@ per-package exemptions.
 ### 2.2 Bundled Fonts (Path-Restricted)
 - `OFL-1.1` is allowed **exclusively** for font files under
   `app/assets/fonts/**` (e.g., Vazirmatn, Space Grotesk).
-- Font license text must be included in the bundled `licenses/` directory and
-  referenced in `THIRD_PARTY_NOTICES.md`.
+- Font license text (`docs/compliance/licenses/OFL-1.1.txt`) must be included
+  in the bundled `licenses/` directory and referenced in
+  `THIRD_PARTY_NOTICES.md`.
 
 ### 2.3 Dual-Licensed Components (`SPDX OR` Expressions)
 - When an upstream component offers a disjunctive license (`A OR B`, such as
@@ -134,9 +134,8 @@ with a small in-repo Python policy evaluator:
 
 ## 5. Declarative Compliance Metadata (No Status/Roadmap Files)
 
-Per `AGENTS.md` and `SKILL.md §0.1`, do not store periodic audit logs, status
-files, or handoff documents in Git. Instead, maintain one version-controlled
-declarative manifest:
+Do not store periodic audit logs, status files, or handoff documents in Git.
+Instead, maintain one version-controlled declarative manifest:
 
 - **`docs/compliance/third_party_manifest.json`**
   - Records Tier 1 allowlist, font path scope, dual-license selections (e.g.,
@@ -161,8 +160,8 @@ files are tracked.
   remaining bundled components.
 - Dual-licensed `stb_image`/`stb_image_write` record `MIT` as the selected
   branch. `OFL-1.1` is confined to `app/assets/fonts/**`, its text is in
-  `licenses/OFL-1.1.txt` and `app/assets/legal/OFL-1.1.txt`, and it is
-  registered in Flutter's `LicenseRegistry`.
+  `docs/compliance/licenses/OFL-1.1.txt` and `app/assets/legal/OFL-1.1.txt`,
+  and it is registered in Flutter's `LicenseRegistry`.
 
 ### 6.2 Supply-Chain Pinning and Checksum Verification
 - GitHub Actions in `.github/workflows/` are pinned to 40-character commit
@@ -206,8 +205,8 @@ files are tracked.
   `--sbom-scope artifacts` and attaches them with `THIRD_PARTY_NOTICES.md`.
 
 ### 6.4 Packaging and Legal Layout
-- Canonical license texts live in `licenses/` (`Apache-2.0.txt`, `MIT.txt`,
-  `BSD-3-Clause.txt`, `OFL-1.1.txt`).
+- Canonical license texts live in `docs/compliance/licenses/`
+  (`Apache-2.0.txt`, `MIT.txt`, `BSD-3-Clause.txt`, `OFL-1.1.txt`).
 - Linux packages ship `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, and
   `licenses/` under their standard documentation/license directories, remove
   the duplicate copies from `/usr/lib/infinit/`, and build the release tarball
@@ -216,7 +215,8 @@ files are tracked.
   under `assets/flutter_assets/assets/legal/`.
 - Windows builds stage `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, and
   `licenses/` into the portable bundle; `scripts/windows/installer.iss` sets
-  `LicenseFile` to `licenses/Apache-2.0.txt`, and the release workflow rejects
+  `LicenseFile` to `docs/compliance/licenses/Apache-2.0.txt`, and the release
+  workflow rejects
   a bundle missing any legal file. `SHA256SUMS-windows` covers both the
   `Setup.exe` installer and `infinit-windows-portable.zip`.
 
@@ -250,4 +250,4 @@ Before merging any compliance or supply-chain change:
 - `cd app && flutter analyze --no-fatal-infos` and `flutter test` pass (if
   UI or `model_catalog.dart` changed).
 - No status, roadmap, or handoff files were left tracked in Git, and
-  `docs/infinit-skill/SKILL.md` reflects the updated contract.
+  `docs/infinit-skills/SKILL.md` reflects the updated contract.

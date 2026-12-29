@@ -1,118 +1,50 @@
 ---
-name: infinit-skill
-description: Work on the infinit repository (C++17 exact ODE/calculus engine + Flutter app + on-device math scanner). Use when changing ODE classification or solving — including the fixed first-order/higher-order detection order, «تشخیص نوع معادله دیفرانسیل», separable/exact/linear/Bernoulli/Cauchy-Euler — the expression AST or simplifier, calculus/topics, the JSON C ABI, the scanner pipeline or its in-app camera on Android/Linux/Windows, Flutter pages or navigation, i18n, the hosted study library, golden tests, the Myket/GitHub screenshot pipeline, audit guards, version/artifact consistency, or release packaging. Also use when planning the next milestone, deciding what to work on next, or checking the definition of done — the current task comes from the owner. Contains the architecture contract, the non-negotiable algorithmic rules, the scanner/camera design and measured accuracy, the build/test commands, and the casebook of bugs fixed in the 2026 campaigns.
+name: infinit-skills
+description: Work on the infinit repository (C++17 exact ODE/calculus engine + Flutter app + on-device math scanner). Use when changing ODE classification or solving — including the fixed first-order/higher-order detection order, «تشخیص نوع معادله دیفرانسیل», separable/exact/linear/Bernoulli/Cauchy-Euler — the expression AST or simplifier, calculus/topics, the JSON C ABI, the scanner pipeline or its in-app camera on Android/Linux/Windows, Flutter pages or navigation, i18n, the hosted study library, golden tests, audit guards, version/artifact consistency, or release packaging. Also use when planning the next milestone, deciding what to work on next, or checking the definition of done. Contains the architecture contract, the non-negotiable algorithmic rules, the scanner/camera design and measured accuracy, and the build/test commands.
 ---
 
 # infinit — engineering skill
 
-This file is the working memory of the project: what the architecture is, which
+This file is the single entry point for the project: the architecture, which
 parts are contracts, how to test, and which mistakes were already made and
-fixed. Read it before touching the engine. Older detail lives in
-`docs/infinit-docs/`.
+fixed. Read it before touching the engine. Keep these docs concise and
+categorized; do not make sudden structural changes.
 
 Repository root in this environment: `/home/RooTx/Desktop/infinit`.
 
+How to read it:
+
+- §1–§3 for the project picture and invariants before changing behavior.
+- §5 for build/test/release commands and gates.
+- §8 for hard rules; `references/` for area-specific detail.
+
 The reference material next to this file:
 
-- `references/language/SKILL.md` — balanced Persian and plain English for
-  replies, UI copy and release notes.
+- `references/scanner-contract.md` — scanner/camera contracts, measured
+  accuracy, build gating and tests.
+- `references/language/SKILL.md` — balanced Persian and plain English for UI
+  copy and release notes.
 - `references/math/SKILL.md` — math output contract for the app's
   `flutter_math_fork` renderer; `symbols.md` and `flutter-integration.md` sit
   beside it.
-- `references/refactoring-rules.md` — the owner's file-length rules: 500
-  lines triggers a review, 800 a high-priority one; neither is an automatic
-  split. Read it before any large-file refactor; §2.1 applies it to this repo.
+- `references/refactoring-rules.md` — file-length rules: 500 lines triggers a
+  review, 800 a high-priority one; neither is an automatic split. Read it
+  before any large-file refactor; §2.1 applies it to this repo.
 
-Read the matching one before starting work that touches it. The durable rules
-for owner-run campaigns are in §0.1 and §3.10–3.12.
-
----
-
-## 0. Build and packaging policy (owner's rule)
-
-Do **not** run builds or packaging on your own initiative, and never rebuild
-the release artifacts just to confirm that nothing broke. This covers
-`scripts/linux/build_linux.sh`, `scripts/android/build_android.sh`,
-`scripts/android/build_android_fa.sh`, `scripts/android/build_android_apks.sh`,
-`scripts/windows/build_windows.ps1`, `scripts/linux/package_linux.sh`,
-`scripts/linux/package_rpm.sh`, `scripts/linux/package_appimage.sh`, and anything else that
-writes to `release/`, `dist/` or `app/build/` and takes minutes.
-
-When a change needs a build, say so and ask first: what to build, for which
-platform, and why. The owner decides whether to spend the time. Fast checks
-that are part of the change (`flutter analyze`, `flutter test`, `ctest`, the
-audit scripts) are fine; release artifacts are built only after the owner says
-yes.
+Read the matching reference before starting work that touches it. The durable
+solver rules for campaign tasks are in §3.10–3.12.
 
 ---
 
-## 0.1 Owner's autonomy, evidence and reporting rules
-
-These apply whenever the owner hands over a multi-phase task.
-
-- **Self-verify.** The owner does not review code line by line. Prove each
-  phase with tests, measurements and saved command output. Never claim a result
-  you did not measure; if a device or platform cannot be checked, say so.
-- **Run the phases continuously.** Do not ask "should I continue?" or "is this
-  OK?". Exit gates are yours to verify. Stop only for a real blocker.
-- **Ask only for four things:** spending money, accepting a license
-  restriction, an irreversible/destructive action (delete, force-push,
-  publish, rewrite history), or credentials only the owner has.
-- **Batch other questions.** Give a recommended default for each, keep working
-  on everything that does not depend on the answer, and state the chosen
-  default in the final reply (and commit message when relevant) if no answer
-  arrives.
-- **Baseline first.** Run the full suite before starting and keep its measured
-  output locally (under the git-ignored `reports/` directory). Never delete,
-  skip, weaken or special-case a test to make a change pass.
-- **English in the repository.** Code, comments, docs, reports and commit
-  messages are English. User-facing text goes through the 6 locale files;
-  write `en` and `fa` yourself, follow the existing fallback for the rest and
-  list the gaps.
-- **Keep the evidence in permanent tests.** Durable cases graduate into
-  `python/tests`, `core/test` or `app/test`; do not keep status, roadmap,
-  handoff or campaign report files in Git. `git log` and the test suite are the
-  record.
-- **One final message.** Report what was done, measured numbers, what is below
-  target or unverified, and what needs the owner.
-
----
-
-## 0.2 Living memory: save every durable lesson in this skill
+## 0. Verification baseline and policy
 
 Oracle independence, domain tolerances, Exact-First refusal soundness
 (`closed_form = false`, stable codes like `ode.f16`) and performance-reporting
 rules live in `docs/verification/policy.md`.
 
-This skill is not a one-off briefing; it is the project's durable memory and must
-stay current. At the end of every task that changes the project — bug fix,
-debugging session, release, UI/golden update, dependency fix, scanner or
-study-library change — before reporting completion:
-
-1. **Extract the lesson.** Record important new facts, root causes, traps,
-   recurring bug patterns, verified measurements and owner decisions. Debugging
-   discoveries and recurring fixes are mandatory, not optional.
-2. **Write it into the relevant skill.** Update `SKILL.md`; put style/math/
-   file-length rules in the matching `references/` file and long reference
-   material in `docs/infinit-docs/`. A lesson that exists only
-   in chat history is lost.
-3. **Edit, do not append blindly.** Merge into the owning section, update stale
-   numbers/paths/contracts, and remove obsolete or duplicated entries (for
-   example a case already covered by a contract section). Delete the old
-   version in the same edit when a fact is replaced.
-4. **Keep the evidence.** For a casebook entry write symptom -> root cause ->
-   fix -> rule/regression, and add the permanent regression test to the repo
-   when possible.
-5. **Never store secrets** (signing keys, tokens, passwords) in the skill.
-
-If nothing durable changed, say so; do not bloat the skill with a duplicate.
-
-## 0.3 Scope
-
-Do what the owner asked in the current request. There is no roadmap, status or
-handoff file to keep: `git log` records what changed and why, and
-`./scripts/common/run_tests.sh` prints the measured gates. Keep `AGENTS.md` in sync
-when the process changes.
+- **Baseline first.** Run the full suite before starting and keep its measured
+  output locally (under the git-ignored `reports/` directory). Never delete,
+  skip, weaken or special-case a test to make a change pass.
 
 ---
 
@@ -197,14 +129,10 @@ app/
    amirx011/infinit-study repo: 65 articles, English, LTR, stable article ids.
    The app opens the hosted page in a WebView or system browser.)
 docs/
-  architecture, api, classification order, higher order,
-  notebook-architecture.md, scanner/classical-plan.md
-  store/                   Myket pack (Persian) and upload notes
-  images/github/           English README gallery
-scripts/                   build/test/package scripts, version bump,
-                           make_store_assets.py (Myket frames),
-                           make_github_assets.py + regenerate_github_images.sh
-                           (English README images)
+  api, classification order, expressions, input guide, i18n gaps,
+  notebook-architecture.md, ui_design_system.md, verification policy,
+  study library, license compliance; skill and references under docs/infinit-skills/
+scripts/                   build/test/package scripts, version bump
 .github/workflows/         ci.yml, codeql.yml, sanitizers.yml (ASan/UBSan/LSan,
                            TSan, scanner and assistant suites), release.yml
                            (Flutter pinned to 3.47.8), weekly.yml
@@ -242,11 +170,10 @@ public imports and APIs did not change.
   `result_specialized_answers.dart`) as private extensions on the state so
   `setState`/private access stays intact; `widgets.dart` registers them. Do not
   split `navigation.dart` further or move shell/result private state helpers
-  out of their parts without a deliberate state-boundary refactor and owner
-  approval.
-- `scripts/audit/check_license.sh`, `scripts/common/gen_app_version.sh`,
-  `scripts/android/build_android_fa.sh` and `i18n_leak_allowlist.txt` contain
-  literal paths; update them in the same commit as any move they scan.
+  out of their parts without a deliberate state-boundary refactor.
+- `scripts/audit/check_license.sh`, `scripts/common/gen_app_version.sh` and
+  `i18n_leak_allowlist.txt` contain literal paths; update them in the same
+  commit as any move they scan.
 - C++: `core/src` and `core/calc_kernel/src` are grouped by mathematical
   domain (stage 4c): sources live under `foundation/`, `algebra/`,
   `analysis/`, `differential_equations/`, `geometry/`, `discrete_mathematics/`,
@@ -281,9 +208,6 @@ public imports and APIs did not change.
   `geometry_basic.cpp` and `bvp_advanced.cpp` into flat sibling TUs with one
   local `internal.hpp` each; public entry points and exported `libodecore.so`
   symbols are unchanged.
-- `docs/refactoring-plan.md` is the authoritative map. It records the split
-  layout, the `topic_catalog.dart` integrity test, and why `navigation.dart`
-  stays intact.
 - Thresholds follow `references/refactoring-rules.md`: 500 lines means
   review, 800 means high-priority review, and neither forces a split. Split
   by responsibility, never to hit a line count, and never in the same patch
@@ -570,7 +494,9 @@ Pass-3 audit rules (all covered by `core/test/test_audit_regressions.cpp`):
 
 ### 3.9 Scanner and camera contracts
 
-Moved to `docs/infinit-docs/scanner-contract.md`. Read it before changing the scanner or camera; the test gates in §5 and §11 still apply.
+Full contracts, measured accuracy and test gates are in
+`references/scanner-contract.md`. Read it before changing the scanner or
+camera.
 
 ### 3.10 Non-homogeneous linear ODE method selection
 
@@ -626,7 +552,8 @@ themselves or reality. Permanent guards live in `scripts/audit/` and run from
   `stb_image_write` -> `MIT`), Tier 2 tooling is non-shipped and pinned, Tier 3
   host packages are checked at the bundle boundary, and the Tier 4 on-demand
   model catalog is metadata-only with schema/denylist enforcement and no
-  bundled weights. Canonical licence texts live in `licenses/`, Linux packages
+  bundled weights. Canonical licence texts live in
+  `docs/compliance/licenses/`, Linux packages
   ship them with `LICENSE`, `NOTICE`, and `THIRD_PARTY_NOTICES.md`, and the
   font `OFL-1.1` text is registered in Flutter's `LicenseRegistry`. Run
   `bash scripts/audit/check_license.sh`, `bash scripts/audit/check_model_catalog.sh`,
@@ -658,7 +585,7 @@ themselves or reality. Permanent guards live in `scripts/audit/` and run from
 - **i18n:** 6 locale files stay key- and placeholder-identical; no hard-coded
   user-facing strings; core text only in `en` and `fa`.
 - **Artifacts:** an artifact in `release/` or `dist/` built from an older
-  version is an anomaly, not a baseline. Report it; rebuild only with approval.
+  version is an anomaly, not a baseline. Report it; rebuild locally if needed.
 - **Dead UI and doc drift:** an empty `onPressed`/`onTap`, an unreachable
   route, a TODO/placeholder in user-facing code, or a README claim the code
   does not meet is an anomaly. `check_todos.sh`, `check_docs.sh` and
@@ -1079,8 +1006,7 @@ Notes:
   The old `~/toolchains/flutter-sdk` is stale and fails with errors such as
   `Type 'ui.Hyphens' is not found` after pub resolution. Scripts that default
   to it (`build_linux.sh`, `build_android.sh`) need
-  `FLUTTER_BIN=/home/RooTx/flutter/bin`; the screenshot scripts accept
-  `FLUTTER_SDK=/home/RooTx/flutter`.
+  `FLUTTER_BIN=/home/RooTx/flutter/bin`.
 - Flutter tests and the native audits need the recognizer library on the
   loader path:
   `LD_LIBRARY_PATH="$PWD/../scanner/third_party/onnxruntime/lib" flutter test`
@@ -1189,24 +1115,15 @@ Notes:
   in `pubspec.yaml`; the tag must match it.
 - Asset set is fixed at **10 files**: Linux 4 (`.tar.gz`, `.deb`, RPM,
   AppImage), Android 3 (universal, `arm64-v8a`, `x86_64` — 32-bit Android was
-  dropped), Windows 2 (`Setup.exe`, portable zip), plus `SHA256SUMS`. The
-  Persian-default APK is a local build (`scripts/android/build_android_fa.sh`), not a
-  CI asset. Latest published release is `v1.1.9`; `v1.1.5` is a tag without a
-  published GitHub Release.
-- Do not create a release tag unless the user asks.
-- Before publishing a release (triggering `release.yml` or pushing a release
-  tag), run `Weekly verification` on `main` and wait for it to succeed. CI
-  alone is not enough.
-- Moving an existing tag (for example after a packaging fix) is allowed only
-  with explicit approval. Move the annotated tag, not just the ref, then
-  expect a full rebuild:
-  `git tag -f -a <tag> -m "infinit <label>" HEAD &&
-  git push --force origin <tag>`.
-  The tag push triggers `release.yml`, which replaces every asset from the new
-  commit in about 10–11 minutes; `gh run watch <id> --exit-status` is the
-  simplest check.
-  `cancel-in-progress` is `false`, so never move a tag twice while a run is
-  still going; the second run queues and races the first for the same assets.
+  dropped), Windows 2 (`Setup.exe`, portable zip), plus `SHA256SUMS`. Latest
+  release tag is `v1.2` (1.2.0); `v1.1.5` is a tag without a published GitHub
+  Release.
+- Moving an existing tag (for example after a packaging fix) triggers a full
+  rebuild: the tag push runs `release.yml`, which replaces every asset from the
+  new commit in about 10–11 minutes; `gh run watch <id> --exit-status` is the
+  simplest check. `cancel-in-progress` is `false`, so never move a tag twice
+  while a run is still going; the second run queues and races the first for
+  the same assets.
 - GitHub HTTPS can drop with `TLS connect error: ... unexpected eof while
   reading` (or a `000` from `curl`) while DNS still resolves. It is transient:
   retry the push instead of rewriting history or changing the remote. A commit
@@ -1253,12 +1170,13 @@ traps that already caused a release abort:
   `libodecore.so`; verify with `check_packaging.sh`, whose clean-env `ldd`
   unsets `INFINIT_LLM_LIB` and `LD_LIBRARY_PATH`.
 - `dist/` artifacts are not evidence that the current tree works. If they
-  predate a bundle fix, say so and rebuild only with approval.
+  predate a bundle fix, say so and rebuild locally if needed.
 
 
-### 5.5 Store and README screenshots
+### 5.5 README images
 
-Moved to `docs/infinit-docs/screenshots-pipeline.md`. Read it before rebuilding store or README images.
+The two README composites live under `docs/images/`. No capture or framing
+pipeline is kept in the repository.
 
 ## 6. Where to change what
 
@@ -1282,8 +1200,6 @@ Moved to `docs/infinit-docs/screenshots-pipeline.md`. Read it before rebuilding 
 | Math surface styling | `MathBlock` in `app/lib/src/shared/widgets/math_text.dart`, `MathInputField` in `app/lib/src/shared/ux/math_input.dart` | flat surface, accent rule, workbench goldens |
 | Flutter goldens | `app/test/goldens/matrix/`, `design_golden_test.dart` | regenerate and inspect; never lower tolerance |
 | Hosted study site | `amirx011/infinit-study` repo (GitHub Pages), `app/lib/src/features/study/study_site.dart`, `app/lib/src/features/study/pages/study_browser_page.dart` | hosted URL/navigation allow-list, WebView-unavailable fallback, fixture payload tests; `infinit-study` guards its own 65-article/4 MiB artifact |
-| Store screenshots | `app/test/store_screens_test.dart`, `scripts/common/make_store_assets.py` | clean `docs/store/captures/`, 10 scenes, dark only, captions, one contact sheet |
-| README images | `scripts/common/make_github_assets.py`, `scripts/common/regenerate_github_images.sh` | 5 phone + 6 desktop dark English shots, brand mastheads, two tracked dark README composites |
 | Linux bundle runtime | `scripts/linux/build_linux.sh` | FlexiBLAS backends, forbidden system libs, `ldd` checks |
 | Scanner input / preprocessing | `scanner/src/image.cpp` | corpus run (§3.9), 384×384 and EXIF cases |
 | Scanner model / decoding | `scanner/src/onnx_engine.cpp`, `tokenizer.cpp` | greedy/beam parity, `scanner_tokenizer` test |
@@ -1295,14 +1211,15 @@ Moved to `docs/infinit-docs/screenshots-pipeline.md`. Read it before rebuilding 
 | Release packaging | `.github/workflows/release.yml`, `scripts/linux/package_*` | asset-count test, docs |
 | Agent harnesses | `scripts/harness_*.py`, `scripts/run_all_harnesses.py`, `testdata/mathrecog_eval.jsonl` | `scripts/README.md`, `SKILL.md §5.2`, `make harness` |
 | Windows DLLs | `scripts/windows/build_windows.ps1` | zip must contain only release OpenCV DLLs (§3.9) |
-| Skill references | `references/`, `docs/infinit-skill/` | update `SKILL.md`; links relative to each reference folder; no project code |
+| Skill references | `references/`, `docs/infinit-skills/` | update `SKILL.md`; links relative to each reference folder; no project code |
 
 ---
 
 
 ## 7. Casebook
 
-Moved to `docs/infinit-docs/casebook.md` (symptom, root cause, fix, regression). Consult it before touching a related area; the durable rules are in §3 and §8.
+Durable lessons from past bugs live in §3 and §8; the assistant casebook is
+`docs/ASSISTANT_LESSONS_LEARNED.md`.
 
 ## 8. Do not touch (hard rules)
 
@@ -1334,34 +1251,27 @@ Moved to `docs/infinit-docs/casebook.md` (symptom, root cause, fix, regression).
     reserved list, `kTopicCatalog`, the locale keys and the widget tests.
 11. **Do not commit `/tmp` audit scripts as product code.** They are campaign
     tools; durable cases belong in `python/tests` and `core/test`.
-12. **Do not change the release asset set or create tags** without an explicit
-    request.
-13. **Do not add a second recognizer, glyph template bank or classical
+12. **Do not add a second recognizer, glyph template bank or classical
     fallback.** One ONNX reader; the weights are staged and SHA-256-checked, not
     committed.
-14. **Do not insert a camera reading without the confirmation card.** Shutter ->
+13. **Do not insert a camera reading without the confirmation card.** Shutter ->
     detect -> `Insert`/`Review`/`Retake`; the field is never written before
     `Insert`.
-15. **Do not bring back the system camera.** No `ACTION_IMAGE_CAPTURE`, no
+14. **Do not bring back the system camera.** No `ACTION_IMAGE_CAPTURE`, no
     FileProvider, no leaving the app for a photo.
-16. **Do not chase one corpus image with a special-case rule.** Change the
+15. **Do not chase one corpus image with a special-case rule.** Change the
     reader or converter, re-run the whole corpus and record before/after.
-17. **Do not lower a golden tolerance, skip a golden test or hand-edit a golden
+16. **Do not lower a golden tolerance, skip a golden test or hand-edit a golden
     image** to make a visual change pass. Regenerate, inspect, commit.
-18. **Do not commit `app/pubspec.lock` churn** from a newer local Flutter SDK
+17. **Do not commit `app/pubspec.lock` churn** from a newer local Flutter SDK
     unless the upgrade is intentional.
-19. **Do not rebuild or republish `dist/`/`release/` to "prove" a change.** Run
-    the fast tests; ask before packaging.
-20. **Do not report a green result you did not measure.** A stale count, an
+18. **Do not report a green result you did not measure.** A stale count, an
     unrun test or a "should work" is a fail.
-21. **Do not quote scanner accuracy beyond the measured corpus.** 48/48 on the
+19. **Do not quote scanner accuracy beyond the measured corpus.** 48/48 on the
     C++ path and 36/36 through Dart are corpus numbers, not a promise for
-    arbitrary handwriting; update `docs/infinit-docs/scanner-contract.md` and
-    `scanner/README.md` when you re-measure.
-22. **Do not let a plan document override the owner's no-build rule.** Plan
-    approval covers the builds the plan names; tags, publishing and destructive
-    steps still need explicit approval.
-23. **Do not copy a reference without fixing its internal links.** Paths are
+    arbitrary handwriting; update `docs/infinit-skills/references/scanner-contract.md`
+    and `scanner/README.md` when you re-measure.
+20. **Do not copy a reference without fixing its internal links.** Paths are
     relative to the reference's own folder; a link that works in the source can
     be dead in the copy. The same applies to `symbols.md` and
     `flutter-integration.md`.
@@ -1428,19 +1338,18 @@ Before claiming a change is complete:
 10. The commit message states the root cause, not just the symptom.
 11. If the change is visual, the affected goldens are regenerated and
     inspected, and no tolerance was lowered.
-12. All 14 audit guards in `scripts/audit/` (the set run by
+12. All audit guards in `scripts/audit/` (the set run by
     `scripts/common/run_tests.sh`) pass.
-13. If a shipped screen changed, the Myket and GitHub images were rebuilt from
-    a clean capture run (§5.5); stale framed files are gone and the README
-    gallery matches the app.
-14. Every durable lesson from the task is saved in this skill (`SKILL.md`)
-    and stale or duplicate facts were pruned (§0.2).
-15. License compliance is verified: `bash scripts/audit/check_license.sh` and
+13. Every durable lesson from the task is saved in this skill (`SKILL.md`)
+    and stale or duplicate facts were pruned.
+14. License compliance is verified: `bash scripts/audit/check_license.sh` and
     `bash scripts/audit/check_model_catalog.sh` pass, an SPDX SBOM generated by
     `scripts/audit/generate_sbom.sh` passes
     `python3 scripts/audit/check_license_policy.py --sbom <file>`, and
     `bash scripts/audit/check_packaging.sh` confirms packaged legal texts,
     Android legal assets, and no GPL shared libraries in the Linux bundle.
+15. The affected user journey has been run on Android and on Linux desktop
+    before reporting completion.
 
 ---
 
@@ -1465,23 +1374,6 @@ Add the same key and placeholders to all 6 files in `app/assets/i18n/` (or
 document a fallback gap in `docs/i18n_gaps.md`), then run
 `python3 -m pytest tests/test_i18n_guard.py` from `python/`.
 
-### Rebuild the store and README images
-
-```bash
-cd app
-flutter test --no-pub test/store_screens_test.dart
-cd ../..
-python3 scripts/common/make_store_assets.py    # Myket, Persian, dark only
-scripts/common/regenerate_github_images.sh     # English dark GitHub set + heroes
-```
-
-Inspect the contact sheet in `docs/ui/screenshots/phase-8/` and the gallery in
-`docs/images/github/` (both generated locally and ignored by Git). The
-capture tests now run in the default suite; a full capture run takes about a
-minute and a half. Use `INFINIT_CAPTURE_KEEP=1` only while iterating on one
-scene. If `flutter` picks the wrong SDK, pass
-`FLUTTER_SDK=/home/RooTx/flutter`.
-
 ### Inspect one request without the app
 
 ```python
@@ -1498,37 +1390,3 @@ print(out["explicit_y"])
 ```
 
 Always free the returned pointer with `ode_free`.
-
----
-
-## 13. How to behave as an agent on this repo
-
-- Read the relevant solver and its tests before editing; the engine is dense.
-- Reproduce with the raw JSON first. Separate engine bug from harness bug.
-- Make the smallest change that fixes the root cause; no drive-by refactors of
-  the AST, classification order or `Result`.
-- Add a regression at the same time as the fix; a fix without a test is not
-  finished.
-- Prefer an honest named error to a wrong answer, every time.
-- Keep the user's language: Persian for prose, English for code, paths and
-  identifiers.
-- Do not create release tags or publish artifacts unless explicitly asked.
-- Screenshots are evidence: capture them from the real app, never mock a
-  screen, and never hand-edit a framed store image.
-- After moving a tag, let the running release workflow finish before touching
-  the tag again; two runs racing for the same assets is a self-inflicted
-  failure.
-- Measure, do not assume. Save the command and the number.
-- When a plan lists phases, run them in order and verify the exit gates
-  yourself; do not ask permission to continue.
-- Keep the checkout clean: when you download, extract, or generate a file that
-  the project does not need, delete it; if it is a recurring local artifact
-  (build output, fetched weights, reference books, generated reports), add it
-  to `.gitignore` instead of leaving it untracked in the tree. Do not leave
-  status, roadmap or handoff files in Git; `git log` and the test suite are the
-  record.
-- If a fix is risky or out of scope, log it with a recommended fix and keep
-  going; do not silently widen the change.
-- Before finishing, write durable lessons (debugging root causes, recurring
-  fixes, new contracts, release/study guard changes) into this skill and prune
-  stale facts (§0.2). The English and Persian files must match.

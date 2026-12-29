@@ -439,7 +439,7 @@ try {
         if (-not (Test-Path $src)) { throw "Required legal file is missing: $src" }
         Copy-Item $src (Join-Path $bundle $legalFile) -Force
     }
-    $licensesSrc = Join-Path $Root 'licenses'
+    $licensesSrc = Join-Path $Root 'docs\compliance\licenses'
     if (-not (Test-Path $licensesSrc)) { throw "Required licenses directory is missing: $licensesSrc" }
     $licensesDst = Join-Path $bundle 'licenses'
     if (Test-Path $licensesDst) { Remove-Item -Recurse -Force $licensesDst }

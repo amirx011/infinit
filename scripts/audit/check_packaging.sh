@@ -287,12 +287,26 @@ else
   done
 fi
 
+CANONICAL_LICENSES="$ROOT/docs/compliance/licenses"
 echo "6. canonical legal texts and Android legal assets are present"
-check_legal_dir "$ROOT" "repository"
-if cmp -s "$ROOT/LICENSE" "$ROOT/licenses/Apache-2.0.txt"; then
-  note "licenses/Apache-2.0.txt matches LICENSE"
+for legal in LICENSE NOTICE THIRD_PARTY_NOTICES.md; do
+  if [[ -s "$ROOT/$legal" ]]; then
+    note "$legal present"
+  else
+    bad "$legal is missing or empty"
+  fi
+done
+for name in Apache-2.0.txt MIT.txt BSD-3-Clause.txt OFL-1.1.txt; do
+  if [[ -s "$CANONICAL_LICENSES/$name" ]]; then
+    note "docs/compliance/licenses/$name present"
+  else
+    bad "docs/compliance/licenses/$name is missing or empty"
+  fi
+done
+if cmp -s "$ROOT/LICENSE" "$CANONICAL_LICENSES/Apache-2.0.txt"; then
+  note "docs/compliance/licenses/Apache-2.0.txt matches LICENSE"
 else
-  bad "licenses/Apache-2.0.txt differs from LICENSE"
+  bad "docs/compliance/licenses/Apache-2.0.txt differs from LICENSE"
 fi
 for legal in LICENSE NATIVE_NOTICES.txt OFL-1.1.txt; do
   if [[ -s "$ROOT/app/assets/legal/$legal" ]]; then
@@ -301,10 +315,10 @@ for legal in LICENSE NATIVE_NOTICES.txt OFL-1.1.txt; do
     bad "app/assets/legal/$legal is missing or empty"
   fi
 done
-if cmp -s "$ROOT/licenses/OFL-1.1.txt" "$ROOT/app/assets/legal/OFL-1.1.txt"; then
-  note "app/assets/legal/OFL-1.1.txt matches licenses/OFL-1.1.txt"
+if cmp -s "$CANONICAL_LICENSES/OFL-1.1.txt" "$ROOT/app/assets/legal/OFL-1.1.txt"; then
+  note "app/assets/legal/OFL-1.1.txt matches docs/compliance/licenses/OFL-1.1.txt"
 else
-  bad "app/assets/legal/OFL-1.1.txt differs from licenses/OFL-1.1.txt"
+  bad "app/assets/legal/OFL-1.1.txt differs from docs/compliance/licenses/OFL-1.1.txt"
 fi
 
 echo "7. staged Linux bundles and packages carry legal texts and no GPL libs"

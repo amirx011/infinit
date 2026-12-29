@@ -99,7 +99,7 @@ ln -sf libodecore.so.0 "$BUNDLE/lib/libodecore.so"
 # to /usr/share/... but the raw tar.gz layout also carries them at its root.
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/THIRD_PARTY_NOTICES.md" "$BUNDLE/"
 rm -rf "$BUNDLE/licenses"
-cp -a "$ROOT/licenses" "$BUNDLE/licenses"
+cp -a "$ROOT/docs/compliance/licenses" "$BUNDLE/licenses"
 
 # libodecore needs `libonnxruntime.so.1` when the recognizer is compiled in.
 # It is not on the host search path (only the build's $ORIGIN rpath finds it),

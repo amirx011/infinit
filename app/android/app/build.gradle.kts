@@ -91,7 +91,7 @@ android {
             } else {
                 project.logger.warn(
                     "key.properties is missing: the release APK will be signed " +
-                        "with the debug key and stores such as Myket will reject it."
+                        "with the debug key and release stores will reject it."
                 )
                 signingConfigs.getByName("debug")
             }

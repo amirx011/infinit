@@ -63,12 +63,6 @@ scanner/third_party/onnxruntime/
 *.gguf
 
 
-# Persian-default Myket build: local only, never in the repository.
-scripts/android/build_android_fa.sh
-
-# Intermediate store captures; regenerate with scripts/common/make_store_assets.py
-/docs/store/captures/
-
 # Flutter test golden failure output.
 app/test/failures/
 
@@ -77,8 +71,8 @@ app/test/failures/
 # and every book/scan format in case a copy is dropped in elsewhere.
 references/
 # The project skill under docs/ is tracked; only the external library is ignored.
-!/docs/infinit-skill/references/
-!/docs/infinit-skill/references/**
+!/docs/infinit-skills/references/
+!/docs/infinit-skills/references/**
 *.pdf
 *.epub
 *.djvu
@@ -91,16 +85,5 @@ references/
 # and test tools, never committed.
 /reports/
 
-# Owner-requested local handoff notes; never committed.
+# Local handoff notes; never committed.
 /HANDOFF.md
-
-# Generated store and contact-sheet images; rebuild with scripts/common/make_*.py
-/docs/store/myket/screenshots/
-/docs/store/myket/icon/
-/docs/store/myket/banner/
-/docs/ui/screenshots/
-/docs/images/github/
-
-# Product film build cache and review contacts; rebuild with python3 video/make.py
-/video/build/
-/video/proof/

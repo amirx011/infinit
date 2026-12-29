@@ -3,8 +3,8 @@
 #
 #   scripts/android/verify_apk_signature.sh release/infinit-1.2.0-android.apk
 #
-# Stores such as Myket reject an APK signed with Android's debug key, which is
-# what Flutter falls back to when app/android/key.properties is missing.
+# Release stores reject an APK signed with Android's debug key, which is what
+# Flutter falls back to when app/android/key.properties is missing.
 set -euo pipefail
 
 APK="${1:-}"

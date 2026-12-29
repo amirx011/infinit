@@ -186,8 +186,8 @@ When this skill runs inside the infinit project, these product rules sit on
 top of the register rules above:
 
 - **Code, UI, README and commit messages are English.** Only the `fa` locale,
-  the Persian study notes and the Myket listing are Persian. Do not turn an
-  English UI string into Persian just because the chat is in Persian.
+  the Persian study notes are Persian. Do not turn an English UI string into
+  Persian just because the chat is in Persian.
 - **Keep identifiers verbatim.** File paths, class names, JSON fields, CLI
   flags and LaTeX commands stay English and in backticks; translating them
   breaks the copy/paste path.

@@ -19,7 +19,7 @@ trap 'rm -rf "$STAGE"' EXIT
 cp -a "$BUNDLE/." "$STAGE/"
 cp "$ROOT/README.md" "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/THIRD_PARTY_NOTICES.md" "$STAGE/"
 rm -rf "$STAGE/licenses"
-cp -a "$ROOT/licenses" "$STAGE/licenses"
+cp -a "$ROOT/docs/compliance/licenses" "$STAGE/licenses"
 ARCHIVE="$OUT/infinit-$VERSION-linux-x64.tar.gz"
 tar -czf "$ARCHIVE" -C "$STAGE" .
 

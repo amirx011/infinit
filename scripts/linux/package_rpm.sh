@@ -79,7 +79,7 @@ install -Dm644 "$ROOT/NOTICE" \
   %{buildroot}/usr/share/licenses/infinit/NOTICE
 install -Dm644 "$ROOT/THIRD_PARTY_NOTICES.md" \
   %{buildroot}/usr/share/licenses/infinit/THIRD_PARTY_NOTICES.md
-cp -a "$ROOT/licenses"/. %{buildroot}/usr/share/licenses/infinit/licenses/
+cp -a "$ROOT/docs/compliance/licenses"/. %{buildroot}/usr/share/licenses/infinit/licenses/
 
 %files
 /usr/lib/infinit

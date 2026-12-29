@@ -1,13 +1,12 @@
-# Scanner and camera contracts (archive)
+# Scanner and camera contracts
 
-Moved out of the engineering skill on 2026-12-17. Reference material, not the day-to-day rule set.
-
-### 3.9 Scanner and camera contracts
+Reference material for the scanner and camera; read it before changing that
+area. The test gates in `SKILL.md` §5 and §11 still apply.
 
 The scanner is a second product inside the same library. It has its own hard
 rules; changing the engine must not break them.
 
-**Engine**
+## Engine
 
 - One recognizer since the 2026-12 classical-to-neural replacement: an INT8
   ONNX encoder + decoder (`scanner/src/onnx_engine.*`), a byte-level
@@ -29,7 +28,7 @@ rules; changing the engine must not break them.
 - A reading runs in a background isolate (`Isolate.run`), never on the UI
   thread.
 
-**Accuracy gate (measured, dated; do not generalise)**
+## Accuracy gate (measured, dated; do not generalise)
 
 Measured in 2026-12 on the committed corpus:
 
@@ -51,7 +50,7 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
   python3 scanner/tools/run_corpus.py --report /tmp/opencode/scanner-corpus.md
 ```
 
-**Where the scanner lives in the UI**
+## Where the scanner lives in the UI
 
 - Every expression field gets the scanner. `ScanFieldButton` is a labelled
   accent chip; it stays an `IconButton` because an `OutlinedButton.icon` inside
@@ -64,7 +63,7 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
   gate the camera option on `Platform.isAndroid`: the library reports support
   at runtime, and desktop has a real in-app camera too.
 
-**Camera: in-app on every platform**
+## Camera: in-app on every platform
 
 - Android: Camera2 + `SurfaceProducer` texture, channel `ir.infinit/camera`
   (`previewStart`, `previewCapture`, `previewZoom`, `previewTorch`,
@@ -103,7 +102,7 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
 - If a build has no `videoio` or no device, the camera page shows a clear
   "camera unavailable" state with a retry; the source sheet still works.
 
-**Build gating and Windows packaging**
+## Build gating and Windows packaging
 
 - `INFINIT_SCANNER_VIDEO` is set only on desktop when one
   `find_package(OpenCV ... COMPONENTS core imgproc videoio imgcodecs)` call
@@ -111,7 +110,7 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
   `OpenCV_LIBS` that lacks it; that links undefined symbols. On failure, fall
   back to `core imgproc` and compile the camera stubs.
 - Windows: copy the 64-bit release OpenCV DLLs next to `odecore.dll`
-  (`scripts/build_windows.ps1`). Exclude `x86`, debug `*d.dll` and
+  (`scripts/windows/build_windows.ps1`). Exclude `x86`, debug `*d.dll` and
   `opencv_java*.dll`; they add ~180 MB and nothing loads them. The installer
   and portable zip include the whole bundle.
 - The release CI's `choco install opencv` is `continue-on-error`. If it fails,
@@ -121,13 +120,13 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
   needs the system `libopencv_{core,imgproc,videoio,imgcodecs}` libraries. This
   is a pre-existing constraint, not a new regression.
 
-**Tests that pin the scanner**
+## Tests that pin the scanner
 
 ```bash
 ctest --test-dir core/build --output-on-failure
 ctest --test-dir scanner/build --output-on-failure
 cd app && flutter analyze && flutter test
-python3 -m pytest python/tests/test_i18n_guard.py -q # 5 tests
+python3 -m pytest python/tests/test_i18n_guard.py -q # 8 tests
 ```
 
 - `scanner/tests/test_camera.cpp` pins the closed-feed contract and the

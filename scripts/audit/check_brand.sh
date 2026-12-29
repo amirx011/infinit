@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Guard: the retired product name must not return to current sources, docs,
-# scripts or translations. Historical archives and the legacy signing DN are
-# documented exceptions.
+# scripts or translations. The legacy signing DN is a documented exception.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -15,7 +14,7 @@ while IFS= read -r hit; do
   printf 'check_brand: retired brand: %s\n' "$hit" >&2
   bad=1
 done < <(git grep -nE 'Infinit[ _-]?Lab|infinit[_-]lab|InfinitLab' -- . \
-  ':!docs/infinit-docs' ':!scripts/audit/check_brand.sh' || true)
+  ':!scripts/audit/check_brand.sh' || true)
 
 [[ "$bad" -eq 0 ]] || exit 1
 echo "check_brand: OK"
