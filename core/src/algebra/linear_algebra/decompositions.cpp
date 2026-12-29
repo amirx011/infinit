@@ -595,6 +595,146 @@ Result linalgPower(const TopicRequest& req) {
     return r;
 }
 
+bool containsImagUnit(const Ex& e) {
+    if (!e) return false;
+    if (e->isSym("i") || e->isSym("j")) return true;
+    for (const Ex& a : e->args)
+        if (containsImagUnit(a)) return true;
+    return false;
+}
+
+// Constant complex coefficients are solved numerically.  The exact symbolic
+// row reduction treats ``i`` as a free symbol and its rational expressions
+// grow super-exponentially with the system size (a 5x5 system has tens of
+// thousands of nested terms).  Numeric Gaussian elimination is exact to
+// double precision here and keeps the diagnostic residual certificate.
+Ex complexSolutionEx(const std::complex<double>& z) {
+    const double mag = std::abs(z);
+    const double eps = 1e-10 * std::max(1.0, mag);
+    const double re = std::fabs(z.real()) <= eps ? 0.0 : z.real();
+    const double im = std::fabs(z.imag()) <= eps ? 0.0 : z.imag();
+    return complexToEx(std::complex<double>(re, im));
+}
+
+// Returns true when the system has only numeric complex coefficients and at
+// least one of them uses the imaginary unit.
+bool numericComplexSystem(const SMat& A, const std::vector<Ex>& b,
+                          std::vector<std::vector<std::complex<double>>>& Ac,
+                          std::vector<std::complex<double>>& bc) {
+    bool anyImag = false;
+    Ac.assign(A.size(), std::vector<std::complex<double>>(A.front().size()));
+    for (size_t i = 0; i < A.size(); ++i) {
+        for (size_t j = 0; j < A[i].size(); ++j) {
+            anyImag = anyImag || containsImagUnit(A[i][j]);
+            bool ok = false;
+            const std::complex<double> z = evalComplex(A[i][j], {}, &ok);
+            if (!ok || !std::isfinite(z.real()) || !std::isfinite(z.imag()))
+                return false;
+            Ac[i][j] = z;
+        }
+    }
+    bc.assign(b.size(), std::complex<double>(0.0, 0.0));
+    for (size_t i = 0; i < b.size(); ++i) {
+        anyImag = anyImag || containsImagUnit(b[i]);
+        bool ok = false;
+        const std::complex<double> z = evalComplex(b[i], {}, &ok);
+        if (!ok || !std::isfinite(z.real()) || !std::isfinite(z.imag()))
+            return false;
+        bc[i] = z;
+    }
+    return anyImag;
+}
+
+bool solveComplexSystemLinear(Result& r, const SMat& A,
+                              const std::vector<Ex>& b) {
+    std::vector<std::vector<std::complex<double>>> Ac;
+    std::vector<std::complex<double>> bc;
+    if (!numericComplexSystem(A, b, Ac, bc)) return false;
+    const int m = (int)A.size();
+    const int n = (int)A.front().size();
+    CMat aug(m, std::vector<std::complex<double>>(n + 1, 0.0));
+    double scale = 0.0;
+    for (int i = 0; i < m; ++i) {
+        for (int j = 0; j < n; ++j) {
+            aug[i][j] = Ac[i][j];
+            scale = std::max(scale, std::abs(Ac[i][j]));
+        }
+        aug[i][n] = bc[i];
+        scale = std::max(scale, std::abs(bc[i]));
+    }
+    const double tol = 1e-12 * std::max(1.0, scale) * std::max(1, std::max(m, n));
+    std::vector<int> pivots;
+    CMat R;
+    const int rank = complexRref(aug, tol, pivots, R);
+    for (int p : pivots) {
+        if (p == n) {
+            addStep(r, "step.title.back_substitution",
+                    Sym("0 = nonzero  (contradiction)"));
+            failCode(r, "linear_system_inconsistent");
+            return true;
+        }
+    }
+
+    std::vector<int> freeCols;
+    for (int c = 0; c < n; ++c)
+        if (std::find(pivots.begin(), pivots.end(), c) == pivots.end())
+            freeCols.push_back(c);
+
+    std::vector<std::complex<double>> xc(n, std::complex<double>(0.0, 0.0));
+    for (int i = 0; i < rank; ++i) xc[pivots[i]] = R[i][n];
+
+    std::vector<Ex> x(n, Num(0));
+    for (int i = 0; i < n; ++i) x[i] = complexSolutionEx(xc[i]);
+
+    std::string back;
+    for (int i = 0; i < rank; ++i) {
+        if (!back.empty()) back += ",   ";
+        back += "x_" + std::to_string(pivots[i] + 1) + " = " +
+                toPlain(tidy(x[pivots[i]]));
+    }
+    if (back.empty()) back = "0 = 0  (every variable is free)";
+    addStep(r, "step.title.back_substitution", Sym(back));
+
+    if (!freeCols.empty()) {
+        r.warnings.push_back("warning.linear_system_infinite_solutions");
+        std::string freeText;
+        for (size_t j = 0; j < freeCols.size(); ++j) {
+            if (!freeText.empty()) freeText += ",   ";
+            freeText += "x_" + std::to_string(freeCols[j] + 1) + " = t_" +
+                        std::to_string(j + 1);
+        }
+        addStep(r, "step.title.free_variables", Sym(freeText),
+                "step.note.free_variables_are_set_to_zero_for_the_particular_solution");
+    }
+
+    std::string general = "x = " + tupleText(x);
+    for (size_t j = 0; j < freeCols.size(); ++j) {
+        std::vector<Ex> v(n, Num(0));
+        v[freeCols[j]] = Num(1);
+        for (int i = 0; i < rank; ++i)
+            v[pivots[i]] = complexSolutionEx(-R[i][freeCols[j]]);
+        general += " + t_" + std::to_string(j + 1) + " " + vectorText(v);
+    }
+    r.solution = Sym(general);
+    for (int i = 0; i < n; ++i)
+        r.functions.push_back("x_" + std::to_string(i + 1) + " = " +
+                              toPlain(tidy(x[i])));
+
+    double worst = 0.0;
+    double rhsScale = 1.0;
+    for (int i = 0; i < m; ++i) {
+        std::complex<double> sum(0.0, 0.0);
+        for (int j = 0; j < n; ++j) sum += Ac[i][j] * xc[j];
+        worst = std::max(worst, std::abs(sum - bc[i]));
+        rhsScale = std::max(rhsScale, std::abs(bc[i]));
+    }
+    const bool satisfies = worst <= 1e-8 * (1.0 + rhsScale);
+    addCheck(r, "check.linear_system_solution_satisfies_every_equation",
+             satisfies, "", "", "max residual = " + numStr(worst, 3));
+    addStep(r, "step.title.write_the_solution", r.solution);
+    return true;
+}
+
 Result linalgSolve(const TopicRequest& req) {
     Result r;
     baseId(r, "linear_solve", "x");
@@ -626,6 +766,8 @@ Result linalgSolve(const TopicRequest& req) {
     addStep(r, "step.title.write_the_augmented_matrix",
             Sym("A = " + matText(A) + ",  b = " + vectorText(b)),
             "step.note.gaussian_elimination_keeps_the_solution_set");
+
+    if (solveComplexSystemLinear(r, A, b)) return r;
 
     std::vector<Ex> x(n, Num(0));
     bool needGauss = true;
