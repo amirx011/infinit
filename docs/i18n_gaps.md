@@ -87,7 +87,7 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.method.runge_kutta` `ui.method.separable` `ui.method.special_function`
 `ui.method.undetermined_coefficients` `ui.method.variation_of_parameters`
 `ui.no_favorites_matches`
-`ui.numeric_graph_note` `ui.palette.catppuccin` `ui.palette.frost` `ui.palette.paper` `ui.persian_digits` `ui.persian_digits_subtitle` `ui.plot_timed_out`
+`ui.numeric_graph_note` `ui.palette.catppuccin` `ui.palette.dracula` `ui.palette.frost` `ui.palette.gruvbox` `ui.palette.nord` `ui.palette.paper` `ui.palette.tokyo_night` `ui.persian_digits` `ui.persian_digits_subtitle` `ui.plot_timed_out`
 `ui.preview` `ui.preview_unavailable` `ui.quick_areas`
 `ui.remove_from_favorites`
 `ui.save_problem` `ui.saved_problem` `ui.search_favorites` `ui.see_all` `ui.show_keypad` `ui.solve_shortcut` `ui.steps`

@@ -1,6 +1,30 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
+
+/// WCAG 2.1 relative luminance.
+double _luminance(Color color) {
+  double channel(double c) {
+    final v = c <= 0.03928
+        ? c / 12.92
+        : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+    return v;
+  }
+
+  return 0.2126 * channel(color.r) +
+      0.7152 * channel(color.g) +
+      0.0722 * channel(color.b);
+}
+
+double _contrast(Color a, Color b) {
+  final la = _luminance(a);
+  final lb = _luminance(b);
+  final hi = math.max(la, lb);
+  final lo = math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
 
 /// A selected switch used to paint its whole track with the accent colour,
 /// which made every settings row look like a solid coloured pill.  The track
@@ -21,6 +45,23 @@ void main() {
       expect(outline.a, lessThan(1.0));
       expect(outline.a, greaterThan(0.3));
       expect(thumb, c.accent);
+    }
+  });
+
+  test('unselected switch outline stays visible on every palette', () {
+    for (final palette in OdePalette.all) {
+      for (final dark in [false, true]) {
+        final theme = buildOdeTheme(dark: dark, palette: palette);
+        final c = OdeColors.themed(palette: palette, dark: dark);
+        final off = theme.switchTheme.trackOutlineColor!.resolve(
+          <WidgetState>{},
+        )!;
+        expect(
+          _contrast(off, c.cardAlt),
+          greaterThanOrEqualTo(3.0),
+          reason: '${palette.id}/${dark ? 'dark' : 'light'} off outline',
+        );
+      }
     }
   });
 
@@ -86,19 +127,21 @@ void main() {
     expect(indigo.muted, const Color(0xFF9A9A9A));
   });
 
-  test('there are four dark palettes and two light ones', () {
-    expect(OdePalette.all, hasLength(6));
+  test('there are six dark palettes and two light ones', () {
+    expect(OdePalette.all, hasLength(8));
     expect(OdePalette.all.where((palette) => palette.isDark).map((p) => p.id), [
       'indigo',
-      'rose',
       'catppuccin',
-      'emerald',
+      'dracula',
+      'nord',
+      'gruvbox',
+      'tokyo_night',
     ]);
     expect(
       OdePalette.all.where((palette) => !palette.isDark).map((p) => p.id),
       ['paper', 'frost'],
     );
-    expect(OdePalette.all.toSet().length, 6);
+    expect(OdePalette.all.toSet().length, 8);
   });
 
   test('each palette uses its native surfaces in its own mode', () {

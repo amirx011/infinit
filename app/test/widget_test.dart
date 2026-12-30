@@ -1864,12 +1864,14 @@ void main() {
     expect(settings.palette, 'indigo');
     expect(settings.isDark, isTrue);
 
-    // All six choices are visible as swatches, without opening a menu.
+    // All eight choices are visible as swatches, without opening a menu.
     for (final id in const [
       'indigo',
-      'rose',
       'catppuccin',
-      'emerald',
+      'dracula',
+      'nord',
+      'gruvbox',
+      'tokyo_night',
       'paper',
       'frost',
     ]) {
@@ -1888,13 +1890,13 @@ void main() {
     expect(settings.palette, 'frost');
     expect(settings.isDark, isFalse);
 
-    // A dark palette returns the app to dark surfaces.
-    final emerald = find.byKey(const ValueKey('palette-option-emerald'));
-    await tester.ensureVisible(emerald);
+    // A dark replacement palette returns the app to dark surfaces.
+    final gruvbox = find.byKey(const ValueKey('palette-option-gruvbox'));
+    await tester.ensureVisible(gruvbox);
     await tester.pumpAndSettle();
-    await tester.tap(emerald);
+    await tester.tap(gruvbox);
     await tester.pumpAndSettle();
-    expect(settings.palette, 'emerald');
+    expect(settings.palette, 'gruvbox');
     expect(settings.isDark, isTrue);
   });
 

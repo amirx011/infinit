@@ -356,53 +356,59 @@ void main() {
     },
   );
 
-  testWidgets('all six palettes switch cleanly without contrast regressions', (
-    tester,
-  ) async {
-    _useSize(tester, const Size(1280, 800));
-    final settings = await _settings();
-    await _pumpApp(tester, settings, const Size(1280, 800));
-    expect(tester.takeException(), isNull);
+  testWidgets(
+    'all eight palettes switch cleanly without contrast regressions',
+    (tester) async {
+      _useSize(tester, const Size(1280, 800));
+      final settings = await _settings();
+      await _pumpApp(tester, settings, const Size(1280, 800));
+      expect(tester.takeException(), isNull);
 
-    for (final palette in OdePalette.all) {
-      await settings.setPalette(palette.id);
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: palette.id);
+      for (final palette in OdePalette.all) {
+        await settings.setPalette(palette.id);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: palette.id);
 
-      final context = tester.element(
-        find.byKey(const ValueKey('home-notebook')),
-      );
-      final theme = Theme.of(context);
-      final colors = theme.extension<OdeColors>()!;
-      final expected = OdeColors.themed(palette: palette, dark: palette.isDark);
-      expect(
-        theme.brightness,
-        palette.isDark ? Brightness.dark : Brightness.light,
-        reason: palette.id,
-      );
-      expect(colors.background, expected.background, reason: palette.id);
-      expect(colors.card, expected.card, reason: palette.id);
-      expect(
-        _contrast(colors.text, colors.card),
-        greaterThanOrEqualTo(4.5),
-        reason: '${palette.id} text/card',
-      );
-      expect(
-        _contrast(colors.muted, colors.background),
-        greaterThanOrEqualTo(4.5),
-        reason: '${palette.id} muted/background',
-      );
-    }
+        final context = tester.element(
+          find.byKey(const ValueKey('home-notebook')),
+        );
+        final theme = Theme.of(context);
+        final colors = theme.extension<OdeColors>()!;
+        final expected = OdeColors.themed(
+          palette: palette,
+          dark: palette.isDark,
+        );
+        expect(
+          theme.brightness,
+          palette.isDark ? Brightness.dark : Brightness.light,
+          reason: palette.id,
+        );
+        expect(colors.background, expected.background, reason: palette.id);
+        expect(colors.card, expected.card, reason: palette.id);
+        expect(
+          _contrast(colors.text, colors.card),
+          greaterThanOrEqualTo(4.5),
+          reason: '${palette.id} text/card',
+        );
+        expect(
+          _contrast(colors.muted, colors.background),
+          greaterThanOrEqualTo(4.5),
+          reason: '${palette.id} muted/background',
+        );
+      }
 
-    expect(OdePalette.all.map((palette) => palette.id).toList(), [
-      'indigo',
-      'rose',
-      'catppuccin',
-      'emerald',
-      'paper',
-      'frost',
-    ]);
-  });
+      expect(OdePalette.all.map((palette) => palette.id).toList(), [
+        'indigo',
+        'catppuccin',
+        'dracula',
+        'nord',
+        'gruvbox',
+        'tokyo_night',
+        'paper',
+        'frost',
+      ]);
+    },
+  );
 
   testWidgets(
     'RTL and LTR mirror cleanly across all six locales at phone and laptop',

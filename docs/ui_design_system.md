@@ -53,9 +53,9 @@ needs 4.5:1):
 | muted on page | 5.5:1 | 6.3:1 |
 | accent on page | 4.8:1 | 5.5:1 |
 
-There are six named palettes, all preserved and selectable in Settings: four
-dark (`indigo`, `rose`, `catppuccin`, `emerald`) and two light (`paper`,
-`frost`). A palette is the single appearance choice: its native brightness
+There are eight named palettes, all selectable in Settings: six dark
+(`indigo`, `catppuccin`, `dracula`, `nord`, `gruvbox`, `tokyo_night`) and two
+light (`paper`, `frost`). A palette is the single appearance choice: its native brightness
 decides whether the app renders light or dark surfaces, and there is no
 separate light/dark/system selector. Each palette owns its native
 `OdePaletteSurfaces` hierarchy, text tokens and accents; `indigo` keeps the
@@ -164,7 +164,7 @@ keyboard focus (painted above content with `IgnorePointer`, so focusing never
 shifts layout). The theme tokenises both: `DividerThemeData` thickness/space,
 input enabled/focused/error border widths, dialog side, chip, menu and tooltip
 surfaces all read the hairline; inputs use `OdeRadius.field`. Dark mode keeps
-tonal borders instead of shadows; all six preserved palettes keep their
+tonal borders instead of shadows; all eight palettes keep their
 native surface hierarchy and contrast ratios, and high-contrast mode may only
 raise contrast.
 
@@ -387,7 +387,7 @@ search field (Esc closes; mouse and keyboard share the same accent states).
 
 Settings is deliberately limited to three focused sections:
 
-- **Appearance & Language** — the six preserved palette swatches (native
+- **Appearance & Language** — the eight palette swatches (native
   light/dark rendering), all six locales, text/formula scale, Persian digits
   when Persian is active, and the restored **High contrast** and **Reduce
   motion** switches (`settings-high-contrast`, `settings-reduce-motion`).
@@ -449,7 +449,7 @@ English is the canonical key source; Persian is a complete locked register.
   flag and its own setting.
 - Text must survive 200% scaling: no fixed-height boxes around text, no
   `FittedBox` that shrinks instead of wrapping.
-- Text and status tints meet WCAG AA on all six palettes in both modes and in
+- Text and status tints meet WCAG AA on all eight palettes in both modes and in
   high-contrast mode (`contrast_test.dart`).
 - Both RTL and LTR layouts must fit every supported locale at phone and
   desktop widths without overflow (`narrow_layout_test.dart`,
@@ -461,18 +461,19 @@ English is the canonical key source; Persian is a complete locked register.
 |---|---|
 | `app/test/design_components_test.dart` | behaviour: labels, expand/collapse, tap targets, retry callback, skeleton semantics, token values |
 | `app/test/design_golden_test.dart` | one golden image of the component gallery (`app/test/goldens/design_system.png`) |
-| `app/test/phase5_matrix_test.dart` | 4-tier breakpoints/gutters/fluid type; 360x800 bottom nav + persisted 2D mode; 768x1024 rail + fluid grid; 1280x800 sidebar + full-width grids; 1920x1080/2560x1440 grids beyond 1120 px; all six palettes switch cleanly; all six locales RTL/LTR at phone/laptop |
-| `app/test/contrast_test.dart`, `app/test/theme_switch_test.dart` | WCAG AA contrast on all six palettes in both modes/high contrast; native tonal surface hierarchy and palette selection |
+| `app/test/phase5_matrix_test.dart` | 4-tier breakpoints/gutters/fluid type; 360x800 bottom nav + persisted 2D mode; 768x1024 rail + fluid grid; 1280x800 sidebar + full-width grids; 1920x1080/2560x1440 grids beyond 1120 px; all eight palettes switch cleanly; all six locales RTL/LTR at phone/laptop |
+| `app/test/contrast_test.dart`, `app/test/theme_switch_test.dart` | WCAG AA contrast on all eight palettes in both modes/high contrast; native tonal surface hierarchy and palette selection |
 | `app/test/navigation_test.dart`, `app/test/narrow_layout_test.dart` | 4-tab shell tiers; Tools accordion first-open/toggle/search, branch persistence, Geometry categorization; Settings→About route; 320 dp plus 200% text across all six locales and the Phase 2 width matrix |
 | `app/test/library_test.dart` | saved favorites/module bookmarks, full-width phone Library actions without About, Persian saved typography with no forced `SpaceGrotesk` |
 | `app/test/two_pane_test.dart` | 1280x800 stays stacked/full width; >= 1360 renders a Row with 58/42 flex; left input/result scroll independently of the pinned plot at 1920x1080 and 2560x1440; stable right-pane placeholder pre/post plot; RTL start-side input; shortcuts |
 | `app/test/assistant_page_test.dart` | 360x800 pinned composer outside the scrolling list and above `viewInsets`; 1024–1279 modal overlay with unchanged workspace width, docked 400 dp side panel at >= 1280; disabled banner one-tap enable; Model Settings sheet |
 | `app/test/settings_groups_test.dart`, `app/test/widget_test.dart` | three Settings sections, palette swatches, restored High contrast/Reduce motion/Copy as LaTeX switches with persistence, pruned/relocated controls, Compact Quick Solve 2D keyboard/persistence |
 | `app/test/ux_matrix_test.dart` | intentional home/workbench/settings goldens at phone/tablet/desktop in light/dark and en/de plus Persian equal card heights |
-| `app/test/ui_polish_test.dart` | Phase 6 chrome/navigation, inline Quick Solve + focus-gated mobile keyboard templates, wide two-pane shell, desktop interaction/surface polish: one-pixel hairlines across all six palettes, sidebar/tool/area/header/palette hover+pointer+focus+Enter, ArrowDown+Enter palette selection |
+| `app/test/ui_polish_test.dart` | Phase 6 chrome/navigation, inline Quick Solve + focus-gated mobile keyboard templates, wide two-pane shell, desktop interaction/surface polish: one-pixel hairlines across all eight palettes, sidebar/tool/area/header/palette hover+pointer+focus+Enter, ArrowDown+Enter palette selection |
 
-Final Phase 6E verification matrix: all six themes (`indigo`, `rose`,
-`catppuccin`, `emerald`, `paper`, `frost`) and all six locales (`en`, `fa`,
+Final Phase 6E verification matrix: all eight themes (`indigo`, `catppuccin`,
+`dracula`, `nord`, `gruvbox`, `tokyo_night`, `paper`, `frost`) and all six
+locales (`en`, `fa`,
 `de`, `es`, `fr`, `ru`) are exercised across `320/360/390/768/1280/1920/2560`
 widths by `phase5_matrix_test.dart`, `narrow_layout_test.dart`,
 `ui_polish_test.dart`, `theme_switch_test.dart`, `contrast_test.dart` and
@@ -480,8 +481,8 @@ widths by `phase5_matrix_test.dart`, `narrow_layout_test.dart`,
 `home-*` matrix images (4 dp spacing rhythm + hairline surfaces) and the 6
 `settings-*` images (crisp 1 px selected borders + token heading size);
 `design_system.png` and the workbench goldens are unchanged. No new i18n keys
-were added in 6E; the fallback baseline stays `de 1835`, `es 1813`,
-`fr 1844`, `ru 1799`.
+were added in 6E; retiring the rose/emerald labels lowered the fallback
+baseline to `de 1833`, `es 1811`, `fr 1842`, `ru 1797`.
 
 Regenerate a golden only after reviewing the diff:
 

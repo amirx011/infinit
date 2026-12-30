@@ -69,6 +69,60 @@ void main() {
     );
   });
 
+  testWidgets(
+    'palette swatches fill one row on wide desktop and two narrower',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      for (final (width, expectedRows, perRow) in const [
+        (1600.0, 1, 8),
+        (1200.0, 2, 4),
+      ]) {
+        tester.view.physicalSize = Size(width, 1600);
+        final settings = await _settings();
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey('palette-layout-$width'),
+            theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: SettingsPage(
+                  settings: settings,
+                  l10n: const L10n(Locale('en')),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$width dp');
+
+        final centers = <Offset>[
+          for (final palette in OdePalette.all)
+            tester.getCenter(
+              find.byKey(ValueKey('palette-option-${palette.id}')),
+            ),
+        ];
+        expect(centers, hasLength(8));
+        final rows = <int, List<Offset>>{};
+        for (final center in centers) {
+          rows.putIfAbsent(center.dy.round(), () => []).add(center);
+        }
+        expect(rows, hasLength(expectedRows), reason: '$width dp');
+        for (final row in rows.values) {
+          expect(row, hasLength(perRow), reason: '$width dp row');
+          expect(
+            row.map((offset) => offset.dx.round()).toSet(),
+            hasLength(perRow),
+            reason: '$width dp distinct columns',
+          );
+        }
+      }
+    },
+  );
+
   testWidgets('restored appearance and math toggles flip and persist', (
     tester,
   ) async {
@@ -130,7 +184,7 @@ void main() {
     final first = AppSettings(persistence: store);
     await first.load();
 
-    await first.setPalette('emerald');
+    await first.setPalette('gruvbox');
     await first.setLocale(const Locale('fa'));
     await first.setTextScale(1.25);
     await first.setShowSteps(false);
@@ -145,7 +199,7 @@ void main() {
     final second = AppSettings(persistence: store);
     await second.load();
 
-    expect(second.palette, 'emerald');
+    expect(second.palette, 'gruvbox');
     expect(second.isDark, isTrue);
     expect(second.locale.languageCode, 'fa');
     expect(second.textScale, 1.25);

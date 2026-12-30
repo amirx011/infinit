@@ -90,21 +90,6 @@ class OdePalette {
     lightCreative: Color(0xFFA21CAF),
   );
 
-  static const rose = OdePalette(
-    id: 'rose',
-    labelKey: 'ui.palette.rose',
-    brightness: Brightness.dark,
-    nativeSurfaces: _darkRoseSurfaces,
-    darkAccent: Color(0xFFFB7185),
-    lightAccent: Color(0xFFBE123C),
-    darkAlt: Color(0xFFF0ABFC),
-    lightAlt: Color(0xFFA21CAF),
-    darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
-    darkCreative: Color(0xFFFBBF24),
-    lightCreative: Color(0xFFB45309),
-  );
-
   static const catppuccin = OdePalette(
     id: 'catppuccin',
     labelKey: 'ui.palette.catppuccin',
@@ -120,19 +105,64 @@ class OdePalette {
     lightCreative: Color(0xFFA21CAF),
   );
 
-  static const emerald = OdePalette(
-    id: 'emerald',
-    labelKey: 'ui.palette.emerald',
+  static const dracula = OdePalette(
+    id: 'dracula',
+    labelKey: 'ui.palette.dracula',
     brightness: Brightness.dark,
-    nativeSurfaces: _emeraldSurfaces,
-    darkAccent: Color(0xFF34D399),
-    lightAccent: Color(0xFF046C4E),
-    darkAlt: Color(0xFF2DD4BF),
-    lightAlt: Color(0xFF115E59),
-    darkInfo: Color(0xFF38BDF8),
+    nativeSurfaces: _draculaSurfaces,
+    darkAccent: Color(0xFFBD93F9),
+    lightAccent: Color(0xFF6D28D9),
+    darkAlt: Color(0xFFFF79C6),
+    lightAlt: Color(0xFFA21CAF),
+    darkInfo: Color(0xFF8BE9FD),
     lightInfo: Color(0xFF0369A1),
-    darkCreative: Color(0xFFFBBF24),
+    darkCreative: Color(0xFFFFB86C),
     lightCreative: Color(0xFFB45309),
+  );
+
+  static const nord = OdePalette(
+    id: 'nord',
+    labelKey: 'ui.palette.nord',
+    brightness: Brightness.dark,
+    nativeSurfaces: _nordSurfaces,
+    darkAccent: Color(0xFF88C0D0),
+    lightAccent: Color(0xFF2E5F7A),
+    darkAlt: Color(0xFFC6A3C0),
+    lightAlt: Color(0xFF7B3F76),
+    darkInfo: Color(0xFF8FBCBB),
+    lightInfo: Color(0xFF2B6A7F),
+    darkCreative: Color(0xFFE0A08A),
+    lightCreative: Color(0xFF9C4A2F),
+  );
+
+  static const gruvbox = OdePalette(
+    id: 'gruvbox',
+    labelKey: 'ui.palette.gruvbox',
+    brightness: Brightness.dark,
+    nativeSurfaces: _gruvboxSurfaces,
+    darkAccent: Color(0xFFFE8019),
+    lightAccent: Color(0xFFAF3A03),
+    darkAlt: Color(0xFF83A598),
+    lightAlt: Color(0xFF076678),
+    darkInfo: Color(0xFF8EC07C),
+    lightInfo: Color(0xFF0E6B6B),
+    darkCreative: Color(0xFFD3869B),
+    lightCreative: Color(0xFF8F3F71),
+  );
+
+  static const tokyoNight = OdePalette(
+    id: 'tokyo_night',
+    labelKey: 'ui.palette.tokyo_night',
+    brightness: Brightness.dark,
+    nativeSurfaces: _tokyoNightSurfaces,
+    darkAccent: Color(0xFF7AA2F7),
+    lightAccent: Color(0xFF2E5FCC),
+    darkAlt: Color(0xFFBB9AF7),
+    lightAlt: Color(0xFF6D28D9),
+    darkInfo: Color(0xFF7DCFFF),
+    lightInfo: Color(0xFF0369A1),
+    darkCreative: Color(0xFFF7768E),
+    lightCreative: Color(0xFFB4234A),
   );
 
   static const paper = OdePalette(
@@ -167,22 +197,28 @@ class OdePalette {
 
   static const all = <OdePalette>[
     indigo,
-    rose,
     catppuccin,
-    emerald,
+    dracula,
+    nord,
+    gruvbox,
+    tokyoNight,
     paper,
     frost,
   ];
 
-  /// Maps stored ids from the retired accent-only palettes to their successors.
+  /// Maps stored ids from retired palettes to their successors.
   static String normalizeId(String? raw) => switch (raw) {
     'ocean' => 'frost',
     'amber' => 'paper',
     'graphite' => 'indigo',
+    'rose' => 'dracula',
+    'emerald' => 'gruvbox',
     'indigo' ||
-    'rose' ||
     'catppuccin' ||
-    'emerald' ||
+    'dracula' ||
+    'nord' ||
+    'gruvbox' ||
+    'tokyo_night' ||
     'paper' ||
     'frost' => raw!,
     _ => 'indigo',
@@ -210,22 +246,6 @@ const _charcoalSurfaces = OdePaletteSurfaces(
   successSoft: Color(0xFF102A22),
 );
 
-const _darkRoseSurfaces = OdePaletteSurfaces(
-  background: Color(0xFF1A1115),
-  backgroundAlt: Color(0xFF130C10),
-  surfaceLow: Color(0xFF1D1317),
-  card: Color(0xFF21161B),
-  cardAlt: Color(0xFF2A1B22),
-  surfaceHighest: Color(0xFF2F2027),
-  line: Color(0xFF3B2730),
-  text: Color(0xFFF5E8EC),
-  muted: Color(0xFFB39AA5),
-  warning: Color(0xFFF2B45C),
-  warningSoft: Color(0xFF3B2A18),
-  success: Color(0xFF34D399),
-  successSoft: Color(0xFF123027),
-);
-
 const _catppuccinSurfaces = OdePaletteSurfaces(
   background: Color(0xFF181825),
   backgroundAlt: Color(0xFF11111B),
@@ -242,20 +262,68 @@ const _catppuccinSurfaces = OdePaletteSurfaces(
   successSoft: Color(0xFF1D3B2C),
 );
 
-const _emeraldSurfaces = OdePaletteSurfaces(
-  background: Color(0xFF0E1916),
-  backgroundAlt: Color(0xFF0A1311),
-  surfaceLow: Color(0xFF101C18),
-  card: Color(0xFF12201C),
-  cardAlt: Color(0xFF182B25),
-  surfaceHighest: Color(0xFF1F352D),
-  line: Color(0xFF264037),
-  text: Color(0xFFE4F2EC),
-  muted: Color(0xFF9AB5A8),
-  warning: Color(0xFFF2B45C),
-  warningSoft: Color(0xFF352A16),
-  success: Color(0xFF34D399),
-  successSoft: Color(0xFF123A2D),
+const _draculaSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF282A36),
+  backgroundAlt: Color(0xFF21222C),
+  surfaceLow: Color(0xFF242632),
+  card: Color(0xFF2B2E3B),
+  cardAlt: Color(0xFF343746),
+  surfaceHighest: Color(0xFF44475A),
+  line: Color(0xFF4D5068),
+  text: Color(0xFFF8F8F2),
+  muted: Color(0xFFB8BFD8),
+  warning: Color(0xFFF1FA8C),
+  warningSoft: Color(0xFF3B3C2B),
+  success: Color(0xFF50FA7B),
+  successSoft: Color(0xFF1E3A2A),
+);
+
+const _nordSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF2E3440),
+  backgroundAlt: Color(0xFF272C36),
+  surfaceLow: Color(0xFF2A303B),
+  card: Color(0xFF333B48),
+  cardAlt: Color(0xFF3B4252),
+  surfaceHighest: Color(0xFF434C5E),
+  line: Color(0xFF4C566A),
+  text: Color(0xFFECEFF4),
+  muted: Color(0xFFC0C8D6),
+  warning: Color(0xFFEBCB8B),
+  warningSoft: Color(0xFF3D382A),
+  success: Color(0xFFA3BE8C),
+  successSoft: Color(0xFF263529),
+);
+
+const _gruvboxSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF282828),
+  backgroundAlt: Color(0xFF1D2021),
+  surfaceLow: Color(0xFF232323),
+  card: Color(0xFF2F2E2C),
+  cardAlt: Color(0xFF3C3836),
+  surfaceHighest: Color(0xFF504945),
+  line: Color(0xFF5A5149),
+  text: Color(0xFFEBDBB2),
+  muted: Color(0xFFBDAE93),
+  warning: Color(0xFFFABD2F),
+  warningSoft: Color(0xFF3A321A),
+  success: Color(0xFFB8BB26),
+  successSoft: Color(0xFF2A3219),
+);
+
+const _tokyoNightSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF1A1B26),
+  backgroundAlt: Color(0xFF16161E),
+  surfaceLow: Color(0xFF1C1E2A),
+  card: Color(0xFF1F2335),
+  cardAlt: Color(0xFF292E42),
+  surfaceHighest: Color(0xFF343B58),
+  line: Color(0xFF3D4663),
+  text: Color(0xFFC0CAF5),
+  muted: Color(0xFF9AA5CE),
+  warning: Color(0xFFE0AF68),
+  warningSoft: Color(0xFF3B3222),
+  success: Color(0xFF9ECE6A),
+  successSoft: Color(0xFF21351F),
 );
 
 const _paperSurfaces = OdePaletteSurfaces(
@@ -849,7 +917,8 @@ ThemeData buildOdeTheme({
     ),
     // A filled accent track reads as a solid coloured pill, which is too loud
     // for a settings row.  Keep the track a soft tint and let the thumb and
-    // outline carry the accent.
+    // outline carry the accent.  The off outline is lifted towards the ink
+    // colour so it stays visible on the dark card surfaces.
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected) ? c.accent : c.muted,
@@ -857,12 +926,18 @@ ThemeData buildOdeTheme({
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? c.accentSoft
-            : c.line.withValues(alpha: 0.45),
+            : Color.alphaBlend(
+                c.text.withValues(alpha: dark ? 0.12 : 0.05),
+                c.cardAlt,
+              ),
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? c.accent.withValues(alpha: 0.5)
-            : c.line,
+            : Color.alphaBlend(
+                c.text.withValues(alpha: dark ? 0.55 : 0.45),
+                c.line,
+              ),
       ),
     ),
     sliderTheme: base.sliderTheme.copyWith(

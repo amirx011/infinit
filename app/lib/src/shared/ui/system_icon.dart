@@ -4,16 +4,6 @@ import 'package:flutter/services.dart';
 
 /// The navigation actions that should follow the desktop's own icon language.
 enum SystemIconKind {
-  menu(
-    linuxNames: [
-      'open-menu-symbolic',
-      'open-menu',
-      'view-sidebar-symbolic',
-      'sidebar-show-symbolic',
-      'application-menu-symbolic',
-    ],
-    windowsGlyph: 0xE700,
-  ),
   close(
     linuxNames: ['window-close-symbolic', 'window-close', 'close-symbolic'],
     windowsGlyph: 0xE711,
@@ -51,11 +41,11 @@ Future<Uint8List?> loadSystemIcon(SystemIconKind kind, {int size = 96}) async {
   }
 }
 
-/// A desktop-native menu/close glyph with a Material fallback.
+/// A desktop-native glyph with a Material fallback.
 ///
-/// The app bar owns the open/close affordance, but its shape should look at
-/// home on each desktop: the distro's icon theme on Linux and the system icon
-/// font on Windows. Android, iOS and widget tests keep the Material icon.
+/// The shape follows the desktop's own icon language: the distro's icon
+/// theme on Linux and the system icon font on Windows. Android, iOS and
+/// widget tests keep the Material icon.
 class SystemIcon extends StatefulWidget {
   const SystemIcon({
     super.key,

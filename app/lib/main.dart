@@ -58,7 +58,6 @@ import 'src/domains/calculus/pages/partial_page.dart';
 import 'src/domains/calculus/pages/series_page.dart';
 import 'src/features/study/study_site.dart';
 import 'src/shared/ui/desktop_chrome.dart';
-import 'src/shared/ui/system_icon.dart';
 import 'src/shared/ui/theme.dart';
 import 'src/shared/editor/math_editor_controller.dart';
 import 'src/shared/editor/math_editor_view.dart';

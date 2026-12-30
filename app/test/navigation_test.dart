@@ -517,7 +517,7 @@ void main() {
     );
   });
 
-  testWidgets('sidebar toggle icon reflects the collapsed state', (
+  testWidgets('sidebar toggle uses the panel icon in both states', (
     tester,
   ) async {
     _size(tester, 1280);
@@ -527,19 +527,33 @@ void main() {
 
     final side = find.byKey(const ValueKey('nav-side'));
     expect(
-      find.descendant(of: side, matching: find.byIcon(Icons.menu_open_rounded)),
+      find.descendant(
+        of: side,
+        matching: find.byIcon(Icons.view_sidebar_outlined),
+      ),
       findsOneWidget,
     );
     expect(
       find.descendant(of: side, matching: find.byIcon(Icons.menu_rounded)),
       findsNothing,
     );
+    expect(
+      find.descendant(of: side, matching: find.byIcon(Icons.menu_open_rounded)),
+      findsNothing,
+    );
 
     await tester.tap(find.byTooltip('Show or hide the sidebar'));
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: side, matching: find.byIcon(Icons.menu_rounded)),
+      find.descendant(
+        of: side,
+        matching: find.byIcon(Icons.view_sidebar_outlined),
+      ),
       findsOneWidget,
+    );
+    expect(
+      find.descendant(of: side, matching: find.byIcon(Icons.menu_rounded)),
+      findsNothing,
     );
     expect(
       find.descendant(of: side, matching: find.byIcon(Icons.menu_open_rounded)),
@@ -561,7 +575,10 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('sidebar-search')), findsOneWidget);
     expect(
-      find.descendant(of: side, matching: find.byIcon(Icons.menu_open_rounded)),
+      find.descendant(
+        of: side,
+        matching: find.byIcon(Icons.view_sidebar_outlined),
+      ),
       findsOneWidget,
     );
   });

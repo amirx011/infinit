@@ -370,20 +370,53 @@ class _SettingsPageState extends State<SettingsPage> {
       children: [
         _fieldLabel(context, l.t('ui.accent_palette')),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final palette in OdePalette.all)
-              _PaletteSwatch(
-                key: ValueKey('palette-option-${palette.id}'),
-                palette: palette,
-                label: l.t(palette.labelKey),
-                modeLabel: l.t(palette.isDark ? 'ui.dark' : 'ui.light'),
-                selected: s.palette == palette.id,
-                onTap: () => s.setPalette(palette.id),
-              ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // A full-screen desktop shows all eight themes in one row.  On
+            // smaller windows the same eight form two complete rows of four,
+            // and narrow panes step down to two columns.
+            final columns = constraints.maxWidth >= 1200
+                ? 8
+                : constraints.maxWidth >= 640
+                ? 4
+                : 2;
+            const gap = 10.0;
+            final palettes = OdePalette.all;
+            final rows = <Widget>[];
+            for (var start = 0; start < palettes.length; start += columns) {
+              if (rows.isNotEmpty) rows.add(const SizedBox(height: gap));
+              rows.add(
+                Row(
+                  children: [
+                    for (var column = 0; column < columns; column++) ...[
+                      if (column > 0) const SizedBox(width: gap),
+                      Expanded(
+                        child: start + column < palettes.length
+                            ? _PaletteSwatch(
+                                key: ValueKey(
+                                  'palette-option-${palettes[start + column].id}',
+                                ),
+                                palette: palettes[start + column],
+                                label: l.t(palettes[start + column].labelKey),
+                                modeLabel: l.t(
+                                  palettes[start + column].isDark
+                                      ? 'ui.dark'
+                                      : 'ui.light',
+                                ),
+                                selected:
+                                    s.palette == palettes[start + column].id,
+                                onTap: () =>
+                                    s.setPalette(palettes[start + column].id),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }
+            return Column(children: rows);
+          },
         ),
       ],
     );
@@ -915,11 +948,7 @@ class _SettingsIndexItem extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 17,
-                color: active ? c.accent : c.muted,
-              ),
+              Icon(icon, size: 17, color: active ? c.accent : c.muted),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
@@ -1015,11 +1044,7 @@ class _OptionTile extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: active ? c.accent : c.muted,
-                ),
+                Icon(icon, size: 18, color: active ? c.accent : c.muted),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Column(
@@ -1098,7 +1123,6 @@ class _PaletteSwatch extends StatelessWidget {
           final active = selected || hovered || focused;
           return AnimatedContainer(
             duration: OdeMotion.of(context, const Duration(milliseconds: 160)),
-            width: 148,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
               color: selected ? c.accent.withValues(alpha: 0.08) : c.cardAlt,
@@ -1168,11 +1192,7 @@ class _PaletteSwatch extends StatelessWidget {
                   ),
                 ),
                 if (selected)
-                  Icon(
-                    Icons.check_circle_rounded,
-                    size: 16,
-                    color: c.accent,
-                  ),
+                  Icon(Icons.check_circle_rounded, size: 16, color: c.accent),
               ],
             ),
           );

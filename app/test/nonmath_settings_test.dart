@@ -110,7 +110,7 @@ void main() {
     test('isDark follows the selected palette', () async {
       expect((await _load()).isDark, isTrue);
       expect((await _load({'palette': 'frost'})).isDark, isFalse);
-      expect((await _load({'palette': 'rose'})).isDark, isTrue);
+      expect((await _load({'palette': 'dracula'})).isDark, isTrue);
     });
     test('resumePage uses start page without restore', () async {
       final settings = await _load({'start_page': '7', 'last_page': '12'});
@@ -217,9 +217,11 @@ void main() {
     test('reads each known palette', () async {
       for (final palette in [
         'indigo',
-        'rose',
         'catppuccin',
-        'emerald',
+        'dracula',
+        'nord',
+        'gruvbox',
+        'tokyo_night',
         'paper',
         'frost',
       ]) {
@@ -423,8 +425,8 @@ void main() {
       final settings = await _load();
       var notified = 0;
       settings.addListener(() => notified++);
-      await settings.setPalette('rose');
-      expect(settings.palette, 'rose');
+      await settings.setPalette('dracula');
+      expect(settings.palette, 'dracula');
       expect(settings.isDark, isTrue);
       expect(notified, 1);
     });
@@ -438,7 +440,7 @@ void main() {
       expect(settings.isDark, isFalse);
     });
     test('setPalette maps an unknown palette to indigo', () async {
-      final settings = await _load({'palette': 'rose'});
+      final settings = await _load({'palette': 'dracula'});
       await settings.setPalette('unknown');
       expect(settings.palette, 'indigo');
       expect(settings.isDark, isTrue);
@@ -456,7 +458,7 @@ void main() {
         final settings = await _load();
         await settings.setPalette('paper');
         expect(settings.isDark, isFalse);
-        await settings.setPalette('emerald');
+        await settings.setPalette('gruvbox');
         expect(settings.isDark, isTrue);
         await settings.setPalette('frost');
         expect(settings.isDark, isFalse);
@@ -472,6 +474,12 @@ void main() {
       final graphite = await _load({'palette': 'graphite'});
       expect(graphite.palette, 'indigo');
       expect(graphite.isDark, isTrue);
+      final rose = await _load({'palette': 'rose'});
+      expect(rose.palette, 'dracula');
+      expect(rose.isDark, isTrue);
+      final emerald = await _load({'palette': 'emerald'});
+      expect(emerald.palette, 'gruvbox');
+      expect(emerald.isDark, isTrue);
     });
     test('a retired stored theme does not override the palette', () async {
       final settings = await _load({'palette': 'ocean', 'theme': 'dark'});
@@ -575,7 +583,7 @@ void main() {
       final store = MemorySettingsPersistence();
       final first = AppSettings(persistence: store);
       await first.load();
-      await first.setPalette('emerald');
+      await first.setPalette('gruvbox');
       await first.setLocale(const Locale('fa'));
       await first.setTextScale(1.12);
       await first.setHighContrast(true);
@@ -597,11 +605,11 @@ void main() {
 
       final second = AppSettings(persistence: store);
       await second.load();
-      expect(second.palette, 'emerald');
+      expect(second.palette, 'gruvbox');
       expect(second.isDark, isTrue);
       expect(second.locale, const Locale('fa'));
       expect(second.textScale, 1.12);
-      expect(second.palette, 'emerald');
+      expect(second.palette, 'gruvbox');
       expect(second.highContrast, isTrue);
       expect(second.compact, isTrue);
       expect(second.startPage, 17);
@@ -640,7 +648,7 @@ void main() {
       expect(settings.llmMaxCtx, 4096);
     });
     test('resetDefaults persists the defaults', () async {
-      final store = MemorySettingsPersistence({'palette': 'rose'});
+      final store = MemorySettingsPersistence({'palette': 'dracula'});
       final settings = AppSettings(persistence: store);
       await settings.load();
       await settings.resetDefaults();
@@ -655,18 +663,18 @@ void main() {
       await settings.load();
       await Future.wait([
         settings.setPalette('frost'),
-        settings.setPalette('emerald'),
-        settings.setPalette('rose'),
+        settings.setPalette('gruvbox'),
+        settings.setPalette('dracula'),
       ]);
-      expect((await store.load())['palette'], 'rose');
+      expect((await store.load())['palette'], 'dracula');
     });
     test('a failed save does not break later saves', () async {
       final store = _FlakyPersistence();
       final settings = AppSettings(persistence: store);
       await settings.load();
-      await settings.setPalette('rose');
+      await settings.setPalette('dracula');
       await settings.setTextScale(1.12);
-      expect(settings.palette, 'rose');
+      expect(settings.palette, 'dracula');
       expect(store.saved, isNotEmpty);
     });
   });

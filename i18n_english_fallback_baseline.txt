@@ -18,8 +18,10 @@
 # French word for moments and is spelled exactly as in English.
 # The assistant adds two French entries: « Assistant » is spelled the same in
 # both languages for the role label and the navigation label.
+# Retirement of the rose and emerald palette labels removed the two entries
+# that the four fallback catalogues carried in English.
 fa	3
-de	1835
-es	1813
-fr	1844
-ru	1799
+de	1833
+es	1811
+fr	1842
+ru	1797

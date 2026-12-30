@@ -2077,7 +2077,6 @@ class _SidebarItem extends StatelessWidget {
     required this.onTap,
     this.collapsed = false,
     this.tooltip,
-    this.systemIcon = false,
   });
 
   final IconData icon;
@@ -2086,10 +2085,6 @@ class _SidebarItem extends StatelessWidget {
   final VoidCallback onTap;
   final bool collapsed;
   final String? tooltip;
-
-  /// Uses the desktop's own menu glyph on Linux/Windows for the sidebar
-  /// collapse toggle, matching the rest of the desktop chrome.
-  final bool systemIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -2104,14 +2099,7 @@ class _SidebarItem extends StatelessWidget {
           : c.accent.withValues(alpha: 0.08),
       childBuilder: (context, hovered, focused) {
         final active = selected || hovered || focused;
-        final glyph = systemIcon
-            ? SystemIcon(
-                kind: SystemIconKind.menu,
-                fallback: icon,
-                size: 19,
-                color: active ? c.accent : c.muted,
-              )
-            : Icon(icon, size: 19, color: active ? c.accent : c.muted);
+        final glyph = Icon(icon, size: 19, color: active ? c.accent : c.muted);
         return ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
@@ -2396,12 +2384,9 @@ class _DesktopSidebarState extends State<_DesktopSidebar> {
                       onTap: widget.onCycleTheme,
                     ),
                     _SidebarItem(
-                      icon: compact
-                          ? Icons.menu_rounded
-                          : Icons.menu_open_rounded,
+                      icon: Icons.view_sidebar_outlined,
                       label: l.t('ui.toggle_sidebar_shortcut'),
                       tooltip: l.t('ui.toggle_sidebar_shortcut'),
-                      systemIcon: true,
                       selected: false,
                       collapsed: compact,
                       onTap: widget.onToggleCollapsed,

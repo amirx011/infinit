@@ -474,7 +474,7 @@ void main() {
   });
 
   group('desktop interaction and surface polish', () {
-    test('all six palettes share one-pixel hairlines and tonal surfaces', () {
+    test('all eight palettes share one-pixel hairlines and tonal surfaces', () {
       expect(OdeBorder.hairline, 1);
       expect(OdeBorder.focusRing, greaterThan(OdeBorder.hairline));
       expect(OdeRadius.field, 16);
@@ -519,7 +519,7 @@ void main() {
           reason: '${palette.id} surface hierarchy',
         );
       }
-      expect(backgrounds, hasLength(6));
+      expect(backgrounds, hasLength(8));
     });
 
     testWidgets('sidebar rows and search highlight on hover, focus and Enter', (
