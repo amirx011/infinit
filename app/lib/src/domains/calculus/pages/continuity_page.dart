@@ -7,6 +7,7 @@ import '../../../engine/native_engine.dart';
 import '../../../features/scanner/flow/scan_button.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
+import '../../../shared/widgets/calc_widgets.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
 
@@ -184,41 +185,35 @@ class _ContinuityPageState extends State<ContinuityPage> {
                 onSubmitted: (_) => _compute(),
               ),
               const SizedBox(height: 12),
-              Row(
+              ResponsiveFieldRow(
                 children: [
-                  SizedBox(
-                    width: 100,
-                    child: TextField(
-                      controller: _xv,
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.left,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: OdeType.body,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: l.t('ui.variable'),
-                        isDense: true,
-                      ),
+                  TextField(
+                    controller: _xv,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: OdeType.body,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: l.t('ui.variable'),
+                      isDense: true,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: _point,
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.left,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: OdeType.body,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: l.t('ui.point'),
-                        hintText: '0, 1, pi/2',
-                        isDense: true,
-                      ),
-                      onSubmitted: (_) => _compute(),
+                  TextField(
+                    controller: _point,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: OdeType.body,
                     ),
+                    decoration: InputDecoration(
+                      labelText: l.t('ui.point'),
+                      hintText: '0, 1, pi/2',
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _compute(),
                   ),
                 ],
               ),

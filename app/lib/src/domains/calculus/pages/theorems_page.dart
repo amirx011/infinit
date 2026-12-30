@@ -296,31 +296,25 @@ class _TheoremsPageState extends State<TheoremsPage> {
                   ],
                 ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _xv,
                     label: l.t('ui.variable'),
-                    width: 100,
                   ),
                   if (isLhopital)
                     LabelledField(
                       controller: _point,
                       label: l.isRtl ? 'x ←' : 'x →',
-                      width: 100,
                     )
                   else ...[
                     LabelledField(
                       controller: _a,
                       label: l.t('ui.from_a'),
-                      width: 110,
                     ),
                     LabelledField(
                       controller: _b,
                       label: l.t('ui.to_b'),
-                      width: 110,
                     ),
                   ],
                 ],

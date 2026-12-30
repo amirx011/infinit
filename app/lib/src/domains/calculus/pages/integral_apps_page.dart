@@ -193,13 +193,10 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                 ),
               ),
               const SizedBox(height: 18),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  SizedBox(
-                    width: 200,
-                    child: InputDecorator(
+              ResponsiveFormGrid(
+                fields: [
+                  ResponsiveFormField(
+                    InputDecorator(
                       decoration: InputDecoration(
                         labelText: l.t('ui.application'),
                       ),
@@ -230,11 +227,11 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                         ),
                       ),
                     ),
+                    fullWidth: true,
                   ),
                   if (_kind == _IntegralApp.volume)
-                    SizedBox(
-                      width: 140,
-                      child: InputDecorator(
+                    ResponsiveFormField(
+                      InputDecorator(
                         decoration: InputDecoration(labelText: l.t('ui.axis')),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
@@ -273,19 +270,15 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                 ),
               ],
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _a,
                     label: l.t('ui.lower_bound_a'),
-                    width: 150,
                   ),
                   LabelledField(
                     controller: _b,
                     label: l.t('ui.upper_bound_b'),
-                    width: 150,
                   ),
                 ],
               ),

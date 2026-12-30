@@ -169,19 +169,15 @@ class _SeriesPageState extends State<SeriesPage> {
                 onSubmitted: () => _run(),
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _nv,
                     label: l.t('ui.index_variable'),
-                    width: 150,
                   ),
                   LabelledField(
                     controller: _start,
                     label: l.t('ui.start_index'),
-                    width: 130,
                   ),
                 ],
               ),

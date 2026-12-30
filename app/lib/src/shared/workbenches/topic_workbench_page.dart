@@ -568,34 +568,29 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       );
     }
 
-    Widget mathField(TopicField field, double width) => SizedBox(
-      width: width,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          fieldLabel(field.labelKey),
-          if (field.matrix)
-            MatrixInput(
-              controller: _controllers[field.key]!,
-              l10n: l,
-              width: width,
-              focusNode: spec.fields.first == field ? _inputFocus : null,
-            )
-          else ...[
-            LabelledField(
-              controller: _controllers[field.key]!,
-              label: '',
-              hint: field.hintKey.isEmpty ? null : l.t(field.hintKey),
-              width: width,
-              scan: _scanWorthy(field),
-              focusNode: spec.fields.first == field ? _inputFocus : null,
-              onSubmitted: _run,
-            ),
-            if (_sliderRange(field) != null) _dimensionSlider(field),
-            if (field.sample) sampleSizeLine(field),
-          ],
+    Widget mathField(TopicField field) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        fieldLabel(field.labelKey),
+        if (field.matrix)
+          MatrixInput(
+            controller: _controllers[field.key]!,
+            l10n: l,
+            focusNode: spec.fields.first == field ? _inputFocus : null,
+          )
+        else ...[
+          LabelledField(
+            controller: _controllers[field.key]!,
+            label: '',
+            hint: field.hintKey.isEmpty ? null : l.t(field.hintKey),
+            scan: _scanWorthy(field),
+            focusNode: spec.fields.first == field ? _inputFocus : null,
+            onSubmitted: _run,
+          ),
+          if (_sliderRange(field) != null) _dimensionSlider(field),
+          if (field.sample) sampleSizeLine(field),
         ],
-      ),
+      ],
     );
 
     final input = Column(
@@ -612,19 +607,15 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
                 subtitle: l.t(spec.blurbKey),
               ),
               const SizedBox(height: 18),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
+              ResponsiveFormGrid(
+                fields: [
                   for (final field in spec.fields)
                     if (field.choices.isNotEmpty)
                       // The task picker can carry eight or nine localized
-                      // labels. Give it the whole row and let the chips wrap;
-                      // a fixed 300 px box squeezed each segment until the
-                      // text stood one letter per line.
-                      SizedBox(
-                        width: double.infinity,
-                        child: Column(
+                      // labels, so it always takes a full row and lets the
+                      // chips wrap.
+                      ResponsiveFormField(
+                        Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             fieldLabel(field.labelKey),
@@ -649,17 +640,13 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
                             ),
                           ],
                         ),
-                      )
-                    else if (_wideField(field))
-                      mathField(
-                        field,
-                        field.matrix ||
-                                const {'f', 'F', 'g'}.contains(field.key)
-                            ? 380
-                            : 300,
+                        fullWidth: true,
                       )
                     else
-                      mathField(field, 160),
+                      ResponsiveFormField(
+                        mathField(field),
+                        fullWidth: _wideField(field),
+                      ),
                 ],
               ),
               const SizedBox(height: 16),

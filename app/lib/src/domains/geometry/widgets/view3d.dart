@@ -5,6 +5,7 @@
 // so a curve and a surface drawn side by side share the same orientation.
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../engine/native_engine.dart';
@@ -392,6 +393,33 @@ class Mesh3DPainter extends CustomPainter {
       oldDelegate.pan != pan;
 }
 
+/// External camera control for a [Mesh3DView].  A toolbar card registers
+/// itself on the view so its Reset Camera and zoom buttons drive the same
+/// camera that gestures move; the view remains usable without a controller.
+class Mesh3DViewController extends ChangeNotifier {
+  VoidCallback? _reset;
+  void Function(double factor)? _zoomBy;
+
+  void _attach(VoidCallback reset, void Function(double factor) zoomBy) {
+    _reset = reset;
+    _zoomBy = zoomBy;
+  }
+
+  void _detach() {
+    _reset = null;
+    _zoomBy = null;
+  }
+
+  bool get isAttached => _reset != null;
+
+  void reset() => _reset?.call();
+
+  void zoomBy(double factor) {
+    if (!(factor > 0) || !factor.isFinite) return;
+    _zoomBy?.call(factor);
+  }
+}
+
 /// An interactive wrapper around [Mesh3DPainter]: one-finger drag orbits,
 /// two-finger drag pans, pinch zooms, and a double tap (or the reset button)
 /// returns to the fitted isometric view.
@@ -405,6 +433,7 @@ class Mesh3DView extends StatefulWidget {
     this.curvatureMode = CurvatureMode.none,
     this.height = 320,
     this.readyKey,
+    this.controller,
   });
 
   final Mesh3DData mesh;
@@ -414,6 +443,7 @@ class Mesh3DView extends StatefulWidget {
   final CurvatureMode curvatureMode;
   final double height;
   final Key? readyKey;
+  final Mesh3DViewController? controller;
 
   @override
   State<Mesh3DView> createState() => _Mesh3DViewState();
@@ -430,6 +460,38 @@ class _Mesh3DViewState extends State<Mesh3DView> {
   Offset _startPan = Offset.zero;
   Offset _startFocal = Offset.zero;
   int _pointerCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _attachController();
+  }
+
+  @override
+  void didUpdateWidget(covariant Mesh3DView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?._detach();
+      _attachController();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller?._detach();
+    super.dispose();
+  }
+
+  void _attachController() {
+    widget.controller?._attach(_reset, _zoomBy);
+  }
+
+  void _zoomBy(double factor) {
+    if (!mounted) return;
+    setState(() {
+      _zoom = (_zoom * factor).clamp(0.45, 8.0);
+    });
+  }
 
   bool get _moved =>
       _zoom != 1.0 ||
@@ -456,7 +518,12 @@ class _Mesh3DViewState extends State<Mesh3DView> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: GestureDetector(
+              child: Listener(
+                onPointerSignal: (event) {
+                  if (event is! PointerScrollEvent) return;
+                  _zoomBy(event.scrollDelta.dy < 0 ? 1.12 : 1 / 1.12);
+                },
+                child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onScaleStart: (details) {
                   _pointerCount = details.pointerCount;
@@ -506,6 +573,7 @@ class _Mesh3DViewState extends State<Mesh3DView> {
                   ),
                   size: Size.infinite,
                 ),
+              ),
               ),
             ),
             if (_moved)

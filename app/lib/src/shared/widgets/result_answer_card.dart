@@ -112,18 +112,19 @@ extension _ResultAnswerCard on ResultView {
           padding: EdgeInsets.zero,
         ),
     ];
+    final Widget? header;
     if (quick.isEmpty) {
-      children.add(Wrap(spacing: 8, runSpacing: 8, children: badges));
+      header = badges.isEmpty
+          ? null
+          : Wrap(spacing: 8, runSpacing: 8, children: badges);
     } else {
-      children.add(
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: badges)),
-            const SizedBox(width: 8),
-            Row(mainAxisSize: MainAxisSize.min, children: quick),
-          ],
-        ),
+      header = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: badges)),
+          const SizedBox(width: 8),
+          Row(mainAxisSize: MainAxisSize.min, children: quick),
+        ],
       );
     }
     final alternates = <String>[];
@@ -142,7 +143,7 @@ extension _ResultAnswerCard on ResultView {
         ),
       );
     }
-    children.add(const SizedBox(height: 16));
+    children.add(const SizedBox(height: 4));
 
     if (result.numericOnly && result.mode != 'topic') {
       children.add(SectionLabel(l10n.t('ui.numerical_solution')));
@@ -994,13 +995,56 @@ extension _ResultAnswerCard on ResultView {
       }
     }
 
+    final numericWarning = result.numericOnly && result.mode != 'topic';
+    final accent = numericWarning ? c.warning : c.accent;
     return SoftCard(
-      borderColor: result.numericOnly && result.mode != 'topic'
-          ? c.warning.withValues(alpha: 0.45)
-          : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
+      padding: EdgeInsets.zero,
+      borderColor: numericWarning
+          ? c.warning.withValues(alpha: 0.48)
+          : c.accent.withValues(alpha: 0.22),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(OdeRadius.xl - 1),
+        child: Stack(
+          children: [
+            PositionedDirectional(
+              start: 0,
+              top: 0,
+              bottom: 0,
+              child: Container(width: 4, color: accent),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (header != null)
+                  Container(
+                    key: const ValueKey('result-answer-header'),
+                    padding: const EdgeInsetsDirectional.fromSTEB(20, 13, 16, 13),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.07),
+                      border: Border(
+                        bottom: BorderSide(
+                          color: accent.withValues(alpha: 0.16),
+                        ),
+                      ),
+                    ),
+                    child: header,
+                  ),
+                Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    20,
+                    header == null ? 20 : 16,
+                    16,
+                    20,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: children,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

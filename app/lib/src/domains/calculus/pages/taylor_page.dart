@@ -157,34 +157,27 @@ class _TaylorPageState extends State<TaylorPage> {
                 onSubmitted: () => _run(),
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _xv,
                     label: l.t('ui.variable'),
-                    width: 100,
                   ),
                   LabelledField(
                     controller: _center,
                     label: l.t('ui.centre_a_0_maclaurin'),
-                    width: 180,
                   ),
-                  SizedBox(
-                    width: 150,
-                    child: InputDecorator(
-                      decoration: InputDecoration(labelText: l.t('ui.order_n')),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          value: _order,
-                          isDense: true,
-                          items: [
-                            for (var i = 0; i <= 12; i++)
-                              DropdownMenuItem(value: i, child: Text('$i')),
-                          ],
-                          onChanged: (v) => setState(() => _order = v ?? 4),
-                        ),
+                  InputDecorator(
+                    decoration: InputDecoration(labelText: l.t('ui.order_n')),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<int>(
+                        value: _order,
+                        isDense: true,
+                        items: [
+                          for (var i = 0; i <= 12; i++)
+                            DropdownMenuItem(value: i, child: Text('$i')),
+                        ],
+                        onChanged: (v) => setState(() => _order = v ?? 4),
                       ),
                     ),
                   ),

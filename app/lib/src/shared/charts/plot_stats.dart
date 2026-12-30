@@ -330,7 +330,7 @@ class DiscreteDistributionChart extends StatelessWidget {
       for (var i = 0; i < xs.length; i++)
         PlotMarker(x: xs[i], y: pmf[i], color: c.accent),
     ];
-    return MathPlot(
+    return InteractivePlot(
       height: height,
       spec: PlotSpec(
         series: [
@@ -512,7 +512,7 @@ class ContinuousPdfCdfChart extends StatelessWidget {
       if (y.isFinite && y > peak) peak = y;
     }
     final maxY = (peak > 0 ? peak : 1.0) * 1.18;
-    return MathPlot(
+    return InteractivePlot(
       height: height,
       spec: PlotSpec(
         series: [
@@ -668,7 +668,7 @@ class RejectionRegionChart extends StatelessWidget {
     }
 
     final maxY = ys.reduce(math.max) * 1.18;
-    return MathPlot(
+    return InteractivePlot(
       height: height,
       spec: PlotSpec(
         series: series,
@@ -736,7 +736,7 @@ class RegressionScatterChart extends StatelessWidget {
     final minX = x.sublist(0, n).reduce(math.min);
     final maxX = x.sublist(0, n).reduce(math.max);
     final spread = math.max(maxX - minX, 1e-9);
-    return MathPlot(
+    return InteractivePlot(
       height: height,
       spec: PlotSpec(
         series: [
@@ -807,21 +807,30 @@ class GraphTopologyView extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final c = context.colors;
-    return Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: c.cardAlt,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.line),
+    return ZoomableDiagramCard(
+      header: Text(
+        l10n.t('ui.graph'),
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontSize: OdeType.body),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: CustomPaint(
-        painter: _GraphTopologyPainter(
-          vertexCount: vertexCount,
-          edges: _parse(edgesText),
-          colors: c,
+      height: height,
+      builder: (context, chartHeight) => Container(
+        height: chartHeight,
+        decoration: BoxDecoration(
+          color: c.cardAlt,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: c.line),
         ),
-        size: Size.infinite,
+        clipBehavior: Clip.antiAlias,
+        child: CustomPaint(
+          painter: _GraphTopologyPainter(
+            vertexCount: vertexCount,
+            edges: _parse(edgesText),
+            colors: c,
+          ),
+          size: Size.infinite,
+        ),
       ),
     );
   }
@@ -949,7 +958,7 @@ class SplineBasisChart extends StatelessWidget {
       );
     }
     if (series.isEmpty) return const SizedBox.shrink();
-    return MathPlot(
+    return InteractivePlot(
       height: height,
       spec: PlotSpec(
         series: series,

@@ -219,24 +219,46 @@ class _PlotPlaceholder extends StatelessWidget {
       key: const ValueKey('two-pane-plot-placeholder'),
       constraints: const BoxConstraints(minHeight: 320),
       alignment: Alignment.center,
-      padding: const EdgeInsets.all(OdeSpace.xxl),
+      padding: const EdgeInsets.all(OdeSpace.xl),
       decoration: BoxDecoration(
         color: c.card,
-        borderRadius: BorderRadius.circular(OdeRadius.lg),
-        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(OdeRadius.xl),
+        border: Border.all(color: c.line, width: OdeBorder.hairline),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 56,
-            height: 56,
+            height: 150,
+            width: double.infinity,
             decoration: BoxDecoration(
-              color: c.accentSoft,
+              color: c.cardAlt,
               borderRadius: BorderRadius.circular(OdeRadius.md),
-              border: Border.all(color: c.accent.withValues(alpha: 0.24)),
+              border: Border.all(color: c.line),
             ),
-            child: Icon(Icons.show_chart_rounded, color: c.accent, size: 28),
+            clipBehavior: Clip.antiAlias,
+            child: CustomPaint(
+              key: const ValueKey('two-pane-plot-placeholder-grid'),
+              painter: _PlotPlaceholderPainter(colors: c),
+              child: Center(
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: c.accentSoft,
+                    borderRadius: BorderRadius.circular(OdeRadius.md),
+                    border: Border.all(
+                      color: c.accent.withValues(alpha: 0.24),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.show_chart_rounded,
+                    color: c.accent,
+                    size: 24,
+                  ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: OdeSpace.lg),
           Text(
@@ -254,4 +276,79 @@ class _PlotPlaceholder extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PlotPlaceholderPainter extends CustomPainter {
+  const _PlotPlaceholderPainter({required this.colors});
+
+  final OdeColors colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final grid = Paint()
+      ..color = colors.line.withValues(alpha: 0.38)
+      ..strokeWidth = 1;
+    final major = Paint()
+      ..color = colors.line.withValues(alpha: 0.75)
+      ..strokeWidth = 1;
+    for (var i = 1; i < 8; i++) {
+      final x = rect.width * i / 8;
+      canvas.drawLine(Offset(x, 0), Offset(x, rect.height), i % 4 == 0 ? major : grid);
+    }
+    for (var i = 1; i < 5; i++) {
+      final y = rect.height * i / 5;
+      canvas.drawLine(Offset(0, y), Offset(rect.width, y), i == 2 || i == 4 ? major : grid);
+    }
+    // A pair of gentle sample curves, clipped inside the grid panel.
+    canvas.save();
+    canvas.clipRect(rect);
+    final accent = Paint()
+      ..color = colors.accent.withValues(alpha: 0.50)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..isAntiAlias = true;
+    final curve = Path()
+      ..moveTo(-8, rect.height * 0.72)
+      ..cubicTo(
+        rect.width * 0.24,
+        rect.height * 0.18,
+        rect.width * 0.42,
+        rect.height * 0.86,
+        rect.width * 0.64,
+        rect.height * 0.46,
+      )
+      ..cubicTo(
+        rect.width * 0.80,
+        rect.height * 0.22,
+        rect.width * 0.92,
+        rect.height * 0.38,
+        rect.width + 8,
+        rect.height * 0.28,
+      );
+    canvas.drawPath(curve, accent);
+    final alt = Paint()
+      ..color = colors.accentAlt.withValues(alpha: 0.42)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    final second = Path()
+      ..moveTo(-8, rect.height * 0.38)
+      ..cubicTo(
+        rect.width * 0.3,
+        rect.height * 0.62,
+        rect.width * 0.56,
+        rect.height * 0.30,
+        rect.width + 8,
+        rect.height * 0.66,
+      );
+    canvas.drawPath(second, alt);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlotPlaceholderPainter oldDelegate) =>
+      oldDelegate.colors != colors;
 }

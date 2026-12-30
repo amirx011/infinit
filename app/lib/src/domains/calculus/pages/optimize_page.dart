@@ -166,24 +166,19 @@ class _OptimizePageState extends State<OptimizePage> {
                 onSubmitted: _run,
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _xv,
                     label: l.t('ui.variable'),
-                    width: 100,
                   ),
                   LabelledField(
                     controller: _xmin,
                     label: l.t('ui.from_a'),
-                    width: 110,
                   ),
                   LabelledField(
                     controller: _xmax,
                     label: l.t('ui.to_b'),
-                    width: 110,
                   ),
                 ],
               ),

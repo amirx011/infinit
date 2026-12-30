@@ -311,6 +311,96 @@ class HypothesisRow extends StatelessWidget {
   }
 }
 
+/// One cell of a [ResponsiveFormGrid]. Full-width cells take the whole row;
+/// short numeric parameters share the row in two or three columns.
+class ResponsiveFormField {
+  const ResponsiveFormField(this.child, {this.fullWidth = false});
+
+  final Widget child;
+  final bool fullWidth;
+}
+
+/// Responsive form grid shared by the topic workbench and the calculus pages.
+///
+/// Primary expressions, matrices, pickers and long lists span the full row.
+/// Short numeric fields align into two columns from 360 dp and three columns
+/// from 720 dp, falling back to a single column on the narrowest phones.
+class ResponsiveFormGrid extends StatelessWidget {
+  const ResponsiveFormGrid({
+    super.key,
+    required this.fields,
+    this.spacing = 12,
+  });
+
+  final List<ResponsiveFormField> fields;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        if (!width.isFinite || width <= 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < fields.length; i++) ...[
+                if (i > 0) SizedBox(height: spacing),
+                fields[i].child,
+              ],
+            ],
+          );
+        }
+        final shortCount = fields.where((f) => !f.fullWidth).length;
+        final desired = width < 360
+            ? 1
+            : width < 720
+            ? 2
+            : 3;
+        final columns = shortCount == 1
+            ? desired
+            : math.max(1, math.min(desired, shortCount));
+        final cellWidth = columns <= 1
+            ? width
+            : (width - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final field in fields)
+              SizedBox(
+                width: field.fullWidth ? width : cellWidth,
+                child: field.child,
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A row of short numeric parameters that uses the responsive column count.
+class ResponsiveFieldRow extends StatelessWidget {
+  const ResponsiveFieldRow({
+    super.key,
+    required this.children,
+    this.spacing = 12,
+  });
+
+  final List<Widget> children;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return ResponsiveFormGrid(
+      spacing: spacing,
+      fields: [
+        for (final child in children) ResponsiveFormField(child),
+      ],
+    );
+  }
+}
+
 /// The label + editable field row used by every applications page.
 class LabelledField extends StatelessWidget {
   const LabelledField({
@@ -318,7 +408,7 @@ class LabelledField extends StatelessWidget {
     required this.controller,
     required this.label,
     this.hint,
-    this.width = 130,
+    this.width,
     this.onSubmitted,
     this.scan = false,
     this.focusNode,
@@ -327,7 +417,9 @@ class LabelledField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
   final String? hint;
-  final double width;
+
+  /// Explicit width for legacy callers; null fills the parent's width.
+  final double? width;
   final VoidCallback? onSubmitted;
   final FocusNode? focusNode;
 
@@ -337,9 +429,7 @@ class LabelledField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      child: TextField(
+    final field = TextField(
         controller: controller,
         focusNode: focusNode,
         textDirection: TextDirection.ltr,
@@ -354,8 +444,8 @@ class LabelledField extends StatelessWidget {
               : null,
         ),
         onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
-      ),
     );
+    return width == null ? field : SizedBox(width: width, child: field);
   }
 }
 

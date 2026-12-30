@@ -158,24 +158,19 @@ class _PartialPageState extends State<PartialPage> {
                 onSubmitted: _run,
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _vars,
                     label: l.t('ui.variables'),
-                    width: 140,
                   ),
                   LabelledField(
                     controller: _point,
                     label: l.t('ui.point_a_b'),
-                    width: 180,
                   ),
                   LabelledField(
                     controller: _direction,
                     label: l.t('ui.direction_optional'),
-                    width: 190,
                   ),
                 ],
               ),

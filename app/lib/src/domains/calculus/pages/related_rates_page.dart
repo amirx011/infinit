@@ -187,24 +187,19 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
                 onSubmitted: _run,
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _varQ,
                     label: l.t('ui.requested'),
-                    width: 115,
                   ),
                   LabelledField(
                     controller: _varW,
                     label: l.t('ui.known_rate_of'),
-                    width: 130,
                   ),
                   LabelledField(
                     controller: _time,
                     label: l.t('ui.time_variable'),
-                    width: 120,
                   ),
                 ],
               ),
@@ -214,28 +209,23 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _qValue,
                     label: _varQ.text.trim().isEmpty
                         ? 'x ='
                         : '${_varQ.text.trim()} =',
-                    width: 100,
                   ),
                   LabelledField(
                     controller: _wValue,
                     label: _varW.text.trim().isEmpty
                         ? 'y ='
                         : '${_varW.text.trim()} =',
-                    width: 100,
                   ),
                   LabelledField(
                     controller: _givenRate,
                     label: l.t('ui.known_rate'),
-                    width: 120,
                   ),
                 ],
               ),

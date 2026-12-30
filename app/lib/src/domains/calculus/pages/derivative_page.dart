@@ -8,6 +8,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/math_editor_field.dart';
 import '../../../shared/ux/two_pane.dart';
+import '../../../shared/widgets/calc_widgets.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
 
@@ -204,21 +205,22 @@ class _DerivativePageState extends State<DerivativePage> {
                 onSubmitted: () => _compute(1),
               ),
               const SizedBox(height: 12),
-              SizedBox(
-                width: 110,
-                child: TextField(
-                  controller: _xv,
-                  textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.left,
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: OdeType.body,
+              ResponsiveFieldRow(
+                children: [
+                  TextField(
+                    controller: _xv,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: OdeType.body,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: l.t('ui.variable'),
+                      isDense: true,
+                    ),
                   ),
-                  decoration: InputDecoration(
-                    labelText: l.t('ui.variable'),
-                    isDense: true,
-                  ),
-                ),
+                ],
               ),
               const SizedBox(height: 14),
               ExampleList(

@@ -151,19 +151,15 @@ class _TangentPageState extends State<TangentPage> {
                 onSubmitted: _run,
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _xv,
                     label: l.t('ui.variable'),
-                    width: 100,
                   ),
                   LabelledField(
                     controller: _at,
                     label: l.t('ui.at_x_a'),
-                    width: 120,
                   ),
                 ],
               ),
