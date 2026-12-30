@@ -70,10 +70,7 @@ Future<void> _pumpApp(
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-Future<void> _scrollUntilVisible(
-  WidgetTester tester,
-  Finder target,
-) async {
+Future<void> _scrollUntilVisible(WidgetTester tester, Finder target) async {
   await tester.dragUntilVisible(
     target,
     find.byKey(const ValueKey('home-scroll')),
@@ -117,7 +114,7 @@ void main() {
   });
 
   testWidgets(
-    '360x800 phone: bottom navigation, 2D default, persistence and no overflow',
+    '360x800 phone: bottom navigation, notebook home, persisted input mode and no overflow',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       try {
@@ -132,24 +129,28 @@ void main() {
         expect(find.byKey(const ValueKey('nav-rail')), findsNothing);
         expect(find.byKey(const ValueKey('nav-side')), findsNothing);
         expect(find.byType(Drawer), findsNothing);
-        expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
-        expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+        expect(find.byKey(const ValueKey('notebook')), findsNothing);
+        expect(find.byType(TextField), findsOneWidget);
         expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
-        expect(find.byKey(const ValueKey('solve-text-input')), findsNothing);
+        expect(settings.inputModeFor(compact: true), '2d');
 
-        await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
+        await tester.tap(find.byIcon(Icons.settings_rounded).first);
+        await tester.pumpAndSettle();
+        final textMode = find.byKey(const ValueKey('input-mode-text'));
+        await tester.ensureVisible(textMode);
+        await tester.pumpAndSettle();
+        await tester.tap(textMode);
         await tester.pumpAndSettle();
         expect(settings.inputMode, 'text');
-        expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
-        expect(find.byKey(const ValueKey('solve-2d-input')), findsNothing);
-        expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
 
         // A new launch reading the same persistence must remember the choice.
         await tester.pumpWidget(const SizedBox.shrink());
         final restored = await _settings(persistence: store);
         expect(restored.inputMode, 'text');
         await _pumpApp(tester, restored, const Size(360, 800));
-        expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
         expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
 
         // Scroll the whole compact home so lazily built lower sections are
@@ -168,7 +169,7 @@ void main() {
     },
   );
 
-  testWidgets('compact 2D keyboard inserts comparison operators including >', (
+  testWidgets('compact phone notebook cell switches to the 2D math editor', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -178,21 +179,27 @@ void main() {
       await _pumpApp(tester, settings, const Size(360, 800));
 
       expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
-      await tester.pump();
-      expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
-      expect(find.byKey(const ValueKey('math-key->')), findsOneWidget);
-      expect(find.byKey(const ValueKey('math-key-<')), findsOneWidget);
+      expect(find.byType(MathEditorView), findsNothing);
+      await tester.tap(find.byTooltip('2D editor'));
+      await tester.pumpAndSettle();
+      final editor = find.byType(MathEditorView);
+      expect(editor, findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('math-key-3')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('math-key->')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('math-key-2')));
-      await tester.pump();
-
-      final editor = tester.widget<MathEditorView>(find.byType(MathEditorView));
-      expect(editor.controller.canonicalText, '3>2');
+      final palette = find.descendant(
+        of: editor,
+        matching: find.byType(InkWell),
+      );
+      expect(palette, findsWidgets);
+      for (final label in const ['3', '+', '2']) {
+        final key = find.descendant(of: editor, matching: find.text(label));
+        await tester.ensureVisible(key.first);
+        await tester.pump();
+        await tester.tap(key.last);
+        await tester.pump();
+      }
+      final math = tester.widget<MathEditorView>(editor);
+      expect(math.controller.canonicalText, '3+2');
       expect(tester.takeException(), isNull);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -222,10 +229,7 @@ void main() {
       expect(grid, findsOneWidget);
       expect(tester.takeException(), isNull);
       final gridWidth = tester.getSize(grid).width;
-      expect(
-        gridWidth,
-        closeTo(768 - OdeBreakpoints.railWidth - 2 * 20, 0.5),
-      );
+      expect(gridWidth, closeTo(768 - OdeBreakpoints.railWidth - 2 * 20, 0.5));
 
       final first = find.byKey(const ValueKey('home-area-0'));
       final second = find.byKey(const ValueKey('home-area-1'));
@@ -236,8 +240,14 @@ void main() {
       const gap = 16.0;
       final itemWidth = (gridWidth - gap) / 2;
       expect(tester.getSize(first).width, closeTo(itemWidth, 0.5));
-      expect(tester.getTopLeft(first).dy, closeTo(tester.getTopLeft(second).dy, 0.5));
-      expect(tester.getTopLeft(third).dy, greaterThan(tester.getTopLeft(first).dy + 20));
+      expect(
+        tester.getTopLeft(first).dy,
+        closeTo(tester.getTopLeft(second).dy, 0.5),
+      );
+      expect(
+        tester.getTopLeft(third).dy,
+        greaterThan(tester.getTopLeft(first).dy + 20),
+      );
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -276,7 +286,9 @@ void main() {
         );
         expect(find.byKey(const ValueKey('home-tools')), findsNothing);
         expect(
-          tester.getSize(find.byKey(const ValueKey('home-numerical-grid'))).width,
+          tester
+              .getSize(find.byKey(const ValueKey('home-numerical-grid')))
+              .width,
           closeTo(available, 0.5),
         );
         expect(tester.takeException(), isNull);
@@ -314,7 +326,8 @@ void main() {
           final gridWidth = tester
               .getSize(find.byKey(const ValueKey('home-areas')))
               .width;
-          final expected = size.width - OdeBreakpoints.sidebarWidth(size.width) - 2 * 32;
+          final expected =
+              size.width - OdeBreakpoints.sidebarWidth(size.width) - 2 * 32;
           expect(gridWidth, closeTo(expected, 0.5), reason: '$size grid');
           expect(gridWidth, greaterThan(1120), reason: '$size grid > 1120');
           expect(tester.takeException(), isNull, reason: '$size areas');
@@ -324,7 +337,9 @@ void main() {
             find.byKey(const ValueKey('home-numerical-grid')),
           );
           expect(
-            tester.getSize(find.byKey(const ValueKey('home-numerical-grid'))).width,
+            tester
+                .getSize(find.byKey(const ValueKey('home-numerical-grid')))
+                .width,
             closeTo(expected, 0.5),
             reason: '$size numerical grid',
           );
@@ -355,14 +370,11 @@ void main() {
       expect(tester.takeException(), isNull, reason: palette.id);
 
       final context = tester.element(
-        find.byKey(const ValueKey('solve-home')),
+        find.byKey(const ValueKey('home-notebook')),
       );
       final theme = Theme.of(context);
       final colors = theme.extension<OdeColors>()!;
-      final expected = OdeColors.themed(
-        palette: palette,
-        dark: palette.isDark,
-      );
+      final expected = OdeColors.themed(palette: palette, dark: palette.isDark);
       expect(
         theme.brightness,
         palette.isDark ? Brightness.dark : Brightness.light,
@@ -382,10 +394,14 @@ void main() {
       );
     }
 
-    expect(
-      OdePalette.all.map((palette) => palette.id).toList(),
-      ['indigo', 'rose', 'catppuccin', 'emerald', 'paper', 'frost'],
-    );
+    expect(OdePalette.all.map((palette) => palette.id).toList(), [
+      'indigo',
+      'rose',
+      'catppuccin',
+      'emerald',
+      'paper',
+      'frost',
+    ]);
   });
 
   testWidgets(
@@ -402,7 +418,8 @@ void main() {
               page: page,
             );
             await _pumpApp(tester, settings, size);
-            final label = '$language/${size.width.toInt()}x${size.height.toInt()}/page $page';
+            final label =
+                '$language/${size.width.toInt()}x${size.height.toInt()}/page $page';
             final error = tester.takeException();
             if (error != null) {
               problems.add('$label initial: $error');

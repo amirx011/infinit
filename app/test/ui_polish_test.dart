@@ -10,8 +10,6 @@ import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/src/features/assistant/data/model_downloader.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
-import 'package:infinit/src/shared/editor/math_editor_controller.dart';
-import 'package:infinit/src/shared/editor/math_editor_view.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/ui/design.dart';
@@ -36,6 +34,27 @@ Future<void> _openBottom(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _openDestination(WidgetTester tester, String label) async {
+  for (final key in const ['nav-side', 'nav-rail', 'nav-bottom']) {
+    final shell = find.byKey(ValueKey(key));
+    if (shell.evaluate().isEmpty) continue;
+    final text = find.descendant(of: shell, matching: find.text(label));
+    if (text.evaluate().isEmpty) continue;
+    if (key == 'nav-rail') {
+      final ink = find.ancestor(
+        of: text.first,
+        matching: find.byWidgetPredicate((widget) => widget is InkResponse),
+      );
+      await tester.tap(ink.evaluate().isNotEmpty ? ink.first : text.first);
+    } else {
+      await tester.tap(text.first);
+    }
+    await tester.pumpAndSettle();
+    return;
+  }
+  fail('destination "$label" in the shell nav');
+}
+
 Future<void> _awaitFinder(WidgetTester tester, Finder done) async {
   for (var attempt = 0; attempt < 50; attempt++) {
     await tester.runAsync(
@@ -46,12 +65,6 @@ Future<void> _awaitFinder(WidgetTester tester, Finder done) async {
   }
   fail('Timed out waiting for $done');
 }
-
-void _androidPhone(WidgetTester tester) {
-  debugDefaultTargetPlatformOverride = TargetPlatform.android;
-  addTearDown(() => debugDefaultTargetPlatformOverride = null);
-}
-
 
 TestGesture? _activeHover;
 
@@ -96,37 +109,33 @@ void main() {
   setUpAll(() async => I18n.instance = await I18n.load());
 
   group('chrome decluttering', () {
-    testWidgets(
-      'desktop has no header hamburger or duplicate settings gear',
-      (tester) async {
-        _size(tester, 1500, 1000);
-        final settings = await _settings();
-        await tester.pumpWidget(InfinitApp(settings: settings));
-        await tester.pump(const Duration(milliseconds: 300));
+    testWidgets('desktop has no header hamburger or duplicate settings gear', (
+      tester,
+    ) async {
+      _size(tester, 1500, 1000);
+      final settings = await _settings();
+      await tester.pumpWidget(InfinitApp(settings: settings));
+      await tester.pump(const Duration(milliseconds: 300));
 
-        final header = find.byKey(const ValueKey('app-header'));
-        expect(
-          find.descendant(
-            of: header,
-            matching: find.byIcon(Icons.menu_rounded),
-          ),
-          findsNothing,
-        );
-        expect(
-          find.descendant(
-            of: header,
-            matching: find.byIcon(Icons.settings_rounded),
-          ),
-          findsNothing,
-        );
-        final side = find.byKey(const ValueKey('nav-side'));
-        expect(
-          find.descendant(of: side, matching: find.text('Settings')),
-          findsOneWidget,
-        );
-        expect(find.byTooltip('Show or hide the sidebar'), findsOneWidget);
-      },
-    );
+      final header = find.byKey(const ValueKey('app-header'));
+      expect(
+        find.descendant(of: header, matching: find.byIcon(Icons.menu_rounded)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: header,
+          matching: find.byIcon(Icons.settings_rounded),
+        ),
+        findsNothing,
+      );
+      final side = find.byKey(const ValueKey('nav-side'));
+      expect(
+        find.descendant(of: side, matching: find.text('Settings')),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Show or hide the sidebar'), findsOneWidget);
+    });
 
     testWidgets(
       'mobile settings stays reachable at 320, 360 and 390 dp on all tabs',
@@ -171,24 +180,21 @@ void main() {
         await settings.setAssistantEnabled(true);
         await settings.setAssistantFloatingButton(true);
         await tester.pumpWidget(
-          InfinitApp(
-            settings: settings,
-            assistantStorage: ModelStorage(temp!),
-          ),
+          InfinitApp(settings: settings, assistantStorage: ModelStorage(temp!)),
         );
         await tester.pump(const Duration(milliseconds: 300));
 
         final header = find.byKey(const ValueKey('app-header'));
         final toggle = find.byKey(const ValueKey('header-assistant-toggle'));
-        expect(
-          find.descendant(of: header, matching: toggle),
-          findsOneWidget,
-        );
+        expect(find.descendant(of: header, matching: toggle), findsOneWidget);
         expect(
           find.byKey(const ValueKey('assistant-panel-toggle')),
           findsNothing,
         );
-        expect(find.byKey(const ValueKey('global-assistant-fab')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('global-assistant-fab')),
+          findsNothing,
+        );
 
         await tester.tap(toggle);
         await tester.pump(const Duration(milliseconds: 300));
@@ -234,9 +240,7 @@ void main() {
             findsNothing,
             reason: '$width',
           );
-          final toggle = find.byKey(
-            const ValueKey('header-assistant-toggle'),
-          );
+          final toggle = find.byKey(const ValueKey('header-assistant-toggle'));
           expect(toggle, findsOneWidget, reason: '$width');
 
           final homeScroll = find.byKey(const ValueKey('home-scroll'));
@@ -301,10 +305,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.byKey(const ValueKey('home-scroll')), findsNothing);
-        expect(
-          find.byKey(const ValueKey('two-pane-divider')),
-          findsOneWidget,
-        );
+        expect(find.byKey(const ValueKey('two-pane-divider')), findsOneWidget);
         expect(
           find.byKey(const ValueKey('two-pane-left-scroll')),
           findsOneWidget,
@@ -327,15 +328,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(tester.takeException(), isNull);
-        expect(
-          find.byKey(const ValueKey('workbench-wide-body')),
-          findsNothing,
-        );
+        expect(find.byKey(const ValueKey('workbench-wide-body')), findsNothing);
         expect(find.byKey(const ValueKey('home-scroll')), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('two-pane-divider')),
-          findsNothing,
-        );
+        expect(find.byKey(const ValueKey('two-pane-divider')), findsNothing);
         expect(
           find.byKey(const ValueKey('two-pane-left-scroll')),
           findsNothing,
@@ -364,142 +359,61 @@ void main() {
     );
   });
 
-  group('solve home and mobile math keyboard', () {
+  group('home notebook and destination parity', () {
     testWidgets(
-      'compact home starts without the keyboard, focuses on tap and dismisses cleanly',
+      'home renders the notebook with discovery sections in its footer',
       (tester) async {
-        _androidPhone(tester);
-        _size(tester, 390, 844);
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        _size(tester, 1280, 1800);
         final settings = await _settings();
         await tester.pumpWidget(InfinitApp(settings: settings));
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
-        expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+        expect(find.byKey(const ValueKey('notebook')), findsNothing);
+        expect(find.byKey(const ValueKey('solve-hero')), findsNothing);
+        expect(find.byKey(const ValueKey('home-footer')), findsOneWidget);
+        expect(find.byKey(const ValueKey('solve-action-scan')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('solve-action-handwrite')),
+          findsOneWidget,
+        );
+        expect(find.byType(TextField), findsOneWidget);
 
-        await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
-        await tester.pump();
-        expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
-
-        await tester.tap(find.byKey(const ValueKey('math-keyboard-dismiss')));
-        await tester.pump();
-        expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
-
-        await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
-        await tester.pump();
-        expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
-
-        // A tap outside the editor + keyboard region collapses it again.
-        await tester.tap(find.text('infinit'));
-        await tester.pump();
-        expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+        await tester.dragUntilVisible(
+          find.byKey(const ValueKey('home-areas')),
+          find.byKey(const ValueKey('home-scroll')),
+          const Offset(0, -300),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('home-areas')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-numerical')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-visual3d')), findsOneWidget);
       },
     );
 
-    testWidgets('math templates leave the caret inside their parentheses', (
-      tester,
-    ) async {
-      _androidPhone(tester);
-      _size(tester, 390, 844);
-      final settings = await _settings();
-      await tester.pumpWidget(InfinitApp(settings: settings));
-      await tester.pump(const Duration(milliseconds: 300));
-
-      await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
-      await tester.pump();
-
-      MathEditorController controller() => tester
-          .widget<MathEditorView>(find.byType(MathEditorView))
-          .controller;
-
-      Future<void> tapTab(String name) async {
-        final tab = find.byKey(ValueKey('math-keyboard-tab-$name'));
-        await tester.ensureVisible(tab);
-        await tester.pumpAndSettle();
-        await tester.tap(tab);
-        await tester.pump();
-      }
-
-      await tapTab('calc');
-      await tester.tap(find.byKey(const ValueKey('math-key-sin')));
-      await tester.pump();
-      expect(controller().canonicalText, 'sin()');
-
-      // The next key lands inside the parentheses rather than after them.
-      await tapTab('ops');
-      await tester.tap(find.byKey(const ValueKey('math-key-2')));
-      await tester.pump();
-      expect(controller().canonicalText, 'sin(2)');
-      expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
-
-      // The derivative template opens the expression slot before the comma.
-      controller().clear();
-      await tester.pump();
-      await tapTab('calc');
-      await tester.tap(find.byKey(const ValueKey('math-key-d/dx')));
-      await tester.pump();
-      expect(controller().canonicalText, 'diff(, x)');
-      await tapTab('abc');
-      await tester.tap(find.byKey(const ValueKey('math-key-x')));
-      await tester.pump();
-      expect(controller().canonicalText, 'diff(x, x)');
-
-      // The root key inserts a root with the radicand slot already focused.
-      controller().clear();
-      await tester.pump();
-      await tapTab('ops');
-      await tester.tap(find.byKey(const ValueKey('math-key-√')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('math-key-2')));
-      await tester.pump();
-      expect(controller().canonicalText, 'sqrt(2)');
-    });
-
     testWidgets(
-      'Quick Solve shows the answer inline and Open in Notebook transfers it',
+      'home cell evaluates in place and the Notebook destination keeps it',
       (tester) async {
         _size(tester, 1200, 1800);
         final settings = await _settings();
         await tester.pumpWidget(InfinitApp(settings: settings));
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.byKey(const ValueKey('solve-action-type')), findsNothing);
-        expect(find.byKey(const ValueKey('solve-action-scan')), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('solve-action-handwrite')),
-          findsOneWidget,
-        );
-
-        final heroField = find.descendant(
-          of: find.byKey(const ValueKey('solve-hero')),
-          matching: find.byType(TextField),
-        );
-        await tester.enterText(heroField, 'x^2 - 4 = 0');
-        await tester.tap(find.byKey(const ValueKey('solve-submit')));
-        await tester.pump();
-        await _awaitFinder(
-          tester,
-          find.byKey(const ValueKey('home-result')),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
-        expect(find.byKey(const ValueKey('notebook')), findsNothing);
-        expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
-        expect(find.text('Answer'), findsOneWidget);
-        expect(find.text('Open in Notebook'), findsOneWidget);
-        expect(find.byType(Math), findsWidgets);
-
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('home-open-notebook')),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('home-open-notebook')));
+        await tester.enterText(find.byType(TextField).first, 'x^2 - 4 = 0');
+        await tester.tap(find.byTooltip('Evaluate this cell'));
         await tester.pump();
         await _awaitFinder(tester, find.text('Out [1]'));
         await tester.pumpAndSettle();
 
+        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+        expect(find.text('Out [1]'), findsOneWidget);
+        expect(find.byType(Math), findsWidgets);
+
+        await _openDestination(tester, 'Notebook');
         expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-footer')), findsNothing);
         expect(find.text('Out [1]'), findsOneWidget);
         final sources = tester
             .widgetList<TextField>(find.byType(TextField))
@@ -527,9 +441,7 @@ void main() {
         'ui.area.probability',
         'ui.home.visual3d',
       ];
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('home-area-6')),
-      );
+      await tester.ensureVisible(find.byKey(const ValueKey('home-area-6')));
       await tester.pumpAndSettle();
 
       for (var i = 0; i < keys.length; i++) {
@@ -568,14 +480,8 @@ void main() {
       expect(OdeRadius.field, 16);
       final backgrounds = <Color>{};
       for (final palette in OdePalette.all) {
-        final theme = buildOdeTheme(
-          dark: palette.isDark,
-          palette: palette,
-        );
-        final colors = OdeColors.themed(
-          palette: palette,
-          dark: palette.isDark,
-        );
+        final theme = buildOdeTheme(dark: palette.isDark, palette: palette);
+        final colors = OdeColors.themed(palette: palette, dark: palette.isDark);
         backgrounds.add(colors.background);
 
         expect(
@@ -616,61 +522,57 @@ void main() {
       expect(backgrounds, hasLength(6));
     });
 
-    testWidgets(
-      'sidebar rows and search highlight on hover, focus and Enter',
-      (tester) async {
-        _size(tester, 1500, 1000);
-        final settings = await _settings();
-        await tester.pumpWidget(InfinitApp(settings: settings));
-        await tester.pump(const Duration(milliseconds: 300));
+    testWidgets('sidebar rows and search highlight on hover, focus and Enter', (
+      tester,
+    ) async {
+      _size(tester, 1500, 1000);
+      final settings = await _settings();
+      await tester.pumpWidget(InfinitApp(settings: settings));
+      await tester.pump(const Duration(milliseconds: 300));
 
-        final side = find.byKey(const ValueKey('nav-side'));
-        final rowInk = find
-            .descendant(
-              of: side,
-              matching: find.widgetWithText(InkWell, 'Tools'),
-            )
-            .first;
-        expect(_hasClickCursor(tester, rowInk), isTrue);
+      final side = find.byKey(const ValueKey('nav-side'));
+      final rowInk = find
+          .descendant(of: side, matching: find.widgetWithText(InkWell, 'Tools'))
+          .first;
+      expect(_hasClickCursor(tester, rowInk), isTrue);
 
-        final context = tester.element(rowInk);
-        final colors = Theme.of(context).extension<OdeColors>()!;
-        final rowText = find.descendant(
-          of: rowInk,
-          matching: find.text('Tools'),
-        );
-        expect(tester.widget<Text>(rowText).style?.color, colors.text);
-        await _hover(tester, rowInk);
-        expect(tester.widget<Text>(rowText).style?.color, colors.accent);
+      final context = tester.element(rowInk);
+      final colors = Theme.of(context).extension<OdeColors>()!;
+      final rowText = find.descendant(of: rowInk, matching: find.text('Tools'));
+      expect(tester.widget<Text>(rowText).style?.color, colors.text);
+      await _hover(tester, rowInk);
+      expect(tester.widget<Text>(rowText).style?.color, colors.accent);
 
-        final rowFocus = _focusNodeForInkWell(tester, rowInk);
-        rowFocus.requestFocus();
-        await tester.pump();
-        expect(find.byKey(const ValueKey('ode-focus-ring')), findsOneWidget);
+      final rowFocus = _focusNodeForInkWell(tester, rowInk);
+      rowFocus.requestFocus();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('ode-focus-ring')), findsOneWidget);
 
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
 
-        final search = find.byKey(const ValueKey('sidebar-search'));
-        expect(_hasClickCursor(tester, search), isTrue);
-        final searchIcon = find.descendant(
-          of: search,
-          matching: find.byIcon(Icons.search_rounded),
-        );
-        expect(tester.widget<Icon>(searchIcon).color, colors.muted);
-        await _hover(tester, search);
-        expect(tester.widget<Icon>(searchIcon).color, colors.accent);
+      final search = find.byKey(const ValueKey('sidebar-search'));
+      expect(_hasClickCursor(tester, search), isTrue);
+      final searchIcon = find.descendant(
+        of: search,
+        matching: find.byIcon(Icons.search_rounded),
+      );
+      expect(tester.widget<Icon>(searchIcon).color, colors.muted);
+      await _hover(tester, search);
+      expect(tester.widget<Icon>(searchIcon).color, colors.accent);
 
-        final searchFocus = _focusNodeForInkWell(tester, search);
-        searchFocus.requestFocus();
-        await tester.pump();
-        expect(find.byKey(const ValueKey('ode-focus-ring')), findsOneWidget);
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('command-palette-item-0')), findsOneWidget);
-      },
-    );
+      final searchFocus = _focusNodeForInkWell(tester, search);
+      searchFocus.requestFocus();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('ode-focus-ring')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('command-palette-item-0')),
+        findsOneWidget,
+      );
+    });
 
     testWidgets(
       'tool cards and area cards expose pointer, focus and keyboard states',
@@ -680,7 +582,9 @@ void main() {
         await tester.pumpWidget(InfinitApp(settings: settings));
         await tester.pump(const Duration(milliseconds: 300));
 
-        final context = tester.element(find.byKey(const ValueKey('solve-home')));
+        final context = tester.element(
+          find.byKey(const ValueKey('home-notebook')),
+        );
         final colors = Theme.of(context).extension<OdeColors>()!;
 
         final pinnedTitle = find.text('Laplace & inverse transforms');
@@ -690,15 +594,9 @@ void main() {
             .ancestor(of: pinnedTitle, matching: find.byType(InkWell))
             .first;
         expect(_hasClickCursor(tester, pinnedInk), isTrue);
-        expect(
-          tester.widget<Text>(pinnedTitle).style?.color,
-          colors.text,
-        );
+        expect(tester.widget<Text>(pinnedTitle).style?.color, colors.text);
         await _hover(tester, pinnedInk);
-        expect(
-          tester.widget<Text>(pinnedTitle).style?.color,
-          colors.accent,
-        );
+        expect(tester.widget<Text>(pinnedTitle).style?.color, colors.accent);
         final pinnedFocus = _focusNodeForInkWell(tester, pinnedInk);
         pinnedFocus.requestFocus();
         await tester.pump();
@@ -753,7 +651,9 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 300));
 
-        final context = tester.element(find.byKey(const ValueKey('app-header')));
+        final context = tester.element(
+          find.byKey(const ValueKey('app-header')),
+        );
         final colors = Theme.of(context).extension<OdeColors>()!;
 
         final assistant = find.byKey(const ValueKey('header-assistant-toggle'));

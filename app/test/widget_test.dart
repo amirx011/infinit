@@ -8,6 +8,7 @@ import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/app/shell/desktop_viewport.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/features/notebook/data/notebook_store.dart';
+import 'package:infinit/src/features/notebook/widgets/notebook_result_view.dart';
 import 'package:infinit/src/features/saved/pages/saved_page.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
@@ -190,14 +191,14 @@ void main() {
 
     expect(find.text('infinit'), findsOneWidget);
     expect(find.text('Type here…'), findsNothing);
-    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
-    expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('notebook')), findsNothing);
+    expect(find.byKey(const ValueKey('solve-hero')), findsNothing);
+    expect(find.text('Run all'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Saved problems'), findsOneWidget);
     expect(find.text('Pinned tools'), findsOneWidget);
-    // The notebook is no longer embedded in the home entry page; the Quick
-    // Solve hero hands a problem to the workspace on submit.
-    expect(find.text('Run all'), findsNothing);
-    expect(find.byKey(const ValueKey('notebook')), findsNothing);
+    expect(find.byKey(const ValueKey('home-footer')), findsOneWidget);
     await tester.dragUntilVisible(
       find.text('Areas'),
       find.byKey(const ValueKey('home-scroll')),
@@ -241,7 +242,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(laplace);
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('solve-home')), findsNothing);
+      expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
       expect(find.byKey(const ValueKey('topic-laplace-37-0')), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -261,9 +262,9 @@ void main() {
         await tester.pumpWidget(InfinitApp(settings: settings));
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
-        expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
-        expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+        expect(find.text('Run all'), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
         expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
         expect(find.byKey(const ValueKey('home-tools')), findsNothing);
         expect(find.byKey(const ValueKey('home-numerical')), findsNothing);
@@ -274,7 +275,7 @@ void main() {
         await _openDestination(tester, 'Tools');
         expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
         await _openToolsSearch(tester, 'laplace', 'Laplace transform');
-        expect(find.byKey(const ValueKey('solve-home')), findsNothing);
+        expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
         expect(
           find.byKey(const ValueKey('topic-laplace-37-0')),
           findsOneWidget,
@@ -285,7 +286,7 @@ void main() {
     },
   );
 
-  testWidgets('compact Quick Solve docks the math keyboard and solves', (
+  testWidgets('compact home runs a notebook cell and keeps the answer', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -298,101 +299,73 @@ void main() {
       await tester.pumpWidget(InfinitApp(settings: settings));
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
-      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('solve-hero')),
-          matching: find.byType(TextField),
-        ),
-        findsNothing,
-      );
-
-      // The docked keyboard appears only while the 2D editor has focus.
-      await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
-      await tester.pump();
-      expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('math-key-2')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('math-key-+')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('math-key-2')));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('solve-submit')));
-      await tester.pump();
-      await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
       expect(find.byKey(const ValueKey('notebook')), findsNothing);
-      expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
       expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
-      expect(find.text('Open in Notebook'), findsOneWidget);
 
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('home-open-notebook')),
-      );
+      await tester.enterText(find.byType(TextField).first, '2+2');
+      final run = find.byTooltip('Evaluate this cell');
+      await tester.ensureVisible(run);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('home-open-notebook')));
+      await tester.tap(run);
       await tester.pump();
       await _awaitEngine(tester, find.text('Out [1]'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
-      expect(find.text('2+2'), findsWidgets);
+
+      expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+      expect(find.byKey(const ValueKey('notebook')), findsNothing);
       expect(find.text('Out [1]'), findsOneWidget);
+      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+      expect(tester.takeException(), isNull);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
   });
 
-  testWidgets('Quick Solve input mode toggle persists across visits', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    try {
-      final settings = await _settings();
-      await tester.pumpWidget(InfinitApp(settings: settings));
-      await tester.pump(const Duration(milliseconds: 300));
+  testWidgets(
+    'Solve and Notebook destinations share the same notebook workspace',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      try {
+        final settings = await _settings();
+        await tester.pumpWidget(InfinitApp(settings: settings));
+        await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
-      expect(find.byKey(const ValueKey('solve-text-input')), findsNothing);
+        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-footer')), findsOneWidget);
+        expect(find.byKey(const ValueKey('notebook')), findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
-      expect(find.byKey(const ValueKey('solve-2d-input')), findsNothing);
-      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
-      expect(settings.inputMode, 'text');
+        await tester.enterText(find.byType(TextField).first, 'x + 1');
+        await tester.pump();
 
-      await _openDestination(tester, 'Tools');
-      expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
-      await _openDestination(tester, 'Solve');
-      expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
-      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+        await _openDestination(tester, 'Notebook');
+        expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
+        expect(find.byKey(const ValueKey('home-footer')), findsNothing);
+        var sources = tester
+            .widgetList<TextField>(find.byType(TextField))
+            .map((field) => field.controller?.text)
+            .toList();
+        expect(sources, contains('x + 1'));
 
-      // The keyboard toggle hands over to the OS keyboard and remembers text.
-      await tester.tap(find.byKey(const ValueKey('solve-mode-2d')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
-      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
-      expect(settings.inputMode, '2d');
-      await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
-      await tester.pump();
-      expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('math-keyboard-system')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
-      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
-      expect(settings.inputMode, 'text');
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
+        await _openDestination(tester, 'Solve');
+        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-footer')), findsOneWidget);
+        sources = tester
+            .widgetList<TextField>(find.byType(TextField))
+            .map((field) => field.controller?.text)
+            .toList();
+        expect(sources, contains('x + 1'));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
 
   testWidgets('module examples stay collapsed until opened', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1800));
@@ -436,35 +409,35 @@ void main() {
     expect(find.text('Solve anything'), findsNothing);
   });
 
-  testWidgets('solves any problem from the Quick Solve hero', (tester) async {
+  testWidgets('home notebook solves a typed expression', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-hero')), findsNothing);
     expect(find.text('Type here…'), findsNothing);
-    final heroField = find.descendant(
-      of: find.byKey(const ValueKey('solve-hero')),
-      matching: find.byType(TextField),
-    );
-    expect(heroField, findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
 
-    await tester.enterText(heroField, 'x^2 - 4 = 0');
-    await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.enterText(find.byType(TextField).first, 'x^2 - 4 = 0');
+    await tester.tap(find.byTooltip('Evaluate this cell'));
     await tester.pump();
-    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
+    await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
     expect(find.byKey(const ValueKey('notebook')), findsNothing);
-    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
-    expect(find.text('Open in Notebook'), findsOneWidget);
+    expect(find.text('Out [1]'), findsOneWidget);
+    final result = tester
+        .widget<NotebookResultView>(find.byType(NotebookResultView))
+        .result;
+    expect(result.ok, isTrue);
     expect(find.byType(Math), findsWidgets);
   });
 
-  testWidgets('Quick Solve routes bare ODEs through the ODE engine', (
+  testWidgets('home notebook routes bare ODEs through the ODE engine', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1200, 2200));
@@ -473,22 +446,23 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    final heroField = find.descendant(
-      of: find.byKey(const ValueKey('solve-hero')),
-      matching: find.byType(TextField),
+    await tester.enterText(
+      find.byType(TextField).first,
+      "y\" - 2y' = (x + 1)e^x",
     );
-    await tester.enterText(heroField, "y\" - 2y' = (x + 1)e^x");
-    await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.tap(find.byTooltip('Evaluate this cell'));
     await tester.pump();
-    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
+    await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
-    final result = tester.widget<ResultView>(find.byType(ResultView)).result;
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    final result = tester
+        .widget<NotebookResultView>(find.byType(NotebookResultView))
+        .result;
     expect(result.ok, isTrue);
-    expect(result.mode, 'ode');
-    expect(result.solution?.plain, contains('C2'));
-    expect(result.solution?.plain, contains('e^(2*x)'));
+    expect(result.action, 'ode');
+    expect(result.resultExpr, contains('C2'));
+    expect(result.resultExpr, contains('e^(2*x)'));
   });
 
   testWidgets('home and the notebook page share the active document', (
@@ -503,37 +477,34 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    final heroField = find.descendant(
-      of: find.byKey(const ValueKey('solve-hero')),
-      matching: find.byType(TextField),
-    );
-    await tester.enterText(heroField, 'x^2 + 1');
-    await tester.tap(find.byKey(const ValueKey('solve-submit')));
-    await tester.pump();
-    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-footer')), findsOneWidget);
     expect(find.byKey(const ValueKey('notebook')), findsNothing);
-    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
 
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('home-open-notebook')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-open-notebook')));
+    await tester.enterText(find.byType(TextField).first, 'x^2 + 1');
+    await tester.tap(find.byTooltip('Evaluate this cell'));
     await tester.pump();
     await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
     expect(find.text('Out [1]'), findsOneWidget);
 
-    // The seeded cell lives in the shared workspace, so revisiting the
-    // notebook route finds the same document instead of a fresh one.
-    await _openDestination(tester, 'Solve');
-    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
     await _openDestination(tester, 'Notebook');
-
     expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
-    final sources = tester
+    expect(find.byKey(const ValueKey('home-footer')), findsNothing);
+    expect(find.text('Out [1]'), findsOneWidget);
+    var sources = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .map((field) => field.controller?.text)
+        .toList();
+    expect(sources, contains('x^2 + 1'));
+
+    // The cell lives in the shared workspace, so returning to Solve finds
+    // the same document and restores the home footer instead of a fresh one.
+    await _openDestination(tester, 'Solve');
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-footer')), findsOneWidget);
+    sources = tester
         .widgetList<TextField>(find.byType(TextField))
         .map((field) => field.controller?.text)
         .toList();
@@ -548,29 +519,23 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    final heroField = find.descendant(
-      of: find.byKey(const ValueKey('solve-hero')),
-      matching: find.byType(TextField),
-    );
-    await tester.enterText(heroField, '[[1, 2], [3, 4]]');
-    await tester.tap(find.byKey(const ValueKey('solve-submit')));
-    await tester.pump();
-    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
-    expect(find.byType(Math), findsWidgets);
-    expect(find.textContaining('calc.bad_expression'), findsNothing);
-
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('home-open-notebook')),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-open-notebook')));
+    await tester.enterText(find.byType(TextField).first, '[[1, 2], [3, 4]]');
+    await tester.tap(find.byTooltip('Evaluate this cell'));
     await tester.pump();
     await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.text('Out [1]'), findsOneWidget);
+    final result = tester
+        .widget<NotebookResultView>(find.byType(NotebookResultView))
+        .result;
+    expect(result.ok, isTrue);
+    expect(result.action, 'matrix');
+    expect(find.byType(Math), findsWidgets);
+    expect(find.textContaining('calc.bad_expression'), findsNothing);
+
+    await _openDestination(tester, 'Notebook');
     expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     expect(find.text('Out [1]'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);
@@ -1574,7 +1539,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Type here…'), findsNothing);
-    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
     expect(find.text('شاخه‌ها'), findsOneWidget);
     expect(find.byKey(const ValueKey('nav-bottom')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -1881,7 +1846,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    final context = tester.element(find.byKey(const ValueKey('solve-home')));
+    final context = tester.element(find.byKey(const ValueKey('home-notebook')));
     expect(context.colors.accent, OdePalette.indigo.darkAccent);
   });
 

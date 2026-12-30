@@ -353,19 +353,15 @@ class _LibraryCard extends StatelessWidget {
   }
 }
 
-/// The decoupled Quick Solve home: a smart hero input, recent calculations
-/// and pinned tools above the general area cards.
-class SolveHomePage extends StatefulWidget {
-  const SolveHomePage({
+/// Footer below the home notebook: scan actions, recent calculations,
+/// pinned tools and the area/catalog sections.
+class HomeNotebookFooter extends StatelessWidget {
+  const HomeNotebookFooter({
     super.key,
     required this.l10n,
     required this.onOpen,
     required this.onScan,
     required this.onSaved,
-    required this.onOpenNotebook,
-    this.engine,
-    this.engineError,
-    this.scrollController,
     this.onStudySite,
   });
 
@@ -374,672 +370,100 @@ class SolveHomePage extends StatefulWidget {
   onOpen;
   final ValueChanged<ScanSource> onScan;
   final VoidCallback onSaved;
-
-  /// Sends the current expression to the notebook workspace.
-  final ValueChanged<String> onOpenNotebook;
-
-  /// Native engine used for the inline Quick Solve answer. Null while the
-  /// engine is unavailable; [engineError] explains why.
-  final NativeEngine? engine;
-  final String? engineError;
-  final ScrollController? scrollController;
   final VoidCallback? onStudySite;
 
   @override
-  State<SolveHomePage> createState() => _SolveHomePageState();
-}
-
-class _SolveHomePageState extends State<SolveHomePage> {
-  final _plainController = TextEditingController();
-  final _editorController = MathEditorController();
-  final _textFocus = FocusNode();
-  final _editorFocus = FocusNode();
-
-  /// Shared hit-test group for the 2D editor and its docked keyboard so taps
-  /// on keys count as inside and taps anywhere else dismiss it.
-  final Object _inputTapGroup = Object();
-
-  bool _is2D = false;
-  bool _modeInitialized = false;
-  bool _syncing = false;
-  bool _solving = false;
-  SolveResult? _result;
-  String? _resultProblem;
-  String? _solveError;
-  int _solveGeneration = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _editorController.addListener(_syncToPlain);
-    _plainController.addListener(_syncFromPlain);
-    _editorFocus.addListener(_onEditorFocusChanged);
-  }
-
-  void _onEditorFocusChanged() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_modeInitialized) return;
-    _modeInitialized = true;
-    final width = MediaQuery.sizeOf(context).width;
-    final settings = SettingsScope.of(context);
-    _is2D =
-        settings.inputModeFor(compact: OdeBreakpoints.isCompact(width)) == '2d';
-  }
-
-  @override
-  void dispose() {
-    _editorController.removeListener(_syncToPlain);
-    _plainController.removeListener(_syncFromPlain);
-    _editorFocus.removeListener(_onEditorFocusChanged);
-    _plainController.dispose();
-    _editorController.dispose();
-    _textFocus.dispose();
-    _editorFocus.dispose();
-    super.dispose();
-  }
-
-  void _syncToPlain() {
-    if (!_is2D) return;
-    final canonical = _editorController.canonicalText;
-    if (_plainController.text == canonical) return;
-    _syncing = true;
-    _plainController.value = TextEditingValue(
-      text: canonical,
-      selection: TextSelection.collapsed(offset: canonical.length),
-    );
-    _syncing = false;
-  }
-
-  void _syncFromPlain() {
-    if (_syncing || !_is2D) return;
-    final text = _plainController.text;
-    if (text.trim().isEmpty) {
-      if (!_editorController.root.isEmpty) _editorController.clear();
-      return;
-    }
-    if (text == _editorController.canonicalText) return;
-    _editorController.loadFromCanonical(text);
-  }
-
-  void _applyMode(bool twoD, {bool persist = true}) {
-    if (_is2D == twoD) return;
-    setState(() => _is2D = twoD);
-    if (twoD) {
-      final text = _plainController.text.trim();
-      if (text.isNotEmpty && text != _editorController.canonicalText) {
-        _editorController.loadFromCanonical(text);
-      }
-    } else {
-      final canonical = _editorController.canonicalText;
-      if (canonical != _plainController.text) {
-        _syncing = true;
-        _plainController.text = canonical;
-        _syncing = false;
-      }
-    }
-    if (persist) {
-      final settings = SettingsScope.of(context);
-      unawaited(settings.setInputMode(twoD ? '2d' : 'text'));
-    }
-  }
-
-  Future<void> _submit() async {
-    final raw = _is2D ? _editorController.canonicalText : _plainController.text;
-    final text = raw.trim();
-    if (text.isEmpty) {
-      _focusInput();
-      return;
-    }
-    final l = widget.l10n;
-    final engine = widget.engine;
-    final generation = ++_solveGeneration;
-    // Collapse the custom keyboard so the inline answer has room to appear.
-    _editorFocus.unfocus();
-    _textFocus.unfocus();
-    if (engine == null) {
-      setState(() {
-        _solving = false;
-        _result = null;
-        _resultProblem = text;
-        _solveError = widget.engineError ?? l.t('ui.engine_error');
-      });
-      return;
-    }
-    setState(() {
-      _solving = true;
-      _result = null;
-      _resultProblem = text;
-      _solveError = null;
-    });
-    SolveResult? result;
-    String? error;
-    try {
-      final lang = l.isFa ? 'fa' : 'en';
-      // Share the notebook's differential-equation routing: the universal
-      // kernel treats bare y' / y'' notation as an algebraic unknown.
-      final differential = NativeKernelClient.differentialRoute(text);
-      // A bare matrix literal is a matrix value, not a scalar expression; the
-      // notebook routes it through the determinant/matrix topic and Quick
-      // Solve keeps the same answer inline.
-      final matrix = NativeKernelClient.matrixLiteralPayload(text);
-      if (differential?.mode == 'ode') {
-        result = await engine.solveOdeAsync(differential!.input, lang: lang);
-      } else if (differential?.mode == 'pde') {
-        result = await engine.solveAsync({
-          'mode': 'pde',
-          'input': differential!.input,
-          'lang': lang,
-        });
-      } else if (matrix != null) {
-        result = await engine.topicAsync(
-          'linalg_det',
-          params: {'matrix': matrix},
-          lang: lang,
-        );
-      } else {
-        result = await engine.solveAnythingAsync(text, lang: lang);
-      }
-    } catch (e) {
-      error = e.toString();
-    }
-    if (!mounted || generation != _solveGeneration) return;
-    setState(() {
-      _solving = false;
-      _result = error == null ? result : null;
-      _solveError = error;
-    });
-  }
-
-  void _focusInput() {
-    if (_is2D) {
-      _editorFocus.requestFocus();
-    } else {
-      _textFocus.requestFocus();
-    }
-  }
-
-  void _useSystemKeyboard() {
-    if (_is2D) _applyMode(false);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _textFocus.requestFocus();
-    });
-  }
-
-  /// Runs a keyboard edit and keeps the 2D editor focused so the docked
-  /// keyboard stays open across taps.
-  void _withEditor(VoidCallback action) {
-    action();
-    _editorFocus.requestFocus();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final l = widget.l10n;
-    final settings = SettingsScope.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final compact = OdeBreakpoints.isCompact(width);
     final desktop = !_isMobilePlatform;
-    final preferred = settings.inputModeFor(compact: compact) == '2d';
-    if (preferred != _is2D) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && preferred != _is2D) {
-          _applyMode(preferred, persist: false);
-        }
-      });
-    }
-    final gutter = OdeBreakpoints.horizontalGutter(width);
     return Column(
-      key: const ValueKey('solve-home'),
+      key: const ValueKey('home-footer'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: ListView(
-            key: const ValueKey('home-scroll'),
-            controller: widget.scrollController,
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: EdgeInsetsDirectional.fromSTEB(
-              gutter,
-              compact ? 12 : 20,
-              gutter,
-              48,
-            ),
-            children: [
-              _SolveHero(
-                l10n: l,
-                compact: compact,
-                is2D: _is2D,
-                plainController: _plainController,
-                editorController: _editorController,
-                textFocus: _textFocus,
-                editorFocus: _editorFocus,
-                onModeChanged: _applyMode,
-                onSubmit: _submit,
-                tapRegionGroup: _inputTapGroup,
-                onScan: () => widget.onScan(ScanSource.camera),
-                onHandwrite: () => widget.onScan(ScanSource.ink),
-              ),
-              if (_solving || _solveError != null || _result != null) ...[
-                const SizedBox(height: 16),
-                _HomeResultSection(
-                  l10n: l,
-                  solving: _solving,
-                  error: _solveError,
-                  result: _result,
-                  problem: _resultProblem,
-                  onEditInput: _focusInput,
-                  onOpenNotebook: _resultProblem == null
-                      ? null
-                      : () => widget.onOpenNotebook(_resultProblem!),
-                ),
-              ],
-              const SizedBox(height: OdeSpace.xxl),
-              _RecentCalculationsSection(
-                l10n: l,
-                onOpen: (entry) => widget.onOpen(
-                  entry.page,
-                  seed: entry.input,
-                  fields: entry.fields,
-                ),
-                onSeeAll: widget.onSaved,
-              ),
-              const SizedBox(height: OdeSpace.xxl),
-              _PinnedToolsSection(
-                l10n: l,
-                onOpen: (page) => widget.onOpen(page),
-              ),
-              const SizedBox(height: OdeSpace.xxxl),
-              SectionLabel(l.t('ui.areas'), icon: Icons.grid_view_rounded),
-              const SizedBox(height: OdeSpace.md),
-              _Areas(l10n: l, onOpen: widget.onOpen),
-              if (desktop) ...[
-                const SizedBox(height: OdeSpace.xxxl),
-                _HomeNumericalSection(
-                  l10n: l,
-                  onOpen: (page) => widget.onOpen(page),
-                ),
-                const SizedBox(height: OdeSpace.xxxl),
-                _HomeVisual3dSection(
-                  l10n: l,
-                  onOpen: (page) => widget.onOpen(page),
-                ),
-                if (widget.onStudySite != null) ...[
-                  const SizedBox(height: OdeSpace.xxxl),
-                  _HomeStudyCard(l10n: l, onTap: widget.onStudySite!),
-                ],
-              ],
-            ],
-          ),
+        const SizedBox(height: OdeSpace.xxl),
+        _HomeScanActions(
+          l10n: l10n,
+          onScan: () => onScan(ScanSource.camera),
+          onHandwrite: () => onScan(ScanSource.ink),
         ),
-        if (compact && _is2D && _editorFocus.hasFocus)
-          TapRegion(
-            groupId: _inputTapGroup,
-            onTapOutside: (_) => _editorFocus.unfocus(),
-            child: MathKeyboard(
-              l10n: l,
-              onInsert: (text) =>
-                  _withEditor(() => _editorController.insertText(text)),
-              onFraction: () => _withEditor(_editorController.insertFraction),
-              onPower: () => _withEditor(_editorController.insertPower),
-              onRoot: () => _withEditor(_editorController.insertRoot),
-              onBigOp: (op) =>
-                  _withEditor(() => _editorController.insertBigOp(op)),
-              onBackspace: () => _withEditor(_editorController.backspace),
-              onMoveLeft: () => _withEditor(_editorController.moveLeft),
-              onMoveRight: () => _withEditor(_editorController.moveRight),
-              onToggleSystemKeyboard: _useSystemKeyboard,
-              onDismiss: _editorFocus.unfocus,
-            ),
-          ),
+        const SizedBox(height: OdeSpace.xxl),
+        _RecentCalculationsSection(
+          l10n: l10n,
+          onOpen: (entry) =>
+              onOpen(entry.page, seed: entry.input, fields: entry.fields),
+          onSeeAll: onSaved,
+        ),
+        const SizedBox(height: OdeSpace.xxl),
+        _PinnedToolsSection(l10n: l10n, onOpen: (page) => onOpen(page)),
+        const SizedBox(height: OdeSpace.xxxl),
+        SectionLabel(l10n.t('ui.areas'), icon: Icons.grid_view_rounded),
+        const SizedBox(height: OdeSpace.md),
+        _Areas(l10n: l10n, onOpen: onOpen),
+        if (desktop) ...[
+          const SizedBox(height: OdeSpace.xxxl),
+          _HomeNumericalSection(l10n: l10n, onOpen: (page) => onOpen(page)),
+          const SizedBox(height: OdeSpace.xxxl),
+          _HomeVisual3dSection(l10n: l10n, onOpen: (page) => onOpen(page)),
+          if (onStudySite != null) ...[
+            const SizedBox(height: OdeSpace.xxxl),
+            _HomeStudyCard(l10n: l10n, onTap: onStudySite!),
+          ],
+        ],
       ],
     );
   }
 }
 
-class _SolveHero extends StatelessWidget {
-  const _SolveHero({
+/// Scan and handwrite entry points kept below the home notebook.
+class _HomeScanActions extends StatelessWidget {
+  const _HomeScanActions({
     required this.l10n,
-    required this.compact,
-    required this.is2D,
-    required this.plainController,
-    required this.editorController,
-    required this.textFocus,
-    required this.editorFocus,
-    required this.onModeChanged,
-    required this.onSubmit,
-    required this.tapRegionGroup,
     required this.onScan,
     required this.onHandwrite,
   });
 
   final L10n l10n;
-  final bool compact;
-  final bool is2D;
-  final TextEditingController plainController;
-  final MathEditorController editorController;
-  final FocusNode textFocus;
-  final FocusNode editorFocus;
-  final ValueChanged<bool> onModeChanged;
-  final VoidCallback onSubmit;
-  final Object tapRegionGroup;
   final VoidCallback onScan;
   final VoidCallback onHandwrite;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final l = l10n;
-    final body = Theme.of(context).textTheme;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 860),
         child: Container(
-          key: const ValueKey('solve-hero'),
-          padding: EdgeInsets.all(compact ? 14 : 22),
           decoration: BoxDecoration(
             color: c.card,
-            borderRadius: BorderRadius.circular(OdeRadius.lg),
+            borderRadius: BorderRadius.circular(OdeRadius.md),
             border: Border.all(color: c.line),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: c.accentSoft,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: c.accent.withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 20,
-                      color: c.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l.t('ui.solve'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: body.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            height: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          l.t('ui.solve_subtitle'),
-                          maxLines: compact ? 2 : 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: body.bodySmall?.copyWith(
-                            color: c.muted,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _InputModeToggle(
-                    l10n: l,
-                    is2D: is2D,
-                    onChanged: onModeChanged,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              if (is2D)
-                TapRegion(
-                  groupId: tapRegionGroup,
-                  child: KeyedSubtree(
-                    key: const ValueKey('solve-2d-input'),
-                    child: MathEditorView(
-                      controller: editorController,
-                      focusNode: editorFocus,
-                      fontSize: 22,
-                      onSubmitted: onSubmit,
-                      showPalette: !compact,
-                      semanticsLabel: l.t('ui.editor_2d'),
-                    ),
-                  ),
-                )
-              else
-                KeyedSubtree(
-                  key: const ValueKey('solve-text-input'),
-                  child: MathInputField(
-                    controller: plainController,
-                    l10n: l,
-                    hint: l.t('ui.solve_hint'),
-                    focusNode: textFocus,
-                    compact: true,
-                    onSubmitted: (_) => onSubmit(),
+          clipBehavior: Clip.antiAlias,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _PathAction(
+                    key: const ValueKey('solve-action-scan'),
+                    icon: Icons.photo_camera_outlined,
+                    label: l10n.t('ui.action_scan'),
+                    onTap: onScan,
                   ),
                 ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                key: const ValueKey('solve-submit'),
-                onPressed: onSubmit,
-                icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                label: Text(
-                  l.t('ui.solve'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                decoration: BoxDecoration(
-                  color: c.cardAlt,
-                  borderRadius: BorderRadius.circular(OdeRadius.md),
-                  border: Border.all(color: c.line),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _PathAction(
-                          key: const ValueKey('solve-action-scan'),
-                          icon: Icons.photo_camera_outlined,
-                          label: l.t('ui.action_scan'),
-                          onTap: onScan,
-                        ),
-                      ),
-                      VerticalDivider(color: c.line, width: 1),
-                      Expanded(
-                        child: _PathAction(
-                          key: const ValueKey('solve-action-handwrite'),
-                          icon: Icons.draw_outlined,
-                          label: l.t('ui.action_handwrite'),
-                          onTap: onHandwrite,
-                        ),
-                      ),
-                    ],
+                VerticalDivider(color: c.line, width: 1),
+                Expanded(
+                  child: _PathAction(
+                    key: const ValueKey('solve-action-handwrite'),
+                    icon: Icons.draw_outlined,
+                    label: l10n.t('ui.action_handwrite'),
+                    onTap: onHandwrite,
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Inline Quick Solve answer shown directly under the hero card.
-class _HomeResultSection extends StatelessWidget {
-  const _HomeResultSection({
-    required this.l10n,
-    required this.solving,
-    required this.error,
-    required this.result,
-    required this.problem,
-    required this.onEditInput,
-    required this.onOpenNotebook,
-  });
-
-  final L10n l10n;
-  final bool solving;
-  final String? error;
-  final SolveResult? result;
-  final String? problem;
-  final VoidCallback onEditInput;
-  final VoidCallback? onOpenNotebook;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final l = l10n;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 860),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (solving)
-              Container(
-                key: const ValueKey('home-solving'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(OdeRadius.lg),
-                  border: Border.all(color: c.line),
-                ),
-                child: Row(
-                  children: [
-                    const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        l.t('ui.solving'),
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(color: c.muted),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            if (error != null)
-              ErrorBanner(
-                key: const ValueKey('home-solve-error'),
-                title: l.t('ui.not_solved'),
-                message: error!,
-                onRetry: onEditInput,
-                retryLabel: l.t('ui.edit_input'),
-              ),
-            if (result != null)
-              Column(
-                key: const ValueKey('home-result'),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      SectionLabel(
-                        l.t('ui.answer'),
-                        icon: Icons.auto_awesome_rounded,
-                      ),
-                      if (onOpenNotebook != null)
-                        OutlinedButton.icon(
-                          key: const ValueKey('home-open-notebook'),
-                          onPressed: onOpenNotebook,
-                          icon: const Icon(Icons.note_add_outlined, size: 18),
-                          label: Text(l.t('ui.open_in_notebook')),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, OdeTarget.min),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: OdeSpace.md,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  ResultView(
-                    result: result!,
-                    l10n: l,
-                    problem: problem,
-                    onEditInput: onEditInput,
-                  ),
-                ],
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InputModeToggle extends StatelessWidget {
-  const _InputModeToggle({
-    required this.l10n,
-    required this.is2D,
-    required this.onChanged,
-  });
-
-  final L10n l10n;
-  final bool is2D;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return SegmentedButton<bool>(
-      showSelectedIcon: false,
-      style: const ButtonStyle(
-        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
-        tapTargetSize: MaterialTapTargetSize.padded,
-      ),
-      segments: [
-        ButtonSegment(
-          value: true,
-          label: Tooltip(
-            message: l10n.t('ui.editor_2d'),
-            child: Icon(
-              Icons.functions_rounded,
-              size: 18,
-              key: const ValueKey('solve-mode-2d'),
+              ],
             ),
           ),
         ),
-        ButtonSegment(
-          value: false,
-          label: Tooltip(
-            message: l10n.t('ui.editor_text'),
-            child: Icon(
-              Icons.keyboard_alt_outlined,
-              size: 18,
-              key: const ValueKey('solve-mode-text'),
-            ),
-          ),
-        ),
-      ],
-      selected: {is2D},
-      onSelectionChanged: (value) => onChanged(value.first),
+      ),
     );
   }
 }

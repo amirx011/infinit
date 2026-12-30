@@ -152,11 +152,20 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
+    final saved = find.text('x^2');
+    await tester.dragUntilVisible(
+      saved.first,
+      find.byKey(const ValueKey('home-scroll')),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(
-        of: find.byKey(const ValueKey('solve-home')),
-        matching: find.text('x^2'),
-      ),
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('home-footer')),
+            matching: saved,
+          )
+          .first,
     );
     await tester.pumpAndSettle();
 
