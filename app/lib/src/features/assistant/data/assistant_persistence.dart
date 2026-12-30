@@ -124,6 +124,13 @@ class AssistantStatePersistence {
     await Isolate.run(() => _savePrivacySync(path, payload));
   }
 
+  /// Marks the stored conversation as closed so the next launch starts with an
+  /// empty thread while earlier sessions remain in the database.
+  Future<void> startNewConversation() async {
+    final path = await _ensurePath();
+    await Isolate.run(() => _startNewConversationSync(path));
+  }
+
   static void _ensureParent(String path) {
     final parent = File(path).parent;
     if (!parent.existsSync()) parent.createSync(recursive: true);
@@ -133,13 +140,27 @@ class AssistantStatePersistence {
     _ensureParent(path);
     final db = AssistantDatabase.open(path: path);
     try {
-      final privacy = AssistantSettingsStore(db).readPrivacy();
-      final sessions = SessionStore(db).list(limit: 1);
+      final settings = AssistantSettingsStore(db);
+      final privacy = settings.readPrivacy();
+      final sessions = SessionStore(db);
+      final activeId = settings.getValue(
+        AssistantSettingsStore.activeSessionIdKey,
+      );
+      SessionRecord? session;
+      if (activeId == null) {
+        final latest = sessions.list(limit: 1);
+        if (latest.isNotEmpty) session = latest.first;
+      } else if (activeId.isNotEmpty) {
+        session = sessions.get(activeId);
+        if (session == null) {
+          final latest = sessions.list(limit: 1);
+          if (latest.isNotEmpty) session = latest.first;
+        }
+      }
       final messages = <Map<String, dynamic>>[];
       String? sessionId;
       String sessionTitle = '';
-      if (sessions.isNotEmpty) {
-        final session = sessions.first;
+      if (session != null) {
         sessionId = session.id;
         sessionTitle = session.title;
         for (final message in MessageStore(db).listBySession(session.id)) {
@@ -167,9 +188,11 @@ class AssistantStatePersistence {
     _ensureParent(path);
     final db = AssistantDatabase.open(path: path);
     try {
-      final privacy = AssistantSettingsStore(db).readPrivacy();
+      final settings = AssistantSettingsStore(db);
+      final privacy = settings.readPrivacy();
       if (!privacy.storeHistoryEnabled) return;
       final sessionId = payload['session_id'] as String;
+      settings.setValue(AssistantSettingsStore.activeSessionIdKey, sessionId);
       final sessions = SessionStore(db);
       final title = (payload['title'] as String?) ?? '';
       if (sessions.get(sessionId) == null) {
@@ -204,9 +227,11 @@ class AssistantStatePersistence {
     _ensureParent(path);
     final db = AssistantDatabase.open(path: path);
     try {
-      final privacy = AssistantSettingsStore(db).readPrivacy();
+      final settings = AssistantSettingsStore(db);
+      final privacy = settings.readPrivacy();
       if (!privacy.storeHistoryEnabled) return;
       final sessionId = payload['session_id'] as String;
+      settings.setValue(AssistantSettingsStore.activeSessionIdKey, sessionId);
       final sessions = SessionStore(db);
       if (sessions.get(sessionId) == null) {
         sessions.create(id: sessionId, metadata: const {'source': 'assistant'});
@@ -252,6 +277,17 @@ class AssistantStatePersistence {
           ),
         );
       }
+    } finally {
+      db.close();
+    }
+  }
+
+  static void _startNewConversationSync(String path) {
+    _ensureParent(path);
+    final db = AssistantDatabase.open(path: path);
+    try {
+      AssistantSettingsStore(db)
+          .setValue(AssistantSettingsStore.activeSessionIdKey, '');
     } finally {
       db.close();
     }

@@ -120,7 +120,8 @@ class AssistantChatController extends ChangeNotifier {
         );
       }
       final loadedSession = state['session_id'];
-      if (loadedSession is String && loadedSession.isNotEmpty &&
+      if (loadedSession is String &&
+          loadedSession.isNotEmpty &&
           _sessionId == null) {
         _sessionId = loadedSession;
         _sessionTitle = '${state['session_title'] ?? ''}';
@@ -152,6 +153,26 @@ class AssistantChatController extends ChangeNotifier {
     }
     _initialized = true;
     if (!_disposed) notifyListeners();
+  }
+
+  /// Clears the active thread and starts a new session on the next turn.
+  ///
+  /// The previous conversation stays in local history; only the active pointer
+  /// moves so a restart also opens the fresh thread.
+  Future<void> startNewConversation() async {
+    if (_disposed || _busy) return;
+    _messages.clear();
+    _messageIds.clear();
+    _sessionId = null;
+    _sessionTitle = '';
+    if (!_disposed) notifyListeners();
+    if (_persistence != null) {
+      try {
+        await _persistence.startNewConversation();
+      } catch (error) {
+        debugPrint('Infinit assistant: new conversation save failed: $error');
+      }
+    }
   }
 
   Future<void> setPrivacy(PrivacySettings settings) async {
@@ -241,9 +262,7 @@ class AssistantChatController extends ChangeNotifier {
     final info = loaded.info;
     final template = resolveChatTemplateMode(
       overrides.chatTemplateMode,
-      ggufChatTemplate: info?.hasChatTemplate == true
-          ? info!.chatTemplate
-          : '',
+      ggufChatTemplate: info?.hasChatTemplate == true ? info!.chatTemplate : '',
       architecture: info?.architecture ?? '',
     );
     final thinkingMode = spec?.thinkingMode ?? kThinkingModeNone;
@@ -417,7 +436,9 @@ class AssistantChatController extends ChangeNotifier {
             confidenceLabelIndex: assistant.confidence?.index,
           );
         } catch (error) {
-          debugPrint('Infinit assistant: assistant message save failed: $error');
+          debugPrint(
+            'Infinit assistant: assistant message save failed: $error',
+          );
         }
       }
       _busy = false;

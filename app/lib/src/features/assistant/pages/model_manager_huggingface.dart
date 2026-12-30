@@ -164,7 +164,6 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
     }
   }
 
-
   @override
   Widget _hfTab(BuildContext context) {
     final c = context.colors;
@@ -323,24 +322,43 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
               spacing: OdeSpace.sm,
               runSpacing: OdeSpace.xs,
               children: [
-                for (final item in meta) TypeBadge(item, tone: c.accent),
+                if (spec.quantization.isNotEmpty)
+                  TypeBadge(
+                    spec.quantization,
+                    icon: Icons.tune_rounded,
+                    tone: c.accent,
+                  ),
+                if (file.sizeBytes > 0)
+                  TypeBadge(
+                    _formatSize(file.sizeBytes),
+                    icon: Icons.sd_storage_outlined,
+                    tone: c.muted,
+                  ),
+                if (spec.minRamMb > 0)
+                  TypeBadge(
+                    '${spec.minRamMb} MB RAM',
+                    icon: Icons.memory_rounded,
+                    tone: _ramInsufficient(spec.minRamMb)
+                        ? c.warning
+                        : c.success,
+                  ),
+                if (file.sha256.isNotEmpty)
+                  TypeBadge(
+                    'SHA-256',
+                    icon: Icons.verified_user_outlined,
+                    tone: c.muted,
+                  ),
               ],
             ),
           ],
           if (progress != null) ...[
             const SizedBox(height: OdeSpace.md),
-            LinearProgressIndicator(
-              value: fraction,
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            const SizedBox(height: OdeSpace.xs),
-            Text(
-              _l.t('assistant.models.downloading', {
+            _ModelProgressPanel(
+              fraction: fraction,
+              label: _l.t('assistant.models.downloading', {
                 'received': _formatSize(received),
                 'total': _formatSize(total),
               }),
-              style: theme.bodySmall,
             ),
           ],
           if (error != null) _errorRow(context, error),
@@ -374,5 +392,4 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
       ),
     );
   }
-
 }

@@ -102,6 +102,7 @@ class GlobalAssistantHost extends StatefulWidget {
 
 class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
   bool _open = false;
+  bool _expanded = false;
   bool _instantiated = false;
 
   /// Keeps the shell subtree alive when the host crosses the dock threshold
@@ -188,6 +189,7 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
     if (!widget.enabled || !widget.floatingButton) {
       // The disabled host must not keep a hidden panel tree or model loaded.
       _open = false;
+      _expanded = false;
       _instantiated = false;
     }
   }
@@ -217,8 +219,16 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
 
   void _close() {
     if (!_open) return;
-    setState(() => _open = false);
+    setState(() {
+      _open = false;
+      _expanded = false;
+    });
     _controller?.scheduleIdleUnload();
+  }
+
+  void _toggleExpanded() {
+    if (!_open) return;
+    setState(() => _expanded = !_expanded);
   }
 
   String _contextTitle() {
@@ -261,8 +271,15 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
                         offstage: !_open,
                         child: IgnorePointer(
                           ignoring: !_open,
-                          child: SizedBox(
-                            width: 400,
+                          child: AnimatedContainer(
+                            duration: OdeMotion.of(context, OdeMotion.base),
+                            curve: Curves.easeOutCubic,
+                            width: _expanded
+                                ? (constraints.maxWidth * 0.52).clamp(
+                                    400.0,
+                                    720.0,
+                                  )
+                                : 400,
                             child: _panel(
                               context,
                               compact: false,
@@ -329,14 +346,18 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
                           if (compact) {
                             return Material(color: c.card, child: panel);
                           }
+                          final expanded = _expanded && !compact;
+                          final width = expanded
+                              ? (constraints.maxWidth - 32).clamp(480.0, 760.0)
+                              : (constraints.maxWidth - 32).clamp(280.0, 480.0);
                           return Align(
                             alignment: AlignmentDirectional.centerEnd,
                             child: Padding(
                               padding: const EdgeInsets.all(16),
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 480,
-                                ),
+                              child: AnimatedContainer(
+                                duration: OdeMotion.of(context, OdeMotion.base),
+                                curve: Curves.easeOutCubic,
+                                width: width,
                                 child: panel,
                               ),
                             ),
@@ -360,85 +381,49 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
     bool docked = false,
   }) {
     final c = context.colors;
-    final l10n = widget.l10n;
+    final radius = compact || docked
+        ? BorderRadius.zero
+        : BorderRadius.circular(OdeRadius.xxl);
     return Material(
       key: const ValueKey('global-assistant-panel'),
       color: c.card,
       elevation: compact || docked ? 0 : 12,
-      borderRadius: compact
-          ? BorderRadius.zero
-          : docked
-          ? BorderRadius.zero
-          : BorderRadius.circular(24),
+      borderRadius: radius,
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 8, 10),
-            child: Row(
-              children: [
-                Icon(Icons.psychology_alt_rounded, color: c.accent),
-                const SizedBox(width: OdeSpace.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.t('assistant.title'),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      if (pageTitle.isNotEmpty)
-                        Text(
-                          l10n.t('assistant.asking_from', {'page': pageTitle}),
-                          style: Theme.of(context).textTheme.bodySmall,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  key: ValueKey(
-                    docked
-                        ? 'assistant-panel-toggle'
-                        : 'global-assistant-close',
-                  ),
-                  tooltip: l10n.t('assistant.close'),
-                  onPressed: _close,
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: c.line),
-          Expanded(
-            child: AssistantPage(
-              key: const ValueKey('global-assistant-page'),
-              l10n: l10n,
-              embedded: true,
-              controller: _controller,
-              engine: widget.engine,
-              coreBridge: widget.coreBridge,
-              storage: widget.storage,
-              catalog: widget.catalog,
-              activeModelId: widget.activeModelId,
-              ggufInspector: widget.ggufInspector,
-              llmThreads: widget.llmThreads,
-              llmMaxCtx: widget.llmMaxCtx,
-              hfHost: widget.hfHost,
-              hfToken: widget.hfToken,
-              notebookEnvProvider: widget.notebookEnvProvider,
-              knowledgeRetrieverLoader: widget.knowledgeRetrieverLoader,
-              contextProvider: widget.contextProvider,
-              onActiveModelChanged: widget.onActiveModelChanged,
-              onHfHostChanged: widget.onHfHostChanged,
-              onHfTokenChanged: widget.onHfTokenChanged,
-              autoIdleUnload: true,
-            ),
-          ),
-        ],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: compact
+              ? null
+              : Border.all(color: c.line, width: OdeBorder.hairline),
+        ),
+        child: AssistantPage(
+          key: const ValueKey('global-assistant-page'),
+          l10n: widget.l10n,
+          embedded: true,
+          controller: _controller,
+          engine: widget.engine,
+          coreBridge: widget.coreBridge,
+          storage: widget.storage,
+          catalog: widget.catalog,
+          activeModelId: widget.activeModelId,
+          ggufInspector: widget.ggufInspector,
+          llmThreads: widget.llmThreads,
+          llmMaxCtx: widget.llmMaxCtx,
+          hfHost: widget.hfHost,
+          hfToken: widget.hfToken,
+          notebookEnvProvider: widget.notebookEnvProvider,
+          knowledgeRetrieverLoader: widget.knowledgeRetrieverLoader,
+          contextProvider: widget.contextProvider,
+          onActiveModelChanged: widget.onActiveModelChanged,
+          onHfHostChanged: widget.onHfHostChanged,
+          onHfTokenChanged: widget.onHfTokenChanged,
+          autoIdleUnload: true,
+          onPanelClose: _close,
+          onPanelExpand: compact ? null : _toggleExpanded,
+          panelExpanded: _expanded,
+          panelDocked: docked,
+        ),
       ),
     );
   }

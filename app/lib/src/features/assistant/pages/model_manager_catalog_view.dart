@@ -56,13 +56,17 @@ mixin _ModelManagerCatalogView on _ModelManagerStateBase {
     final received = progress?.received ?? 0;
     final fraction = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
 
-    final meta = <String>[
-      if (spec.quantization.isNotEmpty) spec.quantization,
-      if (spec.contextLength > 0) '${spec.contextLength} ctx',
-      if (spec.minRamMb > 0) '${spec.minRamMb} MB RAM',
-      if (spec.sizeBytes > 0) _formatSize(spec.sizeBytes),
-      if (spec.license.isNotEmpty) spec.license,
-    ];
+    final lowRam = _ramInsufficient(spec.minRamMb);
+    final hasMeta =
+        spec.quantization.isNotEmpty ||
+        spec.contextLength > 0 ||
+        spec.minRamMb > 0 ||
+        spec.sizeBytes > 0 ||
+        spec.license.isNotEmpty;
+    final progressLabel = _l.t('assistant.models.downloading', {
+      'received': _formatSize(received),
+      'total': _formatSize(total),
+    });
 
     return SoftCard(
       child: Column(
@@ -71,20 +75,24 @@ mixin _ModelManagerCatalogView on _ModelManagerStateBase {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: c.accentSoft.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(OdeRadius.sm),
+                  border: Border.all(
+                    color: c.accent.withValues(alpha: 0.18),
+                    width: OdeBorder.hairline,
+                  ),
+                ),
+                child: Icon(Icons.memory_rounded, size: 20, color: c.accent),
+              ),
+              const SizedBox(width: OdeSpace.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (spec.qualityRank > 0) ...[
-                      TypeBadge(
-                        _l.t('assistant.models.rank', {
-                          'rank': '${spec.qualityRank}',
-                        }),
-                        key: ValueKey('rank-${spec.id}'),
-                        tone: spec.qualityRank == 1 ? c.success : c.accent,
-                      ),
-                      const SizedBox(height: OdeSpace.xs),
-                    ],
                     Text(
                       spec.name,
                       style: theme.titleMedium?.copyWith(
@@ -95,42 +103,76 @@ mixin _ModelManagerCatalogView on _ModelManagerStateBase {
                       const SizedBox(height: OdeSpace.xs),
                       Text(spec.description, style: theme.bodySmall),
                     ],
-                    if (meta.isNotEmpty) ...[
-                      const SizedBox(height: OdeSpace.sm),
-                      Wrap(
-                        spacing: OdeSpace.sm,
-                        runSpacing: OdeSpace.xs,
-                        children: [
-                          for (final item in meta)
-                            TypeBadge(item, tone: c.accent),
-                        ],
-                      ),
-                    ],
                   ],
                 ),
               ),
-              const SizedBox(width: OdeSpace.md),
+              const SizedBox(width: OdeSpace.sm),
               if (active)
                 Chip(
-                  avatar: Icon(Icons.check_circle_rounded, color: c.success),
+                  avatar: Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: c.success,
+                  ),
                   label: Text(_l.t('assistant.models.active')),
                 ),
             ],
           ),
+          if (spec.qualityRank > 0 || hasMeta) ...[
+            const SizedBox(height: OdeSpace.sm),
+            Wrap(
+              spacing: OdeSpace.sm,
+              runSpacing: OdeSpace.xs,
+              children: [
+                if (spec.qualityRank > 0)
+                  TypeBadge(
+                    _l.t('assistant.models.rank', {
+                      'rank': '${spec.qualityRank}',
+                    }),
+                    key: ValueKey('rank-${spec.id}'),
+                    icon: Icons.emoji_events_outlined,
+                    tone: spec.qualityRank == 1 ? c.success : c.accent,
+                  ),
+                if (spec.quantization.isNotEmpty)
+                  TypeBadge(
+                    spec.quantization,
+                    icon: Icons.tune_rounded,
+                    tone: c.accent,
+                  ),
+                if (spec.contextLength > 0)
+                  TypeBadge(
+                    '${spec.contextLength} ctx',
+                    icon: Icons.visibility_outlined,
+                    tone: c.muted,
+                  ),
+                if (spec.minRamMb > 0)
+                  TypeBadge(
+                    '${spec.minRamMb} MB RAM',
+                    key: ValueKey('ram-${spec.id}'),
+                    icon: Icons.memory_rounded,
+                    tone: lowRam ? c.warning : c.success,
+                  ),
+                if (spec.sizeBytes > 0)
+                  TypeBadge(
+                    _formatSize(spec.sizeBytes),
+                    icon: Icons.sd_storage_outlined,
+                    tone: c.muted,
+                  ),
+                if (spec.license.isNotEmpty)
+                  TypeBadge(
+                    spec.license,
+                    icon: Icons.gavel_rounded,
+                    tone: c.muted,
+                  ),
+              ],
+            ),
+          ],
           if (progress != null) ...[
             const SizedBox(height: OdeSpace.md),
-            LinearProgressIndicator(
-              value: fraction,
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            const SizedBox(height: OdeSpace.xs),
-            Text(
-              _l.t('assistant.models.downloading', {
-                'received': _formatSize(received),
-                'total': _formatSize(total),
-              }),
-              style: theme.bodySmall,
+            _ModelProgressPanel(
+              key: ValueKey('model-progress-${spec.id}'),
+              fraction: fraction,
+              label: progressLabel,
             ),
           ],
           if (error != null) _errorRow(context, error),
@@ -183,5 +225,4 @@ mixin _ModelManagerCatalogView on _ModelManagerStateBase {
       ),
     );
   }
-
 }
