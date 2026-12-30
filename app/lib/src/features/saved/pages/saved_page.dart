@@ -302,18 +302,22 @@ class _LibraryActionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final body = Theme.of(context).textTheme;
-    return Material(
-      color: c.card,
+    return OdeTapSurface(
+      onTap: onTap,
       borderRadius: OdeRadius.card,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: OdeRadius.card,
-        child: Container(
+      color: c.card,
+      hoverColor: c.accent.withValues(alpha: 0.04),
+      childBuilder: (context, hovered, focused) {
+        final active = hovered || focused;
+        return Container(
           constraints: const BoxConstraints(minHeight: 64),
           padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
           decoration: BoxDecoration(
             borderRadius: OdeRadius.card,
-            border: Border.all(color: c.line),
+            border: Border.all(
+              color: active ? c.accent.withValues(alpha: 0.42) : c.line,
+              width: OdeBorder.hairline,
+            ),
           ),
           child: Row(
             children: [
@@ -353,8 +357,8 @@ class _LibraryActionCard extends StatelessWidget {
               Icon(Icons.chevron_right_rounded, size: 18, color: c.muted),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -383,10 +387,11 @@ class _SavedModuleRow extends StatelessWidget {
     final label = destination?.label ?? l10n.t('ui.unknown_workbench');
     return SoftCard(
       padding: EdgeInsets.zero,
-      child: InkWell(
+      child: OdeTapSurface(
         onTap: onOpen,
         borderRadius: OdeRadius.card,
-        child: Padding(
+        hoverColor: c.accent.withValues(alpha: 0.04),
+        childBuilder: (context, hovered, focused) => Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(
             OdeSpace.lg,
             OdeSpace.md,
@@ -469,18 +474,21 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Material(
+    final radius = BorderRadius.circular(OdeRadius.pill);
+    return OdeTapSurface(
+      onTap: onTap,
+      borderRadius: radius,
       color: selected ? c.accent.withValues(alpha: 0.10) : c.card,
-      borderRadius: BorderRadius.circular(OdeRadius.pill),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(OdeRadius.pill),
-        child: Container(
+      hoverColor: c.accent.withValues(alpha: 0.08),
+      childBuilder: (context, hovered, focused) {
+        final active = selected || hovered || focused;
+        return Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(OdeRadius.pill),
+            borderRadius: radius,
             border: Border.all(
-              color: selected ? c.accent.withValues(alpha: 0.45) : c.line,
+              color: active ? c.accent.withValues(alpha: 0.45) : c.line,
+              width: OdeBorder.hairline,
             ),
           ),
           child: Text(
@@ -489,11 +497,11 @@ class _FilterChip extends StatelessWidget {
               fontFamily: 'Vazirmatn',
               fontSize: 12,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? c.accent : c.text,
+              color: active ? c.accent : c.text,
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -527,10 +535,11 @@ class _SavedRow extends StatelessWidget {
         '${date.day.toString().padLeft(2, '0')}';
     return SoftCard(
       padding: EdgeInsets.zero,
-      child: InkWell(
+      child: OdeTapSurface(
         onTap: onOpen,
         borderRadius: OdeRadius.card,
-        child: Padding(
+        hoverColor: c.accent.withValues(alpha: 0.04),
+        childBuilder: (context, hovered, focused) => Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(
             OdeSpace.lg,
             OdeSpace.md,

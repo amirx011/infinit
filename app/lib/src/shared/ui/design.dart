@@ -51,12 +51,21 @@ abstract final class OdeSpace {
   );
 }
 
+/// Border strokes. Every standard surface, input and divider uses the same
+/// one-pixel hairline; only keyboard focus rings are allowed to be heavier so
+/// they stay visible against busy content.
+abstract final class OdeBorder {
+  static const double hairline = 1;
+  static const double focusRing = 1.6;
+}
+
 /// Corner radii. Cards are rounder than controls so the hierarchy is visible
 /// before reading a label.
 abstract final class OdeRadius {
   static const double xs = 8;
   static const double sm = 10;
   static const double md = 14;
+  static const double field = 16;
   static const double lg = 18;
   static const double xl = 20;
   static const double xxl = 24;
@@ -73,7 +82,7 @@ abstract final class OdeElevation {
       ? const []
       : [
           BoxShadow(
-            color: const Color(0xFF0B1220).withValues(alpha: 0.05),
+            color: const Color(0xFF000000).withValues(alpha: 0.05),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),

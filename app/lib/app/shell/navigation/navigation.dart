@@ -69,56 +69,75 @@ class _SectionHomePage extends StatelessWidget {
         ],
       );
     }
-    return InkWell(
+    return OdeTapSurface(
       onTap: () => onOpen(entry.index!),
       borderRadius: BorderRadius.circular(OdeRadius.sm),
-      child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(12 + depth * 10.0, 11, 12, 11),
-        child: Row(
-          children: [
-            Icon(entry.icon, size: 19, color: c.accent),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Text(
-                entry.label,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ),
-            if (entry.hint != null && entry.hint!.isNotEmpty)
-              Flexible(
+      hoverColor: c.accent.withValues(alpha: 0.06),
+      childBuilder: (context, hovered, focused) {
+        final active = hovered || focused;
+        return Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            12 + depth * 10.0,
+            11,
+            12,
+            11,
+          ),
+          child: Row(
+            children: [
+              Icon(entry.icon, size: 19, color: c.accent),
+              const SizedBox(width: 11),
+              Expanded(
                 child: Text(
-                  entry.hint!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: c.muted),
+                  entry.label,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: active ? c.accent : c.text,
+                  ),
                 ),
               ),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: settings.isModuleFavorite(entry.index!)
-                  ? l10n.t('ui.remove_from_favorites')
-                  : l10n.t('ui.add_to_favorites'),
-              onPressed: () => settings.toggleModuleFavorite(entry.index!),
-              icon: Icon(
-                settings.isModuleFavorite(entry.index!)
-                    ? Icons.bookmark_rounded
-                    : Icons.bookmark_border_rounded,
-                size: 18,
-                color: settings.isModuleFavorite(entry.index!)
-                    ? c.accent
-                    : c.muted,
+              if (entry.hint != null && entry.hint!.isNotEmpty)
+                Flexible(
+                  child: Text(
+                    entry.hint!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: c.muted),
+                  ),
+                ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: settings.isModuleFavorite(entry.index!)
+                    ? l10n.t('ui.remove_from_favorites')
+                    : l10n.t('ui.add_to_favorites'),
+                onPressed: () => settings.toggleModuleFavorite(entry.index!),
+                icon: Icon(
+                  settings.isModuleFavorite(entry.index!)
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  size: 18,
+                  color: settings.isModuleFavorite(entry.index!)
+                      ? c.accent
+                      : c.muted,
+                ),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
               ),
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-            ),
-            Icon(Icons.chevron_right_rounded, size: 18, color: c.muted),
-          ],
-        ),
-      ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: active ? c.accent : c.muted,
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -302,24 +321,33 @@ class _ToolsBranchChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final radius = BorderRadius.circular(OdeRadius.pill);
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 8),
       child: Semantics(
         button: true,
         selected: selected,
-        child: Material(
+        child: OdeTapSurface(
+          tapKey: ValueKey('tools-branch-${branch.id}'),
+          onTap: onTap,
+          borderRadius: radius,
           color: selected ? c.accentSoft : c.card,
-          borderRadius: BorderRadius.circular(OdeRadius.pill),
-          child: InkWell(
-            key: ValueKey('tools-branch-${branch.id}'),
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(OdeRadius.pill),
-            child: Container(
+          hoverColor: c.accent.withValues(alpha: 0.08),
+          childBuilder: (context, hovered, focused) {
+            final active = selected || hovered || focused;
+            return Container(
               constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(OdeRadius.pill),
-                border: Border.all(color: selected ? c.accent : c.line),
+                borderRadius: radius,
+                border: Border.all(
+                  color: active
+                      ? (selected
+                            ? c.accent
+                            : c.accent.withValues(alpha: 0.45))
+                      : c.line,
+                  width: OdeBorder.hairline,
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -327,7 +355,7 @@ class _ToolsBranchChip extends StatelessWidget {
                   Icon(
                     branch.icon,
                     size: 17,
-                    color: selected ? c.accent : c.muted,
+                    color: active ? c.accent : c.muted,
                   ),
                   const SizedBox(width: 7),
                   Text(
@@ -342,8 +370,8 @@ class _ToolsBranchChip extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -486,13 +514,14 @@ class _ToolsBranchBodyState extends State<_ToolsBranchBody> {
     final header = Semantics(
       button: true,
       expanded: expanded,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: ValueKey('tools-group-$path'),
-          onTap: () => _toggle(path),
-          borderRadius: BorderRadius.circular(radius),
-          child: Padding(
+      child: OdeTapSurface(
+        tapKey: ValueKey('tools-group-$path'),
+        onTap: () => _toggle(path),
+        borderRadius: BorderRadius.circular(radius),
+        hoverColor: c.accent.withValues(alpha: 0.05),
+        childBuilder: (context, hovered, focused) {
+          final active = expanded || hovered || focused;
+          return Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
             child: Row(
               children: [
@@ -500,12 +529,15 @@ class _ToolsBranchBodyState extends State<_ToolsBranchBody> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: expanded ? c.accentSoft : c.cardAlt,
+                    color: active ? c.accentSoft : c.cardAlt,
                     borderRadius: BorderRadius.circular(9),
                     border: Border.all(
                       color: expanded
                           ? c.accent.withValues(alpha: 0.32)
+                          : active
+                          ? c.accent.withValues(alpha: 0.32)
                           : c.line,
+                      width: OdeBorder.hairline,
                     ),
                   ),
                   child: Icon(
@@ -556,8 +588,8 @@ class _ToolsBranchBodyState extends State<_ToolsBranchBody> {
                 ),
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
     final body = expanded
@@ -2065,22 +2097,29 @@ class _SidebarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final color = selected ? c.accent : c.muted;
-    final glyph = systemIcon
-        ? SystemIcon(
-            kind: SystemIconKind.menu,
-            fallback: icon,
-            size: 19,
-            color: color,
-          )
-        : Icon(icon, size: 19, color: color);
-    final content = Material(
+    final radius = BorderRadius.circular(OdeRadius.sm);
+    final content = OdeTapSurface(
+      onTap: onTap,
+      borderRadius: radius,
       color: selected ? c.accentSoft : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: ConstrainedBox(
+      hoverColor: selected
+          ? c.accent.withValues(alpha: 0.10)
+          : c.accent.withValues(alpha: 0.08),
+      childBuilder: (context, hovered, focused) {
+        final active = selected || hovered || focused;
+        final glyph = systemIcon
+            ? SystemIcon(
+                kind: SystemIconKind.menu,
+                fallback: icon,
+                size: 19,
+                color: active ? c.accent : c.muted,
+              )
+            : Icon(
+                icon,
+                size: 19,
+                color: active ? c.accent : c.muted,
+              );
+        return ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
             padding: EdgeInsetsDirectional.fromSTEB(
@@ -2108,7 +2147,7 @@ class _SidebarItem extends StatelessWidget {
                         fontWeight: selected
                             ? FontWeight.w700
                             : FontWeight.w500,
-                        color: selected ? c.accent : c.text,
+                        color: active ? c.accent : c.text,
                       ),
                     ),
                   ),
@@ -2116,8 +2155,8 @@ class _SidebarItem extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
     final tip = tooltip ?? (collapsed ? label : null);
     final semantics = Semantics(
@@ -2378,25 +2417,37 @@ class _SidebarSearchButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final radius = BorderRadius.circular(OdeRadius.sm);
     return Semantics(
       button: true,
       label: l10n.t('ui.search_modules_ctrl_k'),
-      child: Material(
+      child: OdeTapSurface(
+        tapKey: const ValueKey('sidebar-search'),
+        onTap: onTap,
+        borderRadius: radius,
         color: c.cardAlt,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
+        hoverColor: c.accent.withValues(alpha: 0.08),
+        childBuilder: (context, hovered, focused) {
+          final active = hovered || focused;
+          return Container(
             constraints: const BoxConstraints(minHeight: 40),
             padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 8, 8),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: c.line),
+              borderRadius: radius,
+              border: Border.all(
+                color: active
+                    ? c.accent.withValues(alpha: 0.42)
+                    : c.line,
+                width: OdeBorder.hairline,
+              ),
             ),
             child: Row(
               children: [
-                Icon(Icons.search_rounded, size: 16, color: c.muted),
+                Icon(
+                  Icons.search_rounded,
+                  size: 16,
+                  color: active ? c.accent : c.muted,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2406,7 +2457,7 @@ class _SidebarSearchButton extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'Vazirmatn',
                       fontSize: 12,
-                      color: c.muted,
+                      color: active ? c.text : c.muted,
                     ),
                   ),
                 ),
@@ -2418,7 +2469,12 @@ class _SidebarSearchButton extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: c.card,
                     borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: c.line),
+                    border: Border.all(
+                      color: active
+                          ? c.accent.withValues(alpha: 0.42)
+                          : c.line,
+                      width: OdeBorder.hairline,
+                    ),
                   ),
                   child: Text(
                     'Ctrl K',
@@ -2427,14 +2483,14 @@ class _SidebarSearchButton extends StatelessWidget {
                       fontFamily: 'SpaceGrotesk',
                       fontSize: 9.5,
                       fontWeight: FontWeight.w600,
-                      color: c.muted,
+                      color: active ? c.accent : c.muted,
                     ),
                   ),
                 ),
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

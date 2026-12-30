@@ -195,15 +195,15 @@ class _HeaderAssistantButton extends StatelessWidget {
         button: true,
         toggled: open,
         label: l10n.t('ui.assistant'),
-        child: Material(
-          color: open ? c.accentSoft : c.cardAlt,
+        child: OdeTapSurface(
+          tapKey: const ValueKey('header-assistant-toggle'),
+          onTap: onPressed,
           borderRadius: radius,
-          child: InkWell(
-            key: const ValueKey('header-assistant-toggle'),
-            onTap: onPressed,
-            borderRadius: radius,
-            hoverColor: c.accent.withValues(alpha: 0.10),
-            child: Container(
+          color: open ? c.accentSoft : c.cardAlt,
+          hoverColor: c.accent.withValues(alpha: 0.10),
+          childBuilder: (context, hovered, focused) {
+            final active = open || hovered || focused;
+            return Container(
               constraints: const BoxConstraints(minHeight: 36),
               padding: EdgeInsetsDirectional.fromSTEB(
                 showLabel ? 10 : 8,
@@ -216,7 +216,10 @@ class _HeaderAssistantButton extends StatelessWidget {
                 border: Border.all(
                   color: open
                       ? c.accent.withValues(alpha: 0.65)
+                      : active
+                      ? c.accent.withValues(alpha: 0.42)
                       : c.line,
+                  width: OdeBorder.hairline,
                 ),
               ),
               child: Row(
@@ -225,7 +228,7 @@ class _HeaderAssistantButton extends StatelessWidget {
                   Icon(
                     Icons.psychology_alt_rounded,
                     size: 17,
-                    color: open ? c.accent : c.muted,
+                    color: active ? c.accent : c.muted,
                   ),
                   if (showLabel) ...[
                     const SizedBox(width: 6),
@@ -235,7 +238,7 @@ class _HeaderAssistantButton extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: open ? c.accent : c.text,
+                        color: active ? c.accent : c.text,
                       ),
                     ),
                   ],
@@ -252,8 +255,8 @@ class _HeaderAssistantButton extends StatelessWidget {
                   ],
                 ],
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -272,28 +275,40 @@ class _HeaderSearch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final radius = BorderRadius.circular(9);
     return Semantics(
       button: true,
       label: l10n.t('ui.search_modules_ctrl_k'),
-      child: Material(
+      child: OdeTapSurface(
+        tapKey: const ValueKey('header-search'),
+        onTap: onTap,
+        borderRadius: radius,
         color: c.cardAlt,
-        borderRadius: BorderRadius.circular(9),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(9),
-          child: Container(
+        hoverColor: c.accent.withValues(alpha: 0.08),
+        childBuilder: (context, hovered, focused) {
+          final active = hovered || focused;
+          return Container(
             constraints: const BoxConstraints(
               minWidth: 220,
               maxWidth: 520,
             ),
             padding: const EdgeInsetsDirectional.fromSTEB(9, 6, 6, 6),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: c.line),
+              borderRadius: radius,
+              border: Border.all(
+                color: active
+                    ? c.accent.withValues(alpha: 0.42)
+                    : c.line,
+                width: OdeBorder.hairline,
+              ),
             ),
             child: Row(
               children: [
-                Icon(Icons.search_rounded, size: 15, color: c.muted),
+                Icon(
+                  Icons.search_rounded,
+                  size: 15,
+                  color: active ? c.accent : c.muted,
+                ),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
@@ -303,7 +318,7 @@ class _HeaderSearch extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'Vazirmatn',
                       fontSize: 12,
-                      color: c.muted,
+                      color: active ? c.text : c.muted,
                     ),
                   ),
                 ),
@@ -315,7 +330,12 @@ class _HeaderSearch extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: c.card,
                     borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: c.line),
+                    border: Border.all(
+                      color: active
+                          ? c.accent.withValues(alpha: 0.42)
+                          : c.line,
+                      width: OdeBorder.hairline,
+                    ),
                   ),
                   child: Text(
                     'Ctrl K',
@@ -324,14 +344,14 @@ class _HeaderSearch extends StatelessWidget {
                       fontFamily: 'SpaceGrotesk',
                       fontSize: 9.5,
                       fontWeight: FontWeight.w600,
-                      color: c.muted,
+                      color: active ? c.accent : c.muted,
                     ),
                   ),
                 ),
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -401,22 +421,33 @@ class _RoundIconButton extends StatelessWidget {
     final Widget glyph = mirror
         ? MirrorIcon(icon, size: 18, color: c.muted)
         : Icon(icon, size: 18, color: c.muted);
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        foregroundColor: c.muted,
-        backgroundColor: Colors.transparent,
-        hoverColor: c.accent.withValues(alpha: 0.10),
-        highlightColor: c.accent.withValues(alpha: 0.16),
-        shape: const CircleBorder(),
-        // The glyph stays 18; the padded tap target keeps 48 for the
-        // accessibility guideline.
-        minimumSize: const Size(36, 36),
-        padding: const EdgeInsets.all(9),
-        tapTargetSize: MaterialTapTargetSize.padded,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          foregroundColor: c.muted,
+          backgroundColor: Colors.transparent,
+          hoverColor: c.accent.withValues(alpha: 0.10),
+          focusColor: c.accent.withValues(alpha: 0.14),
+          highlightColor: c.accent.withValues(alpha: 0.16),
+          shape: const CircleBorder(),
+          // The glyph stays 18; the padded tap target keeps 48 for the
+          // accessibility guideline.
+          minimumSize: const Size(36, 36),
+          padding: const EdgeInsets.all(9),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ).copyWith(
+          mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),
+          side: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.focused)
+                ? BorderSide(color: c.accent, width: OdeBorder.focusRing)
+                : null,
+          ),
+        ),
+        icon: glyph,
       ),
-      icon: glyph,
     );
   }
 }

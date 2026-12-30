@@ -802,7 +802,7 @@ class _SectionHeader extends StatelessWidget {
               Text(
                 title,
                 style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 1),
               Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
@@ -888,29 +888,38 @@ class _SettingsIndexItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(11),
-        child: AnimatedContainer(
+    final radius = BorderRadius.circular(11);
+    return OdeTapSurface(
+      onTap: onTap,
+      borderRadius: radius,
+      hoverColor: c.accent.withValues(alpha: 0.05),
+      childBuilder: (context, hovered, focused) {
+        final active = selected || hovered || focused;
+        return AnimatedContainer(
           duration: OdeMotion.of(context, const Duration(milliseconds: 160)),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
           decoration: BoxDecoration(
             color: selected
                 ? c.accent.withValues(alpha: 0.10)
+                : active
+                ? c.accent.withValues(alpha: 0.05)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: radius,
             border: Border.all(
               color: selected
                   ? c.accent.withValues(alpha: 0.4)
                   : Colors.transparent,
+              width: OdeBorder.hairline,
             ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 17, color: selected ? c.accent : c.muted),
+              Icon(
+                icon,
+                size: 17,
+                color: active ? c.accent : c.muted,
+              ),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
@@ -927,8 +936,8 @@ class _SettingsIndexItem extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -979,28 +988,38 @@ class _OptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final radius = BorderRadius.circular(OdeRadius.md);
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
+      child: OdeTapSurface(
+        onTap: onTap,
+        borderRadius: radius,
+        hoverColor: c.accent.withValues(alpha: 0.06),
+        childBuilder: (context, hovered, focused) {
+          final active = selected || hovered || focused;
+          return AnimatedContainer(
             duration: OdeMotion.of(context, const Duration(milliseconds: 170)),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
               color: selected ? c.accent.withValues(alpha: 0.08) : c.cardAlt,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: radius,
               border: Border.all(
-                color: selected ? c.accent.withValues(alpha: 0.6) : c.line,
-                width: selected ? 1.3 : 1,
+                color: selected
+                    ? c.accent.withValues(alpha: 0.6)
+                    : active
+                    ? c.accent.withValues(alpha: 0.35)
+                    : c.line,
+                width: OdeBorder.hairline,
               ),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 18, color: selected ? c.accent : c.muted),
+                Icon(
+                  icon,
+                  size: 18,
+                  color: active ? c.accent : c.muted,
+                ),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Column(
@@ -1038,8 +1057,8 @@ class _OptionTile extends StatelessWidget {
                 ],
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -1067,24 +1086,30 @@ class _PaletteSwatch extends StatelessWidget {
     final surfaces = palette.nativeSurfaces!;
     final accent = palette.isDark ? palette.darkAccent : palette.lightAccent;
     final alt = palette.isDark ? palette.darkAlt : palette.lightAlt;
+    final radius = BorderRadius.circular(OdeRadius.md);
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
+      child: OdeTapSurface(
+        onTap: onTap,
+        borderRadius: radius,
+        hoverColor: c.accent.withValues(alpha: 0.06),
+        childBuilder: (context, hovered, focused) {
+          final active = selected || hovered || focused;
+          return AnimatedContainer(
             duration: OdeMotion.of(context, const Duration(milliseconds: 160)),
             width: 148,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
               color: selected ? c.accent.withValues(alpha: 0.08) : c.cardAlt,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: radius,
               border: Border.all(
-                color: selected ? c.accent.withValues(alpha: 0.7) : c.line,
-                width: selected ? 1.4 : 1,
+                color: selected
+                    ? c.accent.withValues(alpha: 0.7)
+                    : active
+                    ? c.accent.withValues(alpha: 0.4)
+                    : c.line,
+                width: OdeBorder.hairline,
               ),
             ),
             child: Row(
@@ -1096,7 +1121,10 @@ class _PaletteSwatch extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: surfaces.background,
-                    border: Border.all(color: c.line),
+                    border: Border.all(
+                      color: c.line,
+                      width: OdeBorder.hairline,
+                    ),
                   ),
                   child: Container(
                     width: 12,
@@ -1140,11 +1168,15 @@ class _PaletteSwatch extends StatelessWidget {
                   ),
                 ),
                 if (selected)
-                  Icon(Icons.check_circle_rounded, size: 16, color: c.accent),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 16,
+                    color: c.accent,
+                  ),
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

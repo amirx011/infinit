@@ -5,6 +5,7 @@ import 'package:flutter_math_fork/flutter_math.dart';
 
 import '../i18n/l10n.dart';
 import '../models/models.dart';
+import '../ui/design.dart';
 import '../ui/theme.dart';
 
 /// Tells page headers what the shell header already displays.
@@ -108,7 +109,7 @@ class SoftCard extends StatelessWidget {
   const SoftCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(24),
+    this.padding = OdeSpace.card,
     this.color,
     this.borderColor,
     this.elevated = true,
@@ -127,17 +128,12 @@ class SoftCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: color ?? c.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor ?? c.line),
-        boxShadow: elevated && !dark
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ]
-            : null,
+        borderRadius: BorderRadius.circular(OdeRadius.xl),
+        border: Border.all(
+          color: borderColor ?? c.line,
+          width: OdeBorder.hairline,
+        ),
+        boxShadow: elevated ? OdeElevation.card(dark) : null,
       ),
       padding: padding,
       child: Material(type: MaterialType.transparency, child: child),

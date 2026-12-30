@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'breakpoints.dart';
+import 'design.dart';
 
 /// Surface and semantic tokens for a palette's native light or dark mode.
 ///
@@ -636,6 +637,7 @@ ThemeData buildOdeTheme({
     fontFamily: 'Vazirmatn',
     scaffoldBackgroundColor: c.background,
     focusColor: c.accent.withValues(alpha: 0.22),
+    hoverColor: c.accent.withValues(alpha: 0.06),
     visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
     materialTapTargetSize: compact
         ? MaterialTapTargetSize.shrinkWrap
@@ -743,20 +745,23 @@ ThemeData buildOdeTheme({
       prefixIconColor: c.muted,
       suffixIconColor: c.muted,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(compact ? 13 : 16),
-        borderSide: BorderSide(color: c.line),
+        borderRadius: BorderRadius.circular(compact ? 13 : OdeRadius.field),
+        borderSide: BorderSide(color: c.line, width: OdeBorder.hairline),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(compact ? 13 : 16),
-        borderSide: BorderSide(color: c.line),
+        borderRadius: BorderRadius.circular(compact ? 13 : OdeRadius.field),
+        borderSide: BorderSide(color: c.line, width: OdeBorder.hairline),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(compact ? 13 : 16),
-        borderSide: BorderSide(color: c.accent, width: 1.6),
+        borderRadius: BorderRadius.circular(compact ? 13 : OdeRadius.field),
+        borderSide: BorderSide(color: c.accent, width: OdeBorder.focusRing),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(compact ? 13 : 16),
-        borderSide: BorderSide(color: scheme.error.withValues(alpha: 0.7)),
+        borderRadius: BorderRadius.circular(compact ? 13 : OdeRadius.field),
+        borderSide: BorderSide(
+          color: scheme.error.withValues(alpha: 0.7),
+          width: OdeBorder.hairline,
+        ),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -768,7 +773,11 @@ ThemeData buildOdeTheme({
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
-    dividerTheme: DividerThemeData(color: c.line, thickness: 1, space: 1),
+    dividerTheme: DividerThemeData(
+      color: c.line,
+      thickness: OdeBorder.hairline,
+      space: OdeBorder.hairline,
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: c.accent,
@@ -790,7 +799,7 @@ ThemeData buildOdeTheme({
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: c.text,
-        side: BorderSide(color: c.line),
+        side: BorderSide(color: c.line, width: OdeBorder.hairline),
         padding: EdgeInsets.symmetric(
           horizontal: 20,
           vertical: compact ? 13 : 16,
@@ -870,7 +879,7 @@ ThemeData buildOdeTheme({
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: dark ? c.cardAlt : Colors.white,
-      side: BorderSide(color: c.line),
+      side: BorderSide(color: c.line, width: OdeBorder.hairline),
       labelStyle: TextStyle(
         fontFamily: 'Vazirmatn',
         color: c.muted,
@@ -884,7 +893,10 @@ ThemeData buildOdeTheme({
       decoration: BoxDecoration(
         color: dark ? c.cardAlt : const Color(0xFF10203A),
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: c.line.withValues(alpha: 0.7)),
+        border: Border.all(
+          color: c.line.withValues(alpha: 0.7),
+          width: OdeBorder.hairline,
+        ),
       ),
       textStyle: const TextStyle(
         fontFamily: 'Vazirmatn',
@@ -913,7 +925,10 @@ ThemeData buildOdeTheme({
     dialogTheme: DialogThemeData(
       backgroundColor: dark ? c.cardAlt : c.card,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: c.line, width: OdeBorder.hairline),
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: dark ? c.cardAlt : c.card,

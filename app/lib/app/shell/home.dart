@@ -54,7 +54,7 @@ class _RecentCalculationsSection extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: OdeSpace.md),
         if (favorites.isEmpty)
           SoftCard(
             padding: const EdgeInsets.all(14),
@@ -140,7 +140,7 @@ class _PinnedToolsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionLabel(l10n.t('ui.pinned_tools'), icon: Icons.push_pin_outlined),
-        const SizedBox(height: 10),
+        const SizedBox(height: OdeSpace.md),
         _HomeCardGrid(
           key: const ValueKey('home-pinned-grid'),
           children: [
@@ -280,10 +280,10 @@ class _LibraryCard extends StatelessWidget {
     final body = Theme.of(context).textTheme.bodySmall;
     return SoftCard(
       padding: EdgeInsets.zero,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+      child: OdeTapSurface(
         onTap: onOpen,
-        child: Padding(
+        borderRadius: BorderRadius.circular(OdeRadius.xl),
+        childBuilder: (context, hovered, focused) => Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 8, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -627,7 +627,7 @@ class _SolveHomePageState extends State<SolveHomePage> {
                       : () => widget.onOpenNotebook(_resultProblem!),
                 ),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: OdeSpace.xxl),
               _RecentCalculationsSection(
                 l10n: l,
                 onOpen: (entry) => widget.onOpen(
@@ -637,28 +637,28 @@ class _SolveHomePageState extends State<SolveHomePage> {
                 ),
                 onSeeAll: widget.onSaved,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: OdeSpace.xxl),
               _PinnedToolsSection(
                 l10n: l,
                 onOpen: (page) => widget.onOpen(page),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: OdeSpace.xxxl),
               SectionLabel(l.t('ui.areas'), icon: Icons.grid_view_rounded),
-              const SizedBox(height: 12),
+              const SizedBox(height: OdeSpace.md),
               _Areas(l10n: l, onOpen: widget.onOpen),
               if (desktop) ...[
-                const SizedBox(height: 28),
+                const SizedBox(height: OdeSpace.xxxl),
                 _HomeNumericalSection(
                   l10n: l,
                   onOpen: (page) => widget.onOpen(page),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: OdeSpace.xxxl),
                 _HomeVisual3dSection(
                   l10n: l,
                   onOpen: (page) => widget.onOpen(page),
                 ),
                 if (widget.onStudySite != null) ...[
-                  const SizedBox(height: 28),
+                  const SizedBox(height: OdeSpace.xxxl),
                   _HomeStudyCard(l10n: l, onTap: widget.onStudySite!),
                 ],
               ],
@@ -1236,7 +1236,7 @@ class _HomeNumericalSection extends StatelessWidget {
           l10n.t('ui.home.numerical'),
           icon: Icons.functions_rounded,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: OdeSpace.md),
         _HomeCardGrid(
           key: const ValueKey('home-numerical-grid'),
           children: [
@@ -1294,7 +1294,7 @@ class _HomeVisual3dSection extends StatelessWidget {
           l10n.t('ui.home.visual3d'),
           icon: Icons.view_in_ar_rounded,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: OdeSpace.md),
         _HomeCardGrid(
           key: const ValueKey('home-visual3d-grid'),
           children: [
@@ -1405,34 +1405,32 @@ class _PathAction extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          hoverColor: c.accentSoft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 18, color: c.accent),
-                  const SizedBox(width: OdeSpace.sm),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: c.text,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
+      child: OdeTapSurface(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(OdeRadius.md),
+        hoverColor: c.accentSoft,
+        childBuilder: (context, hovered, focused) => ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: c.accent),
+                const SizedBox(width: OdeSpace.sm),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: (hovered || focused) ? c.accent : c.text,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1532,41 +1530,41 @@ class _AreaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final radius = BorderRadius.circular(OdeRadius.lg);
     final blurbStyle = Theme.of(context).textTheme.bodySmall
         ?.copyWith(color: c.muted, height: 1.5);
     // Two lines hold every blurb at the normal size; larger text needs more
     // room, and the hidden ruler below keeps the row even in that case too.
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final blurbLines = scale >= 1.8 ? 4 : (scale >= 1.3 ? 3 : 2);
-    if (compact) {
-      return SizedBox(
-        height: 86,
-        child: Material(
-          color: c.card,
-          borderRadius: BorderRadius.circular(OdeRadius.lg),
-          child: InkWell(
-            onTap: area.onTap,
-            borderRadius: BorderRadius.circular(OdeRadius.lg),
-            child: Container(
-              padding: const EdgeInsets.all(OdeSpace.md),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(OdeRadius.lg),
-                border: Border.all(color: c.line),
-              ),
-              child: Row(
+    final surface = OdeTapSurface(
+      onTap: area.onTap,
+      borderRadius: radius,
+      color: c.card,
+      hoverColor: c.accent.withValues(alpha: 0.03),
+      childBuilder: (context, hovered, focused) {
+        final active = hovered || focused;
+        final badge = Container(
+          width: compact ? 34 : 38,
+          height: compact ? 34 : 38,
+          decoration: BoxDecoration(
+            color: area.tone.withValues(alpha: 0.13),
+            borderRadius: BorderRadius.circular(compact ? 10 : 11),
+            border: Border.all(
+              color: area.tone.withValues(alpha: 0.3),
+              width: OdeBorder.hairline,
+            ),
+          ),
+          child: Icon(
+            area.icon,
+            size: compact ? 18 : 20,
+            color: area.tone,
+          ),
+        );
+        final content = compact
+            ? Row(
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: area.tone.withValues(alpha: 0.13),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: area.tone.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Icon(area.icon, size: 18, color: area.tone),
-                  ),
+                  badge,
                   const SizedBox(width: OdeSpace.sm),
                   Expanded(
                     child: Text(
@@ -1583,82 +1581,75 @@ class _AreaCard extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    return Material(
-      color: c.card,
-      borderRadius: BorderRadius.circular(OdeRadius.lg),
-      child: InkWell(
-        onTap: area.onTap,
-        borderRadius: BorderRadius.circular(OdeRadius.lg),
-        child: Container(
-          padding: const EdgeInsets.all(OdeSpace.lg),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(OdeRadius.lg),
-            border: Border.all(color: c.line),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: area.tone.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(11),
-                  border: Border.all(color: area.tone.withValues(alpha: 0.3)),
-                ),
-                child: Icon(area.icon, size: 20, color: area.tone),
-              ),
-              const SizedBox(width: OdeSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      area.title,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.1,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    // Reserve the same number of lines for every blurb so the
-                    // six cards keep one height in every locale.  A one-line
-                    // blurb used to leave its row shorter than the rest.
-                    Stack(
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  badge,
+                  const SizedBox(width: OdeSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          area.blurb,
-                          maxLines: blurbLines,
-                          overflow: TextOverflow.ellipsis,
-                          style: blurbStyle,
+                          area.title,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.1,
+                                color: active ? c.accent : c.text,
+                              ),
                         ),
-                        Visibility(
-                          visible: false,
-                          maintainSize: true,
-                          maintainAnimation: true,
-                          maintainState: true,
-                          child: Text(
-                            List.filled(blurbLines, 'M').join('\n'),
-                            maxLines: blurbLines,
-                            style: blurbStyle,
-                          ),
+                        const SizedBox(height: 3),
+                        // Reserve the same number of lines for every blurb so
+                        // the cards keep one height in every locale. A
+                        // one-line blurb used to leave its row shorter.
+                        Stack(
+                          children: [
+                            Text(
+                              area.blurb,
+                              maxLines: blurbLines,
+                              overflow: TextOverflow.ellipsis,
+                              style: blurbStyle,
+                            ),
+                            Visibility(
+                              visible: false,
+                              maintainSize: true,
+                              maintainAnimation: true,
+                              maintainState: true,
+                              child: Text(
+                                List.filled(blurbLines, 'M').join('\n'),
+                                maxLines: blurbLines,
+                                style: blurbStyle,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                ],
+              );
+        return AnimatedContainer(
+          duration: OdeMotion.of(context, OdeMotion.fast),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.all(compact ? OdeSpace.md : OdeSpace.lg),
+          decoration: BoxDecoration(
+            color: active ? c.cardAlt : Colors.transparent,
+            borderRadius: radius,
+            border: Border.all(
+              color: active ? c.accent.withValues(alpha: 0.42) : c.line,
+              width: OdeBorder.hairline,
+            ),
           ),
-        ),
-      ),
+          child: content,
+        );
+      },
     );
+    if (compact) {
+      return SizedBox(height: 86, child: surface);
+    }
+    return surface;
   }
 }
 
@@ -1758,8 +1749,8 @@ class _WideCard extends StatelessWidget {
   }
 }
 
-/// A card that lifts and glows slightly on pointer hover. Pointer hover is a
-/// desktop affordance, so touch devices simply get the resting state.
+/// A card that lifts and glows slightly on pointer hover, and shows the same
+/// accent treatment plus a focus ring for keyboard users.
 class _HoverSurface extends StatefulWidget {
   const _HoverSurface({
     required this.onTap,
@@ -1777,20 +1768,20 @@ class _HoverSurface extends StatefulWidget {
 
 class _HoverSurfaceState extends State<_HoverSurface> {
   bool _hovered = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final reduceMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduceMotion = OdeMotion.of(context, OdeMotion.fast) == Duration.zero;
+    final active = _hovered || _focused;
+    final radius = BorderRadius.circular(widget.radius);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
-        duration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 150),
+        duration: OdeMotion.of(context, OdeMotion.fast),
         curve: Curves.easeOutCubic,
         transform: Matrix4.translationValues(
           0,
@@ -1798,19 +1789,49 @@ class _HoverSurfaceState extends State<_HoverSurface> {
           0,
         ),
         decoration: BoxDecoration(
-          color: _hovered ? c.cardAlt : c.card,
-          borderRadius: BorderRadius.circular(widget.radius),
+          color: active ? c.cardAlt : c.card,
+          borderRadius: radius,
           border: Border.all(
-            color: _hovered ? c.accent.withValues(alpha: 0.42) : c.line,
+            color: active ? c.accent.withValues(alpha: 0.42) : c.line,
+            width: OdeBorder.hairline,
           ),
         ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onTap,
-            borderRadius: BorderRadius.circular(widget.radius),
-            child: widget.childBuilder(context, _hovered),
-          ),
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: widget.onTap,
+                borderRadius: radius,
+                mouseCursor: SystemMouseCursors.click,
+                hoverColor: c.accent.withValues(alpha: 0.04),
+                focusColor: c.accent.withValues(alpha: 0.10),
+                splashColor: c.accent.withValues(alpha: 0.10),
+                onFocusChange: (value) {
+                  if (mounted && value != _focused) {
+                    setState(() => _focused = value);
+                  }
+                },
+                child: widget.childBuilder(context, active),
+              ),
+            ),
+            if (_focused)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    key: const ValueKey('ode-focus-ring'),
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      border: Border.all(
+                        color: c.accent,
+                        width: OdeBorder.focusRing,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

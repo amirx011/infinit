@@ -338,9 +338,15 @@ embedded `NotebookPage`:
   Type (text `MathInputField`), 2D (`MathEditorView`) and Scan/Handwrite
   (`onScan(ScanSource.camera/ink)`), plus Saved Problems
   (`home-recent`, from `AppSettings.favorites`) and Pinned Tools
-  (`home-pinned`, user module favorites or the starter shelf).  Submitting
-  routes through `NotebookWorkspace.appendSeed` and opens
-  `kNotebookPage`; tests wait for `Out [1]` after tapping `solve-submit`.
+  (`home-pinned`, user module favorites or the starter shelf).  Quick Solve
+  evaluates in place through the native engine: the hero renders
+  `ResultView` directly below in `home-result` with an `Open in Notebook`
+  secondary action (`home-open-notebook`) that calls
+  `NotebookWorkspace.appendSeed` and opens `kNotebookPage`.  Submitting no
+  longer forces notebook navigation; tests expect the inline answer (or
+  click `home-open-notebook`).  A bare matrix literal in Quick Solve routes
+  through `NativeKernelClient.matrixLiteralPayload` + `linalg_det` so matrix
+  answers keep their matrix result instead of failing parse.
 - Input mode is persisted in `AppSettings.inputMode` (`2d` / `text`,
   `inputModeFor(compact:)`): compact (`<600 dp`) defaults to 2D, desktop
   defaults to text.  Notebook cells, matrix editors and the scanner keep
@@ -350,14 +356,26 @@ embedded `NotebookPage`:
 - Compact 2D uses the docked `MathKeyboard` (`math-keyboard`) with tabs
   `123 & Ops`, `f(x) & Calc`, `ABC & Matrix`; it replaces the editor's inline
   palette (`MathEditorView(showPalette: false)`) so the OS soft keyboard is
-  never raised by the custom focus tree.  Keys use 48 dp minimum targets with
+  never raised by the custom focus tree.  The keyboard starts hidden and
+  appears only while the 2D editor owns focus (focus listener plus a
+  `TapRegion` group around editor + keyboard so an outside tap dismisses);
+  the header `keyboard_hide` control (`math-keyboard-dismiss`), outside tap
+  and submitting all collapse it.  Keys use 48 dp minimum targets with
   `Semantics(button: true, excludeSemantics: true, label: ...)`, and the 2D
   surface exposes `MathEditorView(semanticsLabel: ...)`; slots are excluded
   from semantics so the a11y guideline sees exactly one labelled control.
+  Function template keys leave the caret inside their parentheses
+  (`sin(|)`, `diff(|, x)`) and the root key focuses the radicand.
 - Solve Home owns the scroll view keyed `home-scroll` and applies
   `OdeBreakpoints.outerPadding` / `horizontalGutter(width)` directly (no
   nested gutter padding).  Server/area cards and desktop sections remain below
-  the fold; tests that need Areas must scroll `home-scroll`.
+  the fold; tests that need Areas must scroll `home-scroll`.  The seven Area
+  cards (`home-areas`, `home-area-$i`) are generated from `_toolsBranches` in
+  Tools order (Calculus, Differential equations, Linear algebra, Geometry,
+  Discrete mathematics, Probability & statistics, 3D visualisation),
+  including `kVisual3dHomePage`; the old duplicate advanced-tools shelf is
+  gone.  Home fluid grids carry keys `home-recent-grid`, `home-pinned-grid`,
+  `home-numerical-grid` and `home-visual3d-grid`.
 - `NotebookPage`'s toolbar has three primary actions (Run all, Add a cell,
   Variables) plus the File menu (`ui.notebook_file`) and overflow menu
   (`notebook-overflow`, tooltip `ui.notebook_more`) with Markdown, Restart,
@@ -405,25 +423,102 @@ Settings to three sections. The presentation contract lives in
   enable/floating switches, active model + Manage models, and the collapsed
   `assistant-model-advanced` expansion holding worker threads, context window
   and Hugging Face host/token (`settings-hf-host`, `settings-hf-token`).
-- `GlobalAssistantHost` docks a 400 dp side panel at `>=1024`
-  (`global-assistant-panel`, toggle `assistant-panel-toggle`); narrower
-  screens keep the modal/FAB flow (`global-assistant-fab`,
-  `global-assistant-close`). Settings no longer carries any Assistant or LLM
-  controls.
+- `GlobalAssistantHost` docks a 400 dp side panel at `>=1280`
+  (`OdeBreakpoints.assistantDock`, `global-assistant-panel`, separated by a
+  1 px divider); between 1024 and
+  1279 it opens as a modal overlay side sheet (`global-assistant-barrier`,
+  max 480 dp) that leaves the workspace width untouched, and below 1024 the
+  shell keeps the floating FAB (`global-assistant-fab`,
+  `global-assistant-close`). On desktop the header carries the compact
+  assistant pill (`header-assistant-toggle`) instead of the FAB, wired
+  through `AssistantHostScope` and shown when `settings.showAssistantFloatingButton`
+  is true (assistant enabled + floating button). When local assistant is
+  disabled, `AssistantPage` shows `assistant-disabled-banner` with
+  `assistant-enable` and `assistant-model-settings`; the separate header
+  settings button is hidden while that banner owns the entry. Settings no
+  longer carries any Assistant or LLM controls.
 - Settings has exactly three sections: Appearance & Language (six palette
   swatches `palette-option-<id>`, six locales, text/formula scale, Persian
-  digits when `fa`), Math Preferences (2D/Text input mode, angle unit
-  `angle-unit-deg`/`angle-unit-rad`, decimal precision) and Data & About
-  (favorites, image cache, preferences JSON export/import, scan capture,
-  version, licences, restore defaults). Retired toggles (`reduceMotion`,
-  `highContrast`, `compact`, `haptics`, `restoreSession`, `showSteps`,
-  `showChecks`, `showGraphs`, `showTheory`, `copyLatex`, `startPage`,
-  desktop mode and LLM fields) were removed from the UI only; their stored
-  `AppSettings` fields and safe defaults remain for migration.
+  digits when `fa`, restored `settings-high-contrast` and
+  `settings-reduce-motion` switches), Math Preferences (2D/Text input mode,
+  angle unit `angle-unit-deg`/`angle-unit-rad`, decimal precision, restored
+  `settings-copy-latex` switch) and Data & About (favorites, image cache,
+  preferences JSON export/import, scan capture, version, About entry
+  `settings-about` pushing `AboutPage`, licences, restore defaults). Retired
+  toggles (`compact`, `haptics`, `restoreSession`, `showSteps`, `showChecks`,
+  `showGraphs`, `showTheory`, `startPage`, desktop mode and LLM fields) were
+  removed from the UI only; their stored `AppSettings` fields and safe
+  defaults remain for migration.
 - `AppSettings.angleUnit` (`deg`/`rad`) is presentation-only and formats
   oblique trajectory angles; `exportPreferences()`/`importPreferences()`
   round-trip the preferences JSON. Settings goldens and tests that read
   check messages must follow the segment and section contracts above.
+
+### 2.6 Phase 6 polish, interaction and chrome contracts
+
+- **Design tokens:** `OdeBorder.hairline = 1` is the default stroke for
+  cards, fields, dialogs, dividers, chips, menus and tooltips;
+  `OdeBorder.focusRing = 1.6` is the keyboard accent ring; `OdeRadius.field =
+  16` is the input radius. The six palettes (`indigo`, `rose`, `catppuccin`,
+  `emerald`, `paper`, `frost`) keep their native `OdePaletteSurfaces`
+  hierarchy and WCAG-AA contrast. High-contrast mode may only raise contrast.
+- **Shared tap surface:** `OdeTapSurface` lives in
+  `src/shared/widgets/interaction.dart` as a `part of 'widgets.dart'` (new
+  imports belong in `main.dart`, not part files). It provides an explicit
+  click `MouseRegion`, hover overlay, inner `InkWell` keyboard activation and
+  an above-content `ode-focus-ring`; `childBuilder(context, hovered, focused)`
+  drives accent colours. Pass `tapKey` so existing keys stay on the actual
+  `InkWell`. Sidebar rows/search, Home cards/paths, header buttons, command
+  palette items, Settings tiles and Library rows/cards use this contract;
+  `_HoverSurface` keeps the same `ode-focus-ring` key, and `_RoundIconButton`
+  uses `IconButton.style.side`. Only one surface is focused at a time.
+- **Chrome:** no desktop header hamburger or duplicate Settings gear (the
+  sidebar owns collapse `Ctrl+B` and Settings); phones/tablets keep the header
+  Settings gear on all four destinations. Desktop Assistant trigger is the
+  header pill; the desktop floating FAB is gone. The old hamburger drawer is
+  retired.
+- **Command palette:** `_CommandPalette` is stateful; `ArrowUp`/`ArrowDown`
+  move the active row (clamped), `Enter`/numpad Enter selects it (IME
+  `onSubmitted` retained), Esc still closes via the dialog. Item keys are
+  `command-palette-item-$i`; active/hover/focus share the accent treatment.
+- **Tools & Library:** Tools branches are accordions (`tools-group-<path>`,
+  `tools-branch-*`, `tools-body-<branchId>`); first subgroup starts open,
+  toggling is independent, search renders a flat grid, and the shell restores
+  the selected branch after opening a tool/Back. `geom_conic_properties` and
+  `geom_riemann_metric` belong to Geometry. Library action cards
+  (`library-action-assistant`, `library-action-study-library`) use the
+  full-width responsive grid formula; About lives in Settings, not Library;
+  saved typography inherits the theme (`Vazirmatn` in Persian, no forced
+  `SpaceGrotesk`).
+- **Two-pane & shell scroll:** `TwoPaneWorkbench` stacks below 1360 and
+  splits 58/42 at `>=1360` (input/result in `two-pane-left-scroll`, plot in
+  `two-pane-right-scroll`, stable `two-pane-plot-placeholder`). The shell
+  drops its outer `ListView` at wide widths and gives the route
+  `workbench-wide-body` bounded height. Direct workbench page routes must be
+  registered in `_twoPaneDirectPages` (`page_factory.dart`). RTL mirrors the
+  start pane.
+- **Test gotchas:** Flutter tests default `defaultTargetPlatform` to
+  `android` via `FLUTTER_TEST`; desktop-gated chrome tests must set
+  `debugDefaultTargetPlatformOverride = TargetPlatform.linux` and reset it in
+  tearDown. Mouse hover tests share one mouse device: only one simulated
+  mouse pointer may be active at a time (remove before adding another) or
+  `MouseTracker` asserts. Preserve exact selectors: `nav-side`,
+  `sidebar-search`, `header-search`, `header-assistant-toggle`,
+  `home-area-$i`, `home-result`, `home-open-notebook`, `tools-group-*`,
+  `tools-branch-*`, `tools-body-*`, `command-palette-item-$i`,
+  `section-home-*`, `saved`, `settings-*`, `workbench-wide-body`,
+  `two-pane-*`, `assistant-disabled-banner`, `assistant-enable`,
+  `assistant-model-settings`.
+- **Goldens & gates:** `design_system.png` and 24 `matrix/*.png` goldens are
+  reviewed before `--update-goldens`; Phase 6E intentionally changed only the
+  12 `home-*` goldens (4 dp rhythm + hairlines) and 6 `settings-*` goldens
+  (1 px selected borders + token heading size). Gates after UI changes:
+  `cd app && flutter analyze --no-pub` (0 errors/warnings; local-SDK info
+  lints remain), full `flutter test --no-pub` with
+  `LD_LIBRARY_PATH="$PWD/../scanner/third_party/onnxruntime/lib"`, and
+  `cd python && python3 -m pytest tests/test_i18n_guard.py -q` (all pass).
+  Never download or push without explicit owner approval; always use
+  `--no-pub`.
 ---
 
 ## 3. Structural invariants (do not change casually)

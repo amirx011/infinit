@@ -90,6 +90,11 @@ padding is width-aware through `OdeBreakpoints.outerPadding(width)` and
 tablets, 24 dp on expanded laptops and 28–32 dp on wide desktops. Do not nest
 another page-sized padding inside the shell gutter.
 
+The Phase 6E rhythm audit replaced one-off vertical gaps on Solve Home with the
+nearest scale token (`10 -> 12`, `28 -> 32`, `24 -> OdeSpace.xxl`), keeping
+section gaps consistent on phone, tablet and desktop. New layout spacing must
+use the token, not a free number.
+
 ## 3a. Breakpoints, fluid scaling and responsive layout
 
 One width table lives in `app/lib/src/shared/ui/breakpoints.dart`
@@ -146,10 +151,22 @@ Rules:
 | `OdeRadius.md` | 14 | controls, step cards |
 | `OdeRadius.lg` | 18 | small panels |
 | `OdeRadius.xl` | 20 | cards (`SoftCard`, empty state) |
+| `OdeRadius.field` | 16 | text-field inputs in the theme |
 | `OdeRadius.pill` | 999 | badges and chips |
 
 `OdeElevation.card(dark)` is the only light-mode shadow: 5% ink, 18 px blur,
 8 px down. Dark mode uses borders instead of shadows.
+
+**Surface and border tokens (Phase 6E).** `OdeBorder.hairline = 1` is the
+single default stroke for cards, fields, dialogs, dividers, menus, chips and
+selected/active outlines. `OdeBorder.focusRing = 1.6` is the accent ring for
+keyboard focus (painted above content with `IgnorePointer`, so focusing never
+shifts layout). The theme tokenises both: `DividerThemeData` thickness/space,
+input enabled/focused/error border widths, dialog side, chip, menu and tooltip
+surfaces all read the hairline; inputs use `OdeRadius.field`. Dark mode keeps
+tonal borders instead of shadows; all six preserved palettes keep their
+native surface hierarchy and contrast ratios, and high-contrast mode may only
+raise contrast.
 
 `OdeMotion.fast/base/slow` are 120/220/340 ms. Pass any duration through
 `OdeMotion.of(context, duration)` so the reduced-motion setting yields
@@ -176,7 +193,9 @@ viewport through `buildOdeTheme(viewportWidth: ...)` using
 `OdeBreakpoints.fluidScale` (see §3a): 1.0x below 1024, 1.04x on laptops and
 1.08–1.12x on wide monitors. The user's text scale setting multiplies this
 again through `MediaQuery.textScaler`; no screen may hard-code a fixed height
-around text that can grow.
+around text that can grow. Heading roles inherit their token size: Settings
+section headings use `titleMedium` without an ad-hoc `fontSize: 15`, and
+Persian headings inherit `Vazirmatn`.
 
 ## 6. Components
 
@@ -199,6 +218,28 @@ All live in `app/lib/src/shared/widgets/widgets.dart` unless noted.
 | `MathInline` | one formula inside a sentence | custom size and colour |
 | `MathText` | prose with `$...$` inline and `$$...$$` display math | max lines, overflow, alignment |
 | `ExampleChip` | "try this" input filler | — |
+| `OdeTapSurface` (`interaction.dart`, part of `widgets.dart`) | shared desktop/touch tap surface for rows, cards, chips and palette items | idle / hover / focus / pressed, with click cursor and accent focus ring |
+
+### 6.0 Interaction states
+
+`OdeTapSurface` is the one primitive for interactive surface rows. It adds an
+explicit click `MouseRegion`/`SystemMouseCursors.click`, a subtle accent hover
+overlay, an inner `InkWell` for tap/focus/keyboard activation, and an accent
+`ode-focus-ring` border (`OdeBorder.focusRing`) painted above the child so
+layout never jumps. Its `childBuilder(context, hovered, focused)` exposes the
+state so callers can tint icons/titles/borders consistently. Pass `tapKey` to
+keep an existing widget key on the actual `InkWell` tap target; only one
+focused surface shows `ode-focus-ring` at a time.
+
+The same hover/focus/keyboard contract applies to sidebar rows and search,
+home pinned/tool/area cards, header buttons, command-palette items, settings
+option/swatch tiles and Library cards/rows. `_HoverSurface` on Home keeps its
+short lift (suppressed by reduced motion) and shares the same focus-ring key;
+`_RoundIconButton` uses `IconButton.style.side` for its focus ring. The
+Command Palette is stateful: `ArrowUp`/`ArrowDown` move the active row
+(`command-palette-item-$i`), `Enter`/numpad Enter selects it (IME
+`onSubmitted` remains supported), and the active row shares the hover/focus
+accent treatment.
 
 ### 6.1 Using `MethodBadge`
 
@@ -338,7 +379,9 @@ Navigation adapts by the §3a tiers: bottom `NavigationBar` on compact phones,
 `NavigationRail` on tablets and a collapsible sidebar on desktop. Settings and
 About live in the header (phones/tablets) and sidebar/command palette
 (desktop), not as a fifth tab. There is no hamburger drawer. The command
-palette (Ctrl/Cmd+K) still reaches every destination and module.
+palette (Ctrl/Cmd+K) still reaches every destination and module, and supports
+`ArrowUp`/`ArrowDown` active-row movement plus `Enter` selection from the
+search field (Esc closes; mouse and keyboard share the same accent states).
 
 ## 8c. Settings
 
@@ -426,6 +469,19 @@ English is the canonical key source; Persian is a complete locked register.
 | `app/test/assistant_page_test.dart` | 360x800 pinned composer outside the scrolling list and above `viewInsets`; 1024–1279 modal overlay with unchanged workspace width, docked 400 dp side panel at >= 1280; disabled banner one-tap enable; Model Settings sheet |
 | `app/test/settings_groups_test.dart`, `app/test/widget_test.dart` | three Settings sections, palette swatches, restored High contrast/Reduce motion/Copy as LaTeX switches with persistence, pruned/relocated controls, Compact Quick Solve 2D keyboard/persistence |
 | `app/test/ux_matrix_test.dart` | intentional home/workbench/settings goldens at phone/tablet/desktop in light/dark and en/de plus Persian equal card heights |
+| `app/test/ui_polish_test.dart` | Phase 6 chrome/navigation, inline Quick Solve + focus-gated mobile keyboard templates, wide two-pane shell, desktop interaction/surface polish: one-pixel hairlines across all six palettes, sidebar/tool/area/header/palette hover+pointer+focus+Enter, ArrowDown+Enter palette selection |
+
+Final Phase 6E verification matrix: all six themes (`indigo`, `rose`,
+`catppuccin`, `emerald`, `paper`, `frost`) and all six locales (`en`, `fa`,
+`de`, `es`, `fr`, `ru`) are exercised across `320/360/390/768/1280/1920/2560`
+widths by `phase5_matrix_test.dart`, `narrow_layout_test.dart`,
+`ui_polish_test.dart`, `theme_switch_test.dart`, `contrast_test.dart` and
+`ux_matrix_test.dart`. The 6E golden diff is intentionally limited to the 12
+`home-*` matrix images (4 dp spacing rhythm + hairline surfaces) and the 6
+`settings-*` images (crisp 1 px selected borders + token heading size);
+`design_system.png` and the workbench goldens are unchanged. No new i18n keys
+were added in 6E; the fallback baseline stays `de 1835`, `es 1813`,
+`fr 1844`, `ru 1799`.
 
 Regenerate a golden only after reviewing the diff:
 
