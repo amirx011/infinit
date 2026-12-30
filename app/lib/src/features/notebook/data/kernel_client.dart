@@ -49,7 +49,9 @@ class NativeKernelClient implements KernelClient {
   /// sends these to the ODE entry of the same exact engine.  Document calls
   /// such as `dsolve(...)` never match this pattern.
   static final _differential = RegExp(
-    r"\by\s*['′’″‴⁗]|"
+    // `2y'` is implicit multiplication, not a word boundary before y.  ASCII
+    // quotes are common alternative syntax for y'' (e.g. `y"`).
+    r"(?<![A-Za-z_])y\s*['′’‘‛\x22″”‟‴⁗]|"
     r"\bdy\s*/\s*d[xyt]\b|"
     r"\bd\s*\^?\s*\d+\s*y\s*/\s*d[xyt]\s*\^?\s*\d+|"
     r"\bd[²³]\s*y\s*/\s*d[xyt][²³]",
@@ -297,11 +299,8 @@ class NativeKernelClient implements KernelClient {
     return null;
   }
 
-  static KernelResult _detOrMatrix(SolveResult result) => _fromSolveResult(
-    result,
-    action: 'matrix',
-    kind: 'matrix',
-  );
+  static KernelResult _detOrMatrix(SolveResult result) =>
+      _fromSolveResult(result, action: 'matrix', kind: 'matrix');
 
   static String _matrixText(String text) {
     var value = text;
