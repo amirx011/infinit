@@ -545,6 +545,25 @@ void main() {
       find.descendant(of: side, matching: find.byIcon(Icons.menu_open_rounded)),
       findsNothing,
     );
+
+    // Expanding animates through the narrow widths; the expanded search row
+    // must not overflow while it is still growing.
+    await tester.tap(find.byTooltip('Show or hide the sidebar'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('sidebar-search')), findsNothing);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('sidebar-search')), findsOneWidget);
+    expect(
+      find.descendant(of: side, matching: find.byIcon(Icons.menu_open_rounded)),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the current module and its input survive a resize', (

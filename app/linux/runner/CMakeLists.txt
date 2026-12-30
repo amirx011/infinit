@@ -23,4 +23,15 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 
+# libflutter_linux_gtk.so exports an unversioned copy of the engine's libc++
+# unwinder (`_Unwind_*`). If it is loaded before libgcc_s, C++ exceptions
+# thrown by libstdc++/libodecore bind to that foreign unwinder and abort the
+# process. Load the system libgcc_s first so the native core unwinds through
+# the ABI its C++ runtime was built for.
+target_link_options(${BINARY_NAME} PRIVATE
+  "-Wl,--no-as-needed"
+  "-lgcc_s"
+  "-Wl,--as-needed"
+)
+
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")

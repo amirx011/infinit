@@ -102,9 +102,8 @@ class _SectionHomePage extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.end,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: c.muted),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: c.muted),
                   ),
                 ),
               const SizedBox(width: 4),
@@ -342,9 +341,7 @@ class _ToolsBranchChip extends StatelessWidget {
                 borderRadius: radius,
                 border: Border.all(
                   color: active
-                      ? (selected
-                            ? c.accent
-                            : c.accent.withValues(alpha: 0.45))
+                      ? (selected ? c.accent : c.accent.withValues(alpha: 0.45))
                       : c.line,
                   width: OdeBorder.hairline,
                 ),
@@ -2114,11 +2111,7 @@ class _SidebarItem extends StatelessWidget {
                 size: 19,
                 color: active ? c.accent : c.muted,
               )
-            : Icon(
-                icon,
-                size: 19,
-                color: active ? c.accent : c.muted,
-              );
+            : Icon(icon, size: 19, color: active ? c.accent : c.muted);
         return ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
@@ -2268,141 +2261,157 @@ class _DesktopSidebarState extends State<_DesktopSidebar> {
         color: c.backgroundAlt,
         border: BorderDirectional(end: BorderSide(color: c.line)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 10, 6),
-            child: widget.collapsed
-                ? _SidebarItem(
-                    icon: Icons.search_rounded,
-                    label: l.t('ui.search_modules_ctrl_k'),
-                    selected: false,
-                    collapsed: true,
-                    onTap: widget.onSearch,
-                  )
-                : _SidebarSearchButton(l10n: l, onTap: widget.onSearch),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            child: Column(
-              children: [
-                for (final destination in destinations)
-                  _SidebarItem(
-                    icon: destination.icon,
-                    label: destination.label,
-                    selected:
-                        widget.selected == destinations.indexOf(destination),
-                    collapsed: widget.collapsed,
-                    onTap: () => widget.onSelect(destination.page),
-                  ),
-              ],
-            ),
-          ),
-          if (hasPinned && !widget.collapsed) ...[
-            Divider(color: c.line, height: 20),
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 8, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l.t('ui.pinned'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: c.muted,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l.t(
-                      _pinnedOpen ? 'ui.close_menu' : 'ui.open_menu',
-                    ),
-                    onPressed: () => setState(() => _pinnedOpen = !_pinnedOpen),
-                    icon: Icon(
-                      _pinnedOpen
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
-                      size: 18,
-                      color: c.muted,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 32,
-                      height: 32,
-                    ),
-                    padding: EdgeInsets.zero,
-                  ),
-                ],
-              ),
-            ),
-            if (_pinnedOpen)
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  children: [
-                    for (final item in pinned)
-                      _SidebarItem(
-                        icon: item.icon,
-                        label: item.label,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // The animated width passes through the narrow range before the
+          // expanded chrome has room for its labels and shortcut badge.
+          final compact = widget.collapsed || constraints.maxWidth < 160;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 10, 6),
+                child: compact
+                    ? _SidebarItem(
+                        icon: Icons.search_rounded,
+                        label: l.t('ui.search_modules_ctrl_k'),
                         selected: false,
-                        onTap: () {
-                          if (item.favorite != null) {
-                            widget.onOpenFavorite(
-                              item.page,
-                              seed: item.favorite!.input,
-                              fields: item.favorite!.fields,
-                            );
-                          } else {
-                            widget.onSelect(item.page);
-                          }
-                        },
+                        collapsed: true,
+                        onTap: widget.onSearch,
+                      )
+                    : _SidebarSearchButton(l10n: l, onTap: widget.onSearch),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                child: Column(
+                  children: [
+                    for (final destination in destinations)
+                      _SidebarItem(
+                        icon: destination.icon,
+                        label: destination.label,
+                        selected:
+                            widget.selected ==
+                            destinations.indexOf(destination),
+                        collapsed: compact,
+                        onTap: () => widget.onSelect(destination.page),
                       ),
                   ],
                 ),
-              )
-            else
-              const Spacer(),
-          ] else
-            const Spacer(),
-          Divider(color: c.line, height: 1),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Column(
-              children: [
-                _SidebarItem(
-                  icon: Icons.settings_outlined,
-                  label: l.t('ui.settings'),
-                  selected: widget.settingsSelected,
-                  collapsed: widget.collapsed,
-                  onTap: widget.onSettings,
+              ),
+              if (hasPinned && !compact) ...[
+                Divider(color: c.line, height: 20),
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 8, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l.t('ui.pinned'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: c.muted,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: l.t(
+                          _pinnedOpen ? 'ui.close_menu' : 'ui.open_menu',
+                        ),
+                        onPressed: () =>
+                            setState(() => _pinnedOpen = !_pinnedOpen),
+                        icon: Icon(
+                          _pinnedOpen
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: 18,
+                          color: c.muted,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 32,
+                        ),
+                        padding: EdgeInsets.zero,
+                      ),
+                    ],
+                  ),
                 ),
-                _SidebarItem(
-                  icon: settings.isDark
-                      ? Icons.light_mode_outlined
-                      : Icons.dark_mode_outlined,
-                  label: l.t('ui.theme_quick_toggle'),
-                  selected: false,
-                  collapsed: widget.collapsed,
-                  onTap: widget.onCycleTheme,
+                if (_pinnedOpen)
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      children: [
+                        for (final item in pinned)
+                          _SidebarItem(
+                            icon: item.icon,
+                            label: item.label,
+                            selected: false,
+                            onTap: () {
+                              if (item.favorite != null) {
+                                widget.onOpenFavorite(
+                                  item.page,
+                                  seed: item.favorite!.input,
+                                  fields: item.favorite!.fields,
+                                );
+                              } else {
+                                widget.onSelect(item.page);
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                  )
+                else
+                  const Spacer(),
+              ] else
+                const Spacer(),
+              Divider(color: c.line, height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
                 ),
-                _SidebarItem(
-                  icon: widget.collapsed
-                      ? Icons.menu_rounded
-                      : Icons.menu_open_rounded,
-                  label: l.t('ui.toggle_sidebar_shortcut'),
-                  tooltip: l.t('ui.toggle_sidebar_shortcut'),
-                  systemIcon: true,
-                  selected: false,
-                  collapsed: widget.collapsed,
-                  onTap: widget.onToggleCollapsed,
+                child: Column(
+                  children: [
+                    _SidebarItem(
+                      icon: Icons.settings_outlined,
+                      label: l.t('ui.settings'),
+                      selected: widget.settingsSelected,
+                      collapsed: compact,
+                      onTap: widget.onSettings,
+                    ),
+                    _SidebarItem(
+                      icon: settings.isDark
+                          ? Icons.light_mode_outlined
+                          : Icons.dark_mode_outlined,
+                      label: l.t('ui.theme_quick_toggle'),
+                      selected: false,
+                      collapsed: compact,
+                      onTap: widget.onCycleTheme,
+                    ),
+                    _SidebarItem(
+                      icon: compact
+                          ? Icons.menu_rounded
+                          : Icons.menu_open_rounded,
+                      label: l.t('ui.toggle_sidebar_shortcut'),
+                      tooltip: l.t('ui.toggle_sidebar_shortcut'),
+                      systemIcon: true,
+                      selected: false,
+                      collapsed: compact,
+                      onTap: widget.onToggleCollapsed,
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -2435,9 +2444,7 @@ class _SidebarSearchButton extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: radius,
               border: Border.all(
-                color: active
-                    ? c.accent.withValues(alpha: 0.42)
-                    : c.line,
+                color: active ? c.accent.withValues(alpha: 0.42) : c.line,
                 width: OdeBorder.hairline,
               ),
             ),
@@ -2470,9 +2477,7 @@ class _SidebarSearchButton extends StatelessWidget {
                     color: c.card,
                     borderRadius: BorderRadius.circular(5),
                     border: Border.all(
-                      color: active
-                          ? c.accent.withValues(alpha: 0.42)
-                          : c.line,
+                      color: active ? c.accent.withValues(alpha: 0.42) : c.line,
                       width: OdeBorder.hairline,
                     ),
                   ),
