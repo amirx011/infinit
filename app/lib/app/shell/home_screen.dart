@@ -149,7 +149,7 @@ class HomeScreenState extends State<HomeScreen> {
     Map<String, String>? fields,
     AssistantSeed? assistantSeed,
   }) {
-    if (index != kToolsPage) {
+    if (index != kToolsPage && index != kVisual3dHomePage) {
       index =
           index < 0 ||
               index > kLastPageIndex ||
@@ -169,7 +169,9 @@ class HomeScreenState extends State<HomeScreen> {
       HapticFeedback.selectionClick();
     }
     final previous = _location();
-    if (index != kToolsPage) widget.settings.notePage(index);
+    if (index != kToolsPage && index != kVisual3dHomePage) {
+      widget.settings.notePage(index);
+    }
     _pageReading.clearResult();
     setState(() {
       // Home is the root, not another stop on the stack.
@@ -212,7 +214,8 @@ class HomeScreenState extends State<HomeScreen> {
     if (widget.settings.haptics && _isMobilePlatform) {
       HapticFeedback.selectionClick();
     }
-    if (previous.index != kToolsPage) {
+    if (previous.index != kToolsPage &&
+        previous.index != kVisual3dHomePage) {
       widget.settings.notePage(previous.index);
     }
     _pageReading.clearResult();
@@ -272,6 +275,13 @@ class HomeScreenState extends State<HomeScreen> {
         label: l10n.t('ui.tools'),
       );
     }
+    if (page == kVisual3dHomePage) {
+      return _DrawerEntry.link(
+        index: kVisual3dHomePage,
+        icon: Icons.view_in_ar_rounded,
+        label: l10n.t('ui.home.visual3d'),
+      );
+    }
     for (final entry in _flattenNav(_navSections(l10n))) {
       if (entry.index == page) return entry;
     }
@@ -294,6 +304,7 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kGeometryHomePage) return l10n.t('ui.area.geometry');
     if (_index == kDiscreteHomePage) return l10n.t('ui.area.discrete');
     if (_index == kProbabilityHomePage) return l10n.t('ui.area.probability');
+    if (_index == kVisual3dHomePage) return l10n.t('ui.home.visual3d');
     if (_index == kGeometryLinePage) {
       return l10n.t('topic.geom_line_2d.title');
     }
@@ -333,6 +344,7 @@ class HomeScreenState extends State<HomeScreen> {
     final l10n = L10n(widget.settings.locale);
     if (page == kAssistantPage) return l10n.t('ui.assistant');
     if (page == kToolsPage) return l10n.t('ui.tools');
+    if (page == kVisual3dHomePage) return l10n.t('ui.home.visual3d');
     if (page == kSavedPage) return l10n.t('ui.library');
     for (final section in _navSections(l10n)) {
       for (final entry in _flattenNav([section])) {

@@ -49,6 +49,11 @@ const int kAssistantPage = 303;
 /// just above [kLastPageIndex] and is never persisted as a resume page.
 const int kToolsPage = 304;
 
+/// Overview page for the 3D visualisation branch, opened from the 3D area card
+/// on Quick Solve. Like [kToolsPage] it is a shell destination above the
+/// curriculum range and is never persisted as a resume page.
+const int kVisual3dHomePage = 305;
+
 /// Legacy “Solve anything” route. The page was merged into the notebook; 165
 /// stays routable because persisted start-page and history values still carry
 /// it, and it renders [kNotebookPage] instead of a page of its own.

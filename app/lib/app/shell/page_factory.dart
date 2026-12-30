@@ -74,18 +74,18 @@ extension _MainPageFactory on HomeScreenState {
       kGeometryHomePage => _geometryGroup(l10n),
       kDiscreteHomePage => _discreteGroup(l10n),
       kProbabilityHomePage => _probabilityGroup(l10n),
+      kVisual3dHomePage => _DrawerEntry.group(
+        icon: Icons.view_in_ar_rounded,
+        label: l10n.t('ui.home.visual3d'),
+        hint: l10n.t('ui.home.visual3d.blurb'),
+        children: _toolsBranches(l10n)
+            .firstWhere((branch) => branch.id == 'visual3d')
+            .children,
+      ),
       _ => null,
     };
     if (group == null) {
-      return SolveHomePage(
-        l10n: l10n,
-        scrollController: _scroll,
-        onOpen: _open,
-        onSolve: (source) => unawaited(_sendToNotebook(source)),
-        onScan: _scanFromHome,
-        onSaved: () => _open(kSavedPage),
-        onStudySite: _openStudySite,
-      );
+      return _solveHome(l10n);
     }
     return _SectionHomePage(
       key: ValueKey('section-home-$index'),
@@ -94,6 +94,19 @@ extension _MainPageFactory on HomeScreenState {
       onOpen: (page) => _open(page),
     );
   }
+
+  /// The Quick Solve entry page with inline solving wired to the native engine.
+  Widget _solveHome(L10n l10n) => SolveHomePage(
+    l10n: l10n,
+    scrollController: _scroll,
+    engine: _engine,
+    engineError: _engineError,
+    onOpen: _open,
+    onOpenNotebook: (source) => unawaited(_sendToNotebook(source)),
+    onScan: _scanFromHome,
+    onSaved: () => _open(kSavedPage),
+    onStudySite: _openStudySite,
+  );
 
   /// Expression to prefill into a workbench opened from the scanner or a home
   /// card.  The scanner map uses different keys per tool; the first non-empty
@@ -236,7 +249,8 @@ extension _MainPageFactory on HomeScreenState {
         scrollKey: const ValueKey('home-scroll'),
       );
     }
-    if (_index >= kDeHomePage && _index <= kProbabilityHomePage) {
+    if (_index == kVisual3dHomePage ||
+        (_index >= kDeHomePage && _index <= kProbabilityHomePage)) {
       return _sectionHome(_index, l10n);
     }
     switch (_index) {
@@ -463,15 +477,7 @@ extension _MainPageFactory on HomeScreenState {
           );
         }
       default:
-        return SolveHomePage(
-          l10n: l10n,
-          scrollController: _scroll,
-          onOpen: _open,
-          onSolve: (source) => unawaited(_sendToNotebook(source)),
-          onScan: _scanFromHome,
-          onSaved: () => _open(kSavedPage),
-          onStudySite: _openStudySite,
-        );
+        return _solveHome(l10n);
     }
   }
 }

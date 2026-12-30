@@ -134,7 +134,7 @@ void main() {
         expect(find.byType(Drawer), findsNothing);
         expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
         expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
-        expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
+        expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
         expect(find.byKey(const ValueKey('solve-text-input')), findsNothing);
 
         await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
@@ -177,6 +177,10 @@ void main() {
       final settings = await _settings();
       await _pumpApp(tester, settings, const Size(360, 800));
 
+      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
       expect(find.byKey(const ValueKey('math-key->')), findsOneWidget);
       expect(find.byKey(const ValueKey('math-key-<')), findsOneWidget);
 
@@ -268,10 +272,11 @@ void main() {
 
         await _scrollUntilVisible(
           tester,
-          find.byKey(const ValueKey('home-tools')),
+          find.byKey(const ValueKey('home-numerical-grid')),
         );
+        expect(find.byKey(const ValueKey('home-tools')), findsNothing);
         expect(
-          tester.getSize(find.byKey(const ValueKey('home-tools'))).width,
+          tester.getSize(find.byKey(const ValueKey('home-numerical-grid'))).width,
           closeTo(available, 0.5),
         );
         expect(tester.takeException(), isNull);

@@ -211,7 +211,7 @@ void main() {
     expect(find.text('How to read a solution'), findsNothing);
   });
 
-  testWidgets('desktop home lists advanced tools, numerical methods and 3D', (
+  testWidgets('desktop home lists pinned tools, numerical methods and 3D', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
@@ -222,10 +222,12 @@ void main() {
       await tester.pumpWidget(InfinitApp(settings: settings));
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byKey(const ValueKey('home-tools')), findsOneWidget);
-      expect(find.text('Advanced math tools'), findsOneWidget);
+      // The old duplicate tool list under Areas is gone; pinned tools are the
+      // one place advanced tools appear on the home page.
+      expect(find.byKey(const ValueKey('home-tools')), findsNothing);
+      expect(find.text('Advanced math tools'), findsNothing);
       final laplace = find.descendant(
-        of: find.byKey(const ValueKey('home-tools')),
+        of: find.byKey(const ValueKey('home-pinned')),
         matching: find.text('Laplace & inverse transforms'),
       );
       expect(laplace, findsOneWidget);
@@ -262,7 +264,7 @@ void main() {
         expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
         expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
         expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
-        expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
+        expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
         expect(find.byKey(const ValueKey('home-tools')), findsNothing);
         expect(find.byKey(const ValueKey('home-numerical')), findsNothing);
         expect(find.text('Advanced math tools'), findsNothing);
@@ -297,7 +299,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
-      expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
+      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('solve-hero')),
@@ -305,6 +307,11 @@ void main() {
         ),
         findsNothing,
       );
+
+      // The docked keyboard appears only while the 2D editor has focus.
+      await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('math-key-2')));
       await tester.pump();
@@ -314,9 +321,23 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('solve-submit')));
       await tester.pump();
-      await _awaitEngine(tester, find.text('Out [1]'));
+      await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
       await tester.pumpAndSettle();
 
+      expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+      expect(find.byKey(const ValueKey('notebook')), findsNothing);
+      expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
+      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+      expect(find.text('Open in Notebook'), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('home-open-notebook')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-open-notebook')));
+      await tester.pump();
+      await _awaitEngine(tester, find.text('Out [1]'));
+      await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
       expect(find.text('2+2'), findsWidgets);
       expect(find.text('Out [1]'), findsOneWidget);
@@ -357,8 +378,12 @@ void main() {
       // The keyboard toggle hands over to the OS keyboard and remembers text.
       await tester.tap(find.byKey(const ValueKey('solve-mode-2d')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
       expect(settings.inputMode, '2d');
+      await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('math-keyboard-system')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
@@ -429,11 +454,13 @@ void main() {
     await tester.enterText(heroField, 'x^2 - 4 = 0');
     await tester.tap(find.byKey(const ValueKey('solve-submit')));
     await tester.pump();
-    await _awaitEngine(tester, find.text('Out [1]'));
+    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
-    expect(find.text('Out [1]'), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('notebook')), findsNothing);
+    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
+    expect(find.text('Open in Notebook'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);
   });
 
@@ -455,6 +482,17 @@ void main() {
     );
     await tester.enterText(heroField, 'x^2 + 1');
     await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.pump();
+    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('notebook')), findsNothing);
+    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('home-open-notebook')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-open-notebook')));
     await tester.pump();
     await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
@@ -490,9 +528,22 @@ void main() {
     await tester.enterText(heroField, '[[1, 2], [3, 4]]');
     await tester.tap(find.byKey(const ValueKey('solve-submit')));
     await tester.pump();
-    await _awaitEngine(tester, find.text('Out [1]'));
+    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
+    expect(find.byType(Math), findsWidgets);
+    expect(find.textContaining('calc.bad_expression'), findsNothing);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('home-open-notebook')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-open-notebook')));
+    await tester.pump();
+    await _awaitEngine(tester, find.text('Out [1]'));
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     expect(find.text('Out [1]'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);

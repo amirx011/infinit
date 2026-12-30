@@ -28,6 +28,7 @@ class MathKeyboard extends StatefulWidget {
     required this.onMoveLeft,
     required this.onMoveRight,
     this.onToggleSystemKeyboard,
+    this.onDismiss,
   });
 
   final L10n l10n;
@@ -41,6 +42,10 @@ class MathKeyboard extends StatefulWidget {
   final VoidCallback onMoveRight;
   final VoidCallback? onToggleSystemKeyboard;
 
+  /// Collapses the docked keyboard while leaving the current expression in
+  /// place. The header shows a hide key when this callback is supplied.
+  final VoidCallback? onDismiss;
+
   @override
   State<MathKeyboard> createState() => _MathKeyboardState();
 }
@@ -48,13 +53,19 @@ class MathKeyboard extends StatefulWidget {
 enum _KeyAction { fraction, power, root, integral, sum, limit, matrix }
 
 class _MathKey {
-  const _MathKey.text(this.label, this.text) : action = null;
+  const _MathKey.text(this.label, this.text, {this.back = 0}) : action = null;
 
-  const _MathKey.action(this.label, this.action) : text = null;
+  const _MathKey.action(this.label, this.action)
+    : text = null,
+      back = 0;
 
   final String label;
   final String? text;
   final _KeyAction? action;
+
+  /// How many steps to move the caret left after inserting the template, so a
+  /// function leaves the caret inside its parentheses (`sin(|)`).
+  final int back;
 }
 
 const Map<MathKeyboardTab, List<_MathKey>> _keyboardKeys =
@@ -86,18 +97,20 @@ const Map<MathKeyboardTab, List<_MathKey>> _keyboardKeys =
         _MathKey.text('<', '<'),
       ],
       MathKeyboardTab.calc: <_MathKey>[
-        _MathKey.text('sin', 'sin()'),
-        _MathKey.text('cos', 'cos()'),
-        _MathKey.text('tan', 'tan()'),
-        _MathKey.text('ln', 'ln()'),
-        _MathKey.text('log', 'log()'),
-        _MathKey.text('exp', 'exp()'),
+        _MathKey.text('sin', 'sin()', back: 1),
+        _MathKey.text('cos', 'cos()', back: 1),
+        _MathKey.text('tan', 'tan()', back: 1),
+        _MathKey.text('ln', 'ln()', back: 1),
+        _MathKey.text('log', 'log()', back: 1),
+        _MathKey.text('exp', 'exp()', back: 1),
         _MathKey.action('∫', _KeyAction.integral),
         _MathKey.action('Σ', _KeyAction.sum),
         _MathKey.action('lim', _KeyAction.limit),
-        _MathKey.text('d/dx', 'diff(, x)'),
+        // `diff(|, x)` leaves the caret in the expression slot before the
+        // comma instead of after the closing parenthesis.
+        _MathKey.text('d/dx', 'diff(, x)', back: 4),
         _MathKey.text("y′", "'"),
-        _MathKey.text('f(x)', 'f(x)'),
+        _MathKey.text('f(x)', 'f(x)', back: 1),
         _MathKey.text('π', 'π'),
         _MathKey.text('e', 'e'),
         _MathKey.text('∞', '∞'),
@@ -175,6 +188,9 @@ class _MathKeyboardState extends State<MathKeyboard> {
     } else {
       widget.onInsert(text);
     }
+    for (var i = 0; i < key.back; i++) {
+      widget.onMoveLeft();
+    }
   }
 
   @override
@@ -217,13 +233,26 @@ class _MathKeyboardState extends State<MathKeyboard> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  if (widget.onDismiss != null) ...[
+                    const SizedBox(width: 6),
+                    _IconKeyboardKey(
+                      key: const ValueKey('math-keyboard-dismiss'),
+                      icon: Icons.keyboard_hide_rounded,
+                      tooltip: widget.l10n.t('ui.keyboard_dismiss'),
+                      onTap: widget.onDismiss,
+                    ),
+                  ],
+                ],
+              ),
+              Row(
+                children: [
                   _IconKeyboardKey(
                     icon: Icons.keyboard_alt_outlined,
                     tooltip: widget.l10n.t('ui.keyboard_switch_system'),
                     onTap: widget.onToggleSystemKeyboard,
                     key: const ValueKey('math-keyboard-system'),
                   ),
+                  const Spacer(),
                   _IconKeyboardKey(
                     icon: Icons.backspace_outlined,
                     tooltip: widget.l10n.t('ui.keyboard_backspace'),
@@ -241,7 +270,7 @@ class _MathKeyboardState extends State<MathKeyboard> {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final width = constraints.maxWidth;

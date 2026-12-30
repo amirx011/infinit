@@ -109,20 +109,25 @@ void main() {
     await pumpApp(tester, settings, desktopSize);
 
     final l10n = L10n(const Locale('fa'));
-    final heights = <double>{};
-    for (final key in const [
+    const keys = [
       'ui.area.calculus',
       'ui.area.de',
       'ui.area.linalg',
-      'ui.area.applications',
       'ui.area.geometry',
       'ui.area.discrete',
       'ui.area.probability',
-    ]) {
-      final title = find.text(l10n.t(key));
-      expect(title, findsOneWidget, reason: key);
-      final card = find.ancestor(of: title, matching: find.byType(Material));
-      heights.add(tester.getSize(card.first).height);
+      'ui.home.visual3d',
+    ];
+    final heights = <double>{};
+    for (var i = 0; i < keys.length; i++) {
+      final card = find.byKey(ValueKey('home-area-$i'));
+      expect(card, findsOneWidget, reason: keys[i]);
+      final title = find.descendant(
+        of: card,
+        matching: find.text(l10n.t(keys[i])),
+      );
+      expect(title, findsOneWidget, reason: keys[i]);
+      heights.add(tester.getSize(card).height);
     }
     // A one-line blurb used to make its card shorter than the rest.
     expect(heights, hasLength(1), reason: 'card heights: $heights');

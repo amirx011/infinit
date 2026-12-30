@@ -179,11 +179,12 @@ class NativeKernelClient implements KernelClient {
     } else if (wrapperName == null && _looksLikeOde(text)) {
       return _evaluateOde(text, lang: lang, env: env);
     }
-    if (_looksLikeMatrix(text)) {
+    final literalMatrix = matrixLiteralPayload(text);
+    if (literalMatrix != null) {
       return _detOrMatrix(
         await engine.topicAsync(
           'linalg_det',
-          params: {'matrix': _matrixText(text)},
+          params: {'matrix': literalMatrix},
           lang: lang,
         ),
       );
@@ -222,6 +223,12 @@ class NativeKernelClient implements KernelClient {
   /// column count (at least two) are the signal the scanner emits.  A named
   /// call such as `det([[1,2]])` keeps its brackets but is a document call,
   /// so it stays on the kernel path.
+  /// The matrix payload when [text] is a bare matrix literal, else null.
+  /// Quick Solve and the notebook share this routing so both answer a matrix
+  /// value the same way.
+  static String? matrixLiteralPayload(String text) =>
+      _looksLikeMatrix(text) ? _matrixText(text) : null;
+
   static bool _looksLikeMatrix(String text) {
     if (text.contains('=')) return false;
     if (RegExp(r'^\s*[A-Za-z_]\w*\s*\(').hasMatch(text)) return false;

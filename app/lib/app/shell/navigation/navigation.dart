@@ -206,7 +206,7 @@ List<_ToolsBranch> _toolsBranches(L10n l10n) {
   return [
     _ToolsBranch(
       id: 'calculus',
-      icon: Icons.calculate_rounded,
+      icon: Icons.architecture_rounded,
       title: l10n.t('ui.area.calculus'),
       blurb: l10n.t('ui.area.calculus.blurb'),
       children: childrenOf(l10n.t('ui.differential_integral')),
@@ -250,6 +250,7 @@ List<_ToolsBranch> _toolsBranches(L10n l10n) {
       id: 'visual3d',
       icon: Icons.view_in_ar_rounded,
       title: l10n.t('ui.home.visual3d'),
+      blurb: l10n.t('ui.home.visual3d.blurb'),
       children: threeD,
     ),
   ];

@@ -243,11 +243,10 @@ class _PinnedToolCard extends StatelessWidget {
                   size: 17,
                   color: pinned ? c.accent : c.muted,
                 ),
-                visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(
-                  width: 36,
-                  height: 36,
+                  width: OdeTarget.min,
+                  height: OdeTarget.min,
                 ),
               ),
             ],
@@ -361,9 +360,11 @@ class SolveHomePage extends StatefulWidget {
     super.key,
     required this.l10n,
     required this.onOpen,
-    required this.onSolve,
     required this.onScan,
     required this.onSaved,
+    required this.onOpenNotebook,
+    this.engine,
+    this.engineError,
     this.scrollController,
     this.onStudySite,
   });
@@ -371,9 +372,16 @@ class SolveHomePage extends StatefulWidget {
   final L10n l10n;
   final void Function(int index, {String? seed, Map<String, String>? fields})
   onOpen;
-  final ValueChanged<String> onSolve;
   final ValueChanged<ScanSource> onScan;
   final VoidCallback onSaved;
+
+  /// Sends the current expression to the notebook workspace.
+  final ValueChanged<String> onOpenNotebook;
+
+  /// Native engine used for the inline Quick Solve answer. Null while the
+  /// engine is unavailable; [engineError] explains why.
+  final NativeEngine? engine;
+  final String? engineError;
   final ScrollController? scrollController;
   final VoidCallback? onStudySite;
 
@@ -386,15 +394,30 @@ class _SolveHomePageState extends State<SolveHomePage> {
   final _editorController = MathEditorController();
   final _textFocus = FocusNode();
   final _editorFocus = FocusNode();
+
+  /// Shared hit-test group for the 2D editor and its docked keyboard so taps
+  /// on keys count as inside and taps anywhere else dismiss it.
+  final Object _inputTapGroup = Object();
+
   bool _is2D = false;
   bool _modeInitialized = false;
   bool _syncing = false;
+  bool _solving = false;
+  SolveResult? _result;
+  String? _resultProblem;
+  String? _solveError;
+  int _solveGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _editorController.addListener(_syncToPlain);
     _plainController.addListener(_syncFromPlain);
+    _editorFocus.addListener(_onEditorFocusChanged);
+  }
+
+  void _onEditorFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -412,6 +435,7 @@ class _SolveHomePageState extends State<SolveHomePage> {
   void dispose() {
     _editorController.removeListener(_syncToPlain);
     _plainController.removeListener(_syncFromPlain);
+    _editorFocus.removeListener(_onEditorFocusChanged);
     _plainController.dispose();
     _editorController.dispose();
     _textFocus.dispose();
@@ -464,22 +488,62 @@ class _SolveHomePageState extends State<SolveHomePage> {
     }
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final raw = _is2D ? _editorController.canonicalText : _plainController.text;
     final text = raw.trim();
     if (text.isEmpty) {
-      if (_is2D) {
-        _editorFocus.requestFocus();
-      } else {
-        _textFocus.requestFocus();
-      }
+      _focusInput();
       return;
     }
-    widget.onSolve(text);
-    if (_is2D) {
-      _editorController.clear();
+    final l = widget.l10n;
+    final engine = widget.engine;
+    final generation = ++_solveGeneration;
+    // Collapse the custom keyboard so the inline answer has room to appear.
+    _editorFocus.unfocus();
+    _textFocus.unfocus();
+    if (engine == null) {
+      setState(() {
+        _solving = false;
+        _result = null;
+        _resultProblem = text;
+        _solveError = widget.engineError ?? l.t('ui.engine_error');
+      });
+      return;
     }
-    _plainController.clear();
+    setState(() {
+      _solving = true;
+      _result = null;
+      _resultProblem = text;
+      _solveError = null;
+    });
+    SolveResult? result;
+    String? error;
+    try {
+      // A bare matrix literal is a matrix value, not a scalar expression; the
+      // notebook routes it through the determinant/matrix topic and Quick
+      // Solve keeps the same answer inline.
+      final matrix = NativeKernelClient.matrixLiteralPayload(text);
+      if (matrix != null) {
+        result = await engine.topicAsync(
+          'linalg_det',
+          params: {'matrix': matrix},
+          lang: l.isFa ? 'fa' : 'en',
+        );
+      } else {
+        result = await engine.solveAnythingAsync(
+          text,
+          lang: l.isFa ? 'fa' : 'en',
+        );
+      }
+    } catch (e) {
+      error = e.toString();
+    }
+    if (!mounted || generation != _solveGeneration) return;
+    setState(() {
+      _solving = false;
+      _result = error == null ? result : null;
+      _solveError = error;
+    });
   }
 
   void _focusInput() {
@@ -495,6 +559,13 @@ class _SolveHomePageState extends State<SolveHomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _textFocus.requestFocus();
     });
+  }
+
+  /// Runs a keyboard edit and keeps the 2D editor focused so the docked
+  /// keyboard stays open across taps.
+  void _withEditor(VoidCallback action) {
+    action();
+    _editorFocus.requestFocus();
   }
 
   @override
@@ -538,10 +609,24 @@ class _SolveHomePageState extends State<SolveHomePage> {
                 editorFocus: _editorFocus,
                 onModeChanged: _applyMode,
                 onSubmit: _submit,
-                onFocusInput: _focusInput,
+                tapRegionGroup: _inputTapGroup,
                 onScan: () => widget.onScan(ScanSource.camera),
                 onHandwrite: () => widget.onScan(ScanSource.ink),
               ),
+              if (_solving || _solveError != null || _result != null) ...[
+                const SizedBox(height: 16),
+                _HomeResultSection(
+                  l10n: l,
+                  solving: _solving,
+                  error: _solveError,
+                  result: _result,
+                  problem: _resultProblem,
+                  onEditInput: _focusInput,
+                  onOpenNotebook: _resultProblem == null
+                      ? null
+                      : () => widget.onOpenNotebook(_resultProblem!),
+                ),
+              ],
               const SizedBox(height: 24),
               _RecentCalculationsSection(
                 l10n: l,
@@ -563,11 +648,6 @@ class _SolveHomePageState extends State<SolveHomePage> {
               _Areas(l10n: l, onOpen: widget.onOpen),
               if (desktop) ...[
                 const SizedBox(height: 28),
-                _HomeToolsSection(
-                  l10n: l,
-                  onOpen: (page) => widget.onOpen(page),
-                ),
-                const SizedBox(height: 28),
                 _HomeNumericalSection(
                   l10n: l,
                   onOpen: (page) => widget.onOpen(page),
@@ -585,18 +665,26 @@ class _SolveHomePageState extends State<SolveHomePage> {
             ],
           ),
         ),
-        if (compact && _is2D)
-          MathKeyboard(
-            l10n: l,
-            onInsert: _editorController.insertText,
-            onFraction: _editorController.insertFraction,
-            onPower: _editorController.insertPower,
-            onRoot: _editorController.insertRoot,
-            onBigOp: _editorController.insertBigOp,
-            onBackspace: _editorController.backspace,
-            onMoveLeft: _editorController.moveLeft,
-            onMoveRight: _editorController.moveRight,
-            onToggleSystemKeyboard: _useSystemKeyboard,
+        if (compact && _is2D && _editorFocus.hasFocus)
+          TapRegion(
+            groupId: _inputTapGroup,
+            onTapOutside: (_) => _editorFocus.unfocus(),
+            child: MathKeyboard(
+              l10n: l,
+              onInsert: (text) =>
+                  _withEditor(() => _editorController.insertText(text)),
+              onFraction: () =>
+                  _withEditor(_editorController.insertFraction),
+              onPower: () => _withEditor(_editorController.insertPower),
+              onRoot: () => _withEditor(_editorController.insertRoot),
+              onBigOp: (op) =>
+                  _withEditor(() => _editorController.insertBigOp(op)),
+              onBackspace: () => _withEditor(_editorController.backspace),
+              onMoveLeft: () => _withEditor(_editorController.moveLeft),
+              onMoveRight: () => _withEditor(_editorController.moveRight),
+              onToggleSystemKeyboard: _useSystemKeyboard,
+              onDismiss: _editorFocus.unfocus,
+            ),
           ),
       ],
     );
@@ -614,7 +702,7 @@ class _SolveHero extends StatelessWidget {
     required this.editorFocus,
     required this.onModeChanged,
     required this.onSubmit,
-    required this.onFocusInput,
+    required this.tapRegionGroup,
     required this.onScan,
     required this.onHandwrite,
   });
@@ -628,7 +716,7 @@ class _SolveHero extends StatelessWidget {
   final FocusNode editorFocus;
   final ValueChanged<bool> onModeChanged;
   final VoidCallback onSubmit;
-  final VoidCallback onFocusInput;
+  final Object tapRegionGroup;
   final VoidCallback onScan;
   final VoidCallback onHandwrite;
 
@@ -707,15 +795,18 @@ class _SolveHero extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               if (is2D)
-                KeyedSubtree(
-                  key: const ValueKey('solve-2d-input'),
-                  child: MathEditorView(
-                    controller: editorController,
-                    focusNode: editorFocus,
-                    fontSize: 22,
-                    onSubmitted: onSubmit,
-                    showPalette: !compact,
-                    semanticsLabel: l.t('ui.editor_2d'),
+                TapRegion(
+                  groupId: tapRegionGroup,
+                  child: KeyedSubtree(
+                    key: const ValueKey('solve-2d-input'),
+                    child: MathEditorView(
+                      controller: editorController,
+                      focusNode: editorFocus,
+                      fontSize: 22,
+                      onSubmitted: onSubmit,
+                      showPalette: !compact,
+                      semanticsLabel: l.t('ui.editor_2d'),
+                    ),
                   ),
                 )
               else
@@ -755,15 +846,6 @@ class _SolveHero extends StatelessWidget {
                     children: [
                       Expanded(
                         child: _PathAction(
-                          key: const ValueKey('solve-action-type'),
-                          icon: Icons.keyboard_alt_outlined,
-                          label: l.t('ui.action_type'),
-                          onTap: onFocusInput,
-                        ),
-                      ),
-                      VerticalDivider(color: c.line, width: 1),
-                      Expanded(
-                        child: _PathAction(
                           key: const ValueKey('solve-action-scan'),
                           icon: Icons.photo_camera_outlined,
                           label: l.t('ui.action_scan'),
@@ -785,6 +867,121 @@ class _SolveHero extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Inline Quick Solve answer shown directly under the hero card.
+class _HomeResultSection extends StatelessWidget {
+  const _HomeResultSection({
+    required this.l10n,
+    required this.solving,
+    required this.error,
+    required this.result,
+    required this.problem,
+    required this.onEditInput,
+    required this.onOpenNotebook,
+  });
+
+  final L10n l10n;
+  final bool solving;
+  final String? error;
+  final SolveResult? result;
+  final String? problem;
+  final VoidCallback onEditInput;
+  final VoidCallback? onOpenNotebook;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l = l10n;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 860),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (solving)
+              Container(
+                key: const ValueKey('home-solving'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(OdeRadius.lg),
+                  border: Border.all(color: c.line),
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        l.t('ui.solving'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: c.muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (error != null)
+              ErrorBanner(
+                key: const ValueKey('home-solve-error'),
+                title: l.t('ui.not_solved'),
+                message: error!,
+                onRetry: onEditInput,
+                retryLabel: l.t('ui.edit_input'),
+              ),
+            if (result != null)
+              Column(
+                key: const ValueKey('home-result'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      SectionLabel(
+                        l.t('ui.answer'),
+                        icon: Icons.auto_awesome_rounded,
+                      ),
+                      if (onOpenNotebook != null)
+                        OutlinedButton.icon(
+                          key: const ValueKey('home-open-notebook'),
+                          onPressed: onOpenNotebook,
+                          icon: const Icon(Icons.note_add_outlined, size: 18),
+                          label: Text(l.t('ui.open_in_notebook')),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, OdeTarget.min),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: OdeSpace.md,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ResultView(
+                    result: result!,
+                    l10n: l,
+                    problem: problem,
+                    onEditInput: onEditInput,
+                  ),
+                ],
+              ),
+          ],
         ),
       ),
     );
@@ -907,130 +1104,6 @@ const _mathTools = <_MathTool>[
     'ui.tool.stats.blurb',
   ),
 ];
-
-/// Desktop-only home list of advanced tools, presented as plugin rows so the
-/// tools read as one installable toolset rather than another menu tree.
-class _HomeToolsSection extends StatelessWidget {
-  const _HomeToolsSection({required this.l10n, required this.onOpen});
-
-  final L10n l10n;
-  final ValueChanged<int> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final tones = <Color>[
-      c.accent,
-      c.success,
-      c.warning,
-      c.creative,
-      c.accentAlt,
-      c.info,
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionLabel(l10n.t('ui.home.tools'), icon: Icons.extension_rounded),
-        const SizedBox(height: 12),
-        Container(
-          key: const ValueKey('home-tools'),
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(OdeRadius.lg),
-            border: Border.all(color: c.line),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (var i = 0; i < _mathTools.length; i++) ...[
-                if (i > 0) Divider(height: 1, color: c.line),
-                _HomeToolRow(
-                  tool: _mathTools[i],
-                  tone: tones[i % tones.length],
-                  title: l10n.t(_mathTools[i].titleKey),
-                  blurb: l10n.t(_mathTools[i].blurbKey),
-                  onTap: () => onOpen(_mathTools[i].page),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _HomeToolRow extends StatelessWidget {
-  const _HomeToolRow({
-    required this.tool,
-    required this.tone,
-    required this.title,
-    required this.blurb,
-    required this.onTap,
-  });
-
-  final _MathTool tool;
-  final Color tone;
-  final String title;
-  final String blurb;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final body = Theme.of(context).textTheme;
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: tone.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: tone.withValues(alpha: 0.32)),
-                ),
-                child: Icon(tool.icon, size: 21, color: tone),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: body.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      blurb,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: body.bodySmall?.copyWith(
-                        color: c.muted,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(Icons.arrow_forward_rounded, size: 17, color: c.muted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _HomeCardGrid extends StatelessWidget {
   const _HomeCardGrid({super.key, required this.children});
@@ -1382,56 +1455,35 @@ class _Areas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final destinations = <String, int>{
+      'calculus': kCalculusHomePage,
+      'de': kDeHomePage,
+      'linalg': 1,
+      'geometry': kGeometryHomePage,
+      'discrete': kDiscreteHomePage,
+      'probability': kProbabilityHomePage,
+      'visual3d': kVisual3dHomePage,
+    };
+    Color toneFor(String id) => switch (id) {
+      'calculus' => c.warning,
+      'de' => c.accent,
+      'linalg' => c.success,
+      'geometry' => c.creative,
+      'discrete' => c.accentAlt,
+      'probability' => c.info,
+      _ => c.accentAlt,
+    };
+    // The cards are generated from the Tools branches so the two surfaces can
+    // never drift apart again: same order, icons, titles and blurbs.
     final areas = <_Area>[
-      _Area(
-        Icons.functions_rounded,
-        l10n.t('ui.area.de'),
-        l10n.t('ui.area.de.blurb'),
-        c.accent,
-        () => onOpen(kDeHomePage),
-      ),
-      _Area(
-        Icons.grid_on_rounded,
-        l10n.t('ui.area.linalg'),
-        l10n.t('ui.area.linalg.blurb'),
-        c.success,
-        () => onOpen(1),
-      ),
-      _Area(
-        Icons.timeline_rounded,
-        l10n.t('ui.area.applications'),
-        l10n.t('ui.area.applications.blurb'),
-        c.warning,
-        () => onOpen(kApplicationsHomePage),
-      ),
-      _Area(
-        Icons.join_inner_rounded,
-        l10n.t('ui.area.geometry'),
-        l10n.t('ui.area.geometry.blurb'),
-        c.creative,
-        () => onOpen(kGeometryHomePage),
-      ),
-      _Area(
-        Icons.architecture_rounded,
-        l10n.t('ui.area.calculus'),
-        l10n.t('ui.area.calculus.blurb'),
-        c.warning,
-        () => onOpen(kCalculusHomePage),
-      ),
-      _Area(
-        Icons.calculate_rounded,
-        l10n.t('ui.area.discrete'),
-        l10n.t('ui.area.discrete.blurb'),
-        c.accentAlt,
-        () => onOpen(kDiscreteHomePage),
-      ),
-      _Area(
-        Icons.insights_rounded,
-        l10n.t('ui.area.probability'),
-        l10n.t('ui.area.probability.blurb'),
-        c.info,
-        () => onOpen(kProbabilityHomePage),
-      ),
+      for (final branch in _toolsBranches(l10n))
+        _Area(
+          branch.icon,
+          branch.title,
+          branch.blurb ?? '',
+          toneFor(branch.id),
+          () => onOpen(destinations[branch.id] ?? 0),
+        ),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1688,9 +1740,11 @@ class _WideCard extends StatelessWidget {
                 size: 18,
                 color: saved ? c.accent : c.muted,
               ),
-              visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+              constraints: const BoxConstraints.tightFor(
+                width: OdeTarget.min,
+                height: OdeTarget.min,
+              ),
             ),
             Icon(
               Icons.arrow_forward_rounded,

@@ -292,9 +292,15 @@ confused with a solver bug. A failed plot does the same in place, with a
 The shell has four top-level destinations in this exact order:
 
 1. **Solve** — the decoupled Quick Solve home (`solve-home`): smart input hero
-   with Type / Camera Scan / Handwriting paths, the persisted `2D / Text`
-   input-mode toggle, Saved Problems, Pinned Tools, the seven Area cards
-   and, on desktop, the advanced tools/numerical/3D/study shelves.
+   with Camera Scan / Handwriting paths, the persisted `2D / Text` input-mode
+   toggle, inline solving with `ResultView` directly under the hero plus a
+   secondary **Open in Notebook** handoff, Saved Problems, Pinned Tools, the
+   seven Area cards and, on desktop, the numerical/3D/study shelves. The
+   seven Area cards are generated from the Tools branches so order, icons,
+   titles and blurbs match the Tools hub 1:1 (Calculus, Differential
+   equations, Linear algebra, Geometry, Discrete mathematics, Probability &
+   statistics, 3D visualisation); the old duplicate advanced-tools list below
+   the cards is gone.
 2. **Tools** (`tools-page`) — the searchable Tools hub. One fuzzy search field
    finds every module in the directory; seven branch chips keep Calculus,
    Differential equations, Linear algebra, Geometry, Discrete mathematics,
@@ -432,10 +438,15 @@ The two panes are independently laid out so a wide monitor shows problem and
 answer side by side without horizontal overflow. `1280`, `1920` and `2560` are
 covered explicitly in `two_pane_test.dart` and `phase5_matrix_test.dart`.
 
-On compact phones the Quick Solve 2D input docks the three-tab Math Keyboard
-(`123 & Ops`, `f(x) & Calc`, `ABC & Matrix`) at the bottom of the viewport,
-replacing the inline palette; the system-keyboard key switches back to plain
-text and persists the choice. On larger widths the inline palette stays. The
+On compact phones the Quick Solve home opens without the keyboard blocking
+the screen. The three-tab Math Keyboard (`123 & Ops`, `f(x) & Calc`,
+`ABC & Matrix`) appears at the bottom of the viewport only while the 2D math
+editor has focus, replacing the inline palette; tapping the header dismiss
+key (`keyboard_hide`), tapping outside the editor/keyboard tap region, or
+submitting collapses it again. Template keys place the caret inside their
+parentheses (`sin(|)`, `diff(|, x)`) and the root key focuses the radicand.
+The system-keyboard key switches back to plain text and persists the choice.
+On larger widths the inline palette stays. The
 Assistant shares the same pinned-composer contract: a bounded `Column` places
 the scrolling `assistant-message-list` above the composer and adds
 `MediaQuery.viewInsets.bottom` plus `SafeArea` so the input never scrolls away
