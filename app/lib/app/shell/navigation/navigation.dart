@@ -48,33 +48,10 @@ class _SectionHomePage extends StatelessWidget {
   final _DrawerEntry group;
   final void Function(int page) onOpen;
 
-  Widget _row(BuildContext context, _DrawerEntry entry, int depth) {
+  Widget _link(BuildContext context, _DrawerEntry entry, int depth) {
     final c = context.colors;
     final settings = SettingsScope.of(context);
-    if (entry.isGroup) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              12 + depth * 10.0,
-              depth == 0 ? 4 : 14,
-              12,
-              6,
-            ),
-            child: Text(
-              entry.label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: c.muted,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.2,
-              ),
-            ),
-          ),
-          for (final child in entry.children) _row(context, child, depth + 1),
-        ],
-      );
-    }
+    final saved = settings.isModuleFavorite(entry.index!);
     return OdeTapSurface(
       onTap: () => onOpen(entry.index!),
       borderRadius: BorderRadius.circular(OdeRadius.sm),
@@ -82,56 +59,69 @@ class _SectionHomePage extends StatelessWidget {
       childBuilder: (context, hovered, focused) {
         final active = hovered || focused;
         return Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            12 + depth * 10.0,
-            11,
-            12,
-            11,
-          ),
+          padding: EdgeInsetsDirectional.fromSTEB(12 + depth * 10.0, 10, 8, 10),
           child: Row(
             children: [
-              Icon(entry.icon, size: 19, color: c.accent),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Text(
-                  entry.label,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: active ? c.accent : c.text,
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: active ? c.accentSoft : c.cardAlt,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(
+                    color: active ? c.accent.withValues(alpha: 0.35) : c.line,
+                    width: OdeBorder.hairline,
                   ),
+                ),
+                child: Icon(
+                  entry.icon,
+                  size: 17,
+                  color: active ? c.accent : c.muted,
                 ),
               ),
-              if (entry.hint != null && entry.hint!.isNotEmpty)
-                Flexible(
-                  child: Text(
-                    entry.hint!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: c.muted),
-                  ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      entry.label,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: active ? c.accent : c.text,
+                      ),
+                    ),
+                    if (entry.hint != null && entry.hint!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        entry.hint!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: c.muted),
+                      ),
+                    ],
+                  ],
                 ),
-              const SizedBox(width: 4),
+              ),
               IconButton(
-                tooltip: settings.isModuleFavorite(entry.index!)
+                tooltip: saved
                     ? l10n.t('ui.remove_from_favorites')
                     : l10n.t('ui.add_to_favorites'),
                 onPressed: () => settings.toggleModuleFavorite(entry.index!),
                 icon: Icon(
-                  settings.isModuleFavorite(entry.index!)
+                  saved
                       ? Icons.bookmark_rounded
                       : Icons.bookmark_border_rounded,
                   size: 18,
-                  color: settings.isModuleFavorite(entry.index!)
-                      ? c.accent
-                      : c.muted,
+                  color: saved ? c.accent : c.muted,
                 ),
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
+                  width: 36,
+                  height: 36,
                 ),
               ),
               Icon(
@@ -146,6 +136,62 @@ class _SectionHomePage extends StatelessWidget {
     );
   }
 
+  List<Widget> _rows(BuildContext context, List<_DrawerEntry> entries, int depth) {
+    final c = context.colors;
+    final out = <Widget>[];
+    for (final entry in entries) {
+      if (out.isNotEmpty) {
+        out.add(
+          Divider(
+            height: 1,
+            indent: 54 + depth * 10.0,
+            endIndent: 12,
+            color: c.line,
+          ),
+        );
+      }
+      if (entry.isGroup) {
+        out.add(
+          Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              12 + depth * 10.0,
+              depth == 0 ? 8 : 14,
+              12,
+              4,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: c.accent,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    entry.label,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: c.muted,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        out.addAll(_rows(context, entry.children, depth + 1));
+      } else {
+        out.add(_link(context, entry, depth));
+      }
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -154,28 +200,87 @@ class _SectionHomePage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SoftCard(
+        Container(
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: OdeRadius.card,
+            border: Border.all(color: c.line, width: OdeBorder.hairline),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PageTitle(
-                tone: c.accent,
-                icon: group.icon,
-                title: group.label,
-                subtitle: group.hint ?? '',
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: c.accentSoft,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: c.accent.withValues(alpha: 0.28),
+                          width: OdeBorder.hairline,
+                        ),
+                      ),
+                      child: Icon(group.icon, size: 21, color: c.accent),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            group.label,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: OdeType.titleLarge,
+                                ),
+                          ),
+                          if ((group.hint ?? '').trim().isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              group.hint!,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: c.muted, height: 1.45),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
               if (directLinks.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                for (final entry in directLinks) _row(context, entry, 0),
+                Divider(height: 1, color: c.line),
+                const SizedBox(height: 4),
+                ..._rows(context, directLinks, 0),
+                const SizedBox(height: 4),
               ],
             ],
           ),
         ),
         for (final entry in groups) ...[
-          const SizedBox(height: 16),
-          SoftCard(
-            padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
-            child: _row(context, entry, 0),
+          const SizedBox(height: 14),
+          Container(
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: OdeRadius.card,
+              border: Border.all(color: c.line, width: OdeBorder.hairline),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _rows(context, [entry], 0),
+              ),
+            ),
           ),
         ],
       ],
@@ -336,20 +441,22 @@ class _ToolsBranchChip extends StatelessWidget {
           tapKey: ValueKey('tools-branch-${branch.id}'),
           onTap: onTap,
           borderRadius: radius,
-          color: selected ? c.accentSoft : c.card,
+          color: selected ? c.accentSoft : c.cardAlt,
           hoverColor: c.accent.withValues(alpha: 0.08),
           childBuilder: (context, hovered, focused) {
             final active = selected || hovered || focused;
             return Container(
               constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               decoration: BoxDecoration(
                 borderRadius: radius,
                 border: Border.all(
                   color: active
-                      ? (selected ? c.accent : c.accent.withValues(alpha: 0.45))
+                      ? (selected
+                            ? c.accent.withValues(alpha: 0.75)
+                            : c.accent.withValues(alpha: 0.45))
                       : c.line,
-                  width: OdeBorder.hairline,
+                  width: selected ? OdeBorder.focusRing : OdeBorder.hairline,
                 ),
               ),
               child: Row(
@@ -578,6 +685,26 @@ class _ToolsBranchBodyState extends State<_ToolsBranchBody> {
                   ),
                 ),
                 const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: active ? c.accentSoft : c.cardAlt,
+                    borderRadius: BorderRadius.circular(OdeRadius.pill),
+                    border: Border.all(color: c.line),
+                  ),
+                  child: Text(
+                    '${_flattenNav(entry.children).length}',
+                    style: theme.bodySmall?.copyWith(
+                      fontSize: OdeType.micro,
+                      fontWeight: FontWeight.w700,
+                      color: active ? c.accent : c.muted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 AnimatedRotation(
                   turns: expanded ? 0.5 : 0,
                   duration: OdeMotion.of(
@@ -598,20 +725,26 @@ class _ToolsBranchBodyState extends State<_ToolsBranchBody> {
       ),
     );
     final body = expanded
-        ? Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (direct.isNotEmpty)
-                  _ToolsLinkGrid(
-                    l10n: widget.l10n,
-                    entries: direct,
-                    onOpen: widget.onOpen,
-                  ),
-                ...nested,
-              ],
-            ),
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Divider(height: 1, color: c.line),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (direct.isNotEmpty)
+                      _ToolsLinkGrid(
+                        l10n: widget.l10n,
+                        entries: direct,
+                        onOpen: widget.onOpen,
+                      ),
+                    ...nested,
+                  ],
+                ),
+              ),
+            ],
           )
         : const SizedBox.shrink();
     return Container(
@@ -783,7 +916,18 @@ class _ToolsPageState extends State<_ToolsPage> {
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             hintText: l.t('ui.search_modules'),
-            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+            prefixIcon: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 10, end: 4),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.search_rounded, size: 18, color: c.accent),
+              ),
+            ),
             suffixIcon: _query.isEmpty
                 ? null
                 : IconButton(
@@ -884,10 +1028,27 @@ class _ToolsPageState extends State<_ToolsPage> {
             _ToolsLinkGrid(l10n: l, entries: matches, onOpen: widget.onOpen),
         ] else ...[
           if (activeBranch.blurb != null) ...[
-            Text(
-              activeBranch.blurb!,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: c.muted, height: 1.4),
+            Container(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
+              decoration: BoxDecoration(
+                color: c.cardAlt,
+                borderRadius: BorderRadius.circular(OdeRadius.md),
+                border: Border.all(color: c.line, width: OdeBorder.hairline),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(activeBranch.icon, size: 17, color: c.accent),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      activeBranch.blurb!,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: c.muted, height: 1.45),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
           ],
@@ -2169,11 +2330,7 @@ class _ShellNavigationRail extends StatelessWidget {
                   key: const ValueKey('rail-settings'),
                   tooltip: l10n.t('ui.settings'),
                   onPressed: onSettings,
-                  icon: Icon(
-                    Icons.settings_outlined,
-                    size: 20,
-                    color: c.muted,
-                  ),
+                  icon: Icon(Icons.settings_outlined, size: 20, color: c.muted),
                   style: IconButton.styleFrom(
                     foregroundColor: c.muted,
                     hoverColor: c.accent.withValues(alpha: 0.10),

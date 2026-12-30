@@ -106,8 +106,8 @@ class _CaptureTileState extends State<CaptureTile> {
           padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
           decoration: BoxDecoration(
             color: c.cardAlt,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(OdeRadius.md),
+            border: Border.all(color: c.line, width: OdeBorder.hairline),
           ),
           child: Row(
             children: [

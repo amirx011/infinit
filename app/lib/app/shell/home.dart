@@ -1514,71 +1514,91 @@ class _WideCard extends StatelessWidget {
     return _HoverSurface(
       onTap: onTap,
       radius: 16,
-      childBuilder: (context, hovered) => Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 10, 16),
-        child: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: hovered ? c.accentSoft : c.cardAlt,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: hovered
-                      ? c.accent.withValues(alpha: 0.4)
-                      : c.accent.withValues(alpha: 0.18),
+      childBuilder: (context, hovered) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 86),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 8, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: hovered ? c.accentSoft : c.cardAlt,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: hovered
+                        ? c.accent.withValues(alpha: 0.45)
+                        : c.accent.withValues(alpha: 0.16),
+                    width: OdeBorder.hairline,
+                  ),
+                ),
+                child: Icon(icon, color: c.accent, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontSize: OdeType.title,
+                        fontWeight: FontWeight.w700,
+                        color: hovered ? c.accent : c.text,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    MathText(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: OdeType.caption,
+                        color: c.muted,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: Icon(icon, color: c.accent, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontSize: OdeType.title,
-                      fontWeight: FontWeight.w700,
-                      color: hovered ? c.accent : c.text,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  MathText(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(fontSize: OdeType.caption),
-                  ),
-                ],
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: saved
+                    ? l10n.t('ui.remove_from_favorites')
+                    : l10n.t('ui.add_to_favorites'),
+                onPressed: () => settings.toggleModuleFavorite(page),
+                icon: Icon(
+                  saved
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  size: 18,
+                  color: saved ? c.accent : c.muted,
+                ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
               ),
-            ),
-            IconButton(
-              tooltip: saved
-                  ? l10n.t('ui.remove_from_favorites')
-                  : l10n.t('ui.add_to_favorites'),
-              onPressed: () => settings.toggleModuleFavorite(page),
-              icon: Icon(
-                saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                size: 18,
-                color: saved ? c.accent : c.muted,
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: hovered ? c.accentSoft : Colors.transparent,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 16,
+                  color: hovered ? c.accent : c.muted,
+                ),
               ),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(
-                width: OdeTarget.min,
-                height: OdeTarget.min,
-              ),
-            ),
-            Icon(
-              Icons.arrow_forward_rounded,
-              size: 16,
-              color: hovered ? c.accent : c.muted,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

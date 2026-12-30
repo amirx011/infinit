@@ -104,9 +104,25 @@ class _LicencesPageState extends State<LicencesPage> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            'infinit · Apache License 2.0',
-                            style: theme.bodyMedium,
+                          child: Container(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              12,
+                              10,
+                              8,
+                              10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.cardAlt,
+                              borderRadius: BorderRadius.circular(OdeRadius.sm),
+                              border: Border.all(
+                                color: c.line,
+                                width: OdeBorder.hairline,
+                              ),
+                            ),
+                            child: Text(
+                              'infinit · Apache License 2.0',
+                              style: theme.bodyMedium,
+                            ),
                           ),
                         ),
                         if (_appLicence != null)
@@ -240,36 +256,74 @@ class _LicencesPageState extends State<LicencesPage> {
     required Widget child,
   }) {
     final c = context.colors;
-    return SoftCard(
-      padding: const EdgeInsets.all(OdeSpace.lg),
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: OdeRadius.card,
+        border: Border.all(color: c.line, width: OdeBorder.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: c.accent),
-              const SizedBox(width: OdeSpace.sm),
-              Text(
-                title,
-                style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              OdeSpace.lg,
+              OdeSpace.md,
+              OdeSpace.lg,
+              OdeSpace.md,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: c.accentSoft,
+                    borderRadius: BorderRadius.circular(OdeRadius.sm),
+                    border: Border.all(
+                      color: c.accent.withValues(alpha: 0.24),
+                      width: OdeBorder.hairline,
+                    ),
+                  ),
+                  child: Icon(icon, size: 18, color: c.accent),
+                ),
+                const SizedBox(width: OdeSpace.sm),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontSize: OdeType.title,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: OdeSpace.md),
-          child,
+          Divider(height: 1, color: c.line),
+          Padding(padding: const EdgeInsets.all(OdeSpace.lg), child: child),
         ],
       ),
     );
   }
 
   Widget _row(String name, String licence) {
+    final c = context.colors;
     final theme = Theme.of(context).textTheme;
-    return Row(
-      children: [
-        Expanded(child: Text(name, style: theme.bodyMedium)),
-        TypeBadge(licence, icon: Icons.verified_outlined),
-      ],
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: c.cardAlt,
+        borderRadius: BorderRadius.circular(OdeRadius.sm),
+        border: Border.all(color: c.line, width: OdeBorder.hairline),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: Text(name, style: theme.bodyMedium)),
+          TypeBadge(licence, icon: Icons.verified_outlined),
+        ],
+      ),
     );
   }
 }

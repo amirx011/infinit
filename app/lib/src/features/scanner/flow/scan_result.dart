@@ -127,6 +127,7 @@ class _ResultView extends StatelessWidget {
 
   /// The cropped source, fitted to whatever box the layout gives it.
   Widget _imageBlock(BuildContext context) {
+    final c = context.colors;
     final image = _ResultImageScope.of(context);
     if (image == null) return const SizedBox.shrink();
     return LayoutBuilder(
@@ -145,9 +146,15 @@ class _ResultView extends StatelessWidget {
           child: SizedBox(
             width: width,
             height: height,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: RawImage(image: image, fit: BoxFit.fill),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(OdeRadius.md),
+                border: Border.all(color: c.line, width: OdeBorder.hairline),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(OdeRadius.md),
+                child: RawImage(image: image, fit: BoxFit.fill),
+              ),
             ),
           ),
         );
@@ -167,8 +174,8 @@ class _ResultView extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: c.cardAlt,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(OdeRadius.md),
+            border: Border.all(color: c.line, width: OdeBorder.hairline),
           ),
           child: Directionality(
             textDirection: TextDirection.ltr,
@@ -400,9 +407,10 @@ class _ResultView extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 4, 6, 10),
       decoration: BoxDecoration(
         color: c.cardAlt,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(OdeRadius.md),
         border: Border.all(
           color: invalid ? c.warning.withValues(alpha: 0.7) : c.line,
+          width: invalid ? OdeBorder.focusRing : OdeBorder.hairline,
         ),
       ),
       child: Column(
@@ -501,8 +509,11 @@ class _StatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: tone.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: tone.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(OdeRadius.pill),
+        border: Border.all(
+          color: tone.withValues(alpha: 0.35),
+          width: OdeBorder.hairline,
+        ),
       ),
       child: Text(
         text,

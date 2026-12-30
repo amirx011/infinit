@@ -5,6 +5,7 @@
 // library. Nothing here is typed by hand, so a release cannot advertise a
 // version it is not.  Licence texts live in Settings, not here.
 import 'package:flutter/material.dart';
+
 import '../../../app_version.dart';
 import '../../../shared/ui/brand.dart';
 import '../../../shared/ui/design.dart';
@@ -13,11 +14,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 
 class AboutPage extends StatefulWidget {
-  const AboutPage({
-    super.key,
-    required this.l10n,
-    required this.engineVersion,
-  });
+  const AboutPage({super.key, required this.l10n, required this.engineVersion});
 
   final L10n l10n;
 
@@ -44,7 +41,18 @@ class _AboutPageState extends State<AboutPage> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const InfinitMark(size: 44),
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: c.accentSoft,
+                      borderRadius: BorderRadius.circular(OdeRadius.md),
+                      border: Border.all(
+                        color: c.accent.withValues(alpha: 0.28),
+                        width: OdeBorder.hairline,
+                      ),
+                    ),
+                    child: const InfinitMark(size: 40),
+                  ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -71,7 +79,9 @@ class _AboutPageState extends State<AboutPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: OdeSpace.xxl),
+              const SizedBox(height: OdeSpace.lg),
+              Divider(height: 1, color: c.line),
+              const SizedBox(height: OdeSpace.lg),
               Wrap(
                 spacing: OdeSpace.sm,
                 runSpacing: OdeSpace.sm,
@@ -107,7 +117,23 @@ class _AboutPageState extends State<AboutPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.lock_outline_rounded, size: 20, color: c.accent),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: BorderRadius.circular(OdeRadius.sm),
+                  border: Border.all(
+                    color: c.accent.withValues(alpha: 0.28),
+                    width: OdeBorder.hairline,
+                  ),
+                ),
+                child: Icon(
+                  Icons.lock_outline_rounded,
+                  size: 18,
+                  color: c.accent,
+                ),
+              ),
               const SizedBox(width: OdeSpace.md),
               Expanded(
                 child: Column(
@@ -115,16 +141,14 @@ class _AboutPageState extends State<AboutPage> {
                   children: [
                     Text(
                       l.t('ui.about.privacy_title'),
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 4),
                     MathText(
                       l.t('ui.about.privacy_body'),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        height: 1.55,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(height: 1.55),
                     ),
                   ],
                 ),
@@ -147,24 +171,30 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsetsDirectional.fromSTEB(6, 5, 12, 5),
       decoration: BoxDecoration(
         color: c.cardAlt,
         borderRadius: BorderRadius.circular(OdeRadius.pill),
-        border: Border.all(color: c.line),
+        border: Border.all(color: c.line, width: OdeBorder.hairline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: c.muted),
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: c.accentSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 13, color: c.accent),
+          ),
           const SizedBox(width: 7),
           Flexible(
             child: Text(
               label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: c.text,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontWeight: FontWeight.w600, color: c.text),
             ),
           ),
         ],

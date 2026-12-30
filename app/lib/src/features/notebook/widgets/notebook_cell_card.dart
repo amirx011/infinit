@@ -344,13 +344,16 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
     final stale = !isMarkdown && widget.controller.isStale(cell);
     final canMoveUp = widget.controller.canMoveCell(cell.id, -1);
     final canMoveDown = widget.controller.canMoveCell(cell.id, 1);
-    final border = switch (cell.state) {
-      NotebookCellState.running => c.accent,
-      NotebookCellState.error => c.warning,
-      NotebookCellState.stale => c.warning,
-      NotebookCellState.edited => c.info,
-      _ => stale ? c.warning : c.line,
-    };
+    final focused = _focus.hasFocus || _mathFocus.hasFocus;
+    final border = focused
+        ? c.accent
+        : switch (cell.state) {
+            NotebookCellState.running => c.accent,
+            NotebookCellState.error => c.warning,
+            NotebookCellState.stale => c.warning,
+            NotebookCellState.edited => c.info,
+            _ => stale ? c.warning : c.line,
+          };
     final showEditor =
         !isMarkdown || _focus.hasFocus || _source.text.trim().isEmpty;
     final promptText = isMarkdown ? 'MD' : 'In [$prompt]';
@@ -469,7 +472,10 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
       decoration: BoxDecoration(
         color: c.card,
         borderRadius: BorderRadius.circular(OdeRadius.lg),
-        border: Border.all(color: border),
+        border: Border.all(
+          color: border,
+          width: focused ? OdeBorder.focusRing : OdeBorder.hairline,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -719,9 +725,14 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
           if (!isMarkdown && cell.state == NotebookCellState.running)
             const LinearProgressIndicator(minHeight: 2)
           else if (!isMarkdown && (cell.hasOutputs || stale)) ...[
-            Divider(height: 1, color: c.line),
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 14, 12),
+            Container(
+              decoration: BoxDecoration(
+                color: c.backgroundAlt,
+                border: Border(
+                  top: BorderSide(color: c.line, width: OdeBorder.hairline),
+                ),
+              ),
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -739,7 +750,11 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                _PromptBadge(text: 'Out [$prompt]', colors: c),
+                                _PromptBadge(
+                                  text: 'Out [$prompt]',
+                                  colors: c,
+                                  highlight: true,
+                                ),
                                 const SizedBox(width: 2),
                                 Icon(
                                   _outputCollapsed
@@ -754,6 +769,18 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                         ),
                       ),
                       const Spacer(),
+                      if (!_hasResultOutput(cell))
+                        IconButton(
+                          key: const ValueKey('notebook-copy-output'),
+                          tooltip: l.t('ui.copy'),
+                          icon: const Icon(Icons.copy_rounded, size: 17),
+                          constraints: const BoxConstraints.tightFor(
+                            width: 36,
+                            height: 36,
+                          ),
+                          padding: EdgeInsets.zero,
+                          onPressed: () => _copyOutput(),
+                        ),
                       if (stale)
                         _StaleBadge(
                           label: l.t('ui.notebook_stale'),
@@ -787,6 +814,38 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
         ],
       ),
     );
+  }
+
+  bool _hasResultOutput(NotebookCell cell) => cell.outputs.any(
+    (output) =>
+        output.kind == NotebookOutputKind.result && output.result != null,
+  );
+
+  String? _outputCopyText() {
+    for (final output in widget.cell.outputs.reversed) {
+      if (output.kind == NotebookOutputKind.result) {
+        final result = output.result;
+        if (result == null) continue;
+        if (result.resultExpr.isNotEmpty) return result.resultExpr;
+        if (result.finiteSolutions.isNotEmpty) {
+          return result.finiteSolutions.join(', ');
+        }
+        if (result.solutionSet.isNotEmpty) return result.solutionSet;
+      } else if (output.kind == NotebookOutputKind.definition ||
+          output.kind == NotebookOutputKind.note) {
+        return output.text;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _copyOutput() async {
+    final text = _outputCopyText();
+    if (text == null || text.trim().isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(widget.l10n.t('ui.copied'))));
   }
 
   void _onMenu(_CellMenu value) {
@@ -1102,30 +1161,40 @@ class _StateDot extends StatelessWidget {
 
 /// The `In [n]` / `Out [n]` marker, in the notebook's monospace voice.
 class _PromptBadge extends StatelessWidget {
-  const _PromptBadge({required this.text, required this.colors});
+  const _PromptBadge({
+    required this.text,
+    required this.colors,
+    this.highlight = false,
+  });
 
   final String text;
   final OdeColors colors;
+  final bool highlight;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: colors.card,
+        color: highlight ? colors.accentSoft : colors.card,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: colors.line),
+        border: Border.all(
+          color: highlight
+              ? colors.accent.withValues(alpha: 0.35)
+              : colors.line,
+        ),
       ),
       child: Text(
         text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textDirection: TextDirection.ltr,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'DejaVu Sans Mono',
-          fontFamilyFallback: ['monospace', 'Vazirmatn'],
+          fontFamilyFallback: const ['monospace', 'Vazirmatn'],
           fontSize: OdeType.caption,
           fontWeight: FontWeight.w600,
+          color: highlight ? colors.accent : colors.text,
         ),
       ),
     );
