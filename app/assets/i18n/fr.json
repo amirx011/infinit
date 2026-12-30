@@ -3607,6 +3607,8 @@
  "ui.pinned_tools": "Outils épinglés",
  "ui.plot": "Graphique",
  "ui.plot_error": "The plot could not be drawn.",
+ "ui.plot_preview_body": "Le graphique apparaît ici une fois le problème résolu.",
+ "ui.plot_preview_title": "Aperçu du graphique",
  "ui.point": "Point",
  "ui.point_a_b": "Point (a, b, ...)",
  "ui.point_guaranteed_by_the_theorem": "Point guaranteed by the theorem",

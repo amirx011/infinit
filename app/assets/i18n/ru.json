@@ -3607,6 +3607,8 @@
  "ui.pinned_tools": "Закреплённые инструменты",
  "ui.plot": "График",
  "ui.plot_error": "The plot could not be drawn.",
+ "ui.plot_preview_body": "График появится здесь после решения.",
+ "ui.plot_preview_title": "Предпросмотр графика",
  "ui.point": "Точка",
  "ui.point_a_b": "Точка (a, b, ...)",
  "ui.point_guaranteed_by_the_theorem": "Point guaranteed by the theorem",

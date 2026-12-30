@@ -499,6 +499,50 @@ class HomeScreenState extends State<HomeScreen> {
                                 final gutter = OdeBreakpoints.horizontalGutter(
                                   width,
                                 );
+                                // Workbench pages own their left/right scroll
+                                // containers at wide widths, so the shell stops
+                                // wrapping both panes in one outer ListView.
+                                final sidebarWidth = hasSidebar
+                                    ? OdeBreakpoints.sidebarWidth(width)
+                                    : 0.0;
+                                final railWidth = hasRail
+                                    ? OdeBreakpoints.railWidth
+                                    : 0.0;
+                                final workbenchOwnsScroll =
+                                    !notebookRoute &&
+                                    _usesTwoPaneWorkbench(_index) &&
+                                    width - sidebarWidth - railWidth >=
+                                        OdeBreakpoints.expanded;
+                                final routedPage = AssistantActionsScope(
+                                  onExplain: _explainWithAssistant,
+                                  child: NotebookActionsScope(
+                                    onSend: _sendToNotebook,
+                                    child: SolveJournal(
+                                      key: ValueKey('journal-$_index'),
+                                      page: _index,
+                                      child: _page(l10n),
+                                    ),
+                                  ),
+                                );
+                                final animatedPage = AnimatedSwitcher(
+                                  duration: reduceMotion
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 240),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                        opacity: animation,
+                                        child: SlideTransition(
+                                          position: Tween<Offset>(
+                                            begin: const Offset(0, 0.02),
+                                            end: Offset.zero,
+                                          ).animate(animation),
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: routedPage,
+                                );
                                 final content = Column(
                                   children: [
                                     Padding(
@@ -530,19 +574,20 @@ class HomeScreenState extends State<HomeScreen> {
                                           width,
                                         ),
                                         child: notebookRoute
-                                            ? AssistantActionsScope(
-                                                onExplain:
-                                                    _explainWithAssistant,
-                                                child: NotebookActionsScope(
-                                                  onSend: _sendToNotebook,
-                                                  child: SolveJournal(
-                                                    key: ValueKey(
-                                                      'journal-$_index',
-                                                    ),
-                                                    page: _index,
-                                                    child: _page(l10n),
-                                                  ),
+                                            ? routedPage
+                                            : workbenchOwnsScroll
+                                            ? Padding(
+                                                key: const ValueKey(
+                                                  'workbench-wide-body',
                                                 ),
+                                                padding:
+                                                    EdgeInsetsDirectional.fromSTEB(
+                                                      gutter,
+                                                      20,
+                                                      gutter,
+                                                      0,
+                                                    ),
+                                                child: animatedPage,
                                               )
                                             : ListView(
                                                 key: const ValueKey(
@@ -559,53 +604,7 @@ class HomeScreenState extends State<HomeScreen> {
                                                       gutter,
                                                       48,
                                                     ),
-                                                children: [
-                                                  AnimatedSwitcher(
-                                                    duration: reduceMotion
-                                                        ? Duration.zero
-                                                        : const Duration(
-                                                            milliseconds: 240,
-                                                          ),
-                                                    switchInCurve:
-                                                        Curves.easeOutCubic,
-                                                    switchOutCurve:
-                                                        Curves.easeInCubic,
-                                                    transitionBuilder:
-                                                        (
-                                                          child,
-                                                          animation,
-                                                        ) => FadeTransition(
-                                                          opacity: animation,
-                                                          child: SlideTransition(
-                                                            position: Tween<Offset>(
-                                                              begin:
-                                                                  const Offset(
-                                                                    0,
-                                                                    0.02,
-                                                                  ),
-                                                              end: Offset.zero,
-                                                            ).animate(
-                                                              animation,
-                                                            ),
-                                                            child: child,
-                                                          ),
-                                                        ),
-                                                    child: AssistantActionsScope(
-                                                      onExplain:
-                                                          _explainWithAssistant,
-                                                      child: NotebookActionsScope(
-                                                        onSend: _sendToNotebook,
-                                                        child: SolveJournal(
-                                                          key: ValueKey(
-                                                            'journal-$_index',
-                                                          ),
-                                                          page: _index,
-                                                          child: _page(l10n),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
+                                                children: [animatedPage],
                                               ),
                                       ),
                                     ),

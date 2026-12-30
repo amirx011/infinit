@@ -5812,6 +5812,8 @@
  "ui.pinned_tools": "Pinned tools",
  "ui.plot": "Plot",
  "ui.plot_error": "The plot could not be drawn.",
+ "ui.plot_preview_body": "The graph appears here once you solve.",
+ "ui.plot_preview_title": "Plot preview",
  "ui.plot_timed_out": "Sampling took longer than {seconds} seconds and was stopped.",
  "ui.point": "Point",
  "ui.point_a_b": "Point (a, b, ...)",

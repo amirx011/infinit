@@ -5812,6 +5812,8 @@
  "ui.pinned_tools": "ابزارهای سنجاق‌شده",
  "ui.plot": "نمودار",
  "ui.plot_error": "رسم نمودار ممکن نشد.",
+ "ui.plot_preview_body": "نمودار پس از حل مسئله اینجا نمایش داده می‌شود.",
+ "ui.plot_preview_title": "پیش‌نمایش نمودار",
  "ui.plot_timed_out": "نمونه‌گیری بیش از {seconds} ثانیه طول کشید و متوقف شد.",
  "ui.point": "نقطه",
  "ui.point_a_b": "نقطه (a, b, ...)",

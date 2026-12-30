@@ -3607,6 +3607,8 @@
  "ui.pinned_tools": "Angeheftete Werkzeuge",
  "ui.plot": "Diagramm",
  "ui.plot_error": "The plot could not be drawn.",
+ "ui.plot_preview_body": "Das Diagramm erscheint hier nach dem Lösen.",
+ "ui.plot_preview_title": "Diagrammvorschau",
  "ui.point": "Punkt",
  "ui.point_a_b": "Punkt (a, b, ...)",
  "ui.point_guaranteed_by_the_theorem": "Point guaranteed by the theorem",

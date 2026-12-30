@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../shared/i18n/l10n.dart';
+import '../../../shared/ui/breakpoints.dart';
 import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../catalog/model_catalog.dart';
@@ -237,7 +238,7 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final dockable = constraints.maxWidth >= 1024;
+        final dockable = constraints.maxWidth >= OdeBreakpoints.assistantDock;
         if (dockable) {
           return Stack(
             children: [
@@ -276,12 +277,20 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
             if (_open)
               Positioned.fill(
                 child: ModalBarrier(
+                  key: const ValueKey('global-assistant-barrier'),
                   dismissible: true,
                   onDismiss: _close,
                   color: Colors.black38,
                 ),
               ),
-            if (!_open && !widget.hideOnAssistantPage && widget.floatingButton)
+            // From the desktop sidebar breakpoint up the shell header owns the
+            // assistant trigger, so no floating button duplicates it. Between
+            // the sidebar and the dock threshold the panel opens as an overlay
+            // sheet instead of squeezing the workspace.
+            if (!_open &&
+                !widget.hideOnAssistantPage &&
+                widget.floatingButton &&
+                constraints.maxWidth < OdeBreakpoints.medium)
               PositionedDirectional(
                 end: 16,
                 bottom: 72,

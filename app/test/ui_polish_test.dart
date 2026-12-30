@@ -163,6 +163,145 @@ void main() {
     );
 
     testWidgets(
+      'assistant opens as an overlay between 1024 and 1279 dp without squeezing the shell',
+      (tester) async {
+        final temp = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('infinit-assistant-'),
+        );
+        expect(temp, isNotNull);
+        addTearDown(() {
+          if (temp!.existsSync()) temp.deleteSync(recursive: true);
+        });
+
+        for (final width in const [1024.0, 1180.0, 1279.0]) {
+          _size(tester, width, 800);
+          final settings = await _settings();
+          await settings.setAssistantEnabled(true);
+          await settings.setAssistantFloatingButton(true);
+          await tester.pumpWidget(
+            InfinitApp(
+              key: ValueKey('assistant-overlay-$width'),
+              settings: settings,
+              assistantStorage: ModelStorage(temp!),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+
+          expect(
+            find.byKey(const ValueKey('global-assistant-fab')),
+            findsNothing,
+            reason: '$width',
+          );
+          final toggle = find.byKey(
+            const ValueKey('header-assistant-toggle'),
+          );
+          expect(toggle, findsOneWidget, reason: '$width');
+
+          final homeScroll = find.byKey(const ValueKey('home-scroll'));
+          final before = tester.getSize(homeScroll).width;
+          await tester.tap(toggle);
+          await tester.pump(const Duration(milliseconds: 300));
+
+          expect(
+            find.byKey(const ValueKey('global-assistant-panel')),
+            findsOneWidget,
+            reason: '$width',
+          );
+          expect(
+            find.byKey(const ValueKey('global-assistant-close')),
+            findsOneWidget,
+            reason: '$width',
+          );
+          expect(
+            find.byKey(const ValueKey('assistant-panel-toggle')),
+            findsNothing,
+            reason: '$width',
+          );
+          expect(
+            tester.getSize(homeScroll).width,
+            closeTo(before, 0.5),
+            reason: '$width',
+          );
+          expect(
+            tester
+                .getSize(find.byKey(const ValueKey('global-assistant-panel')))
+                .width,
+            lessThanOrEqualTo(480),
+            reason: '$width',
+          );
+
+          await tester.tap(
+            find.byKey(const ValueKey('global-assistant-close')),
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(
+            find.byKey(const ValueKey('global-assistant-panel')),
+            findsNothing,
+            reason: '$width',
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+        }
+      },
+    );
+
+    testWidgets(
+      'wide desktop workbenches own their pane scrolling while 1280 stays stacked',
+      (tester) async {
+        _size(tester, 1920, 1080);
+        final settings = await _settings();
+        await settings.setStartPage(5);
+        await tester.pumpWidget(InfinitApp(settings: settings));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const ValueKey('workbench-wide-body')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey('home-scroll')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('two-pane-divider')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('two-pane-left-scroll')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('two-pane-right-scroll')),
+          findsOneWidget,
+        );
+        final placeholder = find.byKey(
+          const ValueKey('two-pane-plot-placeholder'),
+        );
+        expect(placeholder, findsOneWidget);
+        expect(tester.getSize(placeholder).width, greaterThan(500));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        _size(tester, 1280, 800);
+        final laptop = await _settings();
+        await laptop.setStartPage(5);
+        await tester.pumpWidget(InfinitApp(settings: laptop));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const ValueKey('workbench-wide-body')),
+          findsNothing,
+        );
+        expect(find.byKey(const ValueKey('home-scroll')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('two-pane-divider')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('two-pane-left-scroll')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
       'compact pages suppress the duplicate large PageTitle under the header',
       (tester) async {
         _size(tester, 390, 800);

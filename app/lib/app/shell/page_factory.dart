@@ -1,5 +1,17 @@
 part of '../../main.dart';
 
+/// Direct workbench routes whose body is a [TwoPaneWorkbench] (topic pages
+/// are detected through `kTopicPages` separately).
+const Set<int> _twoPaneDirectPages = <int>{
+  2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 23, 24, 25,
+  26,
+};
+
+/// Whether the page for [index] is a workbench that owns its pane scrolling
+/// when the shell gives it a bounded height at wide desktop widths.
+bool _usesTwoPaneWorkbench(int index) =>
+    kTopicPages.containsKey(index) || _twoPaneDirectPages.contains(index);
+
 /// Stable value hash for a field map, used in page keys.
 ///
 /// `Object.hashAll(fields.entries)` hashes the `MapEntry` objects themselves,

@@ -3607,6 +3607,8 @@
  "ui.pinned_tools": "Herramientas fijadas",
  "ui.plot": "Gráfica",
  "ui.plot_error": "The plot could not be drawn.",
+ "ui.plot_preview_body": "La gráfica aparece aquí cuando resuelves.",
+ "ui.plot_preview_title": "Vista previa de la gráfica",
  "ui.point": "Punto",
  "ui.point_a_b": "Punto (a, b, ...)",
  "ui.point_guaranteed_by_the_theorem": "Point guaranteed by the theorem",

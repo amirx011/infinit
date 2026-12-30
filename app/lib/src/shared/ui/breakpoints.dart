@@ -22,6 +22,10 @@ abstract final class OdeBreakpoints {
   /// Width at which the workbench splits into two independently scrolling panes.
   static const double expanded = 1360;
 
+  /// Width at which the Assistant docks beside the workspace instead of
+  /// opening as an overlay sheet.
+  static const double assistantDock = 1280;
+
   /// Width above which fluid typography reaches its full 1.12x scale.
   static const double ultraWide = 1920;
 

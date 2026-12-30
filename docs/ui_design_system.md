@@ -100,7 +100,7 @@ all read the same thresholds.
 |---|---|---|---|---|---|
 | `compact` | `< 600` | 4-destination bottom `NavigationBar` (`nav-bottom`) | 12 dp below 360, otherwise 16 dp | 1.00x | stacked; Quick Solve docks the 3-tab Math Keyboard in 2D mode |
 | `medium` | `600–1023` | 72 dp `NavigationRail` (`nav-rail`) | 20 dp | 1.00x | stacked; fluid card grid |
-| `expanded` | `1024–1359` | collapsible sidebar (`nav-side`), 248 dp `sidebarWidth(1280)` | 24 dp | 1.04x | stacked full-width workbench (no cramped split) |
+| `expanded` | `1024–1359` | collapsible sidebar (`nav-side`), 248 dp `sidebarWidth(1280)` | 24 dp | 1.04x | stacked full-width workbench (no cramped split); Assistant opens as overlay side sheet |
 | `ultra` | `>= 1360` | collapsible sidebar, 272 dp at 1360–1919 and 280 dp from 1920 | 28 dp, 32 dp from 1920 | 1.08x–1.12x, reaching 1.12x at 1920 | `TwoPaneWorkbench` splits 58/42 side by side |
 
 Rules:
@@ -118,13 +118,22 @@ Rules:
   `constraints.maxWidth` with `columns = ceil(width / (340 + 16))`, clamped to
   1–6, so a wider window adds columns and card width instead of a fixed cap.
 - `TwoPaneWorkbench` stacks below 1360 dp. At `>= 1360 dp` it renders a `Row`
-  with `Expanded(flex: 58)` for input/result and `Expanded(flex: 42)` for the
-  result or docked plot, separated by `two-pane-divider`. RTL keeps the input
-  on the start side, mirroring the split.
+  with `Expanded(flex: 58)` for the scrollable input/result/steps pane and
+  `Expanded(flex: 42)` for the pinned plot pane, separated by
+  `two-pane-divider`. Before a plot exists the right pane shows the same-sized
+  `two-pane-plot-placeholder`, so solving never rearranges the layout. When the
+  shell gives the workbench a bounded height it stops wrapping the page in its
+  outer `ListView` (`workbench-wide-body`) and the workbench owns two
+  independent scroll views (`two-pane-left-scroll`, `two-pane-right-scroll`),
+  keeping the plot visible while the derivation scrolls. RTL keeps the input
+  pane on the start side, mirroring the split.
 - The notebook inspector width is
   `OdeBreakpoints.inspectorWidth(width) = clamp(width * 0.22, 280, 380)`.
-- The Assistant is a dockable 400 dp side panel at `>= 1024 dp`; narrower
-  widths use the modal/FAB surface. Inside either surface a bounded
+- The Assistant docks as a 400 dp side panel from `>= 1280 dp`
+  (`OdeBreakpoints.assistantDock`); between 1024 and 1279 dp it opens as a
+  modal overlay side sheet (`global-assistant-barrier` plus a 480 dp-max
+  surface) that leaves the workspace width untouched, and below 1024 dp the
+  shell keeps the floating FAB. Inside either surface a bounded
   `AssistantPage` keeps its composer pinned below the scrolling message list
   and respects `MediaQuery.viewInsets`/`SafeArea`.
 
@@ -398,8 +407,8 @@ English is the canonical key source; Persian is a complete locked register.
 | `app/test/phase5_matrix_test.dart` | 4-tier breakpoints/gutters/fluid type; 360x800 bottom nav + persisted 2D mode; 768x1024 rail + fluid grid; 1280x800 sidebar + full-width grids; 1920x1080/2560x1440 grids beyond 1120 px; all six palettes switch cleanly; all six locales RTL/LTR at phone/laptop |
 | `app/test/contrast_test.dart`, `app/test/theme_switch_test.dart` | WCAG AA contrast on all six palettes in both modes/high contrast; native tonal surface hierarchy and palette selection |
 | `app/test/navigation_test.dart`, `app/test/narrow_layout_test.dart` | 4-tab shell tiers, Tools hub search/branches; 320 dp plus 200% text across all six locales and the Phase 2 width matrix |
-| `app/test/two_pane_test.dart` | 1280x800 stays stacked/full width; >= 1360 renders a Row with 58/42 flex; 1920x1080/2560x1440 split; RTL start-side input; shortcuts |
-| `app/test/assistant_page_test.dart` | 360x800 pinned composer outside the scrolling list and above `viewInsets`; docked side panel/global FAB; Model Settings sheet |
+| `app/test/two_pane_test.dart` | 1280x800 stays stacked/full width; >= 1360 renders a Row with 58/42 flex; left input/result scroll independently of the pinned plot at 1920x1080 and 2560x1440; stable right-pane placeholder pre/post plot; RTL start-side input; shortcuts |
+| `app/test/assistant_page_test.dart` | 360x800 pinned composer outside the scrolling list and above `viewInsets`; 1024–1279 modal overlay with unchanged workspace width, docked 400 dp side panel at >= 1280; Model Settings sheet |
 | `app/test/settings_groups_test.dart`, `app/test/widget_test.dart` | three Settings sections, palette swatches, pruned/relocated controls, compact Quick Solve 2D keyboard/persistence |
 | `app/test/ux_matrix_test.dart` | intentional home/workbench/settings goldens at phone/tablet/desktop in light/dark and en/de plus Persian equal card heights |
 
@@ -429,14 +438,20 @@ rasteriser.
 for every solver page. Below `OdeBreakpoints.expanded` (1360 dp) the input,
 result and optional plot stack in one reading order and the workbench uses the
 full content width; a 1280x800 laptop is intentionally not split. At 1360 dp
-and above it renders a `Row`: the input and result share the left 58% and the
-result (or docked plot when the page supplies one) takes the right 42%,
-separated by a 1 px `two-pane-divider`. If a plot is docked,
-`ResultPlotPaneScope(docked: true)` drops the redundant Plot tab from the left
-pane. In RTL the input stays on the start side (right) and the split mirrors.
-The two panes are independently laid out so a wide monitor shows problem and
-answer side by side without horizontal overflow. `1280`, `1920` and `2560` are
-covered explicitly in `two_pane_test.dart` and `phase5_matrix_test.dart`.
+and above it renders a `Row`: the input, result and steps share the left 58%,
+and the right 42% is always the plot slot -- the live plot when supplied or a
+subtle `two-pane-plot-placeholder` preview before solving, so pushing a solve
+never shifts the layout. The split always sets
+`ResultPlotPaneScope(docked: true)` to drop the redundant Plot tab from the
+left result card. At wide desktop sizes the shell skips its outer `ListView`
+(`workbench-wide-body`) and hands the bounded height to the workbench, whose
+`two-pane-left-scroll` and `two-pane-right-scroll` scroll independently; a long
+derivation scrolls while the plot stays pinned in view (locked at 1920x1080
+and 2560x1440). An embedded instance with unbounded height keeps the split
+geometry without owning scroll controllers. In RTL the input stays on the
+start side (right) and the split mirrors. `1280`, `1920` and `2560` are covered
+explicitly in `two_pane_test.dart`, `phase5_matrix_test.dart` and
+`ui_polish_test.dart`.
 
 On compact phones the Quick Solve home opens without the keyboard blocking
 the screen. The three-tab Math Keyboard (`123 & Ops`, `f(x) & Calc`,

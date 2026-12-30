@@ -592,6 +592,190 @@ void main() {
     expect(prompt, contains('"page_id": 4'));
   });
 
+  testWidgets(
+    'assistant opens as a modal side sheet below 1280 dp without squeezing',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = _TrackingAssistantController();
+      addTearDown(controller.dispose);
+      final engine = MockLlmEngine();
+
+      Widget build(double width) => MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: GlobalAssistantHost(
+            key: ValueKey('host-$width'),
+            l10n: const L10n(Locale('en')),
+            controller: controller,
+            contextProvider: () => const {'title': 'Derivatives'},
+            storage: storage,
+            catalog: [spec],
+            engine: engine,
+            activeModelId: spec.id,
+            knowledgeRetrieverLoader: () async => null,
+            child: Builder(
+              builder: (context) {
+                final host = AssistantHostScope.maybeOf(context)!;
+                return LayoutBuilder(
+                  builder: (context, constraints) => Column(
+                    children: [
+                      Text(
+                        '${constraints.maxWidth.round()}',
+                        key: const ValueKey('workspace-width'),
+                      ),
+                      TextButton(
+                        key: const ValueKey('test-open-assistant'),
+                        onPressed: host.onToggle,
+                        child: const Text('Open assistant'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      for (final width in const [1024.0, 1279.0]) {
+        tester.view.physicalSize = Size(width, 800);
+        await tester.pumpWidget(build(width));
+        await tester.pump();
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('workspace-width')))
+              .data,
+          '${width.round()}',
+          reason: '$width',
+        );
+        expect(
+          find.byKey(const ValueKey('global-assistant-barrier')),
+          findsNothing,
+          reason: '$width',
+        );
+
+        await tester.tap(find.byKey(const ValueKey('test-open-assistant')));
+        await tester.pump();
+
+        expect(
+          find.byKey(const ValueKey('global-assistant-panel')),
+          findsOneWidget,
+          reason: '$width',
+        );
+        expect(
+          find.byKey(const ValueKey('global-assistant-barrier')),
+          findsOneWidget,
+          reason: '$width',
+        );
+        expect(
+          find.byKey(const ValueKey('global-assistant-close')),
+          findsOneWidget,
+          reason: '$width',
+        );
+        expect(
+          find.byKey(const ValueKey('assistant-panel-toggle')),
+          findsNothing,
+          reason: '$width',
+        );
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('workspace-width')))
+              .data,
+          '${width.round()}',
+          reason: '$width',
+        );
+        expect(
+          tester
+              .getSize(find.byKey(const ValueKey('global-assistant-panel')))
+              .width,
+          lessThanOrEqualTo(480),
+          reason: '$width',
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      }
+    },
+  );
+
+  testWidgets('assistant docks beside the workspace from 1280 dp', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = _TrackingAssistantController();
+    addTearDown(controller.dispose);
+    final engine = MockLlmEngine();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: GlobalAssistantHost(
+            l10n: const L10n(Locale('en')),
+            controller: controller,
+            contextProvider: () => const {'title': 'Derivatives'},
+            storage: storage,
+            catalog: [spec],
+            engine: engine,
+            activeModelId: spec.id,
+            knowledgeRetrieverLoader: () async => null,
+            child: Builder(
+              builder: (context) {
+                final host = AssistantHostScope.maybeOf(context)!;
+                return LayoutBuilder(
+                  builder: (context, constraints) => Column(
+                    children: [
+                      Text(
+                        '${constraints.maxWidth.round()}',
+                        key: const ValueKey('workspace-width'),
+                      ),
+                      TextButton(
+                        key: const ValueKey('test-open-assistant'),
+                        onPressed: host.onToggle,
+                        child: const Text('Open assistant'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('workspace-width'))).data,
+      '1280',
+    );
+    await tester.tap(find.byKey(const ValueKey('test-open-assistant')));
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('global-assistant-panel')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('global-assistant-barrier')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('assistant-panel-toggle')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('global-assistant-close')), findsNothing);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('global-assistant-panel'))).width,
+      closeTo(400, 0.5),
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('workspace-width'))).data,
+      '879',
+    );
+  });
+
   testWidgets('result view offers explain with assistant when scoped', (
     tester,
   ) async {
