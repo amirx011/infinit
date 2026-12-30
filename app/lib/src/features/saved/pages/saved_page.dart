@@ -27,7 +27,6 @@ class SavedPage extends StatefulWidget {
     required this.areaFor,
     this.onOpenAssistant,
     this.onStudySite,
-    this.onOpenAbout,
   });
 
   final L10n l10n;
@@ -37,7 +36,6 @@ class SavedPage extends StatefulWidget {
   final String Function(int page) areaFor;
   final VoidCallback? onOpenAssistant;
   final VoidCallback? onStudySite;
-  final VoidCallback? onOpenAbout;
 
   @override
   State<SavedPage> createState() => _SavedPageState();
@@ -95,49 +93,64 @@ class _SavedPageState extends State<SavedPage> {
           .contains(query);
     }).toList();
 
-    final actions = <({IconData icon, String title, String subtitle, VoidCallback onTap})>[
-      if (widget.onOpenAssistant != null)
-        (
-          icon: Icons.psychology_alt_rounded,
-          title: l.t('ui.assistant'),
-          subtitle: l.t('assistant.subtitle'),
-          onTap: widget.onOpenAssistant!,
-        ),
-      if (widget.onStudySite != null)
-        (
-          icon: Icons.auto_stories_outlined,
-          title: l.t('ui.study_library'),
-          subtitle: l.t('ui.study_notes'),
-          onTap: widget.onStudySite!,
-        ),
-      if (widget.onOpenAbout != null)
-        (
-          icon: Icons.info_outline_rounded,
-          title: l.t('ui.about'),
-          subtitle: l.t('ui.about.tagline'),
-          onTap: widget.onOpenAbout!,
-        ),
-    ];
+    final actions =
+        <
+          ({
+            String key,
+            IconData icon,
+            String title,
+            String subtitle,
+            VoidCallback onTap,
+          })
+        >[
+          if (widget.onOpenAssistant != null)
+            (
+              key: 'assistant',
+              icon: Icons.psychology_alt_rounded,
+              title: l.t('ui.assistant'),
+              subtitle: l.t('assistant.subtitle'),
+              onTap: widget.onOpenAssistant!,
+            ),
+          if (widget.onStudySite != null)
+            (
+              key: 'study-library',
+              icon: Icons.auto_stories_outlined,
+              title: l.t('ui.study_library'),
+              subtitle: l.t('ui.study_notes'),
+              onTap: widget.onStudySite!,
+            ),
+        ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (actions.isNotEmpty) ...[
-          Wrap(
-            spacing: OdeSpace.md,
-            runSpacing: OdeSpace.md,
-            children: [
-              for (final action in actions)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: _LibraryActionCard(
-                    icon: action.icon,
-                    title: action.title,
-                    subtitle: action.subtitle,
-                    onTap: action.onTap,
-                  ),
-                ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = OdeSpace.lg;
+              final columns = ((constraints.maxWidth + gap) / (340 + gap))
+                  .floor()
+                  .clamp(1, 6);
+              final itemWidth =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final action in actions)
+                    SizedBox(
+                      width: itemWidth,
+                      child: _LibraryActionCard(
+                        key: ValueKey('library-action-${action.key}'),
+                        icon: action.icon,
+                        title: action.title,
+                        subtitle: action.subtitle,
+                        onTap: action.onTap,
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: OdeSpace.lg),
         ],
@@ -273,6 +286,7 @@ class _SavedPageState extends State<SavedPage> {
 
 class _LibraryActionCard extends StatelessWidget {
   const _LibraryActionCard({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -399,9 +413,7 @@ class _SavedModuleRow extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'SpaceGrotesk',
-                        fontSize: 14,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: c.text,
                       ),
@@ -546,12 +558,8 @@ class _SavedRow extends StatelessWidget {
                       entry.input,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'SpaceGrotesk',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        height: 1.35,
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w600, height: 1.35),
                     ),
                     if (entry.answer.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -559,11 +567,8 @@ class _SavedRow extends StatelessWidget {
                         '= ${entry.answer}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'SpaceGrotesk',
-                          fontSize: 12.5,
-                          color: c.muted,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(fontSize: 12.5, color: c.muted),
                       ),
                     ],
                     const SizedBox(height: 6),

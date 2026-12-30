@@ -314,14 +314,25 @@ The shell has four top-level destinations in this exact order:
    finds every module in the directory; seven branch chips keep Calculus,
    Differential equations, Linear algebra, Geometry, Discrete mathematics,
    Probability & statistics and 3D visualisation separate. Every reusable
-   workbench appears exactly once in the navigation tree.
+   workbench appears exactly once in the navigation tree. Subgroups inside a
+   branch are collapsible accordions (`tools-group-<path>`): the first
+   subgroup starts expanded, toggling is independent, and a search query
+   renders a flat grid so matches inside collapsed groups still surface. The
+   selected branch is held by the shell (`HomeScreenState`) and restored after
+   opening a tool and pressing Back. `geom_conic_properties` and
+   `geom_riemann_metric` live under Geometry, not Probability & statistics.
 3. **Notebook** (`notebook`) — the dedicated workspace, no longer embedded in
    Home. Its toolbar has three primary actions (Run all, Add a cell,
    Variables/Inspector) plus a File menu and an overflow menu for Markdown,
    Restart, Undo, Clear outputs and History. Cells and matrix editors default
    to plain-text input.
 4. **Library** (`saved-page`) — saved problems and favourite tools with a clear
-   empty state and direct actions to reopen a problem.
+   empty state and direct actions to reopen a problem. Its top action cards
+   (Assistant, Study library) use the same full-width responsive grid formula
+   as the rest of the app (`((width + gap) / (340 + gap)).floor()`, clamped to
+   1–6 columns). About is not part of this row; it lives inside Settings.
+   Saved titles and formulas inherit theme typography so Persian uses
+   `Vazirmatn` rather than a hardcoded `SpaceGrotesk`.
 
 Navigation adapts by the §3a tiers: bottom `NavigationBar` on compact phones,
 `NavigationRail` on tablets and a collapsible sidebar on desktop. Settings and
@@ -334,13 +345,16 @@ palette (Ctrl/Cmd+K) still reaches every destination and module.
 Settings is deliberately limited to three focused sections:
 
 - **Appearance & Language** — the six preserved palette swatches (native
-  light/dark rendering), all six locales, text/formula scale and Persian
-  digits when Persian is active.
+  light/dark rendering), all six locales, text/formula scale, Persian digits
+  when Persian is active, and the restored **High contrast** and **Reduce
+  motion** switches (`settings-high-contrast`, `settings-reduce-motion`).
 - **Math Preferences** — persisted `2D / Text` default input mode, angle unit
-  (`Deg` / `Rad`) and decimal precision.
+  (`Deg` / `Rad`), decimal precision, and the restored **Copy as LaTeX**
+  switch (`settings-copy-latex`).
 - **Data & About** — favourite count and clear action, clear image cache,
   preferences JSON export/import, scanner capture tile, version from the
-  single source, licences and restore defaults.
+  single source, About route (`settings-about`, pushed as its own page),
+  licences and restore defaults.
 
 Contextual assistant/model tuning (worker threads, context window, Hugging
 Face host/token) lives in the Assistant's **Model Settings** sheet, with the
@@ -366,7 +380,7 @@ English is the canonical key source; Persian is a complete locked register.
   preserved. Partial English fallback is allowed only for the documented
   legacy backlog, never for newly added UI keys.
 - **Backlog discipline:** the legacy math/corpus fallback backlog in `de`,
-  `es`, `fr`, `ru` (7,299 prose strings; 2,351 missing keys per catalogue at
+  `es`, `fr`, `ru` (7,291 prose strings; 2,351 missing keys per catalogue at
   the end of the redesign) is recorded factually in `docs/i18n_gaps.md` and
   `i18n_english_fallback_baseline.txt`. Do not bulk-translate it during UI
   work and do not grow the fallback baseline. A missing key must be on the
@@ -406,10 +420,11 @@ English is the canonical key source; Persian is a complete locked register.
 | `app/test/design_golden_test.dart` | one golden image of the component gallery (`app/test/goldens/design_system.png`) |
 | `app/test/phase5_matrix_test.dart` | 4-tier breakpoints/gutters/fluid type; 360x800 bottom nav + persisted 2D mode; 768x1024 rail + fluid grid; 1280x800 sidebar + full-width grids; 1920x1080/2560x1440 grids beyond 1120 px; all six palettes switch cleanly; all six locales RTL/LTR at phone/laptop |
 | `app/test/contrast_test.dart`, `app/test/theme_switch_test.dart` | WCAG AA contrast on all six palettes in both modes/high contrast; native tonal surface hierarchy and palette selection |
-| `app/test/navigation_test.dart`, `app/test/narrow_layout_test.dart` | 4-tab shell tiers, Tools hub search/branches; 320 dp plus 200% text across all six locales and the Phase 2 width matrix |
+| `app/test/navigation_test.dart`, `app/test/narrow_layout_test.dart` | 4-tab shell tiers; Tools accordion first-open/toggle/search, branch persistence, Geometry categorization; Settings→About route; 320 dp plus 200% text across all six locales and the Phase 2 width matrix |
+| `app/test/library_test.dart` | saved favorites/module bookmarks, full-width phone Library actions without About, Persian saved typography with no forced `SpaceGrotesk` |
 | `app/test/two_pane_test.dart` | 1280x800 stays stacked/full width; >= 1360 renders a Row with 58/42 flex; left input/result scroll independently of the pinned plot at 1920x1080 and 2560x1440; stable right-pane placeholder pre/post plot; RTL start-side input; shortcuts |
-| `app/test/assistant_page_test.dart` | 360x800 pinned composer outside the scrolling list and above `viewInsets`; 1024–1279 modal overlay with unchanged workspace width, docked 400 dp side panel at >= 1280; Model Settings sheet |
-| `app/test/settings_groups_test.dart`, `app/test/widget_test.dart` | three Settings sections, palette swatches, pruned/relocated controls, compact Quick Solve 2D keyboard/persistence |
+| `app/test/assistant_page_test.dart` | 360x800 pinned composer outside the scrolling list and above `viewInsets`; 1024–1279 modal overlay with unchanged workspace width, docked 400 dp side panel at >= 1280; disabled banner one-tap enable; Model Settings sheet |
+| `app/test/settings_groups_test.dart`, `app/test/widget_test.dart` | three Settings sections, palette swatches, restored High contrast/Reduce motion/Copy as LaTeX switches with persistence, pruned/relocated controls, Compact Quick Solve 2D keyboard/persistence |
 | `app/test/ux_matrix_test.dart` | intentional home/workbench/settings goldens at phone/tablet/desktop in light/dark and en/de plus Persian equal card heights |
 
 Regenerate a golden only after reviewing the diff:
@@ -465,7 +480,11 @@ On larger widths the inline palette stays. The
 Assistant shares the same pinned-composer contract: a bounded `Column` places
 the scrolling `assistant-message-list` above the composer and adds
 `MediaQuery.viewInsets.bottom` plus `SafeArea` so the input never scrolls away
-or hides behind the keyboard.
+or hides behind the keyboard. When local assistant is disabled, `AssistantPage`
+shows a friendly `assistant-disabled-banner` with a one-tap enable action
+(`assistant-enable`) and a Model Settings shortcut
+(`assistant-model-settings`); the separate header settings button is hidden
+while the banner owns that entry.
 
 The shell header sits above the scroll area, so Back, search and settings stay
 reachable at the bottom of a long solution. Page content scrolls underneath it,

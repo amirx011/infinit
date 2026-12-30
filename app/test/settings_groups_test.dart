@@ -55,17 +55,74 @@ void main() {
     expect(find.text('Solutions & graphs'), findsNothing);
     expect(find.text('This device'), findsNothing);
 
-    // The footer keeps only the version and the way back to the defaults.
-    // The expected value comes from the generated single source, so a release
-    // bump cannot leave a stale literal behind.
+    // The footer keeps the version, the way back to the defaults and the
+    // About route. The expected value comes from the generated single source,
+    // so a release bump cannot leave a stale literal behind.
     expect(find.textContaining(kAppVersion), findsWidgets);
     expect(find.text('Recognition'), findsNothing);
-    expect(find.text('About'), findsNothing);
+    expect(find.byKey(const ValueKey('settings-about')), findsOneWidget);
+    expect(find.text('About'), findsOneWidget);
     expect(find.text('Template scanner'), findsNothing);
     expect(
       find.textContaining('Reads handwriting and photos offline'),
       findsNothing,
     );
+  });
+
+  testWidgets('restored appearance and math toggles flip and persist', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final store = MemorySettingsPersistence();
+    final settings = AppSettings(persistence: store);
+    await settings.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SettingsPage(
+              settings: settings,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Finder switchFor(String key) => find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byType(Switch),
+    );
+
+    for (final key in const [
+      'settings-high-contrast',
+      'settings-reduce-motion',
+      'settings-copy-latex',
+    ]) {
+      expect(switchFor(key), findsOneWidget, reason: key);
+      expect(tester.widget<Switch>(switchFor(key)).value, isFalse, reason: key);
+      await tester.ensureVisible(switchFor(key));
+      await tester.pumpAndSettle();
+      await tester.tap(switchFor(key));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(switchFor(key)).value, isTrue, reason: key);
+    }
+
+    expect(settings.highContrast, isTrue);
+    expect(settings.reduceMotion, isTrue);
+    expect(settings.copyLatex, isTrue);
+
+    final reloaded = AppSettings(persistence: store);
+    await reloaded.load();
+    expect(reloaded.highContrast, isTrue);
+    expect(reloaded.reduceMotion, isTrue);
+    expect(reloaded.copyLatex, isTrue);
   });
 
   test('every preference survives a restart', () async {
@@ -138,9 +195,8 @@ void main() {
         MaterialApp(
           theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(2)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
             child: Directionality(
               textDirection: TextDirection.rtl,
               child: child ?? const SizedBox.shrink(),
@@ -163,7 +219,9 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.byKey(const ValueKey('open-assistant-model-sheet')));
+      await tester.tap(
+        find.byKey(const ValueKey('open-assistant-model-sheet')),
+      );
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('assistant-model-settings-sheet')),

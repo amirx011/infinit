@@ -177,8 +177,7 @@ class _AssistantPageState extends State<AssistantPage> {
       _chat = provided;
       _ownsChat = false;
     } else {
-      final stateDir =
-          widget.stateDirectory ?? widget.storage?.root.parent;
+      final stateDir = widget.stateDirectory ?? widget.storage?.root.parent;
       _chat = AssistantChatController(
         engineController: controller,
         stateDirectory: stateDir,
@@ -381,7 +380,10 @@ class _AssistantPageState extends State<AssistantPage> {
     final chat = _chat;
     if (chat == null || chat.busy || text.trim().isEmpty) return;
     try {
-      await chat.send(text, context: _turnContext(explicitContext: explicitContext));
+      await chat.send(
+        text,
+        context: _turnContext(explicitContext: explicitContext),
+      );
     } finally {
       if (widget.autoIdleUnload) _controller?.scheduleIdleUnload();
     }
@@ -475,7 +477,8 @@ class _AssistantPageState extends State<AssistantPage> {
     final settings = SettingsScope.maybeOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final bounded = constraints.hasBoundedHeight && constraints.maxHeight.isFinite;
+        final bounded =
+            constraints.hasBoundedHeight && constraints.maxHeight.isFinite;
         if (widget.embedded) {
           return _layout(context, settings: settings, bounded: bounded);
         }
@@ -561,7 +564,10 @@ class _AssistantPageState extends State<AssistantPage> {
               ],
             ],
           );
-    final settingsButton = settings == null
+    final disabledSettings = settings != null && !settings.assistantEnabled
+        ? settings
+        : null;
+    final settingsButton = settings == null || disabledSettings != null
         ? null
         : Align(
             alignment: AlignmentDirectional.centerEnd,
@@ -578,6 +584,10 @@ class _AssistantPageState extends State<AssistantPage> {
             ),
           );
     final scrollChildren = <Widget>[
+      if (disabledSettings != null) ...[
+        _disabledBanner(context, disabledSettings),
+        const SizedBox(height: OdeSpace.md),
+      ],
       if (settingsButton != null) ...[
         settingsButton,
         const SizedBox(height: OdeSpace.md),
@@ -605,8 +615,7 @@ class _AssistantPageState extends State<AssistantPage> {
           child: ListView(
             key: const ValueKey('assistant-message-list'),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            keyboardDismissBehavior:
-                ScrollViewKeyboardDismissBehavior.onDrag,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: scrollChildren,
           ),
         ),
@@ -811,6 +820,71 @@ class _AssistantPageState extends State<AssistantPage> {
     }
 
     return header;
+  }
+
+  Widget _disabledBanner(BuildContext context, AppSettings settings) {
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    return SoftCard(
+      key: const ValueKey('assistant-disabled-banner'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      color: c.cardAlt,
+      elevated: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.power_settings_new_rounded, color: c.accent, size: 20),
+              const SizedBox(width: OdeSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _l.t('assistant.disabled.title'),
+                      style: theme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _l.t('assistant.enable.subtitle'),
+                      style: theme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: OdeSpace.sm),
+          Wrap(
+            spacing: OdeSpace.sm,
+            runSpacing: OdeSpace.sm,
+            children: [
+              FilledButton.icon(
+                key: const ValueKey('assistant-enable'),
+                onPressed: () => unawaited(settings.setAssistantEnabled(true)),
+                icon: const Icon(Icons.power_settings_new_rounded, size: 18),
+                label: Text(_l.t('assistant.disabled.enable')),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('assistant-model-settings'),
+                onPressed: () => showAssistantModelSettingsSheet(
+                  context,
+                  settings: settings,
+                  l10n: _l,
+                  onManageModels: _openManager,
+                ),
+                icon: const Icon(Icons.tune_rounded, size: 17),
+                label: Text(_l.t('ui.model_settings')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _offlineBanner(

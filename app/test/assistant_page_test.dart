@@ -35,7 +35,6 @@ Future<void> _pumpUntil(
   }
 }
 
-
 class _TrackingAssistantController extends AssistantEngineController {
   int resolveCalls = 0;
 
@@ -49,10 +48,8 @@ void _seedRestoredHistory(Directory directory) {
   directory.createSync(recursive: true);
   final db = AssistantDatabase.open(directory: directory);
   try {
-    SessionStore(db).create(
-      id: 'restored-session',
-      title: 'Restored conversation',
-    );
+    SessionStore(db)
+        .create(id: 'restored-session', title: 'Restored conversation');
     final messages = MessageStore(db);
     messages.add(
       id: 'restored-user',
@@ -67,10 +64,7 @@ void _seedRestoredHistory(Directory directory) {
       content: 'Earlier verified answer',
       metadata: const {
         'status': 'SUCCESS',
-        'core_card': {
-          'verified': true,
-          'result': '3',
-        },
+        'core_card': {'verified': true, 'result': '3'},
       },
     );
   } finally {
@@ -105,7 +99,6 @@ void main() {
     if (await temp.exists()) await temp.delete(recursive: true);
   });
 
-
   testWidgets(
     'restores history and sends a partial turn without a model installed',
     (tester) async {
@@ -137,14 +130,20 @@ void main() {
                 .byKey(const ValueKey('assistant-unloaded-banner'))
                 .evaluate()
                 .isNotEmpty &&
-            find.textContaining('Earlier verified answer').evaluate().isNotEmpty,
+            find
+                .textContaining('Earlier verified answer')
+                .evaluate()
+                .isNotEmpty,
       );
       expect(find.text('No math model installed'), findsOneWidget);
       expect(
         find.text('Offline core + docs stay active without a model.'),
         findsOneWidget,
       );
-      expect(find.textContaining('Earlier question about x = 3'), findsOneWidget);
+      expect(
+        find.textContaining('Earlier question about x = 3'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Earlier verified answer'), findsOneWidget);
       expect(find.byKey(const ValueKey('assistant-core-card')), findsOneWidget);
       expect(find.byKey(const ValueKey('assistant-input')), findsOneWidget);
@@ -173,10 +172,7 @@ void main() {
                 .byKey(const ValueKey('assistant-warning-model_unavailable'))
                 .evaluate()
                 .isNotEmpty &&
-            find
-                .byKey(const ValueKey('assistant-send'))
-                .evaluate()
-                .isNotEmpty,
+            find.byKey(const ValueKey('assistant-send')).evaluate().isNotEmpty,
         tries: 400,
       );
 
@@ -185,7 +181,10 @@ void main() {
         find.byKey(const ValueKey('assistant-warning-model_unavailable')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('assistant-status-partial')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('assistant-status-partial')),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('assistant-send')), findsOneWidget);
       expect(engine.loadCount, 0);
       expect(engine.generateCalls, isEmpty);
@@ -196,94 +195,93 @@ void main() {
     },
   );
 
-  testWidgets(
-    'restores history and sends without loading an available model',
-    (tester) async {
-      storage.root.createSync(recursive: true);
-      storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
-      final stateDir = Directory('${temp.path}/state');
-      _seedRestoredHistory(stateDir);
-      final engine = MockLlmEngine(
-        responder: (_, _, _) => const ['The model must not run.'],
-      );
+  testWidgets('restores history and sends without loading an available model', (
+    tester,
+  ) async {
+    storage.root.createSync(recursive: true);
+    storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
+    final stateDir = Directory('${temp.path}/state');
+    _seedRestoredHistory(stateDir);
+    final engine = MockLlmEngine(
+      responder: (_, _, _) => const ['The model must not run.'],
+    );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: AssistantPage(
-                l10n: const L10n(Locale('en')),
-                catalog: [spec],
-                storage: storage,
-                engine: engine,
-                activeModelId: spec.id,
-                stateDirectory: stateDir,
-                knowledgeRetrieverLoader: () async => null,
-              ),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AssistantPage(
+              l10n: const L10n(Locale('en')),
+              catalog: [spec],
+              storage: storage,
+              engine: engine,
+              activeModelId: spec.id,
+              stateDirectory: stateDir,
+              knowledgeRetrieverLoader: () async => null,
             ),
           ),
         ),
-      );
-      await _pumpUntil(
-        tester,
-        () =>
-            find.byKey(const ValueKey('assistant-load-card')).evaluate().isNotEmpty &&
-            find.textContaining('Earlier verified answer').evaluate().isNotEmpty,
-      );
-      expect(find.text('Fixture UI'), findsOneWidget);
-      expect(find.textContaining('512 MB'), findsOneWidget);
-      expect(find.byKey(const ValueKey('assistant-load-model')), findsOneWidget);
-      expect(
-        find.text('Offline core + docs stay active without a model.'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Earlier verified answer'), findsOneWidget);
-      expect(find.byKey(const ValueKey('assistant-input')), findsOneWidget);
-      expect(engine.loadCount, 0);
+      ),
+    );
+    await _pumpUntil(
+      tester,
+      () =>
+          find
+              .byKey(const ValueKey('assistant-load-card'))
+              .evaluate()
+              .isNotEmpty &&
+          find.textContaining('Earlier verified answer').evaluate().isNotEmpty,
+    );
+    expect(find.text('Fixture UI'), findsOneWidget);
+    expect(find.textContaining('512 MB'), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant-load-model')), findsOneWidget);
+    expect(
+      find.text('Offline core + docs stay active without a model.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Earlier verified answer'), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant-input')), findsOneWidget);
+    expect(engine.loadCount, 0);
 
-      await tester.ensureVisible(find.byKey(const ValueKey('assistant-input')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('assistant-input')),
-        'solve 2*x+3=9',
-      );
-      await tester.ensureVisible(find.byKey(const ValueKey('assistant-send')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('assistant-send')));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump();
-      await _pumpUntil(
-        tester,
-        () =>
-            find
-                .byKey(const ValueKey('assistant-status-partial'))
-                .evaluate()
-                .isNotEmpty &&
-            find
-                .byKey(const ValueKey('assistant-warning-model_unavailable'))
-                .evaluate()
-                .isNotEmpty &&
-            find
-                .byKey(const ValueKey('assistant-send'))
-                .evaluate()
-                .isNotEmpty,
-        tries: 400,
-      );
+    await tester.ensureVisible(find.byKey(const ValueKey('assistant-input')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('assistant-input')),
+      'solve 2*x+3=9',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('assistant-send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('assistant-send')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    await _pumpUntil(
+      tester,
+      () =>
+          find
+              .byKey(const ValueKey('assistant-status-partial'))
+              .evaluate()
+              .isNotEmpty &&
+          find
+              .byKey(const ValueKey('assistant-warning-model_unavailable'))
+              .evaluate()
+              .isNotEmpty &&
+          find.byKey(const ValueKey('assistant-send')).evaluate().isNotEmpty,
+      tries: 400,
+    );
 
-      expect(find.textContaining('solve 2*x+3=9'), findsOneWidget);
-      expect(find.byKey(const ValueKey('assistant-load-card')), findsOneWidget);
-      expect(find.byKey(const ValueKey('assistant-send')), findsOneWidget);
-      expect(engine.loadCount, 0);
-      expect(engine.generateCalls, isEmpty);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pump();
-    },
-  );
+    expect(find.textContaining('solve 2*x+3=9'), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant-load-card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant-send')), findsOneWidget);
+    expect(engine.loadCount, 0);
+    expect(engine.generateCalls, isEmpty);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+  });
 
   testWidgets(
     '360x800 keeps the assistant composer pinned above the keyboard',
@@ -319,7 +317,8 @@ void main() {
       );
       await _pumpUntil(
         tester,
-        () => find.byKey(const ValueKey('assistant-input')).evaluate().isNotEmpty,
+        () =>
+            find.byKey(const ValueKey('assistant-input')).evaluate().isNotEmpty,
       );
 
       final list = find.byKey(const ValueKey('assistant-message-list'));
@@ -424,7 +423,10 @@ void main() {
 
       await _pumpUntil(
         tester,
-        () => find.textContaining('The seeded explanation.').evaluate().isNotEmpty,
+        () => find
+            .textContaining('The seeded explanation.')
+            .evaluate()
+            .isNotEmpty,
         tries: 200,
       );
 
@@ -434,14 +436,12 @@ void main() {
       expect(prompt, contains('Combine the two numbers'));
       expect(prompt, contains('Exact result: 4'));
       expect(engine.generateCalls.last['grammar'], isNull);
-      expect(
-        find.textContaining('The seeded explanation.'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('The seeded explanation.'), findsOneWidget);
       expect(find.byKey(const ValueKey('assistant-core-card')), findsNothing);
       await _pumpUntil(
         tester,
-        () => find.byKey(const ValueKey('assistant-send')).evaluate().isNotEmpty,
+        () =>
+            find.byKey(const ValueKey('assistant-send')).evaluate().isNotEmpty,
         tries: 200,
       );
 
@@ -464,7 +464,8 @@ void main() {
       expect(engine.resetCount, greaterThanOrEqualTo(2));
       await _pumpUntil(
         tester,
-        () => find.byKey(const ValueKey('assistant-send')).evaluate().isNotEmpty,
+        () =>
+            find.byKey(const ValueKey('assistant-send')).evaluate().isNotEmpty,
         tries: 200,
       );
       await tester.runAsync(
@@ -756,7 +757,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('test-open-assistant')));
     await tester.pump();
 
-    expect(find.byKey(const ValueKey('global-assistant-panel')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('global-assistant-panel')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey('global-assistant-barrier')),
       findsNothing,
@@ -767,7 +771,9 @@ void main() {
     );
     expect(find.byKey(const ValueKey('global-assistant-close')), findsNothing);
     expect(
-      tester.getSize(find.byKey(const ValueKey('global-assistant-panel'))).width,
+      tester
+          .getSize(find.byKey(const ValueKey('global-assistant-panel')))
+          .width,
       closeTo(400, 0.5),
     );
     expect(
@@ -1067,6 +1073,72 @@ void main() {
     expect(find.byKey(const ValueKey('global-assistant-fab')), findsNothing);
   });
 
+  testWidgets('disabled assistant shows a banner and enables in one tap', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = AppSettings(persistence: MemorySettingsPersistence());
+    await settings.load();
+    expect(settings.assistantEnabled, isFalse);
+    await tester.pumpWidget(
+      SettingsScope(
+        settings: settings,
+        child: MaterialApp(
+          theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AssistantPage(
+                l10n: const L10n(Locale('en')),
+                catalog: const [],
+                storage: storage,
+                engine: MockLlmEngine(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-disabled-banner'))
+          .evaluate()
+          .isNotEmpty,
+    );
+
+    expect(
+      find.byKey(const ValueKey('assistant-disabled-banner')),
+      findsOneWidget,
+    );
+    expect(find.text('Assistant is off'), findsOneWidget);
+    expect(find.byKey(const ValueKey('assistant-enable')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('assistant-model-settings')),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.byKey(const ValueKey('assistant-enable')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('assistant-enable')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(settings.assistantEnabled, isTrue);
+    expect(
+      find.byKey(const ValueKey('assistant-disabled-banner')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('assistant-model-settings')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('assistant-send')), findsOneWidget);
+  });
+
   testWidgets('assistant model settings sheet exposes model controls', (
     tester,
   ) async {
@@ -1095,8 +1167,10 @@ void main() {
     );
     await _pumpUntil(
       tester,
-      () =>
-          find.byKey(const ValueKey('assistant-model-settings')).evaluate().isNotEmpty,
+      () => find
+          .byKey(const ValueKey('assistant-model-settings'))
+          .evaluate()
+          .isNotEmpty,
     );
     await tester.tap(find.byKey(const ValueKey('assistant-model-settings')));
     await tester.pumpAndSettle();

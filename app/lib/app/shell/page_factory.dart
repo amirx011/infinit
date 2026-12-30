@@ -3,7 +3,27 @@ part of '../../main.dart';
 /// Direct workbench routes whose body is a [TwoPaneWorkbench] (topic pages
 /// are detected through `kTopicPages` separately).
 const Set<int> _twoPaneDirectPages = <int>{
-  2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 23, 24, 25,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  20,
+  21,
+  23,
+  24,
+  25,
   26,
 };
 
@@ -147,6 +167,8 @@ extension _MainPageFactory on HomeScreenState {
       return _ToolsPage(
         key: const ValueKey('tools-page'),
         l10n: l10n,
+        initialBranchId: _toolsBranchId,
+        onBranchChanged: (id) => _toolsBranchId = id,
         onOpen: (page, {seed, fields}) =>
             _open(page, seed: seed, fields: fields),
       );
@@ -218,7 +240,6 @@ extension _MainPageFactory on HomeScreenState {
         areaFor: _areaFor,
         onOpenAssistant: () => _open(kAssistantPage),
         onStudySite: _openStudySite,
-        onOpenAbout: () => _open(kAboutPage),
       );
     }
     if (_index == kAboutPage) {

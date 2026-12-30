@@ -393,65 +393,242 @@ class _ToolsLinkGrid extends StatelessWidget {
 }
 
 /// Renders a branch recursively inside the Tools page, so the reader drills
-/// down without leaving the shell.
-class _ToolsBranchBody extends StatelessWidget {
+/// down without leaving the shell. Subgroups are collapsible accordions and
+/// the first subgroup starts expanded; a search query renders the flat grid
+/// instead and therefore surfaces matches from every collapsed subgroup.
+class _ToolsBranchBody extends StatefulWidget {
   const _ToolsBranchBody({
+    super.key,
     required this.l10n,
     required this.entries,
     required this.onOpen,
+    this.autoExpandAll = false,
   });
 
   final L10n l10n;
   final List<_DrawerEntry> entries;
   final ValueChanged<int> onOpen;
+  final bool autoExpandAll;
 
-  Widget _entry(BuildContext context, _DrawerEntry entry, int depth) {
-    if (!entry.isGroup) return const SizedBox.shrink();
+  @override
+  State<_ToolsBranchBody> createState() => _ToolsBranchBodyState();
+}
+
+class _ToolsBranchBodyState extends State<_ToolsBranchBody> {
+  final Set<String> _expanded = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _initExpanded();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ToolsBranchBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.autoExpandAll != widget.autoExpandAll ||
+        oldWidget.l10n.locale != widget.l10n.locale) {
+      _initExpanded();
+    }
+  }
+
+  void _initExpanded() {
+    _expanded.clear();
+    if (widget.autoExpandAll) {
+      void collect(List<_DrawerEntry> entries, String prefix) {
+        for (var i = 0; i < entries.length; i++) {
+          final entry = entries[i];
+          if (!entry.isGroup) continue;
+          final path = prefix.isEmpty ? '$i' : '$prefix-$i';
+          _expanded.add(path);
+          collect(entry.children, path);
+        }
+      }
+
+      collect(widget.entries, '');
+      return;
+    }
+    final firstGroup = widget.entries.indexWhere((entry) => entry.isGroup);
+    if (firstGroup >= 0) _expanded.add('$firstGroup');
+  }
+
+  void _toggle(String path) {
+    setState(() {
+      if (!_expanded.remove(path)) _expanded.add(path);
+    });
+  }
+
+  Widget _group(
+    BuildContext context,
+    _DrawerEntry entry,
+    String path,
+    int depth,
+  ) {
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    final expanded = _expanded.contains(path);
     final direct = entry.children.where((child) => !child.isGroup).toList();
-    final groups = entry.children.where((child) => child.isGroup).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    final nested = <Widget>[];
+    for (var i = 0; i < entry.children.length; i++) {
+      final child = entry.children[i];
+      if (!child.isGroup) continue;
+      nested.add(
         Padding(
           padding: EdgeInsetsDirectional.only(
-            top: depth == 0 ? 0 : 18,
-            bottom: 8,
+            top: 12,
+            start: depth == 0 ? 0 : 8,
           ),
-          child: SectionLabel(entry.label, icon: entry.icon),
+          child: _group(context, child, '$path-$i', depth + 1),
         ),
-        if (entry.hint != null && entry.hint!.isNotEmpty) ...[
-          Text(
-            entry.hint!,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: context.colors.muted),
+      );
+    }
+    final radius = depth == 0 ? 16.0 : 12.0;
+    final header = Semantics(
+      button: true,
+      expanded: expanded,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: ValueKey('tools-group-$path'),
+          onTap: () => _toggle(path),
+          borderRadius: BorderRadius.circular(radius),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: expanded ? c.accentSoft : c.cardAlt,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: expanded
+                          ? c.accent.withValues(alpha: 0.32)
+                          : c.line,
+                    ),
+                  ),
+                  child: Icon(
+                    entry.icon,
+                    size: 17,
+                    color: expanded ? c.accent : c.muted,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        entry.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (entry.hint != null && entry.hint!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          entry.hint!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.bodySmall?.copyWith(color: c.muted),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                AnimatedRotation(
+                  turns: expanded ? 0.5 : 0,
+                  duration: OdeMotion.of(
+                    context,
+                    const Duration(milliseconds: 180),
+                  ),
+                  curve: Curves.easeOutCubic,
+                  child: Icon(
+                    Icons.expand_more_rounded,
+                    size: 20,
+                    color: expanded ? c.accent : c.muted,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
+        ),
+      ),
+    );
+    final body = expanded
+        ? Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (direct.isNotEmpty)
+                  _ToolsLinkGrid(
+                    l10n: widget.l10n,
+                    entries: direct,
+                    onOpen: widget.onOpen,
+                  ),
+                ...nested,
+              ],
+            ),
+          )
+        : const SizedBox.shrink();
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: c.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          if (direct.isNotEmpty || nested.isNotEmpty)
+            AnimatedSize(
+              duration: OdeMotion.of(
+                context,
+                const Duration(milliseconds: 180),
+              ),
+              curve: Curves.easeOutCubic,
+              alignment: AlignmentDirectional.topStart,
+              child: body,
+            ),
         ],
-        if (direct.isNotEmpty) ...[
-          _ToolsLinkGrid(l10n: l10n, entries: direct, onOpen: onOpen),
-          const SizedBox(height: 12),
-        ],
-        for (final group in groups)
-          Padding(
-            padding: EdgeInsetsDirectional.only(start: depth == 0 ? 0 : 12),
-            child: _entry(context, group, depth + 1),
-          ),
-      ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final direct = entries.where((entry) => !entry.isGroup).toList();
-    final groups = entries.where((entry) => entry.isGroup).toList();
+    final direct = widget.entries.where((entry) => !entry.isGroup).toList();
+    final groups = <Widget>[];
+    for (var i = 0; i < widget.entries.length; i++) {
+      final entry = widget.entries[i];
+      if (!entry.isGroup) continue;
+      groups.add(
+        Padding(
+          padding: EdgeInsetsDirectional.only(top: groups.isEmpty ? 0 : 10),
+          child: _group(context, entry, '$i', 0),
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (direct.isNotEmpty) ...[
-          _ToolsLinkGrid(l10n: l10n, entries: direct, onOpen: onOpen),
-          const SizedBox(height: 18),
+          _ToolsLinkGrid(
+            l10n: widget.l10n,
+            entries: direct,
+            onOpen: widget.onOpen,
+          ),
+          if (groups.isNotEmpty) const SizedBox(height: 18),
         ],
-        for (final group in groups) _entry(context, group, 0),
+        ...groups,
       ],
     );
   }
@@ -460,11 +637,19 @@ class _ToolsBranchBody extends StatelessWidget {
 /// The Tools hub: seven branch chips, instant fuzzy search across every
 /// module, a Frequently Used strip and the selected branch's drill-down.
 class _ToolsPage extends StatefulWidget {
-  const _ToolsPage({super.key, required this.l10n, required this.onOpen});
+  const _ToolsPage({
+    super.key,
+    required this.l10n,
+    required this.onOpen,
+    this.initialBranchId = 'calculus',
+    this.onBranchChanged,
+  });
 
   final L10n l10n;
   final void Function(int page, {String? seed, Map<String, String>? fields})
   onOpen;
+  final String initialBranchId;
+  final ValueChanged<String>? onBranchChanged;
 
   @override
   State<_ToolsPage> createState() => _ToolsPageState();
@@ -473,7 +658,22 @@ class _ToolsPage extends StatefulWidget {
 class _ToolsPageState extends State<_ToolsPage> {
   final _search = TextEditingController();
   String _query = '';
-  String _branchId = 'calculus';
+  late String _branchId;
+
+  @override
+  void initState() {
+    super.initState();
+    _branchId = widget.initialBranchId;
+  }
+
+  @override
+  void didUpdateWidget(covariant _ToolsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialBranchId != widget.initialBranchId &&
+        widget.initialBranchId != _branchId) {
+      _branchId = widget.initialBranchId;
+    }
+  }
 
   @override
   void dispose() {
@@ -614,11 +814,14 @@ class _ToolsPageState extends State<_ToolsPage> {
                 _ToolsBranchChip(
                   branch: branch,
                   selected: tokens.isEmpty && activeBranch.id == branch.id,
-                  onTap: () => setState(() {
-                    _branchId = branch.id;
-                    _query = '';
-                    _search.clear();
-                  }),
+                  onTap: () {
+                    setState(() {
+                      _branchId = branch.id;
+                      _query = '';
+                      _search.clear();
+                    });
+                    widget.onBranchChanged?.call(branch.id);
+                  },
                 ),
             ],
           ),
@@ -652,9 +855,11 @@ class _ToolsPageState extends State<_ToolsPage> {
             const SizedBox(height: 14),
           ],
           _ToolsBranchBody(
+            key: ValueKey('tools-body-${activeBranch.id}'),
             l10n: l,
             entries: activeBranch.children,
             onOpen: widget.onOpen,
+            autoExpandAll: tokens.isNotEmpty,
           ),
         ],
         const SizedBox(height: 32),
@@ -818,12 +1023,6 @@ _DrawerEntry _probabilityGroup(L10n l10n) {
         Icons.multiline_chart_rounded,
         'topic.prob_regression_multiple.title',
       ),
-      link(
-        273,
-        Icons.architecture_rounded,
-        'topic.geom_conic_properties.title',
-      ),
-      link(274, Icons.public_rounded, 'topic.geom_riemann_metric.title'),
     ],
   );
 }
@@ -938,6 +1137,11 @@ _DrawerEntry _geometryGroup(L10n l10n, {bool includeTrajectoryLinks = true}) {
         'topic.geom_conic_classify.title',
       ),
       link(
+        273,
+        Icons.architecture_rounded,
+        'topic.geom_conic_properties.title',
+      ),
+      link(
         kGeomQuadricClassifyPage,
         Icons.blur_circular_rounded,
         'topic.geom_quadric_classify.title',
@@ -972,6 +1176,7 @@ _DrawerEntry _geometryGroup(L10n l10n, {bool includeTrajectoryLinks = true}) {
         Icons.blur_on_rounded,
         'topic.geom_surface_curvature.title',
       ),
+      link(274, Icons.public_rounded, 'topic.geom_riemann_metric.title'),
       link(
         kGeomSurfaceCurvesPage,
         Icons.gesture_rounded,
@@ -1926,9 +2131,7 @@ class _SidebarItem extends StatelessWidget {
         horizontal: collapsed ? 8 : 10,
         vertical: 2,
       ),
-      child: tip == null
-          ? semantics
-          : Tooltip(message: tip, child: semantics),
+      child: tip == null ? semantics : Tooltip(message: tip, child: semantics),
     );
   }
 }

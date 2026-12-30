@@ -44,6 +44,9 @@ class HomeScreenState extends State<HomeScreen> {
   bool _shellHasSidebar = false;
   String? _odeSeed;
 
+  /// The branch selected in the Tools hub, kept across opening a tool and Back.
+  String _toolsBranchId = 'calculus';
+
   /// Fields a scanner reading wants prefilled in the target workbench.
   Map<String, String>? _scanFields;
 
@@ -214,8 +217,7 @@ class HomeScreenState extends State<HomeScreen> {
     if (widget.settings.haptics && _isMobilePlatform) {
       HapticFeedback.selectionClick();
     }
-    if (previous.index != kToolsPage &&
-        previous.index != kVisual3dHomePage) {
+    if (previous.index != kToolsPage && previous.index != kVisual3dHomePage) {
       widget.settings.notePage(previous.index);
     }
     _pageReading.clearResult();

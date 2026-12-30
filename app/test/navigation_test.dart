@@ -293,7 +293,7 @@ void main() {
     expect(find.text('Complex Hermitian & unitary'), findsWidgets);
   });
 
-  testWidgets('Settings and About clear the shell destination selection', (
+  testWidgets('Settings keeps its selection and opens About inside it', (
     tester,
   ) async {
     _size(tester, 1280);
@@ -305,7 +305,9 @@ void main() {
     expect(_sidebarRowSelected(tester, 'Settings'), isFalse);
 
     final side = find.byKey(const ValueKey('nav-side'));
-    await tester.tap(find.descendant(of: side, matching: find.text('Settings')));
+    await tester.tap(
+      find.descendant(of: side, matching: find.text('Settings')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Appearance & Language'), findsWidgets);
     for (final label in ['Solve', 'Tools', 'Notebook', 'Library']) {
@@ -317,20 +319,135 @@ void main() {
     }
     expect(_sidebarRowSelected(tester, 'Settings'), isTrue);
 
-    await tester.tap(find.descendant(of: side, matching: find.text('Library')));
-    await tester.pumpAndSettle();
-    final about = find.descendant(
-      of: find.byKey(const ValueKey('saved')),
-      matching: find.text('About'),
-    );
-    expect(about, findsOneWidget);
+    final about = find.byKey(const ValueKey('settings-about'));
     await tester.ensureVisible(about);
     await tester.pumpAndSettle();
     await tester.tap(about);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('about')), findsOneWidget);
-    expect(_sidebarRowSelected(tester, 'Library'), isFalse);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings')), findsOneWidget);
     expect(_sidebarRowSelected(tester, 'Settings'), isTrue);
+  });
+
+  testWidgets('Tools subgroups are collapsible accordions with first open', (
+    tester,
+  ) async {
+    _size(tester, 1200, 1400);
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final side = find.byKey(const ValueKey('nav-side'));
+    await tester.tap(find.descendant(of: side, matching: find.text('Tools')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('tools-group-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tools-group-1')), findsOneWidget);
+    expect(find.text('Limit'), findsOneWidget);
+    expect(find.text('Derivative'), findsNothing);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('tools-group-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tools-group-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Derivative'), findsOneWidget);
+    expect(find.text('Limit'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('tools-group-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tools-group-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Limit'), findsNothing);
+    expect(find.text('Derivative'), findsOneWidget);
+  });
+
+  testWidgets('Tools search surfaces matches from collapsed subgroups', (
+    tester,
+  ) async {
+    _size(tester, 1200, 1200);
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final side = find.byKey(const ValueKey('nav-side'));
+    await tester.tap(find.descendant(of: side, matching: find.text('Tools')));
+    await tester.pumpAndSettle();
+    expect(find.text('Taylor & Maclaurin'), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('tools-search')),
+      'Taylor',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Taylor & Maclaurin'), findsOneWidget);
+  });
+
+  testWidgets('Tools preserves the selected branch across a tool and Back', (
+    tester,
+  ) async {
+    _size(tester, 1200, 1400);
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final side = find.byKey(const ValueKey('nav-side'));
+    await tester.tap(find.descendant(of: side, matching: find.text('Tools')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('tools-branch-geometry')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tools-branch-geometry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tools-body-geometry')), findsOneWidget);
+
+    final conic = find.text('Conic properties');
+    await tester.ensureVisible(conic);
+    await tester.pumpAndSettle();
+    await tester.tap(conic);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tools-page')), findsNothing);
+    expect(find.text('Conic properties'), findsWidgets);
+
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tools-body-geometry')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tools-body-calculus')), findsNothing);
+  });
+
+  testWidgets('Conic properties and Riemannian metrics live in Geometry', (
+    tester,
+  ) async {
+    _size(tester, 1200, 1600);
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final side = find.byKey(const ValueKey('nav-side'));
+    await tester.tap(find.descendant(of: side, matching: find.text('Tools')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('tools-branch-geometry')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tools-branch-geometry')));
+    await tester.pumpAndSettle();
+    expect(find.text('Conic properties'), findsOneWidget);
+    expect(find.text('Riemannian metrics'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('tools-branch-probability')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tools-branch-probability')));
+    await tester.pumpAndSettle();
+    expect(find.text('Conic properties'), findsNothing);
+    expect(find.text('Riemannian metrics'), findsNothing);
   });
 
   testWidgets('rail clears selection on Settings', (tester) async {

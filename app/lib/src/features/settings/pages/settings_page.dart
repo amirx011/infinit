@@ -10,9 +10,11 @@ import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../about/pages/about_page.dart';
 import '../../about/pages/licenses_page.dart';
 import '../../notebook/data/notebook_export_saver.dart';
 import '../../scanner/capture/capture_tile.dart';
+import '../../../engine/native_engine.dart';
 
 /// One destination in the settings index.
 class _SettingsDestination {
@@ -208,9 +210,8 @@ class _SettingsPageState extends State<SettingsPage> {
     PaintingBinding.instance.imageCache
       ..clear()
       ..clearLiveImages();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l.t('ui.cache_cleared'))),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l.t('ui.cache_cleared'))));
   }
 
   @override
@@ -475,6 +476,24 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
           ],
         ),
+        const SizedBox(height: 18),
+        _SwitchRow(
+          key: const ValueKey('settings-high-contrast'),
+          icon: Icons.contrast_rounded,
+          title: l.t('ui.high_contrast'),
+          subtitle: l.t('ui.high_contrast_subtitle'),
+          value: s.highContrast,
+          onChanged: s.setHighContrast,
+        ),
+        const SizedBox(height: 10),
+        _SwitchRow(
+          key: const ValueKey('settings-reduce-motion'),
+          icon: Icons.motion_photos_off_rounded,
+          title: l.t('ui.reduce_motion'),
+          subtitle: l.t('ui.reduce_motion_subtitle'),
+          value: s.reduceMotion,
+          onChanged: s.setReduceMotion,
+        ),
       ],
     );
   }
@@ -549,6 +568,15 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
           ],
         ),
+        const SizedBox(height: 18),
+        _SwitchRow(
+          key: const ValueKey('settings-copy-latex'),
+          icon: Icons.functions_rounded,
+          title: l.t('ui.copy_as_latex'),
+          subtitle: l.t('ui.copy_as_latex_subtitle'),
+          value: s.copyLatex,
+          onChanged: s.setCopyLatex,
+        ),
         const SizedBox(height: 10),
         Row(
           children: [
@@ -563,6 +591,42 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
       ],
+    );
+  }
+
+  void _openAbout(L10n l) {
+    var engineVersion = '';
+    try {
+      engineVersion = NativeEngine.instance.version;
+    } catch (_) {
+      // The About page explains a missing native engine instead of hiding it.
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: Text(l.t('ui.about'))),
+          body: Container(
+            decoration: pageBackground(context.colors),
+            child: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+                    children: [
+                      AboutPage(
+                        key: const ValueKey('about'),
+                        l10n: l,
+                        engineVersion: engineVersion,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -675,10 +739,14 @@ class _SettingsPageState extends State<SettingsPage> {
           runSpacing: 8,
           children: [
             OutlinedButton.icon(
+              key: const ValueKey('settings-about'),
+              onPressed: () => _openAbout(l),
+              icon: const Icon(Icons.info_outline_rounded, size: 17),
+              label: Text(l.t('ui.about')),
+            ),
+            OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => LicencesPage(l10n: l),
-                ),
+                MaterialPageRoute<void>(builder: (_) => LicencesPage(l10n: l)),
               ),
               icon: const Icon(Icons.gavel_rounded, size: 17),
               label: Text(l.t('ui.licences')),
@@ -1084,6 +1152,7 @@ class _PaletteSwatch extends StatelessWidget {
 
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,

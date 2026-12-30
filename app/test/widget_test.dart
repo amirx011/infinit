@@ -684,10 +684,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     await _openDestination(tester, 'Library');
+    expect(
+      find.byKey(const ValueKey('library-action-assistant')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('library-action-study-library')),
+      findsOneWidget,
+    );
     expect(find.text('Study library'), findsOneWidget);
     expect(find.text('Study notes'), findsOneWidget);
     expect(find.text('Assistant'), findsOneWidget);
-    expect(find.text('About'), findsOneWidget);
+    expect(find.text('About'), findsNothing);
   });
 
   test('the module directory no longer lists in-app study articles', () {
@@ -1262,7 +1270,9 @@ void main() {
     return transform.transform.entry(0, 0);
   }
 
-  testWidgets('desktop mode setting no longer scales the shell', (tester) async {
+  testWidgets('desktop mode setting no longer scales the shell', (
+    tester,
+  ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
 

@@ -324,4 +324,81 @@ void main() {
       );
     },
   );
+
+  testWidgets('Library actions fill a phone width and omit About', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final bottom = find.byKey(const ValueKey('nav-bottom'));
+    await tester.tap(
+      find.descendant(of: bottom, matching: find.text('Library')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('library-action-assistant')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('library-action-study-library')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('library-action-about')), findsNothing);
+    expect(find.text('About'), findsNothing);
+
+    final actionWidth = tester
+        .getSize(find.byKey(const ValueKey('library-action-assistant')))
+        .width;
+    expect(actionWidth, greaterThan(320));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('saved entries drop SpaceGrotesk and inherit Persian type', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = await _settings();
+    await settings.setLocale(const Locale('fa'));
+    await settings.toggleFavorite(_entry(page: 12, input: 'x^2', answer: '2x'));
+    await settings.toggleModuleFavorite(12);
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final l10n = const L10n(Locale('fa'));
+    final bottom = find.byKey(const ValueKey('nav-bottom'));
+    await tester.tap(
+      find.descendant(of: bottom, matching: find.text(l10n.t('ui.library'))),
+    );
+    await tester.pumpAndSettle();
+
+    final saved = find.byType(SavedPage);
+    final texts = tester.widgetList<Text>(
+      find.descendant(of: saved, matching: find.byType(Text)),
+    );
+    expect(
+      texts.where((text) => text.style?.fontFamily == 'SpaceGrotesk'),
+      isEmpty,
+    );
+    final formulas = tester.widgetList<MathText>(
+      find.descendant(of: saved, matching: find.byType(MathText)),
+    );
+    expect(
+      formulas.where((text) => text.style?.fontFamily == 'SpaceGrotesk'),
+      isEmpty,
+    );
+    expect(find.text('x^2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
