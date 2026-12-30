@@ -8,6 +8,7 @@ import '../../../features/scanner/flow/scan_button.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 /// Continuity at a point, following the definition itself:
 /// the left limit and the right limit must both exist and be equal, and the
@@ -168,7 +169,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
                 style: const TextStyle(
                   fontFamily: 'DejaVu Sans Mono',
                   fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                  fontSize: 16,
+                  fontSize: OdeType.title,
                   height: 1.5,
                 ),
                 decoration: InputDecoration(
@@ -193,7 +194,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
                       textAlign: TextAlign.left,
                       style: const TextStyle(
                         fontFamily: 'monospace',
-                        fontSize: 14,
+                        fontSize: OdeType.body,
                       ),
                       decoration: InputDecoration(
                         labelText: l.t('ui.variable'),
@@ -209,7 +210,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
                       textAlign: TextAlign.left,
                       style: const TextStyle(
                         fontFamily: 'monospace',
-                        fontSize: 14,
+                        fontSize: OdeType.body,
                       ),
                       decoration: InputDecoration(
                         labelText: l.t('ui.point'),
@@ -226,26 +227,23 @@ class _ContinuityPageState extends State<ContinuityPage> {
                 label: l.t('ui.examples'),
                 entries: [
                   for (final ex in _examples)
-                    ExampleEntry(
-                      ex.$1,
-                      () {
-                        _input.text = ex.$1;
-                        _point.text = ex.$2;
-                        _compute();
-                      },
-                    ),
+                    ExampleEntry(ex.$1, () {
+                      _input.text = ex.$1;
+                      _point.text = ex.$2;
+                      _compute();
+                    }),
                 ],
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _busy ? null : _compute,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.timeline_rounded, size: 19),
@@ -273,9 +271,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
               'var': _plottedVar,
               'point': _plottedPoint,
             }),
-            caption: l.t(
-              'ui.continuity_is_a_visual_agreement_the_curve_must',
-            ),
+            caption: l.t('ui.continuity_is_a_visual_agreement_the_curve_must'),
             guides: [?_guideX],
           );
     final result = Column(
@@ -312,11 +308,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(
-              result: _result!,
-              l10n: l,
-              visual: plot,
-            ),
+            child: ResultView(result: _result!, l10n: l, visual: plot),
           ),
         ],
       ],

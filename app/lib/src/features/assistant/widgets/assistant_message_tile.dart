@@ -126,7 +126,8 @@ class AssistantMessageTile extends StatelessWidget {
                 _citations(context),
               ],
               if (!isUser &&
-                  (message.verification != null || message.confidence != null)) ...[
+                  (message.verification != null ||
+                      message.confidence != null)) ...[
                 const SizedBox(height: OdeSpace.sm),
                 Wrap(
                   spacing: OdeSpace.sm,
@@ -139,7 +140,8 @@ class AssistantMessageTile extends StatelessWidget {
                           'assistant-verification-'
                           '${message.verification!.status.wireName.toLowerCase()}',
                         ),
-                        icon: message.verification!.status ==
+                        icon:
+                            message.verification!.status ==
                                 VerificationStatus.verified
                             ? Icons.verified_rounded
                             : message.verification!.status ==
@@ -184,30 +186,30 @@ class AssistantMessageTile extends StatelessWidget {
                       if (_warningKey(warning) case final key?)
                         if (key != message.errorCode)
                           Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.info_outline_rounded,
-                                size: 15,
-                                color: c.warning,
-                              ),
-                              const SizedBox(width: OdeSpace.xs),
-                              Expanded(
-                                child: Text(
-                                  l10n.t(key),
-                                  key: ValueKey(
-                                    'assistant-warning-${warning.toLowerCase()}',
-                                  ),
-                                  style: theme.bodySmall?.copyWith(
-                                    color: c.warning,
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.info_outline_rounded,
+                                  size: 15,
+                                  color: c.warning,
+                                ),
+                                const SizedBox(width: OdeSpace.xs),
+                                Expanded(
+                                  child: Text(
+                                    l10n.t(key),
+                                    key: ValueKey(
+                                      'assistant-warning-${warning.toLowerCase()}',
+                                    ),
+                                    style: theme.bodySmall?.copyWith(
+                                      color: c.warning,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
                   ],
                 ),
               ],
@@ -278,7 +280,7 @@ class AssistantMessageTile extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     '▍',
-                    style: TextStyle(color: c.muted, fontSize: 12),
+                    style: TextStyle(color: c.muted, fontSize: OdeType.caption),
                   ),
                 ),
               if (message.errorCode != null) ...[
@@ -343,7 +345,7 @@ class AssistantMessageTile extends StatelessWidget {
             token,
             style: theme.labelSmall?.copyWith(
               color: c.muted,
-              fontSize: 10,
+              fontSize: OdeType.micro,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -371,9 +373,7 @@ class AssistantMessageTile extends StatelessWidget {
           Row(
             children: [
               Icon(
-                verified
-                    ? Icons.verified_rounded
-                    : Icons.error_outline_rounded,
+                verified ? Icons.verified_rounded : Icons.error_outline_rounded,
                 size: 16,
                 color: verified ? c.accent : c.warning,
               ),

@@ -119,9 +119,7 @@ extension _ResultAnswerCard on ResultView {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Wrap(spacing: 8, runSpacing: 8, children: badges),
-            ),
+            Expanded(child: Wrap(spacing: 8, runSpacing: 8, children: badges)),
             const SizedBox(width: 8),
             Row(mainAxisSize: MainAxisSize.min, children: quick),
           ],
@@ -167,7 +165,7 @@ extension _ResultAnswerCard on ResultView {
             latex: "y$asciiPrime = $rhsLatex",
           ),
           accent: true,
-          size: 22,
+          size: OdeType.headline,
           tooltip: l10n.t('ui.copy'),
           onCopy: () => _copyMath(
             context,
@@ -204,7 +202,7 @@ extension _ResultAnswerCard on ResultView {
           MathBlock(
             math: result.wronskian!,
             accent: true,
-            size: 22,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(context, result.wronskian),
           ),
@@ -228,7 +226,7 @@ extension _ResultAnswerCard on ResultView {
           MathBlock(
             math: formula,
             accent: true,
-            size: 21,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(context, formula),
           ),
@@ -306,7 +304,7 @@ extension _ResultAnswerCard on ResultView {
         MathBlock(
           math: formula,
           accent: true,
-          size: 21,
+          size: OdeType.headline,
           tooltip: l10n.t('ui.copy'),
           onCopy: () => _copyMath(context, formula),
         ),
@@ -414,7 +412,7 @@ extension _ResultAnswerCard on ResultView {
         children.add(
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: MathBlock(math: line, size: 18),
+            child: MathBlock(math: line, size: OdeType.titleLarge),
           ),
         );
       }
@@ -427,7 +425,7 @@ extension _ResultAnswerCard on ResultView {
           MathBlock(
             math: formula,
             accent: true,
-            size: 21,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(context, formula),
           ),
@@ -475,7 +473,7 @@ extension _ResultAnswerCard on ResultView {
                   latex: '${curve.latex} = 0',
                 ),
                 accent: true,
-                size: 21,
+                size: OdeType.headline,
                 tooltip: l10n.t('ui.copy'),
                 onCopy: () => _copyMath(context, curve),
               ),
@@ -519,7 +517,7 @@ extension _ResultAnswerCard on ResultView {
                   : '${o.latex} = C',
             ),
             accent: true,
-            size: 20,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(context, o),
           ),
@@ -545,7 +543,7 @@ extension _ResultAnswerCard on ResultView {
           MathBlock(
             math: ExView(plain: plain, pretty: pretty, latex: latex),
             accent: true,
-            size: 21,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(
               context,
@@ -580,7 +578,7 @@ extension _ResultAnswerCard on ResultView {
           MathBlock(
             math: result.polynomial!,
             accent: true,
-            size: 21,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(context, result.polynomial),
           ),
@@ -608,7 +606,9 @@ extension _ResultAnswerCard on ResultView {
         children.add(const SizedBox(height: 14));
         children.add(SectionLabel(l10n.t('ui.lagrange_remainder')));
         children.add(const SizedBox(height: 8));
-        children.add(MathBlock(math: result.remainder!, size: 17));
+        children.add(
+          MathBlock(math: result.remainder!, size: OdeType.titleLarge),
+        );
       }
     } else if (result.mode == 'integral_apps') {
       final label = switch (result.application) {
@@ -624,7 +624,7 @@ extension _ResultAnswerCard on ResultView {
           MathBlock(
             math: answer,
             accent: true,
-            size: 21,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(context, answer),
           ),
@@ -644,7 +644,9 @@ extension _ResultAnswerCard on ResultView {
         children.add(const SizedBox(height: 14));
         children.add(SectionLabel(l10n.t('ui.integrand')));
         children.add(const SizedBox(height: 8));
-        children.add(MathBlock(math: result.integrand!, size: 17));
+        children.add(
+          MathBlock(math: result.integrand!, size: OdeType.titleLarge),
+        );
       }
     } else if (result.mode == 'partial') {
       if (result.functionValue != null) {
@@ -655,7 +657,9 @@ extension _ResultAnswerCard on ResultView {
           ),
         );
         children.add(const SizedBox(height: 8));
-        children.add(MathBlock(math: result.functionValue!, size: 18));
+        children.add(
+          MathBlock(math: result.functionValue!, size: OdeType.titleLarge),
+        );
         children.add(const SizedBox(height: 14));
       }
       if (result.gradient.isNotEmpty) {
@@ -694,7 +698,9 @@ extension _ResultAnswerCard on ResultView {
                           ?.copyWith(color: c.muted),
                     ),
                   ),
-                  Expanded(child: MathBlock(math: p.value!, size: 17)),
+                  Expanded(
+                    child: MathBlock(math: p.value!, size: OdeType.titleLarge),
+                  ),
                 ],
               ),
             ),
@@ -705,14 +711,20 @@ extension _ResultAnswerCard on ResultView {
         children.add(const SizedBox(height: 8));
         children.add(SectionLabel(l10n.t('ui.laplacian')));
         children.add(const SizedBox(height: 8));
-        children.add(MathBlock(math: result.laplacian!, size: 17));
+        children.add(
+          MathBlock(math: result.laplacian!, size: OdeType.titleLarge),
+        );
       }
       if (result.directional != null) {
         children.add(const SizedBox(height: 14));
         children.add(SectionLabel(l10n.t('ui.directional_derivative')));
         children.add(const SizedBox(height: 8));
         children.add(
-          MathBlock(math: result.directional!, accent: true, size: 19),
+          MathBlock(
+            math: result.directional!,
+            accent: true,
+            size: OdeType.titleLarge,
+          ),
         );
       }
     } else if (result.mode == 'series') {
@@ -756,7 +768,7 @@ extension _ResultAnswerCard on ResultView {
           MathBlock(
             math: result.seriesSum!,
             accent: true,
-            size: 21,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(context, result.seriesSum),
           ),
@@ -793,7 +805,7 @@ extension _ResultAnswerCard on ResultView {
               child: MathBlock(
                 math: roots[i],
                 accent: true,
-                size: 22,
+                size: OdeType.headline,
                 tooltip: l10n.t('ui.copy'),
                 onCopy: () => _copyMath(context, roots[i]),
               ),
@@ -805,7 +817,7 @@ extension _ResultAnswerCard on ResultView {
           MathBlock(
             math: answer,
             accent: true,
-            size: 22,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(context, answer),
           ),
@@ -839,7 +851,7 @@ extension _ResultAnswerCard on ResultView {
           MathBlock(
             math: primary,
             accent: true,
-            size: 22,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(context, primary),
           ),
@@ -854,7 +866,7 @@ extension _ResultAnswerCard on ResultView {
           MathBlock(
             math: numericFormula,
             accent: true,
-            size: 22,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(context, numericFormula),
           ),
@@ -943,7 +955,7 @@ extension _ResultAnswerCard on ResultView {
           MathBlock(
             math: ExView(plain: plain, pretty: expression, latex: latex),
             accent: true,
-            size: 22,
+            size: OdeType.headline,
             tooltip: l10n.t('ui.copy'),
             onCopy: () => _copyMath(
               context,
@@ -975,7 +987,7 @@ extension _ResultAnswerCard on ResultView {
           children.add(
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: MathBlock(math: s, size: 16),
+              child: MathBlock(math: s, size: OdeType.title),
             ),
           );
         }

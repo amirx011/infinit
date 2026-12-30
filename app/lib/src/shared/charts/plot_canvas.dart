@@ -36,7 +36,7 @@ double _tickLabelWidth(double value, TextStyle tickStyle) {
   if (parts.exponent == null) return body.width;
   final power = _layoutText(
     parts.exponent! < 0 ? '−${parts.exponent!.abs()}' : '${parts.exponent}',
-    tickStyle.copyWith(fontSize: (tickStyle.fontSize ?? 10) * 0.72),
+    tickStyle.copyWith(fontSize: (tickStyle.fontSize ?? OdeType.micro) * 0.72),
   );
   return body.width + power.width;
 }
@@ -199,7 +199,7 @@ class _MathPlotState extends State<MathPlot> {
                 overflow: TextOverflow.ellipsis,
                 style: style?.copyWith(
                   color: c.muted,
-                  fontSize: 10,
+                  fontSize: OdeType.micro,
                   fontFamily: 'Vazirmatn',
                 ),
               ),
@@ -231,7 +231,7 @@ class _MathPlotState extends State<MathPlot> {
     final showLegend = widget.legend && spec.legend.isNotEmpty;
     final tickStyle = TextStyle(
       color: c.muted,
-      fontSize: 10,
+      fontSize: OdeType.micro,
       fontFamily: 'Vazirmatn',
     );
     return Column(
@@ -578,7 +578,7 @@ class _PlotPainter extends CustomPainter {
 
   TextStyle get _axisLabelStyle => TextStyle(
     color: colors.muted,
-    fontSize: 11,
+    fontSize: OdeType.micro,
     fontFamily: 'Vazirmatn',
     fontStyle: FontStyle.italic,
   );
@@ -940,7 +940,9 @@ class _PlotPainter extends CustomPainter {
             parts.exponent! < 0
                 ? '−${parts.exponent!.abs()}'
                 : '${parts.exponent}',
-            _tickStyle.copyWith(fontSize: (_tickStyle.fontSize ?? 10) * 0.72),
+            _tickStyle.copyWith(
+              fontSize: (_tickStyle.fontSize ?? OdeType.micro) * 0.72,
+            ),
           );
     return _TickLabel(body, power);
   }
@@ -1012,7 +1014,7 @@ class _PlotPainter extends CustomPainter {
         style: TextStyle(
           fontFamily: 'Vazirmatn',
           color: colors.muted,
-          fontSize: 12.5,
+          fontSize: OdeType.caption,
         ),
       ),
       textDirection: textDirection,

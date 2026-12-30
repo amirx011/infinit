@@ -35,13 +35,13 @@ opaque fills.
 | Role | Meaning | Light base | Dark base |
 |---|---|---|---|
 | `background` / `backgroundAlt` | page and page wells | `#F5F7FA` / `#EBEFF5` | `#181818` / `#141414` |
-| `surfaceLow` | inset strip / subtle tonal step | `#F2F6FC` | `#1C1C1C` |
+| `surfaceLow` | inset strip / subtle tonal step | `#F2F5FA` | `#1C1C1C` |
 | `card` / `cardAlt` | raised surface / inset surface | `#FFFFFF` / `#F7F9FC` | `#1F1F1F` / `#252526` |
-| `surfaceHighest` | highest tonal step | `#E2E9F4` | `#2D2D2E` |
+| `surfaceHighest` | highest tonal step | `#E8EDF5` | `#2D2D2E` |
 | `line` | borders and dividers | `#E0E6EF` | `#2B2B2B` |
 | `text` | primary copy | `#0B1220` | `#ECECEC` |
 | `muted` | secondary copy | `#58657A` | `#9A9A9A` |
-| `accent` | primary action and selection | palette | palette |
+| `accent` | primary action and selection | palette (`#235CDB` base) | palette (`#5993F7` base) |
 | `success` / `warning` / `info` / `creative` | status and subject tints | see theme | see theme |
 
 Measured contrast on the default `indigo` palette (WCAG 2.1, normal text
@@ -49,9 +49,14 @@ needs 4.5:1):
 
 | Pair | Light | Dark |
 |---|---|---|
-| text on page | 17.3:1 | 15.0:1 |
-| muted on page | 5.5:1 | 6.3:1 |
-| accent on page | 4.8:1 | 5.5:1 |
+| text on page | 17.2:1 | 15.0:1 |
+| muted on page | 5.4:1 | 6.3:1 |
+| accent on page | 5.3:1 | 5.9:1 |
+
+Every text, muted, accent, accent-alt, warning, success, info, creative and
+error role meets 4.5:1 on all six surfaces in every palette, mode and
+high-contrast state, and each status role also meets 4.5:1 on its own soft
+tint (`contrast_test.dart`).
 
 There are eight named palettes, all selectable in Settings: six dark
 (`indigo`, `catppuccin`, `dracula`, `nord`, `gruvbox`, `tokyo_night`) and two
@@ -90,10 +95,10 @@ padding is width-aware through `OdeBreakpoints.outerPadding(width)` and
 tablets, 24 dp on expanded laptops and 28–32 dp on wide desktops. Do not nest
 another page-sized padding inside the shell gutter.
 
-The Phase 6E rhythm audit replaced one-off vertical gaps on Solve Home with the
-nearest scale token (`10 -> 12`, `28 -> 32`, `24 -> OdeSpace.xxl`), keeping
-section gaps consistent on phone, tablet and desktop. New layout spacing must
-use the token, not a free number.
+The Phase 6E rhythm audit replaced one-off vertical gaps on Home and notebook
+surfaces with the nearest scale token (`10 -> 12`, `28 -> 32`,
+`24 -> OdeSpace.xxl`), keeping section gaps consistent on phone, tablet and
+desktop. New layout spacing must use the token, not a free number.
 
 ## 3a. Breakpoints, fluid scaling and responsive layout
 
@@ -103,7 +108,7 @@ all read the same thresholds.
 
 | Tier | Width | Shell navigation | Outer padding | Fluid type | Workspace |
 |---|---|---|---|---|---|
-| `compact` | `< 600` | 4-destination bottom `NavigationBar` (`nav-bottom`) | 12 dp below 360, otherwise 16 dp | 1.00x | stacked; Quick Solve docks the 3-tab Math Keyboard in 2D mode |
+| `compact` | `< 600` | 4-destination bottom `NavigationBar` (`nav-bottom`) | 12 dp below 360, otherwise 16 dp | 1.00x | stacked; notebook cells can toggle the inline 2D editor |
 | `medium` | `600–1023` | 72 dp `NavigationRail` (`nav-rail`) | 20 dp | 1.00x | stacked; fluid card grid |
 | `expanded` | `1024–1359` | collapsible sidebar (`nav-side`), 248 dp `sidebarWidth(1280)` | 24 dp | 1.04x | stacked full-width workbench (no cramped split); Assistant opens as overlay side sheet |
 | `ultra` | `>= 1360` | collapsible sidebar, 272 dp at 1360–1919 and 280 dp from 1920 | 28 dp, 32 dp from 1920 | 1.08x–1.12x, reaching 1.12x at 1920 | `TwoPaneWorkbench` splits 58/42 side by side |
@@ -117,11 +122,12 @@ Rules:
   1.04x on expanded and smoothly to 1.12x between 1360 and 1920. At >= 1920
   type stays at 1.12x while spacing and grids keep expanding with the window.
 - Layout widths stay edge-to-edge. `maxWidth` caps only belong on prose-heavy
-  blocks (for example the Quick Solve hero at 860 dp and Assistant message
-  prose); workspaces, notebook cells, matrix editors, plots and home grids
-  expand to the available viewport. Home card grids use the live
-  `constraints.maxWidth` with `columns = ceil(width / (340 + 16))`, clamped to
-  1–6, so a wider window adds columns and card width instead of a fixed cap.
+  blocks (for example Assistant message prose); workspaces, notebook cells,
+  matrix editors, plots and Tools/Library grids expand to the available
+  viewport. Tools link grids use the live `constraints.maxWidth` with
+  `columns = (width / (340 + 16)).ceil()`, clamped to 1–6; Library actions use
+  `((width + 16) / (340 + 16)).floor()`, also clamped to 1–6, so a wider window
+  adds columns and card width instead of a fixed cap.
 - `TwoPaneWorkbench` stacks below 1360 dp. At `>= 1360 dp` it renders a `Row`
   with `Expanded(flex: 58)` for the scrollable input/result/steps pane and
   `Expanded(flex: 42)` for the pinned plot pane, separated by
@@ -184,8 +190,21 @@ wordmark only. Mathematics uses `flutter_math_fork` with the KaTeX families.
 | `titleLarge` | 19 / 700 / 1.4 | card group title |
 | `titleMedium` | 15.5 / 600 / 1.5 | card title, step title |
 | `bodyMedium` | 14 / 400 / 1.7 | prose |
-| `bodySmall` | 12.5 / 400 / 1.6 | captions, hints |
+| `bodySmall` | 12 / 400 / 1.6 | captions, hints |
 | `labelLarge` | 14 / 600 | buttons |
+
+When a widget must override a size, it uses the closed `OdeType` scale in
+`design.dart` instead of a one-off number:
+
+| Token | Value | Typical use |
+|---|---|---|
+| `OdeType.micro` | 11 | keycaps, counters, axis ticks, tiny badges |
+| `OdeType.caption` | 12 | `bodySmall`, captions, hints |
+| `OdeType.label` | 13 | text buttons, segmented controls |
+| `OdeType.body` | 14 | reading copy, filled buttons |
+| `OdeType.title` | 15.5 | card titles, section labels, step titles |
+| `OdeType.titleLarge` | 19 | page groups, display formulas |
+| `OdeType.headline` | 25 | page titles, enlarged math previews |
 
 Persian line heights are deliberately generous (1.6–1.7): Vazirmatn's
 descenders and the ZWNJ joins need the room. Base sizes scale fluidly with the
@@ -194,8 +213,10 @@ viewport through `buildOdeTheme(viewportWidth: ...)` using
 1.08–1.12x on wide monitors. The user's text scale setting multiplies this
 again through `MediaQuery.textScaler`; no screen may hard-code a fixed height
 around text that can grow. Heading roles inherit their token size: Settings
-section headings use `titleMedium` without an ad-hoc `fontSize: 15`, and
-Persian headings inherit `Vazirmatn`.
+section headings use `titleMedium` without an ad-hoc `fontSize`, and
+Persian headings inherit `Vazirmatn`. `MathBlock` and `MathInline` defaults
+and call-site sizes also use `OdeType` (`titleLarge` and `title`), including
+the segmented result answers (`headline`) and notebook markdown headings.
 
 ## 6. Components
 
@@ -232,10 +253,11 @@ keep an existing widget key on the actual `InkWell` tap target; only one
 focused surface shows `ode-focus-ring` at a time.
 
 The same hover/focus/keyboard contract applies to sidebar rows and search,
-home pinned/tool/area cards, header buttons, command-palette items, settings
-option/swatch tiles and Library cards/rows. `_HoverSurface` on Home keeps its
-short lift (suppressed by reduced motion) and shares the same focus-ring key;
-`_RoundIconButton` uses `IconButton.style.side` for its focus ring. The
+sidebar Pinned rows, Tools hub branch chips/link cards, header buttons,
+command-palette items, settings option/swatch tiles and Library cards/rows.
+`_HoverSurface` behind Tools link cards keeps its short lift (suppressed by
+reduced motion) and shares the same focus-ring key; `_RoundIconButton` uses
+`IconButton.style.side` for its focus ring. The
 Command Palette is stateful: `ArrowUp`/`ArrowDown` move the active row
 (`command-palette-item-$i`), `Enter`/numpad Enter selects it (IME
 `onSubmitted` remains supported), and the active row shares the hover/focus
@@ -341,16 +363,13 @@ confused with a solver bug. A failed plot does the same in place, with a
 
 The shell has four top-level destinations in this exact order:
 
-1. **Solve** — the decoupled Quick Solve home (`solve-home`): smart input hero
-   with Camera Scan / Handwriting paths, the persisted `2D / Text` input-mode
-   toggle, inline solving with `ResultView` directly under the hero plus a
-   secondary **Open in Notebook** handoff, Saved Problems, Pinned Tools, the
-   seven Area cards and, on desktop, the numerical/3D/study shelves. The
-   seven Area cards are generated from the Tools branches so order, icons,
-   titles and blurbs match the Tools hub 1:1 (Calculus, Differential
-   equations, Linear algebra, Geometry, Discrete mathematics, Probability &
-   statistics, 3D visualisation); the old duplicate advanced-tools list below
-   the cards is gone.
+1. **Home** (`home-notebook`) — the notebook workspace itself, with no
+   discovery footer below the cells. Home and Notebook share the live
+   `NotebookWorkspace` and the `home-scroll` viewport. Saved problems and
+   favorite modules live in Library; pinned tools live in the sidebar Pinned
+   section and the Tools hub Frequently Used strip; the seven area branches
+   live in Tools. Scan and Handwrite live in the notebook overflow menu
+   (`notebook-overflow`).
 2. **Tools** (`tools-page`) — the searchable Tools hub. One fuzzy search field
    finds every module in the directory; seven branch chips keep Calculus,
    Differential equations, Linear algebra, Geometry, Discrete mathematics,
@@ -358,15 +377,17 @@ The shell has four top-level destinations in this exact order:
    workbench appears exactly once in the navigation tree. Subgroups inside a
    branch are collapsible accordions (`tools-group-<path>`): the first
    subgroup starts expanded, toggling is independent, and a search query
-   renders a flat grid so matches inside collapsed groups still surface. The
-   selected branch is held by the shell (`HomeScreenState`) and restored after
-   opening a tool and pressing Back. `geom_conic_properties` and
-   `geom_riemann_metric` live under Geometry, not Probability & statistics.
-3. **Notebook** (`notebook`) — the dedicated workspace, no longer embedded in
-   Home. Its toolbar has three primary actions (Run all, Add a cell,
-   Variables/Inspector) plus a File menu and an overflow menu for Markdown,
-   Restart, Undo, Clear outputs and History. Cells and matrix editors default
-   to plain-text input.
+   renders a flat grid (`tools-link-grid`, cards `tools-link-<page>`) so
+   matches inside collapsed groups still surface. The selected branch is held
+   by the shell (`HomeScreenState`) and restored after opening a tool and
+   pressing Back. `geom_conic_properties` and `geom_riemann_metric` live under
+   Geometry, not Probability & statistics.
+3. **Notebook** (`notebook`) — the same workspace opened as a dedicated
+   destination, sharing `_notebookWorkspace` with Home. Its toolbar has three
+   primary actions (Run all, Add a cell, Variables/Inspector) plus a File menu
+   and an overflow menu for Scan, Handwrite, Markdown, Restart, Undo, Clear
+   outputs and History. Cells and matrix editors default to plain-text input
+   and can toggle the inline 2D editor.
 4. **Library** (`saved-page`) — saved problems and favourite tools with a clear
    empty state and direct actions to reopen a problem. Its top action cards
    (Assistant, Study library) use the same full-width responsive grid formula
@@ -423,11 +444,12 @@ English is the canonical key source; Persian is a complete locked register.
   preserved. Partial English fallback is allowed only for the documented
   legacy backlog, never for newly added UI keys.
 - **Backlog discipline:** the legacy math/corpus fallback backlog in `de`,
-  `es`, `fr`, `ru` (7,291 prose strings; 2,351 missing keys per catalogue at
-  the end of the redesign) is recorded factually in `docs/i18n_gaps.md` and
-  `i18n_english_fallback_baseline.txt`. Do not bulk-translate it during UI
-  work and do not grow the fallback baseline. A missing key must be on the
-  complete list in `docs/i18n_gaps.md`; `test_i18n_guard.py` enforces parity.
+  `es`, `fr`, `ru` (7,259 prose strings: `de 1827`, `es 1805`, `fr 1836`,
+  `ru 1791`; 2,351 missing keys per catalogue) is recorded factually in
+  `docs/i18n_gaps.md` and `i18n_english_fallback_baseline.txt`. Do not
+  bulk-translate it during UI work and do not grow the fallback baseline. A
+  missing key must be on the complete list in `docs/i18n_gaps.md`;
+  `test_i18n_guard.py` enforces parity.
 - **Direction and numerals:** `L10n.isRtl` drives `Directionality` for Persian;
   use directional spacing/padding and `MirrorIcon` for directional icons, and
   keep every formula in its own LTR isolate. Persian digits apply to counts
@@ -449,8 +471,9 @@ English is the canonical key source; Persian is a complete locked register.
   flag and its own setting.
 - Text must survive 200% scaling: no fixed-height boxes around text, no
   `FittedBox` that shrinks instead of wrapping.
-- Text and status tints meet WCAG AA on all eight palettes in both modes and in
-  high-contrast mode (`contrast_test.dart`).
+- Text, muted, accent and status tints meet WCAG AA on every surface and soft
+  tint across all eight palettes in both modes, and high-contrast mode never
+  lowers a ratio (`contrast_test.dart`).
 - Both RTL and LTR layouts must fit every supported locale at phone and
   desktop widths without overflow (`narrow_layout_test.dart`,
   `phase5_matrix_test.dart`).
@@ -467,22 +490,21 @@ English is the canonical key source; Persian is a complete locked register.
 | `app/test/library_test.dart` | saved favorites/module bookmarks, full-width phone Library actions without About, Persian saved typography with no forced `SpaceGrotesk` |
 | `app/test/two_pane_test.dart` | 1280x800 stays stacked/full width; >= 1360 renders a Row with 58/42 flex; left input/result scroll independently of the pinned plot at 1920x1080 and 2560x1440; stable right-pane placeholder pre/post plot; RTL start-side input; shortcuts |
 | `app/test/assistant_page_test.dart` | 360x800 pinned composer outside the scrolling list and above `viewInsets`; 1024–1279 modal overlay with unchanged workspace width, docked 400 dp side panel at >= 1280; disabled banner one-tap enable; Model Settings sheet |
-| `app/test/settings_groups_test.dart`, `app/test/widget_test.dart` | three Settings sections, palette swatches, restored High contrast/Reduce motion/Copy as LaTeX switches with persistence, pruned/relocated controls, Compact Quick Solve 2D keyboard/persistence |
+| `app/test/settings_groups_test.dart`, `app/test/widget_test.dart` | three Settings sections, palette swatches, restored High contrast/Reduce motion/Copy as LaTeX switches with persistence, pruned/relocated controls, footer-free Home, notebook overflow Scan/Handwrite and Tools/Library discovery, persisted input mode |
 | `app/test/ux_matrix_test.dart` | intentional home/workbench/settings goldens at phone/tablet/desktop in light/dark and en/de plus Persian equal card heights |
-| `app/test/ui_polish_test.dart` | Phase 6 chrome/navigation, inline Quick Solve + focus-gated mobile keyboard templates, wide two-pane shell, desktop interaction/surface polish: one-pixel hairlines across all eight palettes, sidebar/tool/area/header/palette hover+pointer+focus+Enter, ArrowDown+Enter palette selection |
+| `app/test/ui_polish_test.dart` | Phase 6 chrome/navigation, notebook Home + overflow actions, wide two-pane shell, desktop interaction/surface polish: one-pixel hairlines across all eight palettes, sidebar/Tools branch/tool/header/palette hover+pointer+focus+Enter, ArrowDown+Enter palette selection |
 
-Final Phase 6E verification matrix: all eight themes (`indigo`, `catppuccin`,
-`dracula`, `nord`, `gruvbox`, `tokyo_night`, `paper`, `frost`) and all six
-locales (`en`, `fa`,
-`de`, `es`, `fr`, `ru`) are exercised across `320/360/390/768/1280/1920/2560`
-widths by `phase5_matrix_test.dart`, `narrow_layout_test.dart`,
-`ui_polish_test.dart`, `theme_switch_test.dart`, `contrast_test.dart` and
-`ux_matrix_test.dart`. The 6E golden diff is intentionally limited to the 12
-`home-*` matrix images (4 dp spacing rhythm + hairline surfaces) and the 6
-`settings-*` images (crisp 1 px selected borders + token heading size);
-`design_system.png` and the workbench goldens are unchanged. No new i18n keys
-were added in 6E; retiring the rose/emerald labels lowered the fallback
-baseline to `de 1833`, `es 1811`, `fr 1842`, `ru 1797`.
+Verification matrix: all eight themes (`indigo`, `catppuccin`, `dracula`,
+`nord`, `gruvbox`, `tokyo_night`, `paper`, `frost`) and all six locales (`en`,
+`fa`, `de`, `es`, `fr`, `ru`) are exercised across
+`320/360/390/768/1280/1920/2560` widths by `phase5_matrix_test.dart`,
+`narrow_layout_test.dart`, `ui_polish_test.dart`, `theme_switch_test.dart`,
+`contrast_test.dart` and `ux_matrix_test.dart`. The colour, contrast and
+type-scale pass regenerated all 25 golden images (the component gallery plus
+the 24 matrix goldens) after unifying palette contrast, the closed type scale
+and math sizes. It kept every key name unchanged, normalised English
+spelling/ellipsis copy and lowered the fallback baseline to `de 1827`,
+`es 1805`, `fr 1836`, `ru 1791`.
 
 Regenerate a golden only after reviewing the diff:
 
@@ -525,15 +547,12 @@ start side (right) and the split mirrors. `1280`, `1920` and `2560` are covered
 explicitly in `two_pane_test.dart`, `phase5_matrix_test.dart` and
 `ui_polish_test.dart`.
 
-On compact phones the Quick Solve home opens without the keyboard blocking
-the screen. The three-tab Math Keyboard (`123 & Ops`, `f(x) & Calc`,
-`ABC & Matrix`) appears at the bottom of the viewport only while the 2D math
-editor has focus, replacing the inline palette; tapping the header dismiss
-key (`keyboard_hide`), tapping outside the editor/keyboard tap region, or
-submitting collapses it again. Template keys place the caret inside their
-parentheses (`sin(|)`, `diff(|, x)`) and the root key focuses the radicand.
-The system-keyboard key switches back to plain text and persists the choice.
-On larger widths the inline palette stays. The
+On compact phones Home opens directly into the notebook with plain-text cells
+and no on-screen Math Keyboard (`math-keyboard` is not mounted). Each cell can
+toggle an inline 2D `MathEditorView` (`ui.editor_2d` / `ui.editor_text`
+tooltip) without raising the OS keyboard, while `MathKeyboard` remains a
+standalone shared widget. The persisted input-mode preference (`input-mode-2d`
+/ `input-mode-text`, compact defaults to 2D) lives in Settings. The
 Assistant shares the same pinned-composer contract: a bounded `Column` places
 the scrolling `assistant-message-list` above the composer and adds
 `MediaQuery.viewInsets.bottom` plus `SafeArea` so the input never scrolls away
@@ -576,12 +595,12 @@ in the workbench rather than stealing keys from every page.
   standards in §8d.
 - Persian numerals apply to counts and preference labels through `L10n.n`,
   never to formulas or input.
-- There is no first-run modal. The home screen explains itself. Navigation is
-  the four-destination adaptive shell from §8b: bottom bar on compact phones,
-  rail on tablets and collapsible sidebar on desktop, with Settings and About
-  in the header/sidebar/command palette and a searchable Tools hub for every
-  module. The home page's quick path buttons (Type, Camera Scan, Handwriting)
-  are the first-run calls to action.
+- There is no first-run modal. Home opens directly into the notebook with an
+  empty first cell; camera Scan and Handwriting live in the notebook overflow
+  menu. Navigation is the four-destination adaptive shell from §8b: bottom bar
+  on compact phones, rail on tablets and collapsible sidebar on desktop, with
+  Settings and About in the header/sidebar/command palette and a searchable
+  Tools hub for every module.
 
 ## 11. Adding a component
 

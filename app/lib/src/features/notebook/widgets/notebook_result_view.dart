@@ -135,11 +135,11 @@ class NotebookResultView extends StatelessWidget {
                   '${result.variable} = ${result.finiteSolutions.join(', ')}',
               latex: _rootsLatex(),
             ),
-            size: 21,
+            size: OdeType.headline,
             accent: true,
           )
         else if (answer != null)
-          MathBlock(math: answer, size: 21, accent: true),
+          MathBlock(math: answer, size: OdeType.headline, accent: true),
         if (set != null) ...[
           const SizedBox(height: 12),
           Text(
@@ -150,7 +150,7 @@ class NotebookResultView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          MathBlock(math: set, size: 18),
+          MathBlock(math: set, size: OdeType.titleLarge),
         ],
         if (result.steps.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -218,8 +218,11 @@ class _ResultBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.bodySmall
-            ?.copyWith(color: color, fontSize: 11, fontWeight: FontWeight.w700),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: color,
+          fontSize: OdeType.micro,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -280,7 +283,7 @@ class _ErrorBlock extends StatelessWidget {
                 color: c.muted,
                 fontFamily: 'DejaVu Sans Mono',
                 fontFamilyFallback: const ['monospace', 'Vazirmatn'],
-                fontSize: 11,
+                fontSize: OdeType.micro,
               ),
             ),
           ],
@@ -371,7 +374,7 @@ class _KernelStepsState extends State<_KernelSteps> {
                               l.n(i + 1),
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                    fontSize: 11,
+                                    fontSize: OdeType.micro,
                                     fontWeight: FontWeight.w700,
                                     color: c.accent,
                                   ),
@@ -407,7 +410,7 @@ class _KernelStepsState extends State<_KernelSteps> {
                             pretty: widget.steps[i].latex,
                             latex: widget.steps[i].latex,
                           ),
-                          size: 17,
+                          size: OdeType.titleLarge,
                         ),
                       ],
                       if (widget.steps[i].noteKey.isNotEmpty) ...[
@@ -435,7 +438,7 @@ class _KernelStepsState extends State<_KernelSteps> {
                             pretty: widget.steps[i].noteMath,
                             latex: widget.steps[i].noteMath,
                           ),
-                          size: 15,
+                          size: OdeType.title,
                         ),
                       ],
                     ],

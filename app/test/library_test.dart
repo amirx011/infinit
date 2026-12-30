@@ -31,6 +31,30 @@ LibraryEntry _entry({
   fields: fields,
 );
 
+Future<void> _openLibrary(
+  WidgetTester tester, {
+  String label = 'Library',
+}) async {
+  for (final key in const ['nav-side', 'nav-rail', 'nav-bottom']) {
+    final shell = find.byKey(ValueKey(key));
+    if (shell.evaluate().isEmpty) continue;
+    final text = find.descendant(of: shell, matching: find.text(label));
+    if (text.evaluate().isEmpty) continue;
+    Finder target = text.first;
+    if (key == 'nav-rail') {
+      final ink = find.ancestor(
+        of: text.first,
+        matching: find.byWidgetPredicate((widget) => widget is InkResponse),
+      );
+      if (ink.evaluate().isNotEmpty) target = ink.first;
+    }
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+    return;
+  }
+  fail('Library destination missing from shell nav');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -158,9 +182,7 @@ void main() {
     });
   });
 
-  testWidgets('empty saved problems keeps its heading, icon and copy', (
-    tester,
-  ) async {
+  testWidgets('empty saved problems keeps its localized copy', (tester) async {
     for (final code in const ['en', 'fa', 'de', 'es', 'fr', 'ru']) {
       final settings = await _settings();
       await settings.setLocale(Locale(code));
@@ -168,45 +190,33 @@ void main() {
       await tester.pumpWidget(InfinitApp(settings: settings));
       await tester.pump(const Duration(milliseconds: 250));
 
-      final section = find.byKey(const ValueKey('home-recent'));
-      expect(section, findsOneWidget, reason: '$code home saved section');
+      // Home is only the notebook; saved problems live in Library.
+      expect(find.text(l10n.t('ui.recent_empty')), findsNothing);
+      await _openLibrary(tester, label: l10n.t('ui.library'));
+
+      final saved = find.byType(SavedPage);
+      expect(saved, findsOneWidget, reason: '$code Library page');
       expect(
         find.descendant(
-          of: section,
-          matching: find.text(l10n.t('ui.saved_problems')),
-        ),
-        findsOneWidget,
-        reason: '$code saved problems heading',
-      );
-      expect(
-        find.descendant(
-          of: section,
-          matching: find.byIcon(Icons.bookmark_rounded),
-        ),
-        findsOneWidget,
-        reason: '$code saved problems heading icon',
-      );
-      expect(
-        find.descendant(
-          of: section,
-          matching: find.byIcon(Icons.bookmark_border_rounded),
-        ),
-        findsOneWidget,
-        reason: '$code empty saved problems icon',
-      );
-      expect(
-        find.descendant(
-          of: section,
-          matching: find.text(l10n.t('ui.recent_empty')),
+          of: saved,
+          matching: find.text(l10n.t('ui.no_favorites_yet')),
         ),
         findsOneWidget,
         reason: '$code empty saved problems copy',
+      );
+      expect(
+        find.descendant(
+          of: saved,
+          matching: find.byIcon(Icons.bookmark_outline_rounded),
+        ),
+        findsOneWidget,
+        reason: '$code empty saved problems icon',
       );
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
 
-  testWidgets('a saved problem appears on the home screen', (tester) async {
+  testWidgets('a saved problem opens from Library', (tester) async {
     final settings = await _settings();
     await settings.toggleFavorite(
       _entry(page: 12, input: 'x^2 - 4', answer: 'x = -2, x = 2'),
@@ -214,12 +224,18 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Saved problems'), findsOneWidget);
-    expect(find.text('x^2 - 4'), findsOneWidget);
+    await _openLibrary(tester);
+    final saved = find.byType(SavedPage);
+    expect(
+      find.descendant(of: saved, matching: find.text('Saved problems')),
+      findsOneWidget,
+    );
+    final row = find.descendant(of: saved, matching: find.text('x^2 - 4'));
+    expect(row, findsOneWidget);
 
-    await tester.ensureVisible(find.text('x^2 - 4'));
+    await tester.ensureVisible(row);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('x^2 - 4'));
+    await tester.tap(row);
     await tester.pumpAndSettle();
 
     expect(
@@ -228,7 +244,7 @@ void main() {
     );
   });
 
-  testWidgets('a bookmark can be removed from the home screen', (tester) async {
+  testWidgets('a saved problem can be removed from Library', (tester) async {
     final settings = await _settings();
     await settings.toggleFavorite(
       _entry(page: 12, input: 'x^2', answer: 'x = 0'),
@@ -236,9 +252,11 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
+    await _openLibrary(tester);
+    final saved = find.byType(SavedPage);
     final bookmark = find.descendant(
-      of: find.byType(SoftCard),
-      matching: find.byIcon(Icons.bookmark_rounded),
+      of: saved,
+      matching: find.byIcon(Icons.delete_outline_rounded),
     );
     expect(bookmark, findsOneWidget);
     await tester.ensureVisible(bookmark);
@@ -247,14 +265,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(settings.favorites, isEmpty);
-    expect(find.text('x^2'), findsNothing);
-    final list = tester.widget<ScrollView>(
-      find.byKey(const ValueKey('home-scroll')),
+    expect(
+      find.descendant(of: saved, matching: find.text('x^2')),
+      findsNothing,
     );
-    list.controller!.jumpTo(0);
-    await tester.pumpAndSettle();
-    expect(find.text('Problems you bookmark appear here.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: saved,
+        matching: find.text(const L10n(Locale('en')).t('ui.no_favorites_yet')),
+      ),
+      findsOneWidget,
+    );
   });
+
   testWidgets(
     'clearing a filtered area after its last bookmark resets the chip',
     (tester) async {

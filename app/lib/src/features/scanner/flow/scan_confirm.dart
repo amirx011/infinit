@@ -13,6 +13,7 @@ import '../../../shared/i18n/l10n.dart';
 import '../engine/scanner_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/math_text.dart';
+import '../../../shared/ui/design.dart';
 
 enum ScanConfirmAction { insert, review, again }
 
@@ -170,11 +171,14 @@ class ScanConfirmSheet extends StatelessWidget {
                                 result.latex.isEmpty ? text : result.latex,
                               ),
                               mathStyle: MathStyle.text,
-                              textStyle: TextStyle(fontSize: 18, color: c.text),
+                              textStyle: TextStyle(
+                                fontSize: OdeType.titleLarge,
+                                color: c.text,
+                              ),
                               onErrorFallback: (error) => Text(
                                 text,
                                 style: TextStyle(
-                                  fontSize: 16,
+                                  fontSize: OdeType.title,
                                   color: c.text,
                                   fontFamily: 'DejaVu Sans Mono',
                                   fontFamilyFallback: const ['monospace'],
@@ -238,7 +242,7 @@ class ScanConfirmSheet extends StatelessWidget {
                   text,
                   maxLines: 3,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: OdeType.label,
                     color: c.muted,
                     fontFamily: 'DejaVu Sans Mono',
                     fontFamilyFallback: const ['monospace'],

@@ -176,13 +176,16 @@ class _ResultView extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Math.tex(
                 safeMath(previewLatex),
-                textStyle: TextStyle(fontSize: 20, color: c.text),
+                textStyle: TextStyle(
+                  fontSize: OdeType.titleLarge,
+                  color: c.text,
+                ),
                 onErrorFallback: (_) => Text(
                   result.expression,
                   style: const TextStyle(
                     fontFamily: 'DejaVu Sans Mono',
                     fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                    fontSize: 15,
+                    fontSize: OdeType.title,
                   ),
                 ),
               ),
@@ -209,7 +212,7 @@ class _ResultView extends StatelessWidget {
               style: TextButton.styleFrom(
                 minimumSize: const Size(0, 32),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                textStyle: const TextStyle(fontSize: 12.5),
+                textStyle: const TextStyle(fontSize: OdeType.caption),
               ),
             ),
         ],
@@ -269,7 +272,7 @@ class _ResultView extends StatelessWidget {
                               style: const TextStyle(
                                 fontFamily: 'DejaVu Sans Mono',
                                 fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                                fontSize: 14,
+                                fontSize: OdeType.body,
                               ),
                             ),
                           ),
@@ -279,7 +282,7 @@ class _ResultView extends StatelessWidget {
                           // The native cost is 1 - confidence.
                           '${((1 - alternative.cost).clamp(0.0, 1.0) * 100).round()}%',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: OdeType.micro,
                             color: c.muted,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -304,7 +307,7 @@ class _ResultView extends StatelessWidget {
         style: const TextStyle(
           fontFamily: 'DejaVu Sans Mono',
           fontFamilyFallback: ['monospace', 'Vazirmatn'],
-          fontSize: 16,
+          fontSize: OdeType.title,
         ),
         decoration: InputDecoration(
           labelText: l10n.t('ui.expression'),
@@ -456,12 +459,15 @@ class _ResultView extends StatelessWidget {
                       style: const TextStyle(
                         fontFamily: 'DejaVu Sans Mono',
                         fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                        fontSize: 15,
+                        fontSize: OdeType.title,
                       ),
                     )
                   : Math.tex(
                       safeMath(line.latex),
-                      textStyle: TextStyle(fontSize: 17, color: c.text),
+                      textStyle: TextStyle(
+                        fontSize: OdeType.titleLarge,
+                        color: c.text,
+                      ),
                       onErrorFallback: (_) => Text(line.expression),
                     ),
             ),

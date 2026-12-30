@@ -41,7 +41,8 @@ class NotebookPage extends StatefulWidget {
     this.workspace,
     this.scrollController,
     this.scrollKey,
-    this.footer = const [],
+    this.onScan,
+    this.onHandwrite,
   });
 
   final NativeEngine? engine;
@@ -73,9 +74,11 @@ class NotebookPage extends StatefulWidget {
   /// Optional key for the page's scroll view (the shell's tests target it).
   final Key? scrollKey;
 
-  /// Extra content below the cells, such as Home's scan actions and areas.
-  /// It scrolls inside the same viewport so the notebook toolbar can pin.
-  final List<Widget> footer;
+  /// Opens the camera scanner and appends the confirmed reading as a cell.
+  final VoidCallback? onScan;
+
+  /// Opens the handwriting board and appends the confirmed reading as a cell.
+  final VoidCallback? onHandwrite;
 
   @override
   State<NotebookPage> createState() => _NotebookPageState();
@@ -92,6 +95,8 @@ enum _NotebookAction {
   exportMarkdown,
   exportLatex,
   exportHtml,
+  scan,
+  handwrite,
   markdown,
   restart,
   undo,
@@ -792,6 +797,10 @@ class _NotebookPageState extends State<NotebookPage> {
         unawaited(_exportLatex());
       case _NotebookAction.exportHtml:
         unawaited(_exportHtml());
+      case _NotebookAction.scan:
+        widget.onScan?.call();
+      case _NotebookAction.handwrite:
+        widget.onHandwrite?.call();
       case _NotebookAction.markdown:
         _controller.addCell(kind: NotebookCellKind.markdown);
       case _NotebookAction.restart:
@@ -918,18 +927,7 @@ class _NotebookPageState extends State<NotebookPage> {
                   ),
                 ),
               ),
-            if (widget.footer.isNotEmpty)
-              SliverPadding(
-                padding: EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, 48),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: widget.footer,
-                  ),
-                ),
-              )
-            else
-              const SliverToBoxAdapter(child: SizedBox(height: 48)),
+            const SliverToBoxAdapter(child: SizedBox(height: 48)),
           ],
         );
       },
@@ -1077,6 +1075,24 @@ class _NotebookPageState extends State<NotebookPage> {
           icon: const Icon(Icons.more_horiz_rounded, size: 21),
           padding: const EdgeInsets.all(12),
           itemBuilder: (context) => [
+            if (widget.onScan != null)
+              PopupMenuItem(
+                value: _NotebookAction.scan,
+                child: _menuRow(
+                  Icons.document_scanner_outlined,
+                  l.t('ui.action_scan'),
+                ),
+              ),
+            if (widget.onHandwrite != null)
+              PopupMenuItem(
+                value: _NotebookAction.handwrite,
+                child: _menuRow(
+                  Icons.draw_outlined,
+                  l.t('ui.action_handwrite'),
+                ),
+              ),
+            if (widget.onScan != null || widget.onHandwrite != null)
+              const PopupMenuDivider(),
             PopupMenuItem(
               value: _NotebookAction.markdown,
               child: _menuRow(
@@ -1153,7 +1169,7 @@ class _NotebookPageState extends State<NotebookPage> {
     tapTargetSize: MaterialTapTargetSize.padded,
     textStyle: const TextStyle(
       fontFamily: 'Vazirmatn',
-      fontSize: 13,
+      fontSize: OdeType.label,
       fontWeight: FontWeight.w700,
     ),
   );
@@ -1164,7 +1180,7 @@ class _NotebookPageState extends State<NotebookPage> {
     tapTargetSize: MaterialTapTargetSize.padded,
     textStyle: const TextStyle(
       fontFamily: 'Vazirmatn',
-      fontSize: 13,
+      fontSize: OdeType.label,
       fontWeight: FontWeight.w600,
     ),
   );
@@ -1175,7 +1191,7 @@ class _NotebookPageState extends State<NotebookPage> {
     tapTargetSize: MaterialTapTargetSize.padded,
     textStyle: const TextStyle(
       fontFamily: 'Vazirmatn',
-      fontSize: 12.5,
+      fontSize: OdeType.caption,
       fontWeight: FontWeight.w600,
     ),
   );

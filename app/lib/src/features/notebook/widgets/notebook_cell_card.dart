@@ -83,7 +83,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
   static const _mono = TextStyle(
     fontFamily: 'DejaVu Sans Mono',
     fontFamilyFallback: ['monospace', 'Vazirmatn'],
-    fontSize: 14,
+    fontSize: OdeType.body,
     height: 1.5,
   );
 
@@ -353,6 +353,117 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
     };
     final showEditor =
         !isMarkdown || _focus.hasFocus || _source.text.trim().isEmpty;
+    final promptText = isMarkdown ? 'MD' : 'In [$prompt]';
+    final labelText = Text(
+      l.t(isMarkdown ? 'ui.notebook_markdown' : 'ui.notebook'),
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: c.muted,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    final actions = <Widget>[
+      if (!isMarkdown)
+        IconButton(
+          icon: const Icon(Icons.play_arrow_rounded, size: 20),
+          tooltip: l.t('ui.editor_evaluate'),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+          onPressed: widget.controller.canRun ? _run : null,
+        )
+      else
+        IconButton(
+          icon: Icon(
+            showEditor ? Icons.visibility_outlined : Icons.edit_outlined,
+            size: 19,
+          ),
+          tooltip: l.t(
+            showEditor
+                ? 'ui.notebook_preview_markdown'
+                : 'ui.notebook_edit_markdown',
+          ),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+          onPressed: () =>
+              showEditor ? _focus.unfocus() : _focus.requestFocus(),
+        ),
+      PopupMenuButton<_CellMenu>(
+        tooltip: l.t('ui.notebook_cell_type'),
+        icon: const Icon(Icons.more_vert_rounded, size: 18),
+        padding: const EdgeInsets.all(15),
+        onSelected: _onMenu,
+        itemBuilder: (context) => [
+          CheckedPopupMenuItem(
+            value: _CellMenu.code,
+            checked: !isMarkdown,
+            child: Text(l.t('ui.notebook_code')),
+          ),
+          CheckedPopupMenuItem(
+            value: _CellMenu.markdown,
+            checked: isMarkdown,
+            child: Text(l.t('ui.notebook_markdown')),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: _CellMenu.moveUp,
+            enabled: canMoveUp,
+            child: Text(l.t('ui.notebook_move_up')),
+          ),
+          PopupMenuItem(
+            value: _CellMenu.moveDown,
+            enabled: canMoveDown,
+            child: Text(l.t('ui.notebook_move_down')),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: _CellMenu.duplicate,
+            child: Text(l.t('ui.notebook_duplicate')),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: _CellMenu.downloadMarkdown,
+            child: Text(l.t('ui.cell_download_md')),
+          ),
+          PopupMenuItem(
+            value: _CellMenu.downloadJson,
+            child: Text(l.t('ui.cell_download_json')),
+          ),
+          PopupMenuItem(
+            value: _CellMenu.downloadText,
+            child: Text(l.t('ui.cell_download_txt')),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: _CellMenu.delete,
+            enabled: widget.canDelete,
+            child: Text(l.t('ui.delete')),
+          ),
+        ],
+      ),
+    ];
+    // The header keeps everything on one line when there is room. At large
+    // text scales the fixed badge and the two 48 dp controls leave no room
+    // for the label, so the label moves to its own line instead of clipping.
+    const promptStyle = TextStyle(
+      fontFamily: 'DejaVu Sans Mono',
+      fontFamilyFallback: ['monospace', 'Vazirmatn'],
+      fontSize: OdeType.caption,
+      fontWeight: FontWeight.w600,
+    );
+    final promptPainter = TextPainter(
+      text: TextSpan(
+        text: promptText,
+        style: DefaultTextStyle.of(context).style.merge(promptStyle),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final badgeWidth = promptPainter.width + 18;
+    promptPainter.dispose();
+    const gap = 8.0;
+    const controlsWidth = 96.0;
+    final fixedWidth =
+        badgeWidth + gap + (isMarkdown ? 0.0 : 7.0 + gap) + controlsWidth;
 
     return Container(
       decoration: BoxDecoration(
@@ -367,112 +478,53 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
           Container(
             color: c.accentSoft.withValues(alpha: 0.45),
             padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 4, 4),
-            child: Row(
-              children: [
-                _PromptBadge(
-                  text: isMarkdown ? 'MD' : 'In [$prompt]',
-                  colors: c,
-                ),
-                const SizedBox(width: 8),
-                if (!isMarkdown) ...[
-                  _StateDot(state: cell.state, stale: stale),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: Text(
-                    l.t(isMarkdown ? 'ui.notebook_markdown' : 'ui.notebook'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: c.muted,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                if (!isMarkdown)
-                  IconButton(
-                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                    tooltip: l.t('ui.editor_evaluate'),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 48,
-                      height: 48,
-                    ),
-                    onPressed: widget.controller.canRun ? _run : null,
-                  )
-                else
-                  IconButton(
-                    icon: Icon(
-                      showEditor
-                          ? Icons.visibility_outlined
-                          : Icons.edit_outlined,
-                      size: 19,
-                    ),
-                    tooltip: l.t(
-                      showEditor
-                          ? 'ui.notebook_preview_markdown'
-                          : 'ui.notebook_edit_markdown',
-                    ),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 48,
-                      height: 48,
-                    ),
-                    onPressed: () =>
-                        showEditor ? _focus.unfocus() : _focus.requestFocus(),
-                  ),
-                PopupMenuButton<_CellMenu>(
-                  tooltip: l.t('ui.notebook_cell_type'),
-                  icon: const Icon(Icons.more_vert_rounded, size: 18),
-                  padding: const EdgeInsets.all(15),
-                  onSelected: _onMenu,
-                  itemBuilder: (context) => [
-                    CheckedPopupMenuItem(
-                      value: _CellMenu.code,
-                      checked: !isMarkdown,
-                      child: Text(l.t('ui.notebook_code')),
-                    ),
-                    CheckedPopupMenuItem(
-                      value: _CellMenu.markdown,
-                      checked: isMarkdown,
-                      child: Text(l.t('ui.notebook_markdown')),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem(
-                      value: _CellMenu.moveUp,
-                      enabled: canMoveUp,
-                      child: Text(l.t('ui.notebook_move_up')),
-                    ),
-                    PopupMenuItem(
-                      value: _CellMenu.moveDown,
-                      enabled: canMoveDown,
-                      child: Text(l.t('ui.notebook_move_down')),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem(
-                      value: _CellMenu.duplicate,
-                      child: Text(l.t('ui.notebook_duplicate')),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem(
-                      value: _CellMenu.downloadMarkdown,
-                      child: Text(l.t('ui.cell_download_md')),
-                    ),
-                    PopupMenuItem(
-                      value: _CellMenu.downloadJson,
-                      child: Text(l.t('ui.cell_download_json')),
-                    ),
-                    PopupMenuItem(
-                      value: _CellMenu.downloadText,
-                      child: Text(l.t('ui.cell_download_txt')),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem(
-                      value: _CellMenu.delete,
-                      enabled: widget.canDelete,
-                      child: Text(l.t('ui.delete')),
-                    ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final stacked = fixedWidth + 64 > constraints.maxWidth;
+                if (stacked) {
+                  final maxBadgeWidth =
+                      (constraints.maxWidth -
+                              controlsWidth -
+                              (isMarkdown ? 0.0 : gap + 7.0))
+                          .clamp(0.0, double.infinity)
+                          .toDouble();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: maxBadgeWidth,
+                            ),
+                            child: _PromptBadge(text: promptText, colors: c),
+                          ),
+                          if (!isMarkdown) ...[
+                            const SizedBox(width: 8),
+                            _StateDot(state: cell.state, stale: stale),
+                          ],
+                          const Spacer(),
+                          ...actions,
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      labelText,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    _PromptBadge(text: promptText, colors: c),
+                    const SizedBox(width: 8),
+                    if (!isMarkdown) ...[
+                      _StateDot(state: cell.state, stale: stale),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(child: labelText),
+                    ...actions,
                   ],
-                ),
-              ],
+                );
+              },
             ),
           ),
           TapRegion(
@@ -528,7 +580,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                                       controller: _mathController,
                                       focusNode: _mathFocus,
                                       onSubmitted: _runFromMathEditor,
-                                      fontSize: 19,
+                                      fontSize: OdeType.titleLarge,
                                       semanticsLabel: l.t('ui.editor_2d'),
                                     )
                                   : TextField(
@@ -545,7 +597,9 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                                           ? TextAlign.right
                                           : TextAlign.left,
                                       style: isMarkdown
-                                          ? _mono.copyWith(fontSize: 13.5)
+                                          ? _mono.copyWith(
+                                              fontSize: OdeType.body,
+                                            )
                                           : _mono,
                                       decoration: const InputDecoration(
                                         border: InputBorder.none,
@@ -606,12 +660,12 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                         Text(
                           l.t('ui.input_preview'),
                           style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 11,
+                            fontSize: OdeType.micro,
                             letterSpacing: 0.2,
                             color: c.muted,
                           ),
                         ),
-                        MathBlock(math: _preview!, size: 17),
+                        MathBlock(math: _preview!, size: OdeType.titleLarge),
                       ],
                     ),
                   ),
@@ -959,7 +1013,7 @@ class _ErrorOutput extends StatelessWidget {
                 color: c.muted,
                 fontFamily: 'DejaVu Sans Mono',
                 fontFamilyFallback: const ['monospace', 'Vazirmatn'],
-                fontSize: 11,
+                fontSize: OdeType.micro,
               ),
             ),
           ],
@@ -997,7 +1051,7 @@ class _StaleBadge extends StatelessWidget {
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: c.warning,
-              fontSize: 11,
+              fontSize: OdeType.micro,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -1064,11 +1118,13 @@ class _PromptBadge extends StatelessWidget {
       ),
       child: Text(
         text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         textDirection: TextDirection.ltr,
         style: const TextStyle(
           fontFamily: 'DejaVu Sans Mono',
           fontFamilyFallback: ['monospace', 'Vazirmatn'],
-          fontSize: 11.5,
+          fontSize: OdeType.caption,
           fontWeight: FontWeight.w600,
         ),
       ),

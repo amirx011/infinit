@@ -9,6 +9,7 @@ import '../../../features/scanner/flow/scan_button.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class WronskianPage extends StatefulWidget {
   const WronskianPage({
@@ -174,7 +175,7 @@ class _WronskianPageState extends State<WronskianPage> {
                         '${i + 1}',
                         style: TextStyle(
                           fontFamily: 'Vazirmatn',
-                          fontSize: 12,
+                          fontSize: OdeType.caption,
                           color: c.muted,
                         ),
                       ),
@@ -189,7 +190,7 @@ class _WronskianPageState extends State<WronskianPage> {
                         style: const TextStyle(
                           fontFamily: 'DejaVu Sans Mono',
                           fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                          fontSize: 15,
+                          fontSize: OdeType.title,
                         ),
                         decoration: InputDecoration(
                           hintText: l.t('ui.e_g_sin_x'),
@@ -248,7 +249,7 @@ class _WronskianPageState extends State<WronskianPage> {
                       textAlign: TextAlign.left,
                       style: const TextStyle(
                         fontFamily: 'monospace',
-                        fontSize: 14,
+                        fontSize: OdeType.body,
                       ),
                       decoration: InputDecoration(
                         labelText: l.t('ui.variable'),
@@ -270,12 +271,12 @@ class _WronskianPageState extends State<WronskianPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _solve,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.calculate_rounded, size: 19),
@@ -325,11 +326,7 @@ class _WronskianPageState extends State<WronskianPage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(
-              result: _result!,
-              l10n: l,
-              visual: plot,
-            ),
+            child: ResultView(result: _result!, l10n: l, visual: plot),
           ),
         ],
       ],

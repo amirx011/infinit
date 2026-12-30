@@ -7,6 +7,7 @@ import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import 'capture_store.dart';
+import '../../../shared/ui/design.dart';
 
 class CaptureTile extends StatefulWidget {
   const CaptureTile({super.key, required this.l10n, this.store});
@@ -129,7 +130,7 @@ class _CaptureTileState extends State<CaptureTile> {
                     Text(
                       l.t('ui.handwriting_corpus_subtitle'),
                       style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(fontSize: 11.5),
+                          ?.copyWith(fontSize: OdeType.caption),
                     ),
                   ],
                 ),

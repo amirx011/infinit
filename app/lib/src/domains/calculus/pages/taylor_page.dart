@@ -203,12 +203,12 @@ class _TaylorPageState extends State<TaylorPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _run,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.polyline_rounded, size: 19),
@@ -251,9 +251,7 @@ class _TaylorPageState extends State<TaylorPage> {
             xmin: _plotCenter - 5,
             xmax: _plotCenter + 5,
             title: l.t('ui.function_and_taylor_polynomial'),
-            caption: l.t(
-              'ui.the_polynomial_agrees_with_f_at_the_centre_and_m',
-            ),
+            caption: l.t('ui.the_polynomial_agrees_with_f_at_the_centre_and_m'),
           )
         : null;
     final result = r == null

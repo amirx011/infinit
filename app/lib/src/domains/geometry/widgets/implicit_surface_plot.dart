@@ -13,6 +13,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import 'view3d.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class ImplicitSurfacePlot extends StatefulWidget {
   const ImplicitSurfacePlot({
@@ -172,9 +173,8 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
                 Expanded(
                   child: MathText(
                     widget.title!,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium?.copyWith(fontSize: 14),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontSize: OdeType.body),
                   ),
                 ),
               ],
@@ -234,9 +234,8 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
                   Flexible(
                     child: Text(
                       widget.l10n.t('ui.implicit_mesh_capped'),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: c.warning),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: c.warning),
                     ),
                   ),
               ],
@@ -247,4 +246,3 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
     );
   }
 }
-

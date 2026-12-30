@@ -460,7 +460,7 @@ void main() {
       tester.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex,
       0,
     );
-    await tester.tap(find.byTooltip('Settings (Ctrl ,)'));
+    await tester.tap(find.byTooltip('Settings (Ctrl+,)'));
     await tester.pumpAndSettle();
     expect(find.text('Appearance & Language'), findsWidgets);
     expect(

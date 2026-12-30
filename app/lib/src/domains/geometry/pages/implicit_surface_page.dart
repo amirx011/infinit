@@ -6,6 +6,7 @@ import '../../../shared/i18n/l10n.dart';
 import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class ImplicitSurfacePage extends StatefulWidget {
   const ImplicitSurfacePage({
@@ -47,7 +48,16 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
 
   static const _examples = <_Example>[
     _Example('x^2 + y^2 + z^2 - 4', -3, 3, -3, 3, -3, 3, 32),
-    _Example('(x^2 + y^2 + z^2 + 3)^2 - 16*(x^2 + y^2)', -4, 4, -4, 4, -4, 4, 40),
+    _Example(
+      '(x^2 + y^2 + z^2 + 3)^2 - 16*(x^2 + y^2)',
+      -4,
+      4,
+      -4,
+      4,
+      -4,
+      4,
+      40,
+    ),
     _Example('z - (x^2 - y^2)', -2, 2, -2, 2, -2, 2, 24),
     _Example('x*y*z - 1', -2, 2, -2, 2, -2, 2, 32),
     _Example('z', -2, 2, -2, 2, -2, 2, 24),
@@ -139,7 +149,7 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
       controller: controller,
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.left,
-      style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+      style: const TextStyle(fontFamily: 'monospace', fontSize: OdeType.body),
       decoration: InputDecoration(labelText: label, isDense: true),
       onSubmitted: (_) => _draw(),
     ),
@@ -152,7 +162,10 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
           controller: controller,
           textDirection: TextDirection.ltr,
           textAlign: TextAlign.left,
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            fontSize: OdeType.body,
+          ),
           decoration: InputDecoration(labelText: label, isDense: true),
           onSubmitted: (_) => _draw(),
         ),
@@ -184,7 +197,7 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
                 style: const TextStyle(
                   fontFamily: 'DejaVu Sans Mono',
                   fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                  fontSize: 16,
+                  fontSize: OdeType.title,
                   height: 1.5,
                 ),
                 decoration: InputDecoration(

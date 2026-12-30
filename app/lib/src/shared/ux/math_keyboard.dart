@@ -55,9 +55,7 @@ enum _KeyAction { fraction, power, root, integral, sum, limit, matrix }
 class _MathKey {
   const _MathKey.text(this.label, this.text, {this.back = 0}) : action = null;
 
-  const _MathKey.action(this.label, this.action)
-    : text = null,
-      back = 0;
+  const _MathKey.action(this.label, this.action) : text = null, back = 0;
 
   final String label;
   final String? text;
@@ -337,7 +335,7 @@ class _KeyboardTabButton extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontFamily: 'Vazirmatn',
-            fontSize: 12,
+            fontSize: OdeType.caption,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? c.accent : c.muted,
           ),
@@ -409,7 +407,7 @@ class _MathKeyboardKey extends StatelessWidget {
               style: const TextStyle(
                 fontFamily: 'DejaVu Sans Mono',
                 fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                fontSize: 14,
+                fontSize: OdeType.body,
                 fontWeight: FontWeight.w500,
               ),
             ),

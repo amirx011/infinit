@@ -431,7 +431,7 @@ class _SavedModuleRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Vazirmatn',
-                          fontSize: 11,
+                          fontSize: OdeType.micro,
                           color: c.muted,
                         ),
                       ),
@@ -495,7 +495,7 @@ class _FilterChip extends StatelessWidget {
             label,
             style: TextStyle(
               fontFamily: 'Vazirmatn',
-              fontSize: 12,
+              fontSize: OdeType.caption,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               color: active ? c.accent : c.text,
             ),
@@ -576,8 +576,10 @@ class _SavedRow extends StatelessWidget {
                         '= ${entry.answer}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(fontSize: 12.5, color: c.muted),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontSize: OdeType.caption,
+                          color: c.muted,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 6),
@@ -587,7 +589,7 @@ class _SavedRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Vazirmatn',
-                        fontSize: 11,
+                        fontSize: OdeType.micro,
                         color: c.muted,
                       ),
                     ),

@@ -148,7 +148,7 @@ class _SurfacePlotState extends State<SurfacePlot> {
                   child: MathText(
                     widget.title!,
                     style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
+                        ?.copyWith(fontSize: OdeType.body),
                   ),
                 ),
               ],
@@ -423,7 +423,7 @@ class _GeomScenePlotState extends State<GeomScenePlot> {
                   child: MathText(
                     widget.title!,
                     style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
+                        ?.copyWith(fontSize: OdeType.body),
                   ),
                 ),
               ],

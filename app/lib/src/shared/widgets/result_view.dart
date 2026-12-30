@@ -290,7 +290,7 @@ class ResultView extends StatelessWidget {
       items.add(
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: MathBlock(math: branch, size: 16),
+          child: MathBlock(math: branch, size: OdeType.title),
         ),
       );
     }
@@ -305,7 +305,7 @@ class ResultView extends StatelessWidget {
         items.add(
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: MathBlock(math: single, size: 16),
+            child: MathBlock(math: single, size: OdeType.title),
           ),
         );
       }
@@ -598,7 +598,7 @@ class ResultView extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: OdeSpace.md),
           textStyle: const TextStyle(
             fontFamily: 'Vazirmatn',
-            fontSize: 12.5,
+            fontSize: OdeType.caption,
             fontWeight: FontWeight.w600,
           ),
         ),

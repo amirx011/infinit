@@ -201,12 +201,12 @@ class _BehaviourPageState extends State<BehaviourPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _run,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.insights_rounded, size: 19),
@@ -237,11 +237,7 @@ class _BehaviourPageState extends State<BehaviourPage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(
-              result: r,
-              l10n: l,
-              visual: plot,
-            ),
+            child: ResultView(result: r, l10n: l, visual: plot),
           ),
         ],
       ],

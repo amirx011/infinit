@@ -110,8 +110,8 @@ class AppSettings extends ChangeNotifier {
   int _llmMaxCtx = 4096;
   String _hfHost = 'huggingface.co';
   String _hfToken = '';
-  bool _assistantEnabled = false;
-  bool _assistantFloatingButton = false;
+  bool _assistantEnabled = true;
+  bool _assistantFloatingButton = true;
   bool _loaded = false;
 
   Locale get locale => _locale;
@@ -169,8 +169,9 @@ class AppSettings extends ChangeNotifier {
   /// logs and URL query strings; it is only sent as a Bearer header.
   String get hfToken => _hfToken;
 
-  /// Whether the local math assistant is enabled at all. Off by default so
-  /// the app never touches the native LLM runtime without consent.
+  /// Whether the local math assistant is enabled at all. On by default for
+  /// always-reachable access; model weights still load only on request so
+  /// launch pays no startup RAM penalty.
   bool get assistantEnabled => _assistantEnabled;
 
   /// Whether the shell shows the floating assistant button. Effective only
@@ -227,8 +228,9 @@ class AppSettings extends ChangeNotifier {
       _llmMaxCtx = _readLlmMaxCtx(values[_llmMaxCtxKey]);
       _hfHost = _readHfHost(values[_hfHostKey]);
       _hfToken = (values[_hfTokenKey] ?? '').trim();
-      _assistantEnabled = values[_assistantEnabledKey] == 'true';
-      _assistantFloatingButton = values[_assistantFloatingButtonKey] == 'true';
+      _assistantEnabled = values[_assistantEnabledKey] != 'false';
+      _assistantFloatingButton =
+          values[_assistantFloatingButtonKey] != 'false';
     } catch (_) {
       _resetFields();
     }
@@ -646,8 +648,8 @@ class AppSettings extends ChangeNotifier {
     _llmMaxCtx = 4096;
     _hfHost = 'huggingface.co';
     _hfToken = '';
-    _assistantEnabled = false;
-    _assistantFloatingButton = false;
+    _assistantEnabled = true;
+    _assistantFloatingButton = true;
   }
 
   /// Serializes preference writes.
@@ -768,9 +770,9 @@ class AppSettings extends ChangeNotifier {
       if (values[_hfTokenKey] != null) {
         _hfToken = values[_hfTokenKey]!.trim();
       }
-      _assistantEnabled = values[_assistantEnabledKey] == 'true';
+      _assistantEnabled = values[_assistantEnabledKey] != 'false';
       _assistantFloatingButton =
-          values[_assistantFloatingButtonKey] == 'true';
+          values[_assistantFloatingButtonKey] != 'false';
     } catch (_) {
       return false;
     }

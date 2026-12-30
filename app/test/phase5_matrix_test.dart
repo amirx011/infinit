@@ -79,6 +79,43 @@ Future<void> _scrollUntilVisible(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _openDestination(WidgetTester tester, String label) async {
+  for (final key in const ['nav-side', 'nav-rail', 'nav-bottom']) {
+    final shell = find.byKey(ValueKey(key));
+    if (shell.evaluate().isEmpty) continue;
+    final text = find.descendant(of: shell, matching: find.text(label));
+    if (text.evaluate().isEmpty) continue;
+    if (key == 'nav-rail') {
+      final ink = find.ancestor(
+        of: text.first,
+        matching: find.byWidgetPredicate((widget) => widget is InkResponse),
+      );
+      await tester.tap(ink.evaluate().isNotEmpty ? ink.first : text.first);
+    } else {
+      await tester.tap(text.first);
+    }
+    await tester.pumpAndSettle();
+    return;
+  }
+  fail('destination "$label" in the shell nav');
+}
+
+Finder _toolLinkCards() => find.byWidgetPredicate((widget) {
+  final key = widget.key;
+  return widget is SizedBox &&
+      key is ValueKey<String> &&
+      key.value.startsWith('tools-link-');
+});
+
+Future<void> _openToolsGrid(WidgetTester tester) async {
+  await _openDestination(tester, 'Tools');
+  expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
+  final search = find.byKey(const ValueKey('tools-search'));
+  await tester.enterText(search, 'method');
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('tools-link-grid')), findsOneWidget);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => I18n.instance = await I18n.load());
@@ -221,22 +258,18 @@ void main() {
       expect(find.byKey(const ValueKey('nav-side')), findsNothing);
       expect(find.byType(Drawer), findsNothing);
 
-      await _scrollUntilVisible(
-        tester,
-        find.byKey(const ValueKey('home-areas')),
-      );
-      final grid = find.byKey(const ValueKey('home-areas'));
+      await _openToolsGrid(tester);
+      final grid = find.byKey(const ValueKey('tools-link-grid'));
       expect(grid, findsOneWidget);
       expect(tester.takeException(), isNull);
       final gridWidth = tester.getSize(grid).width;
       expect(gridWidth, closeTo(768 - OdeBreakpoints.railWidth - 2 * 20, 0.5));
 
-      final first = find.byKey(const ValueKey('home-area-0'));
-      final second = find.byKey(const ValueKey('home-area-1'));
-      final third = find.byKey(const ValueKey('home-area-2'));
-      expect(first, findsOneWidget);
-      expect(second, findsOneWidget);
-      expect(third, findsOneWidget);
+      final cards = _toolLinkCards();
+      expect(cards, findsAtLeastNWidgets(3));
+      final first = cards.at(0);
+      final second = cards.at(1);
+      final third = cards.at(2);
       const gap = 16.0;
       final itemWidth = (gridWidth - gap) / 2;
       expect(tester.getSize(first).width, closeTo(itemWidth, 0.5));
@@ -271,26 +304,16 @@ void main() {
           closeTo(OdeBreakpoints.sidebarWidth(1280), 0.5),
         );
 
-        await _scrollUntilVisible(
-          tester,
-          find.byKey(const ValueKey('home-areas')),
-        );
-        final available = 1280 - OdeBreakpoints.sidebarWidth(1280) - 2 * 24;
-        final areas = find.byKey(const ValueKey('home-areas'));
-        expect(tester.getSize(areas).width, closeTo(available, 0.5));
-        expect(tester.takeException(), isNull);
-
-        await _scrollUntilVisible(
-          tester,
-          find.byKey(const ValueKey('home-numerical-grid')),
-        );
         expect(find.byKey(const ValueKey('home-tools')), findsNothing);
+        expect(find.byKey(const ValueKey('home-footer')), findsNothing);
+        await _openToolsGrid(tester);
+        final available = 1280 - OdeBreakpoints.sidebarWidth(1280) - 2 * 24;
         expect(
-          tester
-              .getSize(find.byKey(const ValueKey('home-numerical-grid')))
-              .width,
+          tester.getSize(find.byKey(const ValueKey('tools-page'))).width,
           closeTo(available, 0.5),
         );
+        final grid = find.byKey(const ValueKey('tools-link-grid'));
+        expect(tester.getSize(grid).width, closeTo(available, 0.5));
         expect(tester.takeException(), isNull);
       } finally {
         debugDefaultTargetPlatformOverride = null;
@@ -319,31 +342,15 @@ void main() {
             reason: '$size sidebar',
           );
 
-          await _scrollUntilVisible(
-            tester,
-            find.byKey(const ValueKey('home-areas')),
-          );
+          await _openToolsGrid(tester);
           final gridWidth = tester
-              .getSize(find.byKey(const ValueKey('home-areas')))
+              .getSize(find.byKey(const ValueKey('tools-link-grid')))
               .width;
           final expected =
               size.width - OdeBreakpoints.sidebarWidth(size.width) - 2 * 32;
           expect(gridWidth, closeTo(expected, 0.5), reason: '$size grid');
           expect(gridWidth, greaterThan(1120), reason: '$size grid > 1120');
-          expect(tester.takeException(), isNull, reason: '$size areas');
-
-          await _scrollUntilVisible(
-            tester,
-            find.byKey(const ValueKey('home-numerical-grid')),
-          );
-          expect(
-            tester
-                .getSize(find.byKey(const ValueKey('home-numerical-grid')))
-                .width,
-            closeTo(expected, 0.5),
-            reason: '$size numerical grid',
-          );
-          expect(tester.takeException(), isNull, reason: '$size numerical');
+          expect(tester.takeException(), isNull, reason: '$size tools grid');
           widths.add(gridWidth);
         }
         // The wider monitor gets the difference, not a fixed 1120 px cap.
@@ -442,10 +449,14 @@ void main() {
               problems.add('$label direction $direction != $expectedDirection');
             }
             if (page == 0) {
-              await _scrollUntilVisible(
-                tester,
-                find.byKey(const ValueKey('home-areas')),
-              );
+              for (var i = 0; i < 4; i++) {
+                await tester.drag(
+                  find.byKey(const ValueKey('home-scroll')),
+                  const Offset(0, -300),
+                );
+                await tester.pump();
+              }
+              expect(find.byKey(const ValueKey('home-footer')), findsNothing);
             } else {
               final l10n = L10n(Locale(language));
               await _scrollUntilVisible(

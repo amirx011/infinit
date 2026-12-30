@@ -864,7 +864,7 @@ class _GraphTopologyPainter extends CustomPainter {
       canvas.drawCircle(points[i], 11, nodePaint);
       textPainter.text = TextSpan(
         text: '$i',
-        style: TextStyle(color: colors.card, fontSize: 11),
+        style: TextStyle(color: colors.card, fontSize: OdeType.micro),
       );
       textPainter.layout();
       textPainter.paint(

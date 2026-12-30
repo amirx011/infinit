@@ -14,6 +14,7 @@ import '../models/models.dart';
 import '../../engine/native_engine.dart';
 import '../ui/theme.dart';
 import '../widgets/widgets.dart';
+import '../ui/design.dart';
 
 export 'plot_models.dart';
 

@@ -103,6 +103,10 @@ class GlobalAssistantHost extends StatefulWidget {
 class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
   bool _open = false;
   bool _instantiated = false;
+
+  /// Keeps the shell subtree alive when the host crosses the dock threshold
+  /// and moves between the overlay and docked layouts.
+  final _hostChildKey = GlobalKey();
   AssistantEngineController? _controller;
   ModelMemoryLifecycle? _lifecycle;
   bool _ownsController = false;
@@ -162,7 +166,8 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
     if (!widget.enabled) {
       // Tear the binding down without touching the runtime while disabled.
       if (_controller != null || _lifecycle != null) _unbindController();
-    } else if (oldWidget.controller != widget.controller || _controller == null) {
+    } else if (oldWidget.controller != widget.controller ||
+        _controller == null) {
       _unbindController();
       _bindController();
     } else {
@@ -230,11 +235,14 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
       return widget.child;
     }
     final c = context.colors;
-    final scopedChild = AssistantHostScope(
-      enabled: widget.floatingButton,
-      open: _open,
-      onToggle: _toggle,
-      child: widget.child,
+    final scopedChild = KeyedSubtree(
+      key: _hostChildKey,
+      child: AssistantHostScope(
+        enabled: widget.floatingButton,
+        open: _open,
+        onToggle: _toggle,
+        child: widget.child,
+      ),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -280,7 +288,8 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
                   key: const ValueKey('global-assistant-barrier'),
                   dismissible: true,
                   onDismiss: _close,
-                  color: Colors.black38,
+                  color: Theme.of(context).colorScheme.scrim
+                      .withValues(alpha: 0.38),
                 ),
               ),
             // From the desktop sidebar breakpoint up the shell header owns the
@@ -325,7 +334,9 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
                             child: Padding(
                               padding: const EdgeInsets.all(16),
                               child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 480),
+                                constraints: const BoxConstraints(
+                                  maxWidth: 480,
+                                ),
                                 child: panel,
                               ),
                             ),
@@ -390,7 +401,9 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
                 ),
                 IconButton(
                   key: ValueKey(
-                    docked ? 'assistant-panel-toggle' : 'global-assistant-close',
+                    docked
+                        ? 'assistant-panel-toggle'
+                        : 'global-assistant-close',
                   ),
                   tooltip: l10n.t('assistant.close'),
                   onPressed: _close,

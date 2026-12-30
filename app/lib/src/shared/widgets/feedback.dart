@@ -52,7 +52,7 @@ class MethodBadge extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: 'Vazirmatn',
-                  fontSize: 12,
+                  fontSize: OdeType.caption,
                   fontWeight: FontWeight.w600,
                   color: color,
                 ),
@@ -115,7 +115,7 @@ class VerifiedBadge extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 12,
+                fontSize: OdeType.caption,
                 fontWeight: FontWeight.w600,
                 color: c.success,
               ),
@@ -170,7 +170,7 @@ class EmptyState extends StatelessWidget {
             title,
             textAlign: TextAlign.center,
             style: theme.titleMedium?.copyWith(
-              fontSize: 15,
+              fontSize: OdeType.title,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -269,7 +269,7 @@ class ErrorBanner extends StatelessWidget {
                 Text(
                   title,
                   style: theme.titleMedium?.copyWith(
-                    fontSize: 14,
+                    fontSize: OdeType.body,
                     fontWeight: FontWeight.w700,
                     color: scheme.error,
                   ),
@@ -277,7 +277,7 @@ class ErrorBanner extends StatelessWidget {
                 const SizedBox(height: OdeSpace.xs + 2),
                 MathText(
                   message,
-                  style: theme.bodyMedium?.copyWith(fontSize: 13),
+                  style: theme.bodyMedium?.copyWith(fontSize: OdeType.label),
                 ),
                 if (hint != null) ...[
                   const SizedBox(height: OdeSpace.sm),

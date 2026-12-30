@@ -3,12 +3,16 @@ part of '../../../main.dart';
 // ---------------------------------------------------------------- navigation
 
 /// One row of the drawer: either a link to a page or a collapsible group.
+/// Grouping used by the command palette sections.
+enum _PaletteCategory { pages, tools, pinned }
+
 class _DrawerEntry {
   const _DrawerEntry.link({
     required this.index,
     required this.icon,
     required this.label,
     this.hint,
+    this.category = _PaletteCategory.tools,
   }) : children = const [];
 
   const _DrawerEntry.group({
@@ -16,7 +20,8 @@ class _DrawerEntry {
     required this.label,
     required this.children,
     this.hint,
-  }) : index = null;
+  }) : index = null,
+       category = _PaletteCategory.tools;
 
   /// Destination page, null for a group.
   final int? index;
@@ -24,6 +29,7 @@ class _DrawerEntry {
   final String label;
   final String? hint;
   final List<_DrawerEntry> children;
+  final _PaletteCategory category;
 
   bool get isGroup => index == null;
 }
@@ -360,9 +366,9 @@ class _ToolsBranchChip extends StatelessWidget {
                     maxLines: 1,
                     style: TextStyle(
                       fontFamily: 'Vazirmatn',
-                      fontSize: 13,
+                      fontSize: OdeType.label,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? c.accent : c.text,
+                      color: active ? c.accent : c.text,
                     ),
                   ),
                 ],
@@ -395,11 +401,13 @@ class _ToolsLinkGrid extends StatelessWidget {
         final columns = (width / (340 + gap)).ceil().clamp(1, 6);
         final itemWidth = (width - gap * (columns - 1)) / columns;
         return Wrap(
+          key: const ValueKey('tools-link-grid'),
           spacing: gap,
           runSpacing: gap,
           children: [
             for (final entry in entries)
               SizedBox(
+                key: ValueKey('tools-link-${entry.index}'),
                 width: itemWidth,
                 child: _WideCard(
                   page: entry.index!,
@@ -1954,19 +1962,36 @@ List<_DrawerEntry> _navSections(L10n l10n) {
 
 /// The four top-level shell destinations. Every tier maps the same pages; only
 /// the presentation changes (bottom bar, rail or sidebar).
-typedef _ShellDestination = ({int page, IconData icon, String label});
+typedef _ShellDestination = ({
+  int page,
+  IconData icon,
+  IconData activeIcon,
+  String label,
+});
 
 List<_ShellDestination> _shellDestinations(L10n l10n) => [
-  (page: 0, icon: Icons.edit_note_rounded, label: l10n.t('ui.home')),
-  (page: kToolsPage, icon: Icons.widgets_outlined, label: l10n.t('ui.tools')),
+  (
+    page: 0,
+    icon: Icons.edit_note_outlined,
+    activeIcon: Icons.edit_note_rounded,
+    label: l10n.t('ui.home'),
+  ),
+  (
+    page: kToolsPage,
+    icon: Icons.widgets_outlined,
+    activeIcon: Icons.widgets_rounded,
+    label: l10n.t('ui.tools'),
+  ),
   (
     page: kNotebookPage,
     icon: Icons.menu_book_outlined,
+    activeIcon: Icons.menu_book_rounded,
     label: l10n.t('ui.notebook'),
   ),
   (
     page: kSavedPage,
     icon: Icons.collections_bookmark_outlined,
+    activeIcon: Icons.collections_bookmark_rounded,
     label: l10n.t('ui.library'),
   ),
 ];
@@ -1984,22 +2009,59 @@ class _ShellNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final destinations = _shellDestinations(l10n);
-    return NavigationBar(
+    final labelStyle = WidgetStateProperty.resolveWith<TextStyle>((states) {
+      final active = states.contains(WidgetState.selected);
+      return TextStyle(
+        fontFamily: 'Vazirmatn',
+        fontSize: 10.5,
+        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+        color: active ? c.accent : c.muted,
+      );
+    });
+    final iconTheme = WidgetStateProperty.resolveWith<IconThemeData>((states) {
+      final active = states.contains(WidgetState.selected);
+      return IconThemeData(color: active ? c.accent : c.muted, size: 22);
+    });
+    return Container(
       key: const ValueKey('nav-bottom'),
-      height: 68,
-      selectedIndex: selected.clamp(0, destinations.length - 1),
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      onDestinationSelected: (i) => onSelect(destinations[i].page),
-      destinations: [
-        for (final destination in destinations)
-          NavigationDestination(
-            icon: Icon(destination.icon),
-            selectedIcon: Icon(destination.icon),
-            label: destination.label,
-            tooltip: destination.label,
-          ),
-      ],
+      decoration: BoxDecoration(
+        color: c.backgroundAlt,
+        border: Border(
+          top: BorderSide(color: c.line, width: OdeBorder.hairline),
+        ),
+      ),
+      child: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: c.accentSoft,
+          elevation: 0,
+          height: 68,
+          labelTextStyle: labelStyle,
+          iconTheme: iconTheme,
+        ),
+        child: NavigationBar(
+          height: 68,
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: c.accentSoft,
+          elevation: 0,
+          selectedIndex: selected.clamp(0, destinations.length - 1),
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          onDestinationSelected: (i) => onSelect(destinations[i].page),
+          destinations: [
+            for (final destination in destinations)
+              NavigationDestination(
+                icon: Icon(destination.icon),
+                selectedIcon: Icon(destination.activeIcon),
+                label: destination.label,
+                tooltip: destination.label,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -2009,11 +2071,17 @@ class _ShellNavigationRail extends StatelessWidget {
     required this.l10n,
     required this.selected,
     required this.onSelect,
+    required this.onSearch,
+    required this.onSettings,
+    required this.onCycleTheme,
   });
 
   final L10n l10n;
   final int? selected;
   final ValueChanged<int> onSelect;
+  final VoidCallback onSearch;
+  final VoidCallback onSettings;
+  final VoidCallback onCycleTheme;
 
   @override
   Widget build(BuildContext context) {
@@ -2024,46 +2092,148 @@ class _ShellNavigationRail extends StatelessWidget {
       width: OdeBreakpoints.railWidth,
       decoration: BoxDecoration(
         color: c.backgroundAlt,
-        border: BorderDirectional(end: BorderSide(color: c.line)),
+        border: BorderDirectional(
+          end: BorderSide(color: c.line, width: OdeBorder.hairline),
+        ),
       ),
-      child: NavigationRail(
-        backgroundColor: Colors.transparent,
-        minWidth: OdeBreakpoints.railWidth,
-        selectedIndex: selected,
-        labelType: NavigationRailLabelType.selected,
-        onDestinationSelected: (i) => onSelect(destinations[i].page),
-        selectedIconTheme: IconThemeData(color: c.accent, size: 22),
-        unselectedIconTheme: IconThemeData(color: c.muted, size: 21),
-        selectedLabelTextStyle: TextStyle(
-          fontFamily: 'Vazirmatn',
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-          color: c.accent,
-        ),
-        unselectedLabelTextStyle: TextStyle(
-          fontFamily: 'Vazirmatn',
-          fontSize: 10.5,
-          fontWeight: FontWeight.w500,
-          color: c.muted,
-        ),
-        destinations: [
-          for (final destination in destinations)
-            NavigationRailDestination(
-              icon: Tooltip(
-                message: destination.label,
-                child: Icon(destination.icon),
-              ),
-              selectedIcon: Tooltip(
-                message: destination.label,
-                child: Icon(destination.icon, color: c.accent),
-              ),
-              label: Text(
-                destination.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+      child: Column(
+        children: [
+          const SizedBox(height: 10),
+          const InfinitMark(size: 26),
+          const SizedBox(height: 6),
+          IconButton(
+            key: const ValueKey('rail-search'),
+            tooltip: l10n.t('ui.search_modules_ctrl_k'),
+            onPressed: onSearch,
+            icon: Icon(Icons.search_rounded, size: 20, color: c.muted),
+            style: IconButton.styleFrom(
+              foregroundColor: c.muted,
+              hoverColor: c.accent.withValues(alpha: 0.10),
+              shape: const CircleBorder(),
+              minimumSize: const Size(38, 38),
+              padding: const EdgeInsets.all(8),
             ),
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: NavigationRail(
+              backgroundColor: Colors.transparent,
+              minWidth: OdeBreakpoints.railWidth,
+              selectedIndex: selected,
+              labelType: NavigationRailLabelType.selected,
+              indicatorColor: c.accentSoft,
+              indicatorShape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(OdeRadius.pill),
+              ),
+              onDestinationSelected: (i) => onSelect(destinations[i].page),
+              selectedIconTheme: IconThemeData(color: c.accent, size: 22),
+              unselectedIconTheme: IconThemeData(color: c.muted, size: 21),
+              selectedLabelTextStyle: TextStyle(
+                fontFamily: 'Vazirmatn',
+                fontSize: OdeType.micro,
+                fontWeight: FontWeight.w700,
+                color: c.accent,
+              ),
+              unselectedLabelTextStyle: TextStyle(
+                fontFamily: 'Vazirmatn',
+                fontSize: OdeType.micro,
+                fontWeight: FontWeight.w500,
+                color: c.muted,
+              ),
+              destinations: [
+                for (final destination in destinations)
+                  NavigationRailDestination(
+                    icon: Tooltip(
+                      message: destination.label,
+                      child: Icon(destination.icon),
+                    ),
+                    selectedIcon: Tooltip(
+                      message: destination.label,
+                      child: Icon(destination.activeIcon, color: c.accent),
+                    ),
+                    label: Text(
+                      destination.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Divider(color: c.line, height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              children: [
+                IconButton(
+                  key: const ValueKey('rail-settings'),
+                  tooltip: l10n.t('ui.settings'),
+                  onPressed: onSettings,
+                  icon: Icon(
+                    Icons.settings_outlined,
+                    size: 20,
+                    color: c.muted,
+                  ),
+                  style: IconButton.styleFrom(
+                    foregroundColor: c.muted,
+                    hoverColor: c.accent.withValues(alpha: 0.10),
+                    shape: const CircleBorder(),
+                    minimumSize: const Size(38, 38),
+                    padding: const EdgeInsets.all(8),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('rail-theme'),
+                  tooltip: l10n.t('ui.theme_quick_toggle'),
+                  onPressed: onCycleTheme,
+                  icon: const _PaletteSwatchDot(size: 18),
+                  style: IconButton.styleFrom(
+                    foregroundColor: c.muted,
+                    hoverColor: c.accent.withValues(alpha: 0.10),
+                    shape: const CircleBorder(),
+                    minimumSize: const Size(38, 38),
+                    padding: const EdgeInsets.all(8),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// The live dual-colour swatch used by the palette quick switchers.
+class _PaletteSwatchDot extends StatelessWidget {
+  const _PaletteSwatchDot({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: c.card,
+        border: Border.all(color: c.line, width: OdeBorder.hairline),
+      ),
+      child: Center(
+        child: Container(
+          width: size * 0.56,
+          height: size * 0.56,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [c.accent, c.accentAlt],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -2075,16 +2245,16 @@ class _SidebarItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.activeIcon,
     this.collapsed = false,
-    this.tooltip,
   });
 
   final IconData icon;
+  final IconData? activeIcon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
   final bool collapsed;
-  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -2099,8 +2269,12 @@ class _SidebarItem extends StatelessWidget {
           : c.accent.withValues(alpha: 0.08),
       childBuilder: (context, hovered, focused) {
         final active = selected || hovered || focused;
-        final glyph = Icon(icon, size: 19, color: active ? c.accent : c.muted);
-        return ConstrainedBox(
+        final glyph = Icon(
+          selected ? (activeIcon ?? icon) : icon,
+          size: 19,
+          color: active ? c.accent : c.muted,
+        );
+        final row = ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
             padding: EdgeInsetsDirectional.fromSTEB(
@@ -2124,7 +2298,7 @@ class _SidebarItem extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Vazirmatn',
-                        fontSize: 13,
+                        fontSize: OdeType.label,
                         fontWeight: selected
                             ? FontWeight.w700
                             : FontWeight.w500,
@@ -2137,9 +2311,27 @@ class _SidebarItem extends StatelessWidget {
             ),
           ),
         );
+        if (collapsed || !selected) return row;
+        return Stack(
+          children: [
+            row,
+            PositionedDirectional(
+              start: 0,
+              top: 7,
+              bottom: 7,
+              child: Container(
+                width: 3,
+                decoration: BoxDecoration(
+                  color: c.accent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ],
+        );
       },
     );
-    final tip = tooltip ?? (collapsed ? label : null);
+    final tip = collapsed ? label : null;
     final semantics = Semantics(
       button: true,
       selected: selected,
@@ -2156,9 +2348,85 @@ class _SidebarItem extends StatelessWidget {
   }
 }
 
-/// The desktop sidebar: search at the top, four destinations, a compact
-/// Pinned/Recent strip (max five entries), and Settings plus a theme quick
-/// toggle at the bottom. The full module tree lives in the Tools page.
+/// The compact palette quick switcher in the sidebar footer. The swatch dot
+/// updates live from the active theme's accent and accent-alt colours.
+class _SidebarPaletteSwitch extends StatelessWidget {
+  const _SidebarPaletteSwitch({
+    required this.label,
+    required this.collapsed,
+    required this.settings,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool collapsed;
+  final AppSettings settings;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(OdeRadius.sm);
+    final content = OdeTapSurface(
+      onTap: onTap,
+      borderRadius: radius,
+      hoverColor: c.accent.withValues(alpha: 0.08),
+      childBuilder: (context, hovered, focused) {
+        final active = hovered || focused;
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              collapsed ? 0 : 11,
+              9,
+              collapsed ? 0 : 10,
+              9,
+            ),
+            child: Row(
+              mainAxisAlignment: collapsed
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
+              children: [
+                const _PaletteSwatchDot(size: 19),
+                if (!collapsed) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Vazirmatn',
+                        fontSize: OdeType.label,
+                        fontWeight: FontWeight.w500,
+                        color: active ? c.accent : c.text,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    final tip = collapsed ? label : label;
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: collapsed ? 8 : 10,
+        vertical: 2,
+      ),
+      child: Tooltip(
+        message: tip,
+        child: Semantics(button: true, label: label, child: content),
+      ),
+    );
+  }
+}
+
+/// The desktop sidebar: brand row with collapse, hairline search, four
+/// destinations with filled/outlined icons and a start-edge indicator, a
+/// collapsible Pinned section, Settings and the live palette quick switcher.
 class _DesktopSidebar extends StatefulWidget {
   const _DesktopSidebar({
     required this.l10n,
@@ -2247,18 +2515,72 @@ class _DesktopSidebarState extends State<_DesktopSidebar> {
       width: width,
       decoration: BoxDecoration(
         color: c.backgroundAlt,
-        border: BorderDirectional(end: BorderSide(color: c.line)),
+        border: BorderDirectional(
+          end: BorderSide(color: c.line, width: OdeBorder.hairline),
+        ),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           // The animated width passes through the narrow range before the
           // expanded chrome has room for its labels and shortcut badge.
           final compact = widget.collapsed || constraints.maxWidth < 160;
+          final collapseButton = IconButton(
+            key: const ValueKey('sidebar-collapse'),
+            tooltip: l.t('ui.toggle_sidebar_shortcut'),
+            onPressed: widget.onToggleCollapsed,
+            icon: Icon(Icons.view_sidebar_outlined, size: 18, color: c.muted),
+            style: IconButton.styleFrom(
+              foregroundColor: c.muted,
+              hoverColor: c.accent.withValues(alpha: 0.10),
+              shape: const CircleBorder(),
+              minimumSize: const Size(32, 32),
+              padding: const EdgeInsets.all(7),
+              visualDensity: VisualDensity.compact,
+            ),
+          );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (compact)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 10, 8, 2),
+                  child: Column(
+                    children: [
+                      const InfinitMark(size: 26),
+                      const SizedBox(height: 4),
+                      collapseButton,
+                    ],
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 6, 4),
+                  child: Row(
+                    children: [
+                      const InfinitMark(size: 25),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            'infinit',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontFamily: 'SpaceGrotesk',
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                ),
+                          ),
+                        ),
+                      ),
+                      collapseButton,
+                    ],
+                  ),
+                ),
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 10, 6),
+                padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 6),
                 child: compact
                     ? _SidebarItem(
                         icon: Icons.search_rounded,
@@ -2279,6 +2601,7 @@ class _DesktopSidebarState extends State<_DesktopSidebar> {
                     for (final destination in destinations)
                       _SidebarItem(
                         icon: destination.icon,
+                        activeIcon: destination.activeIcon,
                         label: destination.label,
                         selected:
                             widget.selected ==
@@ -2369,27 +2692,17 @@ class _DesktopSidebarState extends State<_DesktopSidebar> {
                   children: [
                     _SidebarItem(
                       icon: Icons.settings_outlined,
+                      activeIcon: Icons.settings_rounded,
                       label: l.t('ui.settings'),
                       selected: widget.settingsSelected,
                       collapsed: compact,
                       onTap: widget.onSettings,
                     ),
-                    _SidebarItem(
-                      icon: settings.isDark
-                          ? Icons.light_mode_outlined
-                          : Icons.dark_mode_outlined,
+                    _SidebarPaletteSwitch(
                       label: l.t('ui.theme_quick_toggle'),
-                      selected: false,
                       collapsed: compact,
+                      settings: settings,
                       onTap: widget.onCycleTheme,
-                    ),
-                    _SidebarItem(
-                      icon: Icons.view_sidebar_outlined,
-                      label: l.t('ui.toggle_sidebar_shortcut'),
-                      tooltip: l.t('ui.toggle_sidebar_shortcut'),
-                      selected: false,
-                      collapsed: compact,
-                      onTap: widget.onToggleCollapsed,
                     ),
                   ],
                 ),
@@ -2424,8 +2737,8 @@ class _SidebarSearchButton extends StatelessWidget {
         childBuilder: (context, hovered, focused) {
           final active = hovered || focused;
           return Container(
-            constraints: const BoxConstraints(minHeight: 40),
-            padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 8, 8),
+            constraints: const BoxConstraints(minHeight: 38),
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 8, 7),
             decoration: BoxDecoration(
               borderRadius: radius,
               border: Border.all(
@@ -2448,7 +2761,7 @@ class _SidebarSearchButton extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: 'Vazirmatn',
-                      fontSize: 12,
+                      fontSize: OdeType.caption,
                       color: active ? c.text : c.muted,
                     ),
                   ),
@@ -2467,11 +2780,11 @@ class _SidebarSearchButton extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    'Ctrl K',
+                    'Ctrl+K',
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontFamily: 'SpaceGrotesk',
-                      fontSize: 9.5,
+                      fontSize: OdeType.micro,
                       fontWeight: FontWeight.w600,
                       color: active ? c.accent : c.muted,
                     ),

@@ -128,10 +128,11 @@ extension _MainPageFactory on HomeScreenState {
   }
 
   /// Home's notebook entry: the same active workspace as the Notebook
-  /// destination, with the discovery sections kept below the cells on Home.
-  Widget _homeNotebook(L10n l10n, {bool withFooter = true}) {
+  /// destination, and nothing below the cells. Discovery lives in Tools and
+  /// Library; scan and handwrite live in the notebook overflow menu.
+  Widget _homeNotebook(L10n l10n, {bool asHome = true}) {
     return NotebookPage(
-      key: ValueKey(withFooter ? 'home-notebook' : 'notebook'),
+      key: ValueKey(asHome ? 'home-notebook' : 'notebook'),
       engine: _engine,
       engineError: _engineError,
       l10n: l10n,
@@ -140,18 +141,8 @@ extension _MainPageFactory on HomeScreenState {
       workspace: _notebookWorkspace,
       scrollController: _scroll,
       scrollKey: const ValueKey('home-scroll'),
-      footer: withFooter
-          ? [
-              HomeNotebookFooter(
-                l10n: l10n,
-                onOpen: (page, {seed, fields}) =>
-                    _open(page, seed: seed, fields: fields),
-                onScan: _scanFromHome,
-                onSaved: () => _open(kSavedPage),
-                onStudySite: _openStudySite,
-              ),
-            ]
-          : const [],
+      onScan: () => _scanIntoNotebook(ScanSource.camera),
+      onHandwrite: () => _scanIntoNotebook(ScanSource.ink),
     );
   }
 
@@ -288,7 +279,7 @@ extension _MainPageFactory on HomeScreenState {
       );
     }
     if (_index == kUniversalSolverPage || _index == kNotebookPage) {
-      return _homeNotebook(l10n, withFooter: false);
+      return _homeNotebook(l10n, asHome: false);
     }
     if (_index == kVisual3dHomePage ||
         (_index >= kDeHomePage && _index <= kProbabilityHomePage)) {

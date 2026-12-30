@@ -130,7 +130,7 @@ class _LinalgDiagramPainter extends CustomPainter {
     String text,
     Offset at, {
     Color? color,
-    double fontSize = 11,
+    double fontSize = OdeType.micro,
     bool alignRight = false,
     bool alignCenter = false,
   }) {

@@ -9,6 +9,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/math_editor_field.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 /// Integral workspace: single / double / triple, each in indefinite or
 /// definite form (definite mode asks for the two bounds of every variable).
@@ -282,9 +283,8 @@ class _IntegralPageState extends State<IntegralPage> {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    for (final v in (_dimension == 1
-                        ? <String>[singleLabel]
-                        : _vars))
+                    for (final v
+                        in (_dimension == 1 ? <String>[singleLabel] : _vars))
                       _BoundPair(
                         variable: v,
                         lower: _lo[_dimension == 1 ? 'x' : v]!,
@@ -315,7 +315,7 @@ class _IntegralPageState extends State<IntegralPage> {
                     textAlign: TextAlign.left,
                     style: const TextStyle(
                       fontFamily: 'monospace',
-                      fontSize: 14,
+                      fontSize: OdeType.body,
                     ),
                     decoration: InputDecoration(
                       labelText: l.t('ui.variable'),
@@ -346,7 +346,7 @@ class _IntegralPageState extends State<IntegralPage> {
                           'd$v',
                           style: TextStyle(
                             fontFamily: 'Vazirmatn',
-                            fontSize: 12,
+                            fontSize: OdeType.caption,
                             fontWeight: FontWeight.w600,
                             color: c.accent,
                           ),
@@ -360,25 +360,22 @@ class _IntegralPageState extends State<IntegralPage> {
                 label: l.t('ui.examples'),
                 entries: [
                   for (final ex in _examples[_dimension]!)
-                    ExampleEntry(
-                      ex,
-                      () {
-                        _input.text = ex;
-                        _solve();
-                      },
-                    ),
+                    ExampleEntry(ex, () {
+                      _input.text = ex;
+                      _solve();
+                    }),
                 ],
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _busy ? null : _solve,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(
@@ -425,9 +422,7 @@ class _IntegralPageState extends State<IntegralPage> {
               ? MultiCurvePlot(
                   engine: widget.engine,
                   l10n: l,
-                  variable: _result!.variable.isEmpty
-                      ? 'x'
-                      : _result!.variable,
+                  variable: _result!.variable.isEmpty ? 'x' : _result!.variable,
                   curves: [
                     PlotCurveSpec(
                       expression: _result!.normalized!.plain,
@@ -451,9 +446,7 @@ class _IntegralPageState extends State<IntegralPage> {
                   engine: widget.engine,
                   l10n: l,
                   expression: _result!.normalized!.plain,
-                  variable: _result!.variable.isEmpty
-                      ? 'x'
-                      : _result!.variable,
+                  variable: _result!.variable.isEmpty ? 'x' : _result!.variable,
                   title: l.t('ui.integrand_over_the_bounds'),
                   caption: l.t(
                     'ui.the_definite_integral_is_the_signed_area_between',
@@ -520,7 +513,7 @@ class _BoundPair extends StatelessWidget {
         controller: controller,
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.center,
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
+        style: const TextStyle(fontFamily: 'monospace', fontSize: OdeType.body),
         decoration: InputDecoration(
           labelText: label,
           isDense: true,
@@ -543,7 +536,10 @@ class _BoundPair extends StatelessWidget {
         children: [
           Text(
             variable,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontSize: OdeType.body,
+            ),
           ),
           const SizedBox(width: 8),
           field(lower, l10n.t('ui.from')),

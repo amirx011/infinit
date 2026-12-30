@@ -9,9 +9,9 @@ English, but they lag in two ways, both measured by
    English value. There are 2,351 such keys today (9,404 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
-   catalogues translate the main UI, but 1,799 to 1,844 sentences each are
+   catalogues translate the main UI, but 1,791 to 1,836 sentences each are
    byte-for-byte English: solver steps, theorem statements, check descriptions
-   and many field descriptions. That is 7,291 strings in total, recorded per
+   and many field descriptions. That is 7,259 strings in total, recorded per
    language in `i18n_english_fallback_baseline.txt`.
 
 Nothing is broken by (2): the sentence is correct English and the interface
@@ -30,10 +30,10 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 3,948 | 2,351 | 1,835 |
-| `es` | 3,948 | 2,351 | 1,813 |
-| `fr` | 3,948 | 2,351 | 1,844 |
-| `ru` | 3,948 | 2,351 | 1,799 |
+| `de` | 3,948 | 2,351 | 1,827 |
+| `es` | 3,948 | 2,351 | 1,805 |
+| `fr` | 3,948 | 2,351 | 1,836 |
+| `ru` | 3,948 | 2,351 | 1,791 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,

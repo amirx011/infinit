@@ -64,7 +64,7 @@ class _ResultTabsState extends State<_ResultTabs> {
               textStyle: WidgetStatePropertyAll(
                 const TextStyle(
                   fontFamily: 'Vazirmatn',
-                  fontSize: 12.5,
+                  fontSize: OdeType.caption,
                   fontWeight: FontWeight.w600,
                 ),
               ),

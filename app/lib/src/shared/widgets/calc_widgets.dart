@@ -15,6 +15,7 @@ import '../models/models.dart';
 import '../../features/scanner/flow/scan_button.dart';
 import '../ui/theme.dart';
 import 'widgets.dart';
+import '../ui/design.dart';
 
 /// Samples the straight line y = m x + b across the plot window. The tangent and
 /// normal pages draw their lines from the exact symbolic slope the engine
@@ -125,7 +126,7 @@ class PointTable extends StatelessWidget {
                           'x = ${points[i].x?.latex ?? '?'}'
                           '${points[i].value == null ? '' : ', \\quad f(x) = ${points[i].value!.latex}'}',
                     ),
-                    size: 14,
+                    size: OdeType.body,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -133,7 +134,7 @@ class PointTable extends StatelessWidget {
                   kindLabels[points[i].kind] ?? points[i].kind,
                   style: TextStyle(
                     fontFamily: 'Vazirmatn',
-                    fontSize: 11.5,
+                    fontSize: OdeType.caption,
                     color: _tone(points[i].kind, c),
                   ),
                 ),
@@ -192,12 +193,15 @@ class MonotoneStrip extends StatelessWidget {
                             '[${_short(pieces[i].lo)}, ${_short(pieces[i].hi)}]',
                         latex: _intervalLatex(pieces[i].lo, pieces[i].hi),
                       ),
-                      size: 14,
+                      size: OdeType.body,
                     ),
                     Text(
                       _trendLabel(pieces[i].trend),
                       textAlign: TextAlign.start,
-                      style: TextStyle(fontSize: 12.5, color: c.text),
+                      style: TextStyle(
+                        fontSize: OdeType.caption,
+                        color: c.text,
+                      ),
                     ),
                   ],
                 ),
@@ -280,7 +284,10 @@ class HypothesisRow extends StatelessWidget {
                   const SizedBox(height: 4),
                   Directionality(
                     textDirection: TextDirection.ltr,
-                    child: MathInline(math: check.detailMath!, size: 14),
+                    child: MathInline(
+                      math: check.detailMath!,
+                      size: OdeType.body,
+                    ),
                   ),
                 ],
                 if (check.detailKey.isNotEmpty)
@@ -337,7 +344,7 @@ class LabelledField extends StatelessWidget {
         focusNode: focusNode,
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.left,
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+        style: const TextStyle(fontFamily: 'monospace', fontSize: OdeType.body),
         decoration: InputDecoration(
           labelText: label,
           hintText: hint,
@@ -378,7 +385,7 @@ class ExpressionField extends StatelessWidget {
       style: const TextStyle(
         fontFamily: 'DejaVu Sans Mono',
         fontFamilyFallback: ['monospace', 'Vazirmatn'],
-        fontSize: 16,
+        fontSize: OdeType.title,
         height: 1.5,
       ),
       decoration: InputDecoration(
@@ -408,9 +415,7 @@ class ExampleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExampleList(
       label: l10n.t('ui.examples'),
-      entries: [
-        for (final ex in examples) ExampleEntry(ex, () => onPick(ex)),
-      ],
+      entries: [for (final ex in examples) ExampleEntry(ex, () => onPick(ex))],
     );
   }
 }
@@ -611,7 +616,8 @@ class _ScalarParser {
     return false;
   }
 
-  static bool _isDigit(String ch) => ch.codeUnitAt(0) >= 48 && ch.codeUnitAt(0) <= 57;
+  static bool _isDigit(String ch) =>
+      ch.codeUnitAt(0) >= 48 && ch.codeUnitAt(0) <= 57;
 
   static bool _isLetter(String ch) {
     final code = ch.codeUnitAt(0);

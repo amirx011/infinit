@@ -9,6 +9,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/math_editor_field.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class OdePage extends StatefulWidget {
   const OdePage({
@@ -175,13 +176,10 @@ class _OdePageState extends State<OdePage> {
                 label: l.t('ui.examples'),
                 entries: [
                   for (final ex in _examples)
-                    ExampleEntry(
-                      ex,
-                      () {
-                        _input.text = ex;
-                        _solve();
-                      },
-                    ),
+                    ExampleEntry(ex, () {
+                      _input.text = ex;
+                      _solve();
+                    }),
                 ],
               ),
               const SizedBox(height: 14),
@@ -231,12 +229,12 @@ class _OdePageState extends State<OdePage> {
                   final button = FilledButton.icon(
                     onPressed: _busy ? null : _solve,
                     icon: _busy
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 17,
                             height: 17,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onPrimary,
                             ),
                           )
                         : const Icon(Icons.play_arrow_rounded, size: 19),
@@ -332,7 +330,7 @@ class _OdePageState extends State<OdePage> {
                   style: const TextStyle(
                     fontFamily: 'DejaVu Sans Mono',
                     fontFamilyFallback: ['monospace'],
-                    fontSize: 14,
+                    fontSize: OdeType.body,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -348,7 +346,7 @@ class _OdePageState extends State<OdePage> {
                   style: const TextStyle(
                     fontFamily: 'DejaVu Sans Mono',
                     fontFamilyFallback: ['monospace'],
-                    fontSize: 14,
+                    fontSize: OdeType.body,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -437,7 +435,7 @@ class _OdePageState extends State<OdePage> {
       controller: controller,
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.left,
-      style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+      style: const TextStyle(fontFamily: 'monospace', fontSize: OdeType.body),
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,

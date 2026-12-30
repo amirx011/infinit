@@ -1083,6 +1083,7 @@ void main() {
 
     final settings = AppSettings(persistence: MemorySettingsPersistence());
     await settings.load();
+    await settings.setAssistantEnabled(false);
     expect(settings.assistantEnabled, isFalse);
     await tester.pumpWidget(
       SettingsScope(

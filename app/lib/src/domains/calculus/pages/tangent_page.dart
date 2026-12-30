@@ -180,12 +180,12 @@ class _TangentPageState extends State<TangentPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _run,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.show_chart_rounded, size: 19),
@@ -216,11 +216,7 @@ class _TangentPageState extends State<TangentPage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(
-              result: r,
-              l10n: l,
-              visual: plot,
-            ),
+            child: ResultView(result: r, l10n: l, visual: plot),
           ),
         ],
       ],

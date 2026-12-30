@@ -12,6 +12,8 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../about/pages/about_page.dart';
 import '../../about/pages/licenses_page.dart';
+import '../../assistant/pages/model_manager_page.dart';
+import '../../assistant/widgets/assistant_model_settings_sheet.dart';
 import '../../notebook/data/notebook_export_saver.dart';
 import '../../scanner/capture/capture_tile.dart';
 import '../../../engine/native_engine.dart';
@@ -42,6 +44,7 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   final _appearanceKey = GlobalKey();
   final _mathKey = GlobalKey();
+  final _assistantKey = GlobalKey();
   final _dataKey = GlobalKey();
   int _active = 0;
   bool _busy = false;
@@ -58,6 +61,11 @@ class _SettingsPageState extends State<SettingsPage> {
         key: _mathKey,
         icon: Icons.calculate_outlined,
         label: l.t('ui.math_preferences'),
+      ),
+      _SettingsDestination(
+        key: _assistantKey,
+        icon: Icons.psychology_alt_outlined,
+        label: l.t('ui.assistant'),
       ),
       _SettingsDestination(
         key: _dataKey,
@@ -98,7 +106,7 @@ class _SettingsPageState extends State<SettingsPage> {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: c.warning,
-              foregroundColor: Colors.black,
+              foregroundColor: c.card,
             ),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(l.t('ui.restore')),
@@ -282,6 +290,14 @@ class _SettingsPageState extends State<SettingsPage> {
                       title: l.t('ui.math_preferences'),
                       subtitle: l.t('ui.math_preferences_subtitle'),
                       child: _mathPreferences(context, s, l),
+                    ),
+                    const SizedBox(height: 16),
+                    _section(
+                      key: _assistantKey,
+                      icon: Icons.psychology_alt_outlined,
+                      title: l.t('ui.assistant'),
+                      subtitle: l.t('ui.assistant_settings_subtitle'),
+                      child: _assistant(context, s, l),
                     ),
                     const SizedBox(height: 16),
                     _section(
@@ -627,6 +643,65 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  Widget _assistant(BuildContext context, AppSettings s, L10n l) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SwitchRow(
+          key: const ValueKey('settings-assistant-enabled'),
+          icon: Icons.psychology_alt_rounded,
+          title: l.t('ui.assistant_enable'),
+          subtitle: l.t('ui.assistant_enable_subtitle'),
+          value: s.assistantEnabled,
+          onChanged: s.setAssistantEnabled,
+        ),
+        const SizedBox(height: 10),
+        _SwitchRow(
+          key: const ValueKey('settings-assistant-floating'),
+          icon: Icons.chat_bubble_outline_rounded,
+          title: l.t('ui.assistant_quick_access'),
+          subtitle: l.t('ui.assistant_quick_access_subtitle'),
+          value: s.showAssistantFloatingButton,
+          onChanged: s.assistantEnabled ? s.setAssistantFloatingButton : null,
+        ),
+        const SizedBox(height: 16),
+        _fieldLabel(context, l.t('ui.model_settings')),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('settings-assistant-model-settings'),
+              onPressed: () => showAssistantModelSettingsSheet(
+                context,
+                settings: s,
+                l10n: l,
+              ),
+              icon: const Icon(Icons.tune_rounded, size: 17),
+              label: Text(l.t('ui.model_settings')),
+            ),
+            OutlinedButton.icon(
+              key: const ValueKey('settings-assistant-manage-models'),
+              onPressed: () => showModelManagerPage(
+                context,
+                l10n: l,
+                activeModelId: s.activeModelId,
+                onActiveModelChanged: s.setActiveModelId,
+                hfHost: s.hfHost,
+                hfToken: s.hfToken,
+                onHfHostChanged: s.setHfHost,
+                onHfTokenChanged: s.setHfToken,
+              ),
+              icon: const Icon(Icons.settings_suggest_rounded, size: 17),
+              label: Text(l.t('assistant.models.manage')),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   void _openAbout(L10n l) {
     var engineVersion = '';
     try {
@@ -957,7 +1032,7 @@ class _SettingsIndexItem extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Vazirmatn',
-                    fontSize: 12.5,
+                    fontSize: OdeType.caption,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     color: c.text,
                   ),
@@ -1057,7 +1132,7 @@ class _OptionTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Vazirmatn',
-                          fontSize: 13,
+                          fontSize: OdeType.label,
                           fontWeight: FontWeight.w600,
                           color: c.text,
                         ),
@@ -1069,7 +1144,7 @@ class _OptionTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: 'Vazirmatn',
-                            fontSize: 11,
+                            fontSize: OdeType.micro,
                             color: c.muted,
                           ),
                         ),
@@ -1175,7 +1250,7 @@ class _PaletteSwatch extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontFamily: 'Vazirmatn',
-                          fontSize: 12.5,
+                          fontSize: OdeType.caption,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -1184,7 +1259,7 @@ class _PaletteSwatch extends StatelessWidget {
                         maxLines: 1,
                         style: TextStyle(
                           fontFamily: 'Vazirmatn',
-                          fontSize: 10.5,
+                          fontSize: OdeType.micro,
                           color: c.muted,
                         ),
                       ),
@@ -1245,7 +1320,7 @@ class _SwitchRow extends StatelessWidget {
                 Text(
                   subtitle,
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(fontSize: 11.5),
+                      ?.copyWith(fontSize: OdeType.caption),
                 ),
               ],
             ),

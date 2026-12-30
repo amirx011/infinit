@@ -9,6 +9,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/math_editor_field.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 /// Derivative workspace: orders 1–3 are revealed progressively, with a picker
 /// for orders 4–10. Equations such as `x^2+y^2=4` are differentiated implicitly.
@@ -209,7 +210,10 @@ class _DerivativePageState extends State<DerivativePage> {
                   controller: _xv,
                   textDirection: TextDirection.ltr,
                   textAlign: TextAlign.left,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: OdeType.body,
+                  ),
                   decoration: InputDecoration(
                     labelText: l.t('ui.variable'),
                     isDense: true,
@@ -221,25 +225,22 @@ class _DerivativePageState extends State<DerivativePage> {
                 label: l.t('ui.examples'),
                 entries: [
                   for (final ex in _examples)
-                    ExampleEntry(
-                      ex,
-                      () {
-                        _input.text = ex;
-                        _compute(1);
-                      },
-                    ),
+                    ExampleEntry(ex, () {
+                      _input.text = ex;
+                      _compute(1);
+                    }),
                 ],
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _busy ? null : () => _compute(1),
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(
@@ -282,9 +283,7 @@ class _DerivativePageState extends State<DerivativePage> {
             xmin: -8,
             xmax: 8,
             title: l.t('ui.function_and_derivative'),
-            caption: l.t(
-              'ui.the_derivative_is_the_slope_of_the_original_curv',
-            ),
+            caption: l.t('ui.the_derivative_is_the_slope_of_the_original_curv'),
           )
         : null;
     final result = Column(
@@ -321,11 +320,7 @@ class _DerivativePageState extends State<DerivativePage> {
           const SizedBox(height: 18),
           Container(
             key: _firstKey,
-            child: ResultView(
-              result: _first!,
-              l10n: l,
-              visual: plot,
-            ),
+            child: ResultView(result: _first!, l10n: l, visual: plot),
           ),
           const SizedBox(height: 14),
           Align(

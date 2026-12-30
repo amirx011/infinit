@@ -24,26 +24,32 @@ void main() {
     expect(second.hfHost, 'huggingface.co');
   });
 
-  test('assistant enablement and floating button are opt-in and persisted', () async {
-    final store = MemorySettingsPersistence();
-    final first = AppSettings(persistence: store);
-    await first.load();
-    expect(first.assistantEnabled, isFalse);
-    expect(first.assistantFloatingButton, isFalse);
-    expect(first.showAssistantFloatingButton, isFalse);
+  test(
+    'assistant enablement and floating button default on and persist',
+    () async {
+      final store = MemorySettingsPersistence();
+      final first = AppSettings(persistence: store);
+      await first.load();
+      expect(first.assistantEnabled, isTrue);
+      expect(first.assistantFloatingButton, isTrue);
+      expect(first.showAssistantFloatingButton, isTrue);
 
-    await first.setAssistantFloatingButton(true);
-    expect(first.showAssistantFloatingButton, isFalse);
-    await first.setAssistantEnabled(true);
-    expect(first.showAssistantFloatingButton, isTrue);
+      // Disabling the assistant also hides the quick-access button.
+      await first.setAssistantFloatingButton(false);
+      expect(first.showAssistantFloatingButton, isFalse);
+      await first.setAssistantEnabled(false);
+      expect(first.showAssistantFloatingButton, isFalse);
 
-    final second = AppSettings(persistence: store);
-    await second.load();
-    expect(second.assistantEnabled, isTrue);
-    expect(second.assistantFloatingButton, isTrue);
-    expect(second.showAssistantFloatingButton, isTrue);
+      final second = AppSettings(persistence: store);
+      await second.load();
+      expect(second.assistantEnabled, isFalse);
+      expect(second.assistantFloatingButton, isFalse);
+      expect(second.showAssistantFloatingButton, isFalse);
 
-    await second.setAssistantEnabled(false);
-    expect(second.showAssistantFloatingButton, isFalse);
-  });
+      await second.setAssistantEnabled(true);
+      expect(second.showAssistantFloatingButton, isFalse);
+      await second.setAssistantFloatingButton(true);
+      expect(second.showAssistantFloatingButton, isTrue);
+    },
+  );
 }

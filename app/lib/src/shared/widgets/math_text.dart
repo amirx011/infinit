@@ -158,7 +158,7 @@ class SectionLabel extends StatelessWidget {
           child: MathText(
             text,
             style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontSize: 14.5),
+                ?.copyWith(fontSize: OdeType.title),
           ),
         ),
         ?trailing,
@@ -194,7 +194,7 @@ class MathBlock extends StatelessWidget {
   const MathBlock({
     super.key,
     required this.math,
-    this.size = 19,
+    this.size = OdeType.titleLarge,
     this.accent = false,
     this.onCopy,
     this.tooltip,
@@ -580,7 +580,12 @@ class MirrorIcon extends StatelessWidget {
 /// [MathBlock] would be too heavy.  Fractions and roots still use the real
 /// mathematical layout instead of the linear `.pretty` fallback.
 class MathInline extends StatelessWidget {
-  const MathInline({super.key, required this.math, this.size = 15, this.color});
+  const MathInline({
+    super.key,
+    required this.math,
+    this.size = OdeType.title,
+    this.color,
+  });
 
   final ExView math;
   final double size;
@@ -706,7 +711,10 @@ class MathText extends StatelessWidget {
                             // The dialog is scrollable in both axes, so it can
                             // follow the reader's text scale instead of being
                             // pinned; 22 px is the size at 100%.
-                            textStyle: TextStyle(fontSize: 22, color: color),
+                            textStyle: TextStyle(
+                              fontSize: OdeType.headline,
+                              color: color,
+                            ),
                             onErrorFallback: (error) => Text(
                               tex,
                               style: TextStyle(
@@ -715,7 +723,7 @@ class MathText extends StatelessWidget {
                                   'monospace',
                                   'Vazirmatn',
                                 ],
-                                fontSize: 16,
+                                fontSize: OdeType.title,
                                 color: color,
                               ),
                             ),
@@ -758,7 +766,7 @@ class MathText extends StatelessWidget {
       }
       final display = match.group(1) != null;
       final tex = (match.group(1) ?? match.group(2) ?? '').trim();
-      final size = base.fontSize ?? 14;
+      final size = base.fontSize ?? OdeType.body;
       if (tex.isNotEmpty) {
         // Isolate the formula from the surrounding sentence so the bidi
         // algorithm keeps Persian/Arabic punctuation on the correct side.
@@ -872,7 +880,7 @@ class TypeBadge extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Vazirmatn',
-                fontSize: 12,
+                fontSize: OdeType.caption,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),

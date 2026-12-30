@@ -16,6 +16,7 @@ import '../../../engine/native_engine.dart';
 import '../../scanner/flow/scan_button.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class CurriculumComputation extends StatelessWidget {
   const CurriculumComputation({
@@ -648,7 +649,7 @@ class _DifferenceState extends State<_Difference> {
         fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
         fontFamily: 'DejaVu Sans Mono',
         fontFamilyFallback: const ['monospace'],
-        fontSize: 13,
+        fontSize: OdeType.label,
       ),
     ),
   );

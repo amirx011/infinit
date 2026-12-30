@@ -28,6 +28,7 @@ import '../camera/camera_page.dart';
 import '../capture/capture_store.dart';
 import '../capture/desktop_import.dart';
 import '../processing/perspective.dart';
+import '../../../shared/ui/design.dart';
 
 part 'scan_crop.dart';
 part 'scan_entry.dart';

@@ -7,6 +7,7 @@ import '../widgets/param_surface_plot.dart';
 import '../../../shared/ui/theme.dart';
 import '../widgets/view3d.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class ParamSurfacePage extends StatefulWidget {
   const ParamSurfacePage({
@@ -171,7 +172,7 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
     style: const TextStyle(
       fontFamily: 'DejaVu Sans Mono',
       fontFamilyFallback: ['monospace', 'Vazirmatn'],
-      fontSize: 15,
+      fontSize: OdeType.title,
       height: 1.5,
     ),
     decoration: InputDecoration(
@@ -194,7 +195,10 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
           controller: controller,
           textDirection: TextDirection.ltr,
           textAlign: TextAlign.left,
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            fontSize: OdeType.body,
+          ),
           decoration: InputDecoration(labelText: label, isDense: true),
           onSubmitted: (_) => _draw(),
         ),
@@ -219,17 +223,9 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
                 subtitle: l.t('ui.param_surface_3d_subtitle'),
               ),
               const SizedBox(height: 18),
-              _expressionField(
-                _xExpr,
-                l.t('ui.surface_x'),
-                'sin(u)*cos(v)',
-              ),
+              _expressionField(_xExpr, l.t('ui.surface_x'), 'sin(u)*cos(v)'),
               const SizedBox(height: 10),
-              _expressionField(
-                _yExpr,
-                l.t('ui.surface_y'),
-                'sin(u)*sin(v)',
-              ),
+              _expressionField(_yExpr, l.t('ui.surface_y'), 'sin(u)*sin(v)'),
               const SizedBox(height: 10),
               _expressionField(_zExpr, l.t('ui.surface_z'), 'cos(u)'),
               const SizedBox(height: 12),
@@ -287,10 +283,7 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
                 label: l.t('ui.examples'),
                 entries: [
                   for (final example in _examples)
-                    ExampleEntry(
-                      example.label,
-                      () => _useExample(example),
-                    ),
+                    ExampleEntry(example.label, () => _useExample(example)),
                 ],
               ),
               const SizedBox(height: 16),

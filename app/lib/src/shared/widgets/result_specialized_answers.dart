@@ -196,7 +196,7 @@ extension _ResultSpecializedAnswers on ResultView {
     final c = context.colors;
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(
       fontFamily: 'DejaVu Sans Mono',
-      fontSize: 12.5,
+      fontSize: OdeType.caption,
       height: 1.55,
       color: c.text,
     );
@@ -220,7 +220,7 @@ extension _ResultSpecializedAnswers on ResultView {
           child: isMath
               ? MathInline(
                   math: ExView(plain: entry, pretty: entry, latex: latex),
-                  size: 15,
+                  size: OdeType.title,
                 )
               : SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -250,7 +250,7 @@ extension _ResultSpecializedAnswers on ResultView {
         MathBlock(
           math: result.derivative!,
           accent: true,
-          size: 20,
+          size: OdeType.headline,
           tooltip: l10n.t('ui.copy'),
           onCopy: () => _copyMath(context, result.derivative),
         ),
@@ -263,7 +263,7 @@ extension _ResultSpecializedAnswers on ResultView {
       out.add(
         MathBlock(
           math: result.secondDerivative!,
-          size: 18,
+          size: OdeType.titleLarge,
           tooltip: l10n.t('ui.copy'),
           onCopy: () => _copyMath(context, result.secondDerivative),
         ),
@@ -335,7 +335,7 @@ extension _ResultSpecializedAnswers on ResultView {
         MathBlock(
           math: formula,
           accent: true,
-          size: 21,
+          size: OdeType.headline,
           tooltip: l10n.t('ui.copy'),
           onCopy: () => _copyMath(context, formula),
         ),
@@ -360,7 +360,7 @@ extension _ResultSpecializedAnswers on ResultView {
         MathBlock(
           math: formula,
           accent: true,
-          size: 21,
+          size: OdeType.headline,
           tooltip: l10n.t('ui.copy'),
           onCopy: () => _copyMath(context, formula),
         ),
@@ -432,7 +432,7 @@ extension _ResultSpecializedAnswers on ResultView {
         MathBlock(
           math: result.solution!,
           accent: true,
-          size: 21,
+          size: OdeType.headline,
           tooltip: l10n.t('ui.copy'),
           onCopy: () => _copyMath(context, result.solution),
         ),
@@ -484,7 +484,7 @@ extension _ResultSpecializedAnswers on ResultView {
         MathBlock(
           math: ExView(plain: pretty, pretty: pretty, latex: latex),
           accent: true,
-          size: 22,
+          size: OdeType.headline,
         ),
       );
       return out;
@@ -515,7 +515,7 @@ extension _ResultSpecializedAnswers on ResultView {
             child: MathBlock(
               math: ExView(plain: pretty, pretty: pretty, latex: latex),
               accent: true,
-              size: 20,
+              size: OdeType.headline,
             ),
           ),
         );
@@ -532,7 +532,9 @@ extension _ResultSpecializedAnswers on ResultView {
           width: 160,
           child: MathText(label, style: Theme.of(context).textTheme.bodySmall),
         ),
-        Expanded(child: MathInline(math: math, size: 16)),
+        Expanded(
+          child: MathInline(math: math, size: OdeType.title),
+        ),
       ],
     );
   }
@@ -551,7 +553,9 @@ extension _ResultSpecializedAnswers on ResultView {
             ),
           ),
         ),
-        Expanded(child: MathBlock(math: math, size: 18)),
+        Expanded(
+          child: MathBlock(math: math, size: OdeType.titleLarge),
+        ),
       ],
     );
   }

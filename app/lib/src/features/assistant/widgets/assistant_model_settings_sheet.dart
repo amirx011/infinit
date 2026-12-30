@@ -127,7 +127,9 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
                           ),
                           const SizedBox(height: 12),
                           OutlinedButton.icon(
-                            key: const ValueKey('assistant-manage-models-sheet'),
+                            key: const ValueKey(
+                              'assistant-manage-models-sheet',
+                            ),
                             onPressed: () async {
                               final manage = onManageModels;
                               if (manage != null) {
@@ -139,8 +141,7 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
                                 context,
                                 l10n: l,
                                 activeModelId: settings.activeModelId,
-                                onActiveModelChanged:
-                                    settings.setActiveModelId,
+                                onActiveModelChanged: settings.setActiveModelId,
                                 hfHost: settings.hfHost,
                                 hfToken: settings.hfToken,
                                 onHfHostChanged: settings.setHfHost,
@@ -155,9 +156,8 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
                           ),
                           const SizedBox(height: 12),
                           Theme(
-                            data: Theme.of(context).copyWith(
-                              dividerColor: Colors.transparent,
-                            ),
+                            data: Theme.of(context)
+                                .copyWith(dividerColor: Colors.transparent),
                             child: ExpansionTile(
                               key: const ValueKey('assistant-model-advanced'),
                               tilePadding: EdgeInsets.zero,
@@ -277,8 +277,11 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         LayoutBuilder(
-          builder: (context, constraints) =>
-              _HfFields(settings: settings, l10n: l, wide: constraints.maxWidth >= 520),
+          builder: (context, constraints) => _HfFields(
+            settings: settings,
+            l10n: l,
+            wide: constraints.maxWidth >= 520,
+          ),
         ),
       ],
     );
@@ -328,7 +331,7 @@ class _SheetSwitch extends StatelessWidget {
                 Text(
                   subtitle,
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(fontSize: 11.5),
+                      ?.copyWith(fontSize: OdeType.caption),
                 ),
               ],
             ),

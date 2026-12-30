@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ui/design.dart';
+import '../ui/theme.dart';
 import 'edit_tree.dart';
 import 'math_editor_controller.dart';
 
@@ -15,7 +17,7 @@ class MathEditorView extends StatefulWidget {
     super.key,
     required this.controller,
     this.onSubmitted,
-    this.fontSize = 20,
+    this.fontSize = OdeType.titleLarge,
     this.focusNode,
     this.showPalette = true,
     this.onFocusChanged,
@@ -481,7 +483,10 @@ class _SlotWidget extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2, left: 2, right: 2),
             decoration: BoxDecoration(
               border: Border(
-                top: BorderSide(color: textColor ?? Colors.black, width: 1.3),
+                top: BorderSide(
+                  color: textColor ?? OdeColors.light.text,
+                  width: 1.3,
+                ),
               ),
             ),
             child: _SlotWidget(

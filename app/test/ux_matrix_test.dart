@@ -104,33 +104,42 @@ void main() {
     }
   });
 
-  testWidgets('the seven area cards share one height in Persian', (tester) async {
+  testWidgets('the seven Tools branch chips share one height in Persian', (
+    tester,
+  ) async {
     final settings = await uxSettings(locale: const Locale('fa'), dark: true);
     await pumpApp(tester, settings, desktopSize);
 
     final l10n = L10n(const Locale('fa'));
-    const keys = [
-      'ui.area.calculus',
-      'ui.area.de',
-      'ui.area.linalg',
-      'ui.area.geometry',
-      'ui.area.discrete',
-      'ui.area.probability',
-      'ui.home.visual3d',
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('nav-side')),
+            matching: find.text(l10n.t('ui.tools')),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
+
+    const branches = [
+      ('calculus', 'ui.area.calculus'),
+      ('de', 'ui.area.de'),
+      ('linalg', 'ui.area.linalg'),
+      ('geometry', 'ui.area.geometry'),
+      ('discrete', 'ui.area.discrete'),
+      ('probability', 'ui.area.probability'),
+      ('visual3d', 'ui.home.visual3d'),
     ];
     final heights = <double>{};
-    for (var i = 0; i < keys.length; i++) {
-      final card = find.byKey(ValueKey('home-area-$i'));
-      expect(card, findsOneWidget, reason: keys[i]);
-      final title = find.descendant(
-        of: card,
-        matching: find.text(l10n.t(keys[i])),
-      );
-      expect(title, findsOneWidget, reason: keys[i]);
-      heights.add(tester.getSize(card).height);
+    for (final (id, key) in branches) {
+      final chip = find.byKey(ValueKey('tools-branch-$id'));
+      expect(chip, findsOneWidget, reason: key);
+      final title = find.descendant(of: chip, matching: find.text(l10n.t(key)));
+      expect(title, findsOneWidget, reason: key);
+      heights.add(tester.getSize(chip).height);
     }
-    // A one-line blurb used to make its card shorter than the rest.
-    expect(heights, hasLength(1), reason: 'card heights: $heights');
+    expect(heights, hasLength(1), reason: 'chip heights: $heights');
   });
 
   testWidgets('the matrix ran with the bundled fonts', (tester) async {

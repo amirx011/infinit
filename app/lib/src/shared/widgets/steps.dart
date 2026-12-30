@@ -52,7 +52,7 @@ class _StepsCardState extends State<_StepsCard> {
 
   Widget _title(BuildContext context, StepView step) {
     final style = Theme.of(context).textTheme.titleMedium
-        ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700);
+        ?.copyWith(fontSize: OdeType.body, fontWeight: FontWeight.w700);
     if (step.titleKey.isNotEmpty) {
       return LocalizedSentence(
         l10n: widget.l10n,
@@ -130,7 +130,7 @@ class _StepBody extends StatelessWidget {
   List<Widget> _note(BuildContext context) {
     final c = context.colors;
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(
-      fontSize: 13.5,
+      fontSize: OdeType.body,
       height: 1.7,
       color: c.text.withValues(alpha: 0.88),
     );
@@ -189,7 +189,7 @@ class _StepBody extends StatelessWidget {
         if (step.math != null)
           MathBlock(
             math: step.math!,
-            size: 16,
+            size: OdeType.title,
             tooltip: l10n.t('ui.copy'),
             onCopy: onCopy == null ? null : () => onCopy!(step.math),
           ),
@@ -241,7 +241,7 @@ class _NoteRow extends StatelessWidget {
             child: MathText(
               text,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 13.2,
+                fontSize: OdeType.body,
                 height: 1.6,
                 color: c.text.withValues(alpha: 0.86),
               ),
@@ -330,7 +330,7 @@ class StepCard extends StatelessWidget {
                             '$index',
                             style: TextStyle(
                               fontFamily: 'Vazirmatn',
-                              fontSize: 12,
+                              fontSize: OdeType.caption,
                               fontWeight: FontWeight.w700,
                               color: c.accent,
                             ),

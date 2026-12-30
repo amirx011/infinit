@@ -180,7 +180,7 @@ class _CurvePlotState extends State<CurvePlot> {
                   child: MathText(
                     widget.title!,
                     style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
+                        ?.copyWith(fontSize: OdeType.body),
                   ),
                 ),
               ],
@@ -510,7 +510,7 @@ class _FieldPlotState extends State<FieldPlot> {
                   child: MathText(
                     widget.title!,
                     style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
+                        ?.copyWith(fontSize: OdeType.body),
                   ),
                 ),
               ],
@@ -528,7 +528,7 @@ class _FieldPlotState extends State<FieldPlot> {
                       ? '${widget.yVariable}\' = ${field.rhs}'
                       : '${widget.yVariable}\' = ${field.rhsLatex}',
                 ),
-                size: 13.5,
+                size: OdeType.body,
                 color: c.muted,
               ),
             ),
@@ -769,7 +769,7 @@ class _MultiCurvePlotState extends State<MultiCurvePlot> {
                   child: MathText(
                     widget.title!,
                     style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
+                        ?.copyWith(fontSize: OdeType.body),
                   ),
                 ),
               ],
@@ -1034,7 +1034,7 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
                   child: MathText(
                     widget.title!,
                     style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
+                        ?.copyWith(fontSize: OdeType.body),
                   ),
                 ),
               ],
@@ -1054,7 +1054,7 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
                       ? '${widget.yVariable}${_primeLatex(result.order)} = ${result.rhs}'
                       : '${widget.yVariable}${_primeLatex(result.order)} = ${result.rhsLatex}',
                 ),
-                size: 13.5,
+                size: OdeType.body,
                 color: c.muted,
               ),
             ),

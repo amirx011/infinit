@@ -10,7 +10,7 @@ import 'package:infinit/src/shared/i18n/l10n.dart';
 const _locales = ['en', 'fa', 'de', 'es', 'fr', 'ru'];
 
 const _confirmText = {
-  'en': ['Insert', 'Review', 'Retake', 'Read by the neural recognizer', ', '],
+  'en': ['Insert', 'Review', 'Retake', 'Read by the neural recogniser', ', '],
   'fa': [
     'وارد کنید',
     'بررسی دقیق',

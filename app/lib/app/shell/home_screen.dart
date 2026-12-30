@@ -293,7 +293,7 @@ class HomeScreenState extends State<HomeScreen> {
   /// Title shown in the header. Every destination gets its navigation label,
   /// so the header and the drawer can never name the same screen differently.
   String _screenTitle(L10n l10n) {
-    if (_index == 0) return 'infinit';
+    if (_index == 0) return l10n.t('ui.home');
     if (_index == kToolsPage) return l10n.t('ui.tools');
     if (_index == kUniversalSolverPage || _index == kNotebookPage) {
       return l10n.t('ui.notebook');
@@ -356,6 +356,23 @@ class HomeScreenState extends State<HomeScreen> {
     return '';
   }
 
+  /// Parent area shown as a subtle breadcrumb before nested tool titles.
+  String? _breadcrumbFor(L10n l10n) {
+    if (_index == 0 ||
+        _index == kToolsPage ||
+        _index == kNotebookPage ||
+        _index == kUniversalSolverPage ||
+        _index == kSavedPage ||
+        _index == 22 ||
+        _index == kAboutPage ||
+        _index == kAssistantPage) {
+      return null;
+    }
+    final area = _areaFor(_index);
+    if (area.isEmpty || area == _screenTitle(l10n)) return null;
+    return area;
+  }
+
   /// The shell destination that owns [page], or null for pages that are not
   /// one of the four shell destinations (Settings, About, Assistant).  Leaf
   /// module pages stay under Tools.
@@ -390,6 +407,46 @@ class HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openSearch() async {
     final l10n = L10n(widget.settings.locale);
+    final settings = widget.settings;
+    final tools = _flattenNav(_navSections(l10n));
+    final byPage = <int, _DrawerEntry>{
+      for (final entry in tools)
+        if (entry.index != null) entry.index!: entry,
+    };
+    final pinned = <_DrawerEntry>[];
+    final seen = <int>{};
+    for (final page in settings.moduleFavorites) {
+      final entry = byPage[page];
+      if (entry == null || !seen.add(page)) continue;
+      pinned.add(
+        _DrawerEntry.link(
+          index: page,
+          icon: entry.icon,
+          label: entry.label,
+          hint: l10n.t('ui.saved_problem'),
+          category: _PaletteCategory.pinned,
+        ),
+      );
+      if (pinned.length >= 5) break;
+    }
+    if (pinned.length < 5) {
+      for (final favorite in settings.favorites) {
+        if (!seen.add(favorite.page)) continue;
+        final entry = byPage[favorite.page];
+        pinned.add(
+          _DrawerEntry.link(
+            index: favorite.page,
+            icon: entry?.icon ?? Icons.functions_rounded,
+            label: favorite.input.trim().isEmpty
+                ? (entry?.label ?? l10n.t('ui.unknown_workbench'))
+                : favorite.input,
+            hint: l10n.t('ui.saved_problem'),
+            category: _PaletteCategory.pinned,
+          ),
+        );
+        if (pinned.length >= 5) break;
+      }
+    }
     final choice = await showDialog<_DrawerEntry>(
       context: context,
       builder: (context) => _CommandPalette(
@@ -400,25 +457,30 @@ class HomeScreenState extends State<HomeScreen> {
             icon: Icons.psychology_alt_rounded,
             label: l10n.t('ui.assistant'),
             hint: l10n.t('assistant.subtitle'),
+            category: _PaletteCategory.pages,
           ),
           _DrawerEntry.link(
             index: kSavedPage,
             icon: Icons.collections_bookmark_outlined,
             label: l10n.t('ui.library'),
             hint: l10n.t('ui.favorite_problems'),
+            category: _PaletteCategory.pages,
           ),
           _DrawerEntry.link(
             index: kToolsPage,
             icon: Icons.widgets_outlined,
             label: l10n.t('ui.tools'),
             hint: l10n.t('ui.all_modules'),
+            category: _PaletteCategory.pages,
           ),
           _DrawerEntry.link(
             index: kAboutPage,
             icon: Icons.info_outline_rounded,
             label: l10n.t('ui.about'),
+            category: _PaletteCategory.pages,
           ),
-          ..._flattenNav(_navSections(l10n)),
+          ...tools,
+          ...pinned,
         ],
       ),
     );
@@ -547,27 +609,21 @@ class HomeScreenState extends State<HomeScreen> {
                                 );
                                 final content = Column(
                                   children: [
-                                    Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                        gutter,
-                                        12,
-                                        gutter,
-                                        0,
-                                      ),
-                                      child: _Header(
-                                        l10n: l10n,
-                                        title: title,
-                                        isHome: _index == 0,
-                                        onBack: _index == 0 ? null : _goBack,
-                                        onSearch: _openSearch,
-                                        showSearch: !hasSidebar,
-                                        showSettings: !hasSidebar,
-                                        showAssistant: hasSidebar,
-                                        onSettings: () => _open(22),
-                                        onShortcuts: _isMobilePlatform
-                                            ? null
-                                            : _showShortcuts,
-                                      ),
+                                    _Header(
+                                      l10n: l10n,
+                                      title: title,
+                                      isHome: _index == 0,
+                                      breadcrumb: _breadcrumbFor(l10n),
+                                      horizontalPadding: gutter,
+                                      onBack: _index == 0 ? null : _goBack,
+                                      onSearch: _openSearch,
+                                      showSearch: !hasSidebar,
+                                      showSettings: !hasSidebar,
+                                      showAssistant: true,
+                                      onSettings: () => _open(22),
+                                      onShortcuts: _isMobilePlatform
+                                          ? null
+                                          : _showShortcuts,
                                     ),
                                     Expanded(
                                       child: ShellPageTitleScope(
@@ -642,6 +698,9 @@ class HomeScreenState extends State<HomeScreen> {
                                         l10n: l10n,
                                         selected: destination,
                                         onSelect: _selectDestination,
+                                        onSearch: _openSearch,
+                                        onSettings: () => _open(22),
+                                        onCycleTheme: _cycleTheme,
                                       ),
                                     Expanded(child: content),
                                   ],

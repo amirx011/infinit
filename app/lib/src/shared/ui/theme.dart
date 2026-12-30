@@ -80,12 +80,12 @@ class OdePalette {
     labelKey: 'ui.palette.indigo',
     brightness: Brightness.dark,
     nativeSurfaces: _charcoalSurfaces,
-    darkAccent: Color(0xFF4F8DF7),
-    lightAccent: Color(0xFF2563EB),
+    darkAccent: Color(0xFF5993F7),
+    lightAccent: Color(0xFF235CDB),
     darkAlt: Color(0xFF8B8CF9),
     lightAlt: Color(0xFF4338CA),
     darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
+    lightInfo: Color(0xFF03679E),
     darkCreative: Color(0xFFF0ABFC),
     lightCreative: Color(0xFFA21CAF),
   );
@@ -100,7 +100,7 @@ class OdePalette {
     darkAlt: Color(0xFFCBA6F7),
     lightAlt: Color(0xFF6D28D9),
     darkInfo: Color(0xFF89DCEB),
-    lightInfo: Color(0xFF0369A1),
+    lightInfo: Color(0xFF03679E),
     darkCreative: Color(0xFFF5C2E7),
     lightCreative: Color(0xFFA21CAF),
   );
@@ -110,14 +110,14 @@ class OdePalette {
     labelKey: 'ui.palette.dracula',
     brightness: Brightness.dark,
     nativeSurfaces: _draculaSurfaces,
-    darkAccent: Color(0xFFBD93F9),
+    darkAccent: Color(0xFFCAA7FA),
     lightAccent: Color(0xFF6D28D9),
-    darkAlt: Color(0xFFFF79C6),
+    darkAlt: Color(0xFFFF94D2),
     lightAlt: Color(0xFFA21CAF),
     darkInfo: Color(0xFF8BE9FD),
-    lightInfo: Color(0xFF0369A1),
+    lightInfo: Color(0xFF03679E),
     darkCreative: Color(0xFFFFB86C),
-    lightCreative: Color(0xFFB45309),
+    lightCreative: Color(0xFFA74C08),
   );
 
   static const nord = OdePalette(
@@ -125,13 +125,13 @@ class OdePalette {
     labelKey: 'ui.palette.nord',
     brightness: Brightness.dark,
     nativeSurfaces: _nordSurfaces,
-    darkAccent: Color(0xFF88C0D0),
+    darkAccent: Color(0xFF90C5D3),
     lightAccent: Color(0xFF2E5F7A),
-    darkAlt: Color(0xFFC6A3C0),
+    darkAlt: Color(0xFFD0B4CC),
     lightAlt: Color(0xFF7B3F76),
-    darkInfo: Color(0xFF8FBCBB),
+    darkInfo: Color(0xFF9BC4C3),
     lightInfo: Color(0xFF2B6A7F),
-    darkCreative: Color(0xFFE0A08A),
+    darkCreative: Color(0xFFE5B09F),
     lightCreative: Color(0xFF9C4A2F),
   );
 
@@ -140,13 +140,13 @@ class OdePalette {
     labelKey: 'ui.palette.gruvbox',
     brightness: Brightness.dark,
     nativeSurfaces: _gruvboxSurfaces,
-    darkAccent: Color(0xFFFE8019),
+    darkAccent: Color(0xFFFEA65E),
     lightAccent: Color(0xFFAF3A03),
-    darkAlt: Color(0xFF83A598),
+    darkAlt: Color(0xFFA7C0B6),
     lightAlt: Color(0xFF076678),
-    darkInfo: Color(0xFF8EC07C),
+    darkInfo: Color(0xFF9AC689),
     lightInfo: Color(0xFF0E6B6B),
-    darkCreative: Color(0xFFD3869B),
+    darkCreative: Color(0xFFE0ACBB),
     lightCreative: Color(0xFF8F3F71),
   );
 
@@ -155,13 +155,13 @@ class OdePalette {
     labelKey: 'ui.palette.tokyo_night',
     brightness: Brightness.dark,
     nativeSurfaces: _tokyoNightSurfaces,
-    darkAccent: Color(0xFF7AA2F7),
+    darkAccent: Color(0xFF7FA6F7),
     lightAccent: Color(0xFF2E5FCC),
     darkAlt: Color(0xFFBB9AF7),
     lightAlt: Color(0xFF6D28D9),
     darkInfo: Color(0xFF7DCFFF),
-    lightInfo: Color(0xFF0369A1),
-    darkCreative: Color(0xFFF7768E),
+    lightInfo: Color(0xFF03679E),
+    darkCreative: Color(0xFFF88399),
     lightCreative: Color(0xFFB4234A),
   );
 
@@ -175,9 +175,9 @@ class OdePalette {
     darkAlt: Color(0xFFFB923C),
     lightAlt: Color(0xFF9A3412),
     darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
+    lightInfo: Color(0xFF03669D),
     darkCreative: Color(0xFFF472B6),
-    lightCreative: Color(0xFFBE185D),
+    lightCreative: Color(0xFFBB185B),
   );
 
   static const frost = OdePalette(
@@ -190,7 +190,7 @@ class OdePalette {
     darkAlt: Color(0xFF5EEAD4),
     lightAlt: Color(0xFF115E59),
     darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
+    lightInfo: Color(0xFF03679E),
     darkCreative: Color(0xFFFBBF24),
     lightCreative: Color(0xFFA21CAF),
   );
@@ -290,7 +290,7 @@ const _nordSurfaces = OdePaletteSurfaces(
   muted: Color(0xFFC0C8D6),
   warning: Color(0xFFEBCB8B),
   warningSoft: Color(0xFF3D382A),
-  success: Color(0xFFA3BE8C),
+  success: Color(0xFFAAC395),
   successSoft: Color(0xFF263529),
 );
 
@@ -303,10 +303,10 @@ const _gruvboxSurfaces = OdePaletteSurfaces(
   surfaceHighest: Color(0xFF504945),
   line: Color(0xFF5A5149),
   text: Color(0xFFEBDBB2),
-  muted: Color(0xFFBDAE93),
+  muted: Color(0xFFC6B9A2),
   warning: Color(0xFFFABD2F),
   warningSoft: Color(0xFF3A321A),
-  success: Color(0xFFB8BB26),
+  success: Color(0xFFC0C23A),
   successSoft: Color(0xFF2A3219),
 );
 
@@ -336,7 +336,7 @@ const _paperSurfaces = OdePaletteSurfaces(
   line: Color(0xFFE3D7C3),
   text: Color(0xFF241B10),
   muted: Color(0xFF675A48),
-  warning: Color(0xFF9A5C0A),
+  warning: Color(0xFF8B5207),
   warningSoft: Color(0xFFF7E8CD),
   success: Color(0xFF166534),
   successSoft: Color(0xFFE1F1E5),
@@ -352,7 +352,7 @@ const _frostSurfaces = OdePaletteSurfaces(
   line: Color(0xFFD2E0EE),
   text: Color(0xFF0A1929),
   muted: Color(0xFF4E6175),
-  warning: Color(0xFF9A5C0A),
+  warning: Color(0xFF8B5207),
   warningSoft: Color(0xFFF5EBD8),
   success: Color(0xFF166534),
   successSoft: Color(0xFFE1F2E8),
@@ -441,8 +441,8 @@ class OdeColors extends ThemeExtension<OdeColors> {
     line: darkLine,
     text: darkInk,
     muted: darkMuted,
-    accent: Color(0xFF4F8DF7),
-    accentSoft: Color(0xFF202A3C),
+    accent: Color(0xFF5993F7),
+    accentSoft: Color(0xFF232D3E),
     accentAlt: Color(0xFF8B8CF9),
     accentAltSoft: Color(0xFF262840),
     warning: Color(0xFFF2B45C),
@@ -466,11 +466,11 @@ class OdeColors extends ThemeExtension<OdeColors> {
     line: Color(0xFFE0E6EF),
     text: Color(0xFF0B1220),
     muted: Color(0xFF58657A),
-    accent: Color(0xFF2563EB),
+    accent: Color(0xFF235CDB),
     accentSoft: Color(0xFFE7EEFF),
     accentAlt: Color(0xFF4338CA),
     accentAltSoft: Color(0xFFECEBFF),
-    warning: Color(0xFF9A5C0A),
+    warning: Color(0xFF8B5207),
     warningSoft: Color(0xFFFCF0DC),
     success: Color(0xFF166534),
     successSoft: Color(0xFFE4F5EA),
@@ -502,6 +502,9 @@ class OdeColors extends ThemeExtension<OdeColors> {
     Color tint(Color color, double amount) =>
         Color.alphaBlend(accent.withValues(alpha: amount), color);
 
+    // High-contrast surfaces move away from the ink colour on every palette:
+    // darker than any dark native surface, lighter than any light one, so the
+    // ratio can only rise.
     final background = highContrast
         ? (dark ? const Color(0xFF101010) : const Color(0xFFF8FAFE))
         : (native?.background ??
@@ -509,22 +512,22 @@ class OdeColors extends ThemeExtension<OdeColors> {
                   ? tint(base.background, 0.020)
                   : tint(base.background, 0.010)));
     final backgroundAlt = highContrast
-        ? (dark ? const Color(0xFF0C0C0C) : const Color(0xFFEEF3FB))
+        ? (dark ? const Color(0xFF0C0C0C) : const Color(0xFFEFF4FC))
         : (native?.backgroundAlt ??
               (dark
                   ? tint(base.backgroundAlt, 0.015)
                   : tint(base.backgroundAlt, 0.008)));
     final surfaceLow = highContrast
-        ? (dark ? const Color(0xFF151515) : const Color(0xFFF2F6FC))
+        ? (dark ? const Color(0xFF151515) : const Color(0xFFF7FAFE))
         : (native?.surfaceLow ?? tint(base.surfaceLow, dark ? 0.018 : 0.008));
     final card = highContrast
         ? (dark ? const Color(0xFF191919) : Colors.white)
         : (native?.card ?? tint(base.card, dark ? 0.020 : 0.004));
     final cardAlt = highContrast
-        ? (dark ? const Color(0xFF222223) : const Color(0xFFF7FAFF))
+        ? (dark ? const Color(0xFF222223) : const Color(0xFFFAFCFF))
         : (native?.cardAlt ?? tint(base.cardAlt, dark ? 0.025 : 0.006));
     final surfaceHighest = highContrast
-        ? (dark ? const Color(0xFF2A2A2C) : const Color(0xFFE2E9F4))
+        ? (dark ? const Color(0xFF2A2A2C) : const Color(0xFFEEF3FA))
         : (native?.surfaceHighest ??
               tint(base.surfaceHighest, dark ? 0.030 : 0.012));
 
@@ -546,13 +549,15 @@ class OdeColors extends ThemeExtension<OdeColors> {
           ? (dark ? const Color(0xFFC8C8C8) : const Color(0xFF3B4964))
           : (native?.muted ?? base.muted),
       accent: accent,
+      // Keep the soft tint subtle in high contrast too: a stronger alpha
+      // would brighten the dark surface and lower the accent-on-soft ratio.
       accentSoft: Color.alphaBlend(
-        accent.withValues(alpha: dark ? (highContrast ? 0.22 : 0.17) : 0.11),
+        accent.withValues(alpha: dark ? 0.17 : 0.11),
         background,
       ),
       accentAlt: alt,
       accentAltSoft: Color.alphaBlend(
-        alt.withValues(alpha: dark ? (highContrast ? 0.22 : 0.16) : 0.10),
+        alt.withValues(alpha: dark ? 0.16 : 0.10),
         background,
       ),
       warning: native?.warning ?? base.warning,
@@ -695,7 +700,7 @@ ThemeData buildOdeTheme({
         surfaceContainerHighest: dark ? c.surfaceHighest : null,
         outline: c.line,
         outlineVariant: dark ? c.line : c.line.withValues(alpha: 0.65),
-        error: dark ? const Color(0xFFF08A80) : const Color(0xFFB3261E),
+        error: dark ? const Color(0xFFF4A8A0) : const Color(0xFFB3261E),
       );
 
   final base = ThemeData(
@@ -753,7 +758,7 @@ ThemeData buildOdeTheme({
     textTheme: textTheme.copyWith(
       headlineSmall: role(
         textTheme.headlineSmall,
-        fontSize: type(25),
+        fontSize: type(OdeType.headline),
         fontWeight: FontWeight.w700,
         letterSpacing: -0.4,
         height: 1.35,
@@ -761,33 +766,33 @@ ThemeData buildOdeTheme({
       ),
       titleLarge: role(
         textTheme.titleLarge,
-        fontSize: type(19),
+        fontSize: type(OdeType.titleLarge),
         fontWeight: FontWeight.w700,
         height: 1.4,
         color: c.text,
       ),
       titleMedium: role(
         textTheme.titleMedium,
-        fontSize: type(15.5),
+        fontSize: type(OdeType.title),
         fontWeight: FontWeight.w600,
         height: 1.5,
         color: c.text,
       ),
       bodyMedium: role(
         textTheme.bodyMedium,
-        fontSize: type(14),
+        fontSize: type(OdeType.body),
         height: 1.7,
         color: c.text,
       ),
       bodySmall: role(
         textTheme.bodySmall,
-        fontSize: type(12.5),
+        fontSize: type(OdeType.caption),
         height: 1.6,
         color: c.muted,
       ),
       labelLarge: role(
         textTheme.labelLarge,
-        fontSize: type(14),
+        fontSize: type(OdeType.body),
         fontWeight: FontWeight.w600,
         color: c.text,
       ),
@@ -856,7 +861,7 @@ ThemeData buildOdeTheme({
         ),
         textStyle: const TextStyle(
           fontFamily: 'Vazirmatn',
-          fontSize: 15,
+          fontSize: OdeType.body,
           fontWeight: FontWeight.w700,
         ),
         shape: RoundedRectangleBorder(
@@ -874,7 +879,7 @@ ThemeData buildOdeTheme({
         ),
         textStyle: const TextStyle(
           fontFamily: 'Vazirmatn',
-          fontSize: 14,
+          fontSize: OdeType.body,
           fontWeight: FontWeight.w600,
         ),
         shape: RoundedRectangleBorder(borderRadius: controlRadius),
@@ -885,7 +890,7 @@ ThemeData buildOdeTheme({
         foregroundColor: c.accent,
         textStyle: const TextStyle(
           fontFamily: 'Vazirmatn',
-          fontSize: 13,
+          fontSize: OdeType.label,
           fontWeight: FontWeight.w600,
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -906,7 +911,7 @@ ThemeData buildOdeTheme({
         textStyle: const WidgetStatePropertyAll(
           TextStyle(
             fontFamily: 'Vazirmatn',
-            fontSize: 13,
+            fontSize: OdeType.label,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -958,7 +963,7 @@ ThemeData buildOdeTheme({
       labelStyle: TextStyle(
         fontFamily: 'Vazirmatn',
         color: c.muted,
-        fontSize: 12.5,
+        fontSize: OdeType.caption,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -975,7 +980,7 @@ ThemeData buildOdeTheme({
       ),
       textStyle: const TextStyle(
         fontFamily: 'Vazirmatn',
-        fontSize: 12,
+        fontSize: OdeType.caption,
         color: Colors.white,
       ),
       waitDuration: const Duration(milliseconds: 500),

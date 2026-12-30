@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/theme.dart';
+import '../../../shared/ui/design.dart';
 
 const int kMatrixMaxSize = 8;
 
@@ -500,7 +501,7 @@ class _MatrixInputState extends State<MatrixInput> {
                                         style: const TextStyle(
                                           fontFamily: 'DejaVu Sans Mono',
                                           fontFamilyFallback: ['monospace'],
-                                          fontSize: 14,
+                                          fontSize: OdeType.body,
                                         ),
                                         decoration: InputDecoration(
                                           isDense: true,

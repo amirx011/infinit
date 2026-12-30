@@ -9,7 +9,7 @@ extension _ResultSolutionPlan on ResultView {
       title: Text(
         l10n.t('ui.check_by_substitution'),
         style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+            ?.copyWith(fontSize: OdeType.body, fontWeight: FontWeight.w700),
       ),
       expanded: true,
       onToggle: null,
@@ -237,12 +237,12 @@ class _SolutionPlanBlock extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: Math.tex(
             safeMath(latex),
-            textStyle: TextStyle(fontSize: 15, color: c.text),
+            textStyle: TextStyle(fontSize: OdeType.title, color: c.text),
             onErrorFallback: (error) => Text(
               latex,
               style: TextStyle(
                 fontFamily: 'DejaVu Sans Mono',
-                fontSize: 12.5,
+                fontSize: OdeType.caption,
                 color: c.text.withValues(alpha: 0.8),
               ),
             ),
@@ -254,7 +254,7 @@ class _SolutionPlanBlock extends StatelessWidget {
     Widget label(String text) => Text(
       text,
       style: theme.bodySmall?.copyWith(
-        fontSize: 12,
+        fontSize: OdeType.caption,
         fontWeight: FontWeight.w700,
         letterSpacing: 0.2,
         color: c.text.withValues(alpha: 0.72),
@@ -280,7 +280,7 @@ class _SolutionPlanBlock extends StatelessWidget {
                 child: Text(
                   l10n.t('ui.how_this_was_solved'),
                   style: theme.titleSmall?.copyWith(
-                    fontSize: 13,
+                    fontSize: OdeType.label,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -292,7 +292,7 @@ class _SolutionPlanBlock extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.bodySmall?.copyWith(
-                    fontSize: 11.5,
+                    fontSize: OdeType.caption,
                     fontWeight: FontWeight.w600,
                     color: c.accent,
                   ),

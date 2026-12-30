@@ -31,7 +31,24 @@ class _CommandPaletteState extends State<_CommandPalette> {
 
   List<_DrawerEntry> get _matches {
     final query = _query.trim().toLowerCase();
-    if (query.isEmpty) return widget.entries.take(10).toList();
+    if (query.isEmpty) {
+      // Keep all pages visible and leave room for pinned shortcuts even when
+      // the tool catalogue is long.
+      final pages = widget.entries
+          .where((e) => e.category == _PaletteCategory.pages)
+          .toList();
+      final tools = widget.entries
+          .where((e) => e.category == _PaletteCategory.tools)
+          .toList();
+      final pinned = widget.entries
+          .where((e) => e.category == _PaletteCategory.pinned)
+          .toList();
+      return [
+        ...pages,
+        ...tools.take(pinned.isEmpty ? 4 : 2),
+        ...pinned,
+      ].take(10).toList();
+    }
     return widget.entries
         .where(
           (e) =>
@@ -67,6 +84,12 @@ class _CommandPaletteState extends State<_CommandPalette> {
 
   void _select(_DrawerEntry entry) => Navigator.of(context).pop(entry);
 
+  String _sectionTitle(_PaletteCategory category) => switch (category) {
+    _PaletteCategory.pages => widget.l10n.t('ui.palette_pages'),
+    _PaletteCategory.tools => widget.l10n.t('ui.tools'),
+    _PaletteCategory.pinned => widget.l10n.t('ui.pinned'),
+  };
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -76,11 +99,14 @@ class _CommandPaletteState extends State<_CommandPalette> {
     return Dialog(
       backgroundColor: c.card,
       insetPadding: const EdgeInsets.all(24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(OdeRadius.xl),
+        side: BorderSide(color: c.line, width: OdeBorder.hairline),
+      ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: const BoxConstraints(maxWidth: 580),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -117,11 +143,35 @@ class _CommandPaletteState extends State<_CommandPalette> {
                 )
               else
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 360),
+                  constraints: BoxConstraints(
+                    maxHeight: (MediaQuery.sizeOf(context).height * 0.5).clamp(
+                      240,
+                      420,
+                    ),
+                  ),
                   child: ListView(
                     shrinkWrap: true,
                     children: [
-                      for (var i = 0; i < matches.length; i++)
+                      for (var i = 0; i < matches.length; i++) ...[
+                        if (i == 0 ||
+                            matches[i].category != matches[i - 1].category)
+                          Padding(
+                            padding: EdgeInsetsDirectional.fromSTEB(
+                              10,
+                              i == 0 ? 2 : 12,
+                              10,
+                              6,
+                            ),
+                            child: Text(
+                              _sectionTitle(matches[i].category),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: c.muted,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.2,
+                                  ),
+                            ),
+                          ),
                         Padding(
                           padding: const EdgeInsets.only(bottom: 2),
                           child: _CommandPaletteItem(
@@ -131,27 +181,80 @@ class _CommandPaletteState extends State<_CommandPalette> {
                             onTap: () => _select(matches[i]),
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(Icons.keyboard_rounded, size: 14, color: c.muted),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      l.t('ui.enter_to_open_esc_to_close'),
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(fontSize: 11),
+              Divider(color: c.line, height: 1),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Wrap(
+                  spacing: 14,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _PaletteHint(
+                      keys: const ['↑', '↓'],
+                      label: l.t('ui.palette_hint_navigate'),
                     ),
-                  ),
-                ],
+                    _PaletteHint(
+                      keys: const ['↵'],
+                      label: l.t('ui.palette_hint_open'),
+                    ),
+                    _PaletteHint(keys: const ['Esc'], label: l.t('ui.close')),
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PaletteHint extends StatelessWidget {
+  const _PaletteHint({required this.keys, required this.label});
+
+  final List<String> keys;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final key in keys) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(
+              color: c.cardAlt,
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: c.line, width: OdeBorder.hairline),
+            ),
+            child: Text(
+              key,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                fontFamily: 'SpaceGrotesk',
+                fontSize: OdeType.micro,
+                fontWeight: FontWeight.w600,
+                color: c.muted,
+              ),
+            ),
+          ),
+          const SizedBox(width: 3),
+        ],
+        const SizedBox(width: 2),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(fontSize: OdeType.micro, color: c.muted),
+        ),
+      ],
     );
   }
 }
@@ -174,7 +277,7 @@ class _CommandPaletteItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final radius = BorderRadius.circular(12);
+    final radius = BorderRadius.circular(OdeRadius.sm);
     return OdeTapSurface(
       onTap: onTap,
       borderRadius: radius,
@@ -182,7 +285,7 @@ class _CommandPaletteItem extends StatelessWidget {
       hoverColor: c.accent.withValues(alpha: 0.08),
       childBuilder: (context, hovered, focused) {
         final highlighted = active || hovered || focused;
-        return Container(
+        final row = Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: BoxDecoration(
             borderRadius: radius,
@@ -209,7 +312,7 @@ class _CommandPaletteItem extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Vazirmatn',
-                    fontSize: 13.5,
+                    fontSize: OdeType.body,
                     fontWeight: FontWeight.w600,
                     color: highlighted ? c.accent : c.text,
                   ),
@@ -224,7 +327,7 @@ class _CommandPaletteItem extends StatelessWidget {
                     textAlign: TextAlign.end,
                     style: TextStyle(
                       fontFamily: 'Vazirmatn',
-                      fontSize: 11.5,
+                      fontSize: OdeType.caption,
                       color: c.muted,
                     ),
                   ),
@@ -237,6 +340,24 @@ class _CommandPaletteItem extends StatelessWidget {
               ),
             ],
           ),
+        );
+        if (!active) return row;
+        return Stack(
+          children: [
+            row,
+            PositionedDirectional(
+              start: 0,
+              top: 7,
+              bottom: 7,
+              child: Container(
+                width: 3,
+                decoration: BoxDecoration(
+                  color: c.accent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

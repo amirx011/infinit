@@ -6,6 +6,7 @@ import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/models/library.dart';
+import 'package:infinit/src/features/saved/pages/saved_page.dart';
 
 Future<void> _pumpApp(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1200, 2400);
@@ -97,7 +98,13 @@ void main() {
     expect(find.text('Build the polynomial'), findsNothing);
     expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
     expect(_headerTitle('Tools'), findsOneWidget);
-    expect(find.text('infinit'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('app-header')),
+        matching: find.text('infinit'),
+      ),
+      findsNothing,
+    );
 
     await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
     await tester.pumpAndSettle();
@@ -115,7 +122,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
     expect(_headerTitle('Tools'), findsOneWidget);
-    expect(find.text('infinit'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('app-header')),
+        matching: find.text('infinit'),
+      ),
+      findsNothing,
+    );
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -152,23 +165,17 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    final saved = find.text('x^2');
-    await tester.dragUntilVisible(
-      saved.first,
-      find.byKey(const ValueKey('home-scroll')),
-      const Offset(0, -300),
-    );
+    await _openSideDestination(tester, 'Library');
+    final saved = find.byType(SavedPage);
+    expect(saved, findsOneWidget);
+    final row = find.descendant(of: saved, matching: find.text('x^2'));
+    expect(row, findsOneWidget);
+    await tester.ensureVisible(row);
     await tester.pumpAndSettle();
-    await tester.tap(
-      find
-          .descendant(
-            of: find.byKey(const ValueKey('home-footer')),
-            matching: saved,
-          )
-          .first,
-    );
+    await tester.tap(row);
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
     expect(find.text('infinit'), findsOneWidget);
     expect(find.text('Modules'), findsNothing);
     expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);

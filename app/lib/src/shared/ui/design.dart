@@ -33,8 +33,7 @@ abstract final class OdeSpace {
       OdeBreakpoints.scaled(width, base);
 
   /// Fluid gutter for one horizontal side.
-  static double gutter(double width) =>
-      OdeBreakpoints.horizontalGutter(width);
+  static double gutter(double width) => OdeBreakpoints.horizontalGutter(width);
 
   static const EdgeInsets card = EdgeInsets.all(xxl);
   static const EdgeInsets cardTight = EdgeInsets.symmetric(
@@ -49,6 +48,35 @@ abstract final class OdeSpace {
     horizontal: md,
     vertical: sm,
   );
+}
+
+/// Type scale, matching the theme's text roles plus compact chrome steps.
+///
+/// Prefer a theme text style (`titleMedium`, `bodyMedium`, `bodySmall`, ...)
+/// when a role exists. When a widget must override a size, use one of these
+/// tokens so every screen shares one closed scale instead of adding one-off
+/// values such as 9.5 or 13.2.
+abstract final class OdeType {
+  /// Keycaps, counters, axis ticks and tiny badges.
+  static const double micro = 11;
+
+  /// `bodySmall`: captions, hints and dense metadata.
+  static const double caption = 12;
+
+  /// `textButton` / segmented controls: small labels and compact buttons.
+  static const double label = 13;
+
+  /// `bodyMedium` / `labelLarge`: reading copy and primary button labels.
+  static const double body = 14;
+
+  /// `titleMedium`: card titles, section labels and step titles.
+  static const double title = 15.5;
+
+  /// `titleLarge`: page groups and display formulas.
+  static const double titleLarge = 19;
+
+  /// `headlineSmall`: page titles and enlarged math previews.
+  static const double headline = 25;
 }
 
 /// Border strokes. Every standard surface, input and divider uses the same

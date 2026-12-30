@@ -360,38 +360,31 @@ void main() {
   });
 
   group('home notebook and destination parity', () {
-    testWidgets(
-      'home renders the notebook with discovery sections in its footer',
-      (tester) async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
-        _size(tester, 1280, 1800);
-        final settings = await _settings();
-        await tester.pumpWidget(InfinitApp(settings: settings));
-        await tester.pump(const Duration(milliseconds: 300));
+    testWidgets('home renders only the notebook without discovery sections', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      _size(tester, 1280, 1800);
+      final settings = await _settings();
+      await tester.pumpWidget(InfinitApp(settings: settings));
+      await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-        expect(find.byKey(const ValueKey('notebook')), findsNothing);
-        expect(find.byKey(const ValueKey('solve-hero')), findsNothing);
-        expect(find.byKey(const ValueKey('home-footer')), findsOneWidget);
-        expect(find.byKey(const ValueKey('solve-action-scan')), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('solve-action-handwrite')),
-          findsOneWidget,
-        );
-        expect(find.byType(TextField), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+      expect(find.byKey(const ValueKey('notebook')), findsNothing);
+      expect(find.byKey(const ValueKey('solve-hero')), findsNothing);
+      expect(find.byKey(const ValueKey('home-footer')), findsNothing);
+      expect(find.byKey(const ValueKey('home-areas')), findsNothing);
+      expect(find.byKey(const ValueKey('home-numerical')), findsNothing);
+      expect(find.byKey(const ValueKey('home-visual3d')), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
 
-        await tester.dragUntilVisible(
-          find.byKey(const ValueKey('home-areas')),
-          find.byKey(const ValueKey('home-scroll')),
-          const Offset(0, -300),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('home-areas')), findsOneWidget);
-        expect(find.byKey(const ValueKey('home-numerical')), findsOneWidget);
-        expect(find.byKey(const ValueKey('home-visual3d')), findsOneWidget);
-      },
-    );
+      // Scan and handwrite moved from the old footer to the notebook menu.
+      await tester.tap(find.byKey(const ValueKey('notebook-overflow')));
+      await tester.pumpAndSettle();
+      expect(find.text('Scan'), findsOneWidget);
+      expect(find.text('Handwrite'), findsOneWidget);
+    });
 
     testWidgets(
       'home cell evaluates in place and the Notebook destination keeps it',
@@ -423,54 +416,47 @@ void main() {
       },
     );
 
-    testWidgets('home area cards match the seven Tools branches in order', (
-      tester,
-    ) async {
-      _size(tester, 1280, 1800);
-      final settings = await _settings();
-      await tester.pumpWidget(InfinitApp(settings: settings));
-      await tester.pump(const Duration(milliseconds: 300));
+    testWidgets(
+      'Tools branches match the seven areas and open 3D workbenches',
+      (tester) async {
+        _size(tester, 1280, 1800);
+        final settings = await _settings();
+        await tester.pumpWidget(InfinitApp(settings: settings));
+        await tester.pump(const Duration(milliseconds: 300));
 
-      final l10n = const L10n(Locale('en'));
-      const keys = [
-        'ui.area.calculus',
-        'ui.area.de',
-        'ui.area.linalg',
-        'ui.area.geometry',
-        'ui.area.discrete',
-        'ui.area.probability',
-        'ui.home.visual3d',
-      ];
-      await tester.ensureVisible(find.byKey(const ValueKey('home-area-6')));
-      await tester.pumpAndSettle();
+        await _openDestination(tester, 'Tools');
+        expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
 
-      for (var i = 0; i < keys.length; i++) {
-        final card = find.byKey(ValueKey('home-area-$i'));
-        expect(card, findsOneWidget, reason: keys[i]);
-        expect(
-          find.descendant(of: card, matching: find.text(l10n.t(keys[i]))),
-          findsOneWidget,
-          reason: keys[i],
-        );
-      }
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('home-areas')),
-          matching: find.text(l10n.t('ui.area.applications')),
-        ),
-        findsNothing,
-      );
+        final l10n = const L10n(Locale('en'));
+        const branches = [
+          ('calculus', 'ui.area.calculus'),
+          ('de', 'ui.area.de'),
+          ('linalg', 'ui.area.linalg'),
+          ('geometry', 'ui.area.geometry'),
+          ('discrete', 'ui.area.discrete'),
+          ('probability', 'ui.area.probability'),
+          ('visual3d', 'ui.home.visual3d'),
+        ];
+        for (final (id, key) in branches) {
+          final chip = find.byKey(ValueKey('tools-branch-$id'));
+          expect(chip, findsOneWidget, reason: id);
+          expect(
+            find.descendant(of: chip, matching: find.text(l10n.t(key))),
+            findsOneWidget,
+            reason: key,
+          );
+        }
 
-      await tester.tap(find.byKey(const ValueKey('home-area-6')));
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(ValueKey('section-home-$kVisual3dHomePage')),
-        findsOneWidget,
-      );
-      expect(find.text('Implicit 3D surfaces'), findsWidgets);
-      expect(find.text('Space curve'), findsWidgets);
-      expect(find.text('Parametric surface'), findsWidgets);
-    });
+        final visual3d = find.byKey(const ValueKey('tools-branch-visual3d'));
+        await tester.ensureVisible(visual3d);
+        await tester.pumpAndSettle();
+        await tester.tap(visual3d);
+        await tester.pumpAndSettle();
+        expect(find.text('Implicit 3D surfaces'), findsWidgets);
+        expect(find.text('Space curve'), findsWidgets);
+        expect(find.text('Parametric surface'), findsWidgets);
+      },
+    );
   });
 
   group('desktop interaction and surface polish', () {
@@ -575,58 +561,54 @@ void main() {
     });
 
     testWidgets(
-      'tool cards and area cards expose pointer, focus and keyboard states',
+      'Tools branch chips and tool cards expose pointer, focus and keyboard states',
       (tester) async {
         _size(tester, 1280, 1000);
         final settings = await _settings();
         await tester.pumpWidget(InfinitApp(settings: settings));
         await tester.pump(const Duration(milliseconds: 300));
 
+        await _openDestination(tester, 'Tools');
         final context = tester.element(
-          find.byKey(const ValueKey('home-notebook')),
+          find.byKey(const ValueKey('tools-page')),
         );
         final colors = Theme.of(context).extension<OdeColors>()!;
 
-        final pinnedTitle = find.text('Laplace & inverse transforms');
-        await tester.ensureVisible(pinnedTitle);
+        final branch = find.byKey(const ValueKey('tools-branch-de'));
+        await tester.ensureVisible(branch);
         await tester.pumpAndSettle();
-        final pinnedInk = find
-            .ancestor(of: pinnedTitle, matching: find.byType(InkWell))
-            .first;
-        expect(_hasClickCursor(tester, pinnedInk), isTrue);
-        expect(tester.widget<Text>(pinnedTitle).style?.color, colors.text);
-        await _hover(tester, pinnedInk);
-        expect(tester.widget<Text>(pinnedTitle).style?.color, colors.accent);
-        final pinnedFocus = _focusNodeForInkWell(tester, pinnedInk);
-        pinnedFocus.requestFocus();
-        await tester.pump();
-        expect(find.byKey(const ValueKey('ode-focus-ring')), findsOneWidget);
-
-        final area = find.byKey(const ValueKey('home-area-0'));
-        await tester.ensureVisible(area);
-        await tester.pumpAndSettle();
-        final areaInk = find
-            .descendant(of: area, matching: find.byType(InkWell))
-            .first;
-        expect(_hasClickCursor(tester, areaInk), isTrue);
-        final areaTitle = find.descendant(
-          of: area,
-          matching: find.text('Calculus'),
+        expect(_hasClickCursor(tester, branch), isTrue);
+        final branchTitle = find.descendant(
+          of: branch,
+          matching: find.text('Differential equations'),
         );
-        expect(tester.widget<Text>(areaTitle).style?.color, colors.text);
-        await _hover(tester, areaInk);
-        expect(tester.widget<Text>(areaTitle).style?.color, colors.accent);
+        expect(tester.widget<Text>(branchTitle).style?.color, colors.text);
+        await _hover(tester, branch);
+        expect(tester.widget<Text>(branchTitle).style?.color, colors.accent);
 
-        final areaFocus = _focusNodeForInkWell(tester, areaInk);
-        areaFocus.requestFocus();
+        final branchFocus = _focusNodeForInkWell(tester, branch);
+        branchFocus.requestFocus();
         await tester.pump();
         expect(find.byKey(const ValueKey('ode-focus-ring')), findsOneWidget);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
-        expect(
-          find.byKey(ValueKey('section-home-$kCalculusHomePage')),
-          findsOneWidget,
-        );
+        expect(find.byKey(const ValueKey('tools-body-de')), findsOneWidget);
+
+        final search = find.byKey(const ValueKey('tools-search'));
+        await tester.enterText(search, 'laplace');
+        await tester.pumpAndSettle();
+        final cardTitle = find.text('Laplace transform').last;
+        final cardInk = find
+            .ancestor(of: cardTitle, matching: find.byType(InkWell))
+            .first;
+        expect(_hasClickCursor(tester, cardInk), isTrue);
+        expect(tester.widget<Text>(cardTitle).style?.color, colors.text);
+        await _hover(tester, cardInk);
+        expect(tester.widget<Text>(cardTitle).style?.color, colors.accent);
+        final cardFocus = _focusNodeForInkWell(tester, cardInk);
+        cardFocus.requestFocus();
+        await tester.pump();
+        expect(find.byKey(const ValueKey('ode-focus-ring')), findsOneWidget);
       },
     );
 

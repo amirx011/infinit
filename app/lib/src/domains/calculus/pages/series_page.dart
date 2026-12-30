@@ -12,6 +12,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/math_editor_field.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class SeriesPage extends StatefulWidget {
   const SeriesPage({
@@ -197,12 +198,12 @@ class _SeriesPageState extends State<SeriesPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _run,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.waves_rounded, size: 19),
@@ -319,7 +320,7 @@ class _PartialSumPlot extends StatelessWidget {
           MathText(
             l10n.t('ui.partial_sums_s_k'),
             style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontSize: 14),
+                ?.copyWith(fontSize: OdeType.body),
           ),
           const SizedBox(height: 12),
           MathPlot(

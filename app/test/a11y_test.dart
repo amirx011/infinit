@@ -218,7 +218,7 @@ void main() {
   });
 
   testWidgets(
-    'home and command palette arrows follow RTL without double flips',
+    'home, Tools and command palette arrows follow RTL without double flips',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       try {
@@ -232,7 +232,19 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 400));
 
+        // Home is only the notebook; the Tools hub link cards carry the
+        // directional arrows.
         expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('nav-side')),
+                matching: find.text('ابزارها'),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
         expect(find.byIcon(Icons.arrow_forward_rounded), findsWidgets);
 
         await tester.tap(find.byIcon(Icons.search_rounded).first);

@@ -219,12 +219,13 @@ separate `universal_solver_page.dart` was deleted; page ID 165 still exists and
 redirects to the notebook (263), and the start-page list offers only the
 notebook. Keep that redirect: 165 lives in persisted state.
 
-- The home screen embeds `NotebookPage` directly (`ValueKey('home-notebook')`)
-  instead of an ask bar; the old `_AskHero` / "Type here…" entry was removed.
-  Scan/Write/Upload remain a compact `_HomeActions` row below the notebook.
-  `_HomePage` requires `engine`, `engineError` and `store`; `page_factory.dart`
-  must pass them at every `_HomePage` call site. Any home/notebook change updates
-  `widget_test.dart`, the accessibility tests and all 18 home goldens.
+- Home (index 0) embeds `NotebookPage` directly (`ValueKey('home-notebook')`);
+  the Notebook destination uses `ValueKey('notebook')` over the same live
+  workspace. Scan and Handwrite live in the notebook overflow menu; there is
+  no footer or discovery row below the cells. `_homeNotebook` requires `engine`,
+  `engineError` and `store`; `page_factory.dart` must pass them at both call
+  sites. Any home/notebook change updates `widget_test.dart`, the accessibility
+  tests and all home goldens.
 
 - `model/notebook_document.dart` owns cells, sources, outputs and the schema.
   It has no Flutter dependency and is the unit of save/export later.
@@ -329,58 +330,39 @@ About stay reachable from the header and sidebar.
   `ux_matrix_test.dart`. The matrix goldens intentionally show bottom nav on
   phones, the rail on tablets and the sidebar at the 1280 dp desktop size.
 
-### 2.4 Solve Home, mobile 2D input and notebook toolbar
+### 2.4 Home notebook, mobile editor and notebook toolbar
 
-The Solve destination (index 0) is `SolveHomePage` (`solve-home`), not an
-embedded `NotebookPage`:
+Home (index 0) is the notebook itself. `_homeNotebook` in
+`app/lib/app/shell/page_factory.dart` returns `NotebookPage` keyed
+`home-notebook` for Home and `notebook` for the Notebook destination; both
+share the live `_notebookWorkspace` and scroll key `home-scroll`, and Home has
+no discovery footer below the cells.
 
-- The centered hero (`solve-hero`) carries the shared smart input.  It offers
-  Type (text `MathInputField`), 2D (`MathEditorView`) and Scan/Handwrite
-  (`onScan(ScanSource.camera/ink)`), plus Saved Problems
-  (`home-recent`, from `AppSettings.favorites`) and Pinned Tools
-  (`home-pinned`, user module favorites or the starter shelf).  Quick Solve
-  evaluates in place through the native engine: the hero renders
-  `ResultView` directly below in `home-result` with an `Open in Notebook`
-  secondary action (`home-open-notebook`) that calls
-  `NotebookWorkspace.appendSeed` and opens `kNotebookPage`.  Submitting no
-  longer forces notebook navigation; tests expect the inline answer (or
-  click `home-open-notebook`).  A bare matrix literal in Quick Solve routes
-  through `NativeKernelClient.matrixLiteralPayload` + `linalg_det` so matrix
-  answers keep their matrix result instead of failing parse.
+- Former Home footer affordances live in their own destinations and menus:
+  saved problems and favorite modules (with Assistant and Study library
+  actions) in Library (`SavedPage`, `saved`); pinned/favorite tools in the
+  sidebar Pinned section and the Tools hub Frequently Used strip; the seven
+  area branches (including `visual3d`) in the Tools hub
+  (`tools-branch-<id>`, link cards `tools-link-<page>` inside
+  `tools-link-grid`). Numerical methods stay reachable through Tools
+  branches/search.
+- Scan and Handwrite live in the notebook overflow menu
+  (`notebook-overflow`, wired through optional `NotebookPage.onScan` /
+  `onHandwrite` callbacks). A confirmed reading appends a cell through
+  `NotebookWorkspace.appendSeed` when already on Home/Notebook, otherwise it
+  opens `kNotebookPage` with the reading as seed.
 - Input mode is persisted in `AppSettings.inputMode` (`2d` / `text`,
   `inputModeFor(compact:)`): compact (`<600 dp`) defaults to 2D, desktop
-  defaults to text.  Notebook cells, matrix editors and the scanner keep
-  plain text as their default.  Mode toggles are `solve-mode-2d` /
-  `solve-mode-text`; `math-keyboard-system` switches to text and focuses the
-  field.
-- Compact 2D uses the docked `MathKeyboard` (`math-keyboard`) with tabs
-  `123 & Ops`, `f(x) & Calc`, `ABC & Matrix`; it replaces the editor's inline
-  palette (`MathEditorView(showPalette: false)`) so the OS soft keyboard is
-  never raised by the custom focus tree.  The keyboard starts hidden and
-  appears only while the 2D editor owns focus (focus listener plus a
-  `TapRegion` group around editor + keyboard so an outside tap dismisses);
-  the header `keyboard_hide` control (`math-keyboard-dismiss`), outside tap
-  and submitting all collapse it.  Keys use 48 dp minimum targets with
-  `Semantics(button: true, excludeSemantics: true, label: ...)`, and the 2D
-  surface exposes `MathEditorView(semanticsLabel: ...)`; slots are excluded
-  from semantics so the a11y guideline sees exactly one labelled control.
-  Function template keys leave the caret inside their parentheses
-  (`sin(|)`, `diff(|, x)`) and the root key focuses the radicand.
-- Solve Home owns the scroll view keyed `home-scroll` and applies
-  `OdeBreakpoints.outerPadding` / `horizontalGutter(width)` directly (no
-  nested gutter padding).  Server/area cards and desktop sections remain below
-  the fold; tests that need Areas must scroll `home-scroll`.  The seven Area
-  cards (`home-areas`, `home-area-$i`) are generated from `_toolsBranches` in
-  Tools order (Calculus, Differential equations, Linear algebra, Geometry,
-  Discrete mathematics, Probability & statistics, 3D visualisation),
-  including `kVisual3dHomePage`; the old duplicate advanced-tools shelf is
-  gone.  Home fluid grids carry keys `home-recent-grid`, `home-pinned-grid`,
-  `home-numerical-grid` and `home-visual3d-grid`.
+  defaults to text. Settings exposes `input-mode-2d` / `input-mode-text`.
+  Notebook cells, matrix editors and the scanner keep plain text as their
+  default; each cell toggles an inline 2D `MathEditorView` with the
+  `ui.editor_2d` / `ui.editor_text` tooltip, and `MathKeyboard` remains a
+  standalone shared widget (not mounted in Home).
 - `NotebookPage`'s toolbar has three primary actions (Run all, Add a cell,
   Variables) plus the File menu (`ui.notebook_file`) and overflow menu
-  (`notebook-overflow`, tooltip `ui.notebook_more`) with Markdown, Restart,
-  Undo, Clear outputs and History.  The Inspector/Variables rail uses
-  `OdeBreakpoints.inspectorWidth(width)`.
+  (`notebook-overflow`, tooltip `ui.notebook_more`) with Scan, Handwrite (when
+  callbacks are supplied), Markdown, Restart, Undo, Clear outputs and History.
+  The Inspector/Variables rail uses `OdeBreakpoints.inspectorWidth(width)`.
 - Flutter 3.50.3 test binding ignores `TestWidgetsFlutterBinding.setSurfaceSize`
   when `view != implicitView`, leaving MediaQuery at 800x600.  Size viewport
   tests with `tester.view.physicalSize = ...`, `tester.view.devicePixelRatio = 1`
@@ -459,19 +441,25 @@ Settings to three sections. The presentation contract lives in
 - **Design tokens:** `OdeBorder.hairline = 1` is the default stroke for
   cards, fields, dialogs, dividers, chips, menus and tooltips;
   `OdeBorder.focusRing = 1.6` is the keyboard accent ring; `OdeRadius.field =
-  16` is the input radius. The eight palettes (`indigo`, `catppuccin`,
+  16` is the input radius. `OdeType` is the closed type scale (`micro 11`,
+  `caption 12`, `label 13`, `body 14`, `title 15.5`, `titleLarge 19`,
+  `headline 25`); theme text roles and any needed `fontSize` override use it
+  instead of one-off numbers. The eight palettes (`indigo`, `catppuccin`,
   `dracula`, `nord`, `gruvbox`, `tokyo_night`, `paper`, `frost`) keep their
-  native `OdePaletteSurfaces` hierarchy and WCAG-AA contrast. High-contrast
-  mode may only raise contrast. The off-state switch outline is lifted toward
-  the ink colour so it stays visible on dark card surfaces.
+  native `OdePaletteSurfaces` hierarchy and WCAG-AA contrast. Every text,
+  muted, accent, accent-alt, status and error role is checked on all six
+  surfaces and own soft tint, and high-contrast mode may only raise contrast
+  (`contrast_test.dart` enforces monotonicity). The off-state switch outline
+  is lifted toward the ink colour so it stays visible on dark card surfaces.
 - **Shared tap surface:** `OdeTapSurface` lives in
   `src/shared/widgets/interaction.dart` as a `part of 'widgets.dart'` (new
   imports belong in `main.dart`, not part files). It provides an explicit
   click `MouseRegion`, hover overlay, inner `InkWell` keyboard activation and
   an above-content `ode-focus-ring`; `childBuilder(context, hovered, focused)`
   drives accent colours. Pass `tapKey` so existing keys stay on the actual
-  `InkWell`. Sidebar rows/search, Home cards/paths, header buttons, command
-  palette items, Settings tiles and Library rows/cards use this contract;
+  `InkWell`. Sidebar rows/search, Tools branch chips/link cards, header
+  buttons, command palette items, Settings tiles and Library rows/cards use
+  this contract;
   `_HoverSurface` keeps the same `ode-focus-ring` key, and `_RoundIconButton`
   uses `IconButton.style.side`. Only one surface is focused at a time.
 - **Chrome:** no desktop header hamburger or duplicate Settings gear (the
@@ -506,9 +494,10 @@ Settings to three sections. The presentation contract lives in
   mouse pointer may be active at a time (remove before adding another) or
   `MouseTracker` asserts. Preserve exact selectors: `nav-side`,
   `sidebar-search`, `header-search`, `header-assistant-toggle`,
-  `home-area-$i`, `home-result`, `home-open-notebook`, `tools-group-*`,
-  `tools-branch-*`, `tools-body-*`, `command-palette-item-$i`,
-  `section-home-*`, `saved`, `settings-*`, `workbench-wide-body`,
+  `home-notebook`, `notebook`, `tools-group-*`, `tools-branch-*`,
+  `tools-body-*`, `tools-link-grid`, `tools-link-*`,
+  `command-palette-item-$i`, `section-home-*`, `saved`, `settings-*`,
+  `workbench-wide-body`,
   `two-pane-*`, `assistant-disabled-banner`, `assistant-enable`,
   `assistant-model-settings`.
 - **Goldens & gates:** `design_system.png` and 24 `matrix/*.png` goldens are
@@ -1430,9 +1419,9 @@ pipeline is kept in the repository.
 | Native window chrome | `app/linux/runner/my_application.cc` (GTK header bar CSS, system window buttons), `app/windows/runner/flutter_window.cpp` (DWM caption colours), `DesktopChromeSync` in `app/lib/src/shared/ui/desktop_chrome.dart` | `infinit/system_ui` method `chrome` sends the resolved app palette (`dark`, `background`, `foreground`, `muted`; computed from settings, not `Theme.of`, so theme animation sends no intermediate colours). Linux startup defaults match the dark charcoal palette (`#181818` window/header, `#ECECEC` ink, `#9A9A9A` muted) so launch never flashes pure black. Linux repaints `headerbar.infinit-header` and draws the three window buttons as tinted alpha masks of the desktop's own glyphs: on KDE (window decorations are not in the icon theme) first `~/.config/gtk-3.0/assets/{minimize,maximize,maximized,close}-normal.svg` generated by kde-gtk-config, then `breeze-<stem>-symbolic.svg` from the Breeze/Breeze-Dark theme assets; elsewhere the GTK icon theme's `window-minimize/maximize/restore/close-symbolic` names; Cairo primitives only if nothing resolves. Windows keeps native system caption buttons and sets `DWMWA_CAPTION_COLOR`/`DWMWA_TEXT_COLOR`/`DWMWA_BORDER_COLOR` (Win11) plus immersive dark mode. Flutter goldens never show this native chrome; the Linux runner change needs a desktop rebuild and the Windows runner is only verified when compiled on Windows. |
 | Theme palettes | `app/lib/src/shared/ui/theme.dart` (`OdePalette`, `OdePaletteSurfaces`, `OdeColors.themed`, `buildOdeTheme`), `app/lib/app/shell/app_state.dart` (`setPalette`, `load`), `app/lib/src/features/settings/pages/settings_page.dart` (palette swatches) | Eight named palettes: six dark (`indigo`, `catppuccin`, `dracula`, `nord`, `gruvbox`, `tokyo_night`) and two light (`paper`, `frost`). `indigo` keeps the exact Cursor Charcoal surfaces (`#181818` canvas, `#141414` gutter, `#1F1F1F` card, `#252526` elevated, `#2B2B2B` border, `#ECECEC` ink, `#9A9A9A` muted); every palette carries its own `OdePaletteSurfaces`, accents for both modes and a native `brightness`. The palette is the sole appearance control: `AppSettings.isDark` derives from `OdePalette.byId(_palette).isDark`, `infinit_app.dart` builds one `MaterialApp` theme from that brightness, and there is no `themeMode`, `setThemeMode`, drawer switcher or separate stored `theme`. Legacy `theme` keys are ignored and no longer rewritten; legacy palette ids migrate `ocean -> frost`, `amber -> paper`, `graphite -> indigo`, `rose -> dracula`, `emerald -> gruvbox`. `OdeColors.themed` uses the native surfaces when `dark == palette.isDark`, keeps the opposite-mode fallback for component tests, and lets high-contrast overrides win. Settings shows the eight palettes in a responsive grid of `_PaletteSwatch` tiles keyed `palette-option-<id>` with name and Light/Dark indicator: one row of eight on full-width desktop, two complete rows of four on narrower desktops/tablets, two columns on phones. Study WebView CSS tokens and `darkMode` follow the active palette. Every custom `_SwitchRow` switch carries `Semantics(label: title)` so the settings tap-target test passes once the shorter page brings it into the phone viewport. Test harnesses pick `indigo` for dark goldens and `frost` for light ones; do not reintroduce a light/dark/system selector. Assert palettes and migration in `test/theme_switch_test.dart` and `test/nonmath_settings_test.dart`, WCAG contrast for every palette/mode in `test/contrast_test.dart`, and regenerate the matrix goldens after visual changes. Retired mode locale keys were removed from all six catalogues, so the English-fallback baseline dropped with them. |
 | Android launcher icon | `app/android/app/src/main/AndroidManifest.xml`, `MainActivity.kt`, `app/tool/generate_brand_icons.py`, `app/tool/build_brand.py` | The launcher icon is fixed: `MainActivity` is the only MAIN/LAUNCHER entry and owns `@mipmap/ic_launcher` / `@mipmap/ic_launcher_round`; changing the in-app palette never recolors or switches it. `generate_brand_icons.py` is the only writer of `res/drawable-*/ic_launcher_foreground.png` (flat `#4F8DF7`) and `ic_launcher_monochrome.png` (pure white), plus the legacy mipmaps, splash and desktop icons; `build_brand.py` must not write Android launcher resources. A past regression let `build_brand.py` overwrite the xxxhdpi foreground and monochrome with ink `#0F1B33`, so the adaptive icon faded into its black background on API 26+; `test/brand_icons_test.dart` now guards the accent and monochrome colours at all five densities. Do not reintroduce per-palette `activity-alias` entries, a launcher trampoline activity, generated per-palette icons or a `set_launcher_icon` method-channel call. Confirm `adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER` lists exactly one `ir.infinit` entry. |
-| Solve home / quick input | `SolveHomePage` in `app/lib/app/shell/home.dart`; `MathKeyboard` in `app/lib/src/shared/ux/math_keyboard.dart`; `MathEditorView` (`showPalette`, `semanticsLabel`) and `MathEditorController` (`insertFraction`, `insertFunction`); `AppSettings.inputMode` in `app/lib/app/shell/app_state.dart`; call sites in `app/lib/app/shell/page_factory.dart` | Keep `solve-home`/`solve-hero`/`solve-2d-input`/`solve-text-input`/`solve-mode-2d`/`solve-mode-text`/`math-keyboard`/`home-scroll` contracts, 48 dp keyboard keys and `showPalette: false` on compact; update widget/narrow/a11y tests and home goldens together. See section 2.4. |
-| Dedicated notebook | `NotebookPage` in `app/lib/src/features/notebook/pages/notebook_page.dart` | Three primary actions (Run all, Add a cell, Variables) + File and `notebook-overflow` menus (Markdown, Restart, Undo, Clear outputs, History); `OdeBreakpoints.inspectorWidth`; tests interact through the overflow menu, not removed inline buttons. See section 2.4. |
-| Examples | `_Examples` in `app/lib/app/shell/home.dart`, `ExampleList` in `app/lib/src/shared/widgets/learning.dart`, `ExampleRow` in `app/lib/src/shared/widgets/calc_widgets.dart` | home rows always visible; each module list collapses under `examples-toggle`, rows out of the tree when closed, 20 module pages |
+| Home notebook / input | `_homeNotebook` and `_page` in `app/lib/app/shell/page_factory.dart`; `NotebookPage` in `app/lib/src/features/notebook/pages/notebook_page.dart`; `MathEditorView` (`showPalette`, `semanticsLabel`) and `MathEditorController` (`insertFraction`, `insertFunction`); `AppSettings.inputMode` in `app/lib/app/shell/app_state.dart` | Keep `home-notebook`/`notebook`/`home-scroll` contracts, the shared workspace, footer-free Home, scan/handwrite overflow entries, and `input-mode-2d`/`input-mode-text` keys; update widget/narrow/a11y tests and home goldens together. See section 2.4. |
+| Dedicated notebook | `NotebookPage` in `app/lib/src/features/notebook/pages/notebook_page.dart` | Three primary actions (Run all, Add a cell, Variables) + File and `notebook-overflow` menus (Scan, Handwrite, Markdown, Restart, Undo, Clear outputs, History); `OdeBreakpoints.inspectorWidth`; tests interact through the overflow menu, not removed inline buttons. See section 2.4. |
+| Examples | `ExampleList` in `app/lib/src/shared/widgets/learning.dart`, `ExampleRow` in `app/lib/src/shared/widgets/calc_widgets.dart` | module rows always visible; each module list collapses under `examples-toggle`, rows out of the tree when closed, 20 module pages |
 | Result view | `ResultView` and `ResultAnswerCard` in `app/lib/src/shared/widgets/`; `ResultPlotPaneScope` in `result_scopes.dart`; `TwoPaneWorkbench` in `app/lib/src/shared/ux/two_pane.dart` | Steps is the default segment; Plot/Verification/Families are conditional; overflow `result-more-actions` holds copy/LaTeX/bookmark/edit; hero quick actions are `result-copy-answer`/`result-bookmark`. At `>=1360` with `plot`, the right pane docks the plot and `ResultPlotPaneScope(docked: true)` hides the Plot tab. See section 2.5. |
 | Assistant surface | `AssistantPage`, `GlobalAssistantHost`, `AssistantModelSettingsSheet` in `app/lib/src/features/assistant/` | Pinned composer above `viewInsets`; docked side panel at `>=1024` (`global-assistant-panel`, `assistant-panel-toggle`); model controls live only in `assistant-model-settings-sheet`. Do not add LLM controls back to Settings. See section 2.5. |
 | Settings page | `app/lib/src/features/settings/pages/settings_page.dart`, `AppSettings` in `app/lib/app/shell/app_state.dart` | Three sections only (Appearance & Language, Math Preferences, Data & About); palette swatches `palette-option-<id>`, angle unit `angle-unit-deg`/`angle-unit-rad`, preferences export/import. Retired toggles remain stored but are not rendered; update `settings_groups_test.dart` and matrix goldens together. See section 2.5. |

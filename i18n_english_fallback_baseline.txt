@@ -19,9 +19,10 @@
 # The assistant adds two French entries: « Assistant » is spelled the same in
 # both languages for the role label and the navigation label.
 # Retirement of the rose and emerald palette labels removed the two entries
-# that the four fallback catalogues carried in English.
+# that the four fallback catalogues carried in English.  The copy pass lowered
+# the remaining identical values by six entries in each catalogue.
 fa	3
-de	1833
-es	1811
-fr	1842
-ru	1797
+de	1827
+es	1805
+fr	1836
+ru	1791

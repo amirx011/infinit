@@ -47,6 +47,7 @@ void main() {
     for (final group in const [
       'Appearance & Language',
       'Math Preferences',
+      'Assistant',
       'Data & About',
     ]) {
       expect(find.text(group), findsWidgets, reason: 'missing $group');
@@ -66,6 +67,83 @@ void main() {
     expect(
       find.textContaining('Reads handwriting and photos offline'),
       findsNothing,
+    );
+  });
+
+  testWidgets('assistant settings group controls enablement and quick access', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = await _settings();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SettingsPage(
+              settings: settings,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Finder switchFor(String key) => find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byType(Switch),
+    );
+
+    expect(settings.assistantEnabled, isTrue);
+    expect(settings.showAssistantFloatingButton, isTrue);
+    expect(
+      tester.widget<Switch>(switchFor('settings-assistant-enabled')).value,
+      isTrue,
+    );
+    expect(
+      tester.widget<Switch>(switchFor('settings-assistant-floating')).value,
+      isTrue,
+    );
+
+    await tester.ensureVisible(switchFor('settings-assistant-floating'));
+    await tester.pumpAndSettle();
+    await tester.tap(switchFor('settings-assistant-floating'));
+    await tester.pumpAndSettle();
+    expect(settings.assistantFloatingButton, isFalse);
+    expect(settings.showAssistantFloatingButton, isFalse);
+
+    await tester.tap(switchFor('settings-assistant-enabled'));
+    await tester.pumpAndSettle();
+    expect(settings.assistantEnabled, isFalse);
+    expect(
+      tester.widget<Switch>(switchFor('settings-assistant-enabled')).value,
+      isFalse,
+    );
+    expect(
+      tester.widget<Switch>(switchFor('settings-assistant-floating')).onChanged,
+      isNull,
+    );
+
+    // Quick actions stay wired to the model sheet and the model manager.
+    final modelSettings = find.byKey(
+      const ValueKey('settings-assistant-model-settings'),
+    );
+    await tester.ensureVisible(modelSettings);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('settings-assistant-manage-models')),
+      findsOneWidget,
+    );
+    await tester.tap(modelSettings);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-model-settings-sheet')),
+      findsOneWidget,
     );
   });
 
@@ -390,7 +468,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final clearButton = find.widgetWithText(OutlinedButton, 'Clear favorites');
+    final clearButton = find.widgetWithText(OutlinedButton, 'Clear favourites');
     await tester.ensureVisible(clearButton);
     await tester.pumpAndSettle();
     await tester.tap(clearButton);
@@ -401,13 +479,13 @@ void main() {
     await tester.tap(
       find.descendant(
         of: dialog,
-        matching: find.widgetWithText(FilledButton, 'Clear favorites'),
+        matching: find.widgetWithText(FilledButton, 'Clear favourites'),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(settings.favorites, isEmpty);
     expect(settings.moduleFavorites, isEmpty);
-    expect(find.text('Favorites cleared'), findsOneWidget);
+    expect(find.text('Favourites cleared'), findsOneWidget);
   });
 }

@@ -192,12 +192,12 @@ class _PartialPageState extends State<PartialPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _run,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.grid_4x4_rounded, size: 19),
@@ -220,9 +220,7 @@ class _PartialPageState extends State<PartialPage> {
             xVariable: _plotVars[0],
             yVariable: _plotVars[1],
             title: l.t('ui.contour_map_of_the_surface'),
-            caption: l.t(
-              'ui.colour_shows_the_value_of_f_x_y_warm_regions_are',
-            ),
+            caption: l.t('ui.colour_shows_the_value_of_f_x_y_warm_regions_are'),
           )
         : null;
     final result = Column(
@@ -242,11 +240,7 @@ class _PartialPageState extends State<PartialPage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(
-              result: r,
-              l10n: l,
-              visual: plot,
-            ),
+            child: ResultView(result: r, l10n: l, visual: plot),
           ),
         ],
       ],

@@ -7,6 +7,7 @@ import '../models/models.dart';
 import '../../engine/native_engine.dart';
 import '../ui/theme.dart';
 import '../widgets/widgets.dart';
+import '../ui/design.dart';
 
 /// Rewrites Persian and Arabic-Indic digits (and the Arabic decimal
 /// separator) to the ASCII forms the kernel parser reads.
@@ -424,7 +425,7 @@ class _MathInputFieldState extends State<MathInputField> {
             style: const TextStyle(
               fontFamily: 'DejaVu Sans Mono',
               fontFamilyFallback: ['monospace', 'Vazirmatn'],
-              fontSize: 16,
+              fontSize: OdeType.title,
               height: 1.5,
             ),
             decoration: InputDecoration(
@@ -512,7 +513,7 @@ class _MathInputFieldState extends State<MathInputField> {
               Text(
                 l.t('ui.preview'),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 11,
+                  fontSize: OdeType.micro,
                   letterSpacing: 0.2,
                   color: c.muted,
                 ),
@@ -522,13 +523,13 @@ class _MathInputFieldState extends State<MathInputField> {
                 Text(
                   l.t('ui.preview_unavailable'),
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(fontSize: 11, color: c.muted),
+                      ?.copyWith(fontSize: OdeType.micro, color: c.muted),
                 ),
             ],
           ),
           const SizedBox(height: 5),
           if (hasPreview)
-            MathBlock(math: _preview!, size: 17)
+            MathBlock(math: _preview!, size: OdeType.titleLarge)
           else
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
@@ -541,7 +542,7 @@ class _MathInputFieldState extends State<MathInputField> {
                   style: const TextStyle(
                     fontFamily: 'DejaVu Sans Mono',
                     fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                    fontSize: 14,
+                    fontSize: OdeType.body,
                   ),
                 ),
               ),
@@ -650,7 +651,7 @@ class _TabButton extends StatelessWidget {
           label,
           style: TextStyle(
             fontFamily: 'Vazirmatn',
-            fontSize: 12,
+            fontSize: OdeType.caption,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? c.accent : c.muted,
           ),
@@ -698,7 +699,7 @@ class _Key extends StatelessWidget {
             style: const TextStyle(
               fontFamily: 'DejaVu Sans Mono',
               fontFamilyFallback: ['monospace', 'Vazirmatn'],
-              fontSize: 14,
+              fontSize: OdeType.body,
             ),
           ),
         ),

@@ -11,6 +11,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import 'view3d.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class ParamSurfacePlot extends StatefulWidget {
   const ParamSurfacePlot({
@@ -174,9 +175,7 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
               height: 8,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(4),
-                gradient: LinearGradient(
-                  colors: [c.info, neutral, c.warning],
-                ),
+                gradient: LinearGradient(colors: [c.info, neutral, c.warning]),
               ),
             ),
           ),
@@ -223,9 +222,8 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
                 Expanded(
                   child: MathText(
                     widget.title!,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium?.copyWith(fontSize: 14),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontSize: OdeType.body),
                   ),
                 ),
               ],
