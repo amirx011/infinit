@@ -60,10 +60,7 @@ class PageTitle extends StatelessWidget {
       if (shell.compact || subtitle.trim().isEmpty) {
         return const SizedBox.shrink();
       }
-      return MathText(
-        subtitle,
-        style: Theme.of(context).textTheme.bodySmall,
-      );
+      return MathText(subtitle, style: Theme.of(context).textTheme.bodySmall);
     }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -292,15 +289,31 @@ class MathBlock extends StatelessWidget {
   }
 }
 
+/// An empty matrix environment crashes flutter_math_fork 0.7.4 during layout:
+/// it indexes the last column of an empty list when `cols == 0`.  The format
+/// engine emits `\begin{bmatrix}\end{bmatrix}` while the reader is halfway
+/// through typing `det([[`, so give the matrix one invisible cell instead.
+final RegExp _emptyMatrix = RegExp(
+  r'\\begin\{((?:[pbvVB]?matrix|smallmatrix|array))\}(\{[^{}]*\})?\s*\\end\{\1\}',
+);
+
+/// LaTeX that is safe for flutter_math_fork in any style.
+String safeMath(String tex) => tex.replaceAllMapped(
+  _emptyMatrix,
+  (match) =>
+      '\\begin{${match[1]}}${match[2] ?? ''}\\phantom{0}\\end{${match[1]}}',
+);
+
 /// LaTeX for the small text style.
 ///
 /// flutter_math_fork 0.7.4 mis-sizes `\left`/`\right` delimiters when they sit
 /// in a script-style fraction child (text style), which trips a layout
 /// assertion.  Inline formulas are already set small, so plain delimiters look
 /// right and lay out reliably.
-String inlineSafeMath(String tex) => tex
-    .replaceAll(RegExp(r'\\(?:left|right|middle)\s*\.'), '')
-    .replaceAll(RegExp(r'\\(?:left|right|middle)(?![A-Za-z])\s*'), '');
+String inlineSafeMath(String tex) =>
+    safeMath(tex)
+        .replaceAll(RegExp(r'\\(?:left|right|middle)\s*\.'), '')
+        .replaceAll(RegExp(r'\\(?:left|right|middle)(?![A-Za-z])\s*'), '');
 
 /// A screen-reader sentence for a formula.
 ///
@@ -688,7 +701,7 @@ class MathText extends StatelessWidget {
                         child: Directionality(
                           textDirection: TextDirection.ltr,
                           child: Math.tex(
-                            tex,
+                            safeMath(tex),
                             mathStyle: MathStyle.display,
                             // The dialog is scrollable in both axes, so it can
                             // follow the reader's text scale instead of being
@@ -760,7 +773,7 @@ class MathText extends StatelessWidget {
           fit: BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerStart,
           child: Math.tex(
-            display ? tex : inlineSafeMath(tex),
+            display ? safeMath(tex) : inlineSafeMath(tex),
             mathStyle: display ? MathStyle.display : MathStyle.text,
             textStyle: base.copyWith(fontSize: display ? size + 2 : size),
             textScaleFactor: 1,

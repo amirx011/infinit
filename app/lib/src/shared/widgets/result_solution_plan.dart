@@ -236,7 +236,7 @@ class _SolutionPlanBlock extends StatelessWidget {
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Math.tex(
-            latex,
+            safeMath(latex),
             textStyle: TextStyle(fontSize: 15, color: c.text),
             onErrorFallback: (error) => Text(
               latex,

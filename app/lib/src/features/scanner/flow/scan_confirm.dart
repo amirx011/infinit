@@ -12,6 +12,7 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../engine/scanner_engine.dart';
 import '../../../shared/ui/theme.dart';
+import '../../../shared/widgets/math_text.dart';
 
 enum ScanConfirmAction { insert, review, again }
 
@@ -165,7 +166,9 @@ class ScanConfirmSheet extends StatelessWidget {
                           child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Math.tex(
-                              result.latex.isEmpty ? text : result.latex,
+                              safeMath(
+                                result.latex.isEmpty ? text : result.latex,
+                              ),
                               mathStyle: MathStyle.text,
                               textStyle: TextStyle(fontSize: 18, color: c.text),
                               onErrorFallback: (error) => Text(
@@ -216,11 +219,7 @@ class ScanConfirmSheet extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(
-                    Icons.grid_on_rounded,
-                    size: 14,
-                    color: c.muted,
-                  ),
+                  Icon(Icons.grid_on_rounded, size: 14, color: c.muted),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(

@@ -175,7 +175,7 @@ class _ResultView extends StatelessWidget {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Math.tex(
-                previewLatex,
+                safeMath(previewLatex),
                 textStyle: TextStyle(fontSize: 20, color: c.text),
                 onErrorFallback: (_) => Text(
                   result.expression,
@@ -460,7 +460,7 @@ class _ResultView extends StatelessWidget {
                       ),
                     )
                   : Math.tex(
-                      line.latex,
+                      safeMath(line.latex),
                       textStyle: TextStyle(fontSize: 17, color: c.text),
                       onErrorFallback: (_) => Text(line.expression),
                     ),

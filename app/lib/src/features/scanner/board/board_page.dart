@@ -775,7 +775,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Math.tex(
-            latex,
+            safeMath(latex),
             textStyle: TextStyle(
               fontFamily: 'Vazirmatn',
               fontSize: 20,
@@ -1064,7 +1064,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                                     label: symbol.ink,
                                     excludeSemantics: true,
                                     child: Math.tex(
-                                      symbol.latex,
+                                      safeMath(symbol.latex),
                                       onErrorFallback: (_) => Text(symbol.ink),
                                     ),
                                   ),

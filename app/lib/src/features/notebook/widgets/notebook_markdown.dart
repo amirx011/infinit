@@ -333,7 +333,7 @@ class _InlineText extends StatelessWidget {
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: Math.tex(
-                math,
+                safeMath(math),
                 mathStyle: MathStyle.text,
                 textStyle: base,
                 onErrorFallback: (_) => Text(math, style: style),
