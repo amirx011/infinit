@@ -137,7 +137,7 @@ void main() {
     expect(problems, isEmpty, reason: problems.join('\n'));
   });
 
-  testWidgets('solve home and notebook fit the Phase 2 width matrix', (
+  testWidgets('solve home and notebook fit the responsive width matrix', (
     tester,
   ) async {
     final problems = <String>[];

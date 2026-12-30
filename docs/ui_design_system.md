@@ -4,8 +4,11 @@ This document is the contract for the redesigned interface. A screen that
 follows it looks like the rest of the app without copying numbers from another
 screen. Everything here is implemented in `app/lib/src/` and tested in
 `app/test/design_components_test.dart` (behaviour),
-`app/test/design_golden_test.dart` (pixels), `app/test/phase5_matrix_test.dart`
-(responsive, theme and locale matrix), `app/test/contrast_test.dart` and
+`app/test/design_golden_test.dart` (pixels), `app/test/responsive_matrix_test.dart`
+(responsive, theme and locale matrix), `app/test/workbench_charts_test.dart`
+(workbench forms, answer cards and interactive charts),
+`app/test/ui_qa_matrix_test.dart` (final nine-width, eight-palette plus
+high-contrast and six-locale QA sweep), `app/test/contrast_test.dart` and
 `app/test/theme_switch_test.dart` (themes).
 
 ## 1. Principles
@@ -69,7 +72,7 @@ the base surfaces tinted with that palette's accent so controls stay readable.
 High-contrast mode overrides both and may only raise a ratio, never lower it.
 Every palette/mode combination is checked for WCAG AA in
 `contrast_test.dart`, and live palette switching is exercised in
-`phase5_matrix_test.dart` and `theme_switch_test.dart`.
+`responsive_matrix_test.dart` and `theme_switch_test.dart`.
 
 ## 3. Spacing
 
@@ -95,7 +98,7 @@ padding is width-aware through `OdeBreakpoints.outerPadding(width)` and
 tablets, 24 dp on expanded laptops and 28–32 dp on wide desktops. Do not nest
 another page-sized padding inside the shell gutter.
 
-The Phase 6E rhythm audit replaced one-off vertical gaps on Home and notebook
+The spacing rhythm audit replaced one-off vertical gaps on Home and notebook
 surfaces with the nearest scale token (`10 -> 12`, `28 -> 32`,
 `24 -> OdeSpace.xxl`), keeping section gaps consistent on phone, tablet and
 desktop. New layout spacing must use the token, not a free number.
@@ -108,7 +111,7 @@ all read the same thresholds.
 
 | Tier | Width | Shell navigation | Outer padding | Fluid type | Workspace |
 |---|---|---|---|---|---|
-| `compact` | `< 600` | 4-destination bottom `NavigationBar` (`nav-bottom`) | 12 dp below 360, otherwise 16 dp | 1.00x | stacked; notebook cells can toggle the inline 2D editor |
+| `compact` | `< 600` | 4-destination bottom `NavigationBar` (`nav-bottom`) | 12 dp below 360, otherwise 16 dp | 1.00x | stacked; Home Quick Solve docks the focus-gated 2D `MathKeyboard`, notebook cells toggle the inline 2D editor |
 | `medium` | `600–1023` | 72 dp `NavigationRail` (`nav-rail`) | 20 dp | 1.00x | stacked; fluid card grid |
 | `expanded` | `1024–1359` | collapsible sidebar (`nav-side`), 248 dp `sidebarWidth(1280)` | 24 dp | 1.04x | stacked full-width workbench (no cramped split); Assistant opens as overlay side sheet |
 | `ultra` | `>= 1360` | collapsible sidebar, 272 dp at 1360–1919 and 280 dp from 1920 | 28 dp, 32 dp from 1920 | 1.08x–1.12x, reaching 1.12x at 1920 | `TwoPaneWorkbench` splits 58/42 side by side |
@@ -163,7 +166,7 @@ Rules:
 `OdeElevation.card(dark)` is the only light-mode shadow: 5% ink, 18 px blur,
 8 px down. Dark mode uses borders instead of shadows.
 
-**Surface and border tokens (Phase 6E).** `OdeBorder.hairline = 1` is the
+**Surface and border tokens.** `OdeBorder.hairline = 1` is the
 single default stroke for cards, fields, dialogs, dividers, menus, chips and
 selected/active outlines. `OdeBorder.focusRing = 1.6` is the accent ring for
 keyboard focus (painted above content with `IgnorePointer`, so focusing never
@@ -240,6 +243,13 @@ All live in `app/lib/src/shared/widgets/widgets.dart` unless noted.
 | `MathText` | prose with `$...$` inline and `$$...$$` display math | max lines, overflow, alignment |
 | `ExampleChip` | "try this" input filler | — |
 | `OdeTapSurface` (`interaction.dart`, part of `widgets.dart`) | shared desktop/touch tap surface for rows, cards, chips and palette items | idle / hover / focus / pressed, with click cursor and accent focus ring |
+| `ResponsiveFormGrid` / `ResponsiveFormField` (`calc_widgets.dart`) | shared workbench input grid: one column below 360 dp, two from 360 dp, three from 720 dp; `fullWidth` fields span the row | 1 / 2 / 3 columns, `ResponsiveFieldRow` for short rows |
+| `ResultAnswerCard` (`result_answer_card.dart`) | answer card with accent rule, tinted header band (`result-answer-header`), verified badge, quick actions (`result-copy-answer`, `result-bookmark`) and verification strip | verified / unverified, with/without actions |
+| `StepCard` (`steps.dart`) | numbered rail-style solution step with animated body disclosure and `expanded` semantics | expanded / collapsed |
+| `PlotCard` / `PlotToolbar` / `PlotActionButton` (`plot_shell.dart`) | unified chart frame, accent header, title/formula and zoom/reset/grid/fullscreen toolbar (`plot-zoom-in`, `plot-zoom-out`, `plot-reset-view`, `plot-toggle-grid`, `plot-fullscreen`) | idle / hover / active / disabled; optional fullscreen |
+| `MathPlot` + `MathPlotController` (`plot_canvas.dart`, `plot_shell.dart`) | interactive canvas plot: hover crosshair/snap readout, legend visibility pills, wheel/pinch zoom, drag pan, reset/toggle grid | bare or controller-driven; legend and caption below canvas |
+| `InteractivePlot` / `ZoomableDiagramCard` (`plot_shell.dart`) | responsive wrappers for 2D plots and 2.5D schematic diagrams that share state across inline and fullscreen views via `PlotCanvasController` | loading / ready / fullscreen |
+| `PlotLoading` (`plot_shell.dart`) | shared chart loading card with labelled live-region skeleton | labelled / decorative |
 
 ### 6.0 Interaction states
 
@@ -337,8 +347,10 @@ never a restatement of the failure.
 1. **Result view** (`ResultView`): answer card with `VerifiedBadge`, the type
    badges, `MathBlock` for the answer, and the solution path. It is shared by
    every calculus, ODE and linear-algebra workbench.
-2. **ODE and integral workbenches**: `EmptyState` before the first solve, and
-   `ErrorBanner`/`LoadingSkeleton` around the result in phase 4. The page
+2. **ODE, integral, topic and calculus workbenches**: `EmptyState` before the
+   first solve, and `ErrorBanner`/`LoadingSkeleton` around the result. Inputs
+   use `ResponsiveFormGrid`/`ResponsiveFieldRow` (`LabelledField` and
+   `MatrixInput` fill their cell) instead of hard-coded field widths. The page
    padding and the gap between cards come from `OdeSpace`.
 3. **Settings**: three focused sections use `SoftCard`/`OdeSpace`; on narrow
    widths the section index is a horizontal chip strip, and on desktop it is a
@@ -346,6 +358,13 @@ never a restatement of the failure.
 4. **Every workbench during a solve**: `SolveStatusBar` floats above the page
    with the same spinner and the same Cancel action, because the computation
    state lives in the engine, not in a page.
+5. **Answers and charts**: `ResultAnswerCard` leads the result, tabs are a
+   pilled scrolling strip, and every 2D/statistics/linear-algebra/3D chart is
+   wrapped in `PlotCard` with `PlotToolbar` (zoom/reset/grid/fullscreen) and
+   responsive height (`responsivePlotHeight`). 2.5D diagrams share pan/zoom
+   state between inline and fullscreen (`PlotCanvasController`); 3D previews
+   share `Mesh3DViewController` for reset/zoom and open the same fullscreen
+   dialog (`showPlotFullscreen`). See §10c.
 
 ## 8a. Failures
 
@@ -363,31 +382,44 @@ confused with a solver bug. A failed plot does the same in place, with a
 
 The shell has four top-level destinations in this exact order:
 
-1. **Home** (`home-notebook`) — the notebook workspace itself, with no
-   discovery footer below the cells. Home and Notebook share the live
-   `NotebookWorkspace` and the `home-scroll` viewport. Saved problems and
-   favorite modules live in Library; pinned tools live in the sidebar Pinned
-   section and the Tools hub Frequently Used strip; the seven area branches
-   live in Tools. Scan and Handwrite live in the notebook overflow menu
-   (`notebook-overflow`).
-2. **Tools** (`tools-page`) — the searchable Tools hub. One fuzzy search field
-   finds every module in the directory; seven branch chips keep Calculus,
-   Differential equations, Linear algebra, Geometry, Discrete mathematics,
-   Probability & statistics and 3D visualisation separate. Every reusable
-   workbench appears exactly once in the navigation tree. Subgroups inside a
-   branch are collapsible accordions (`tools-group-<path>`): the first
-   subgroup starts expanded, toggling is independent, and a search query
-   renders a flat grid (`tools-link-grid`, cards `tools-link-<page>`) so
-   matches inside collapsed groups still surface. The selected branch is held
-   by the shell (`HomeScreenState`) and restored after opening a tool and
-   pressing Back. `geom_conic_properties` and `geom_riemann_metric` live under
-   Geometry, not Probability & statistics.
-3. **Notebook** (`notebook`) — the same workspace opened as a dedicated
-   destination, sharing `_notebookWorkspace` with Home. Its toolbar has three
-   primary actions (Run all, Add a cell, Variables/Inspector) plus a File menu
-   and an overflow menu for Scan, Handwrite, Markdown, Restart, Undo, Clear
-   outputs and History. Cells and matrix editors default to plain-text input
-   and can toggle the inline 2D editor.
+1. **Home** (`solve-home`) — the decoupled Quick Solve centerpiece. The
+   centered hero holds the persisted 2D/Text input toggle, Solve action,
+   directly visible Scan, Handwrite and Open notebook actions
+   (`solve-action-scan`/`solve-action-handwrite`/`solve-action-notebook`) and
+   four one-tap example chips (`solve-example-0..3`). Solving renders the
+   shared `ResultView` inline under the hero with `home-open-notebook` and
+   `home-explain-assistant` actions. On compact phones the docked 2D
+   `MathKeyboard` mounts only while the editor owns focus and is dismissed by
+   `keyboard_hide` or an outside tap. A continuity strip appears only when
+   pinned tools or saved problems exist, followed by the seven area cards
+   (`home-area-$i`) in Tools order. There is no discovery footer. Saved
+   problems and favorite modules live in Library; pinned tools live in the
+   sidebar Pinned section and the Tools hub Frequently Used strip; Scan and
+   Handwrite also remain in the notebook overflow menu (`notebook-overflow`).
+2. **Tools** (`tools-page`) — the searchable Tools hub with a locked
+   top-to-bottom IA: Search -> Frequently Used (`tools-frequently-used`) ->
+   seven horizontal branch chips (Calculus, Differential equations, Linear
+   algebra, Geometry, Discrete mathematics, Probability & statistics and 3D
+   visualisation; `tools-branch-<id>`) -> branch blurb -> collapsible
+   accordion subgroups (`tools-group-<path>`, branch body `tools-body-<id>`)
+   -> responsive card grid. One fuzzy search field finds every module in the
+   directory. Every reusable workbench appears exactly once in the navigation
+   tree. The first subgroup starts expanded, toggling is independent, and a
+   search query renders a flat grid (`tools-link-grid`, cards
+   `tools-link-<page>`) so matches inside collapsed groups still surface. The
+   selected branch is held by the shell (`HomeScreenState`) and restored after
+   opening a tool and pressing Back. `geom_conic_properties` and
+   `geom_riemann_metric` live under Geometry, not Probability & statistics.
+3. **Notebook** (`notebook`) — the shared free-form workspace
+   (`_notebookWorkspace`, also the target of Home's Open in Notebook handoff).
+   Its sticky tonal toolbar groups `+ Math` / `+ Note`
+   (`notebook-add-math`/`notebook-add-note`), Run all, the Variables pill with
+   a live definition count (`notebook-variables`), a File menu and an overflow
+   menu for Scan, Handwrite, Markdown, Restart, Undo, Clear outputs and
+   History. Templates/Saved/Variables/History rows use tonal tap surfaces;
+   cell outputs and results expose Copy/Explain quick actions. Cells and
+   matrix editors default to plain-text input and can toggle the inline 2D
+   editor.
 4. **Library** (`saved-page`) — saved problems and favourite tools with a clear
    empty state and direct actions to reopen a problem. Its top action cards
    (Assistant, Study library) use the same full-width responsive grid formula
@@ -455,9 +487,10 @@ English is the canonical key source; Persian is a complete locked register.
   keep every formula in its own LTR isolate. Persian digits apply to counts
   and preference labels through `L10n.n`, never to formulas or input.
 - **Verification:** `test_i18n_guard.py`, `narrow_layout_test.dart` (all six
-  locales at 320 dp and text scales up to 200%), and
-  `phase5_matrix_test.dart` (all six locales at 360x800 and 1280x800 with
-  RTL/LTR mirroring and overflow checks) must pass.
+  locales at 320 dp and text scales up to 200%), `responsive_matrix_test.dart` (all
+  six locales at 360x800 and 1280x800 with RTL/LTR mirroring and overflow
+  checks) and `ui_qa_matrix_test.dart` (all six locales across all nine widths,
+  including RTL direction and overflow checks) must pass.
 
 ## 9. Accessibility rules
 
@@ -474,9 +507,9 @@ English is the canonical key source; Persian is a complete locked register.
 - Text, muted, accent and status tints meet WCAG AA on every surface and soft
   tint across all eight palettes in both modes, and high-contrast mode never
   lowers a ratio (`contrast_test.dart`).
-- Both RTL and LTR layouts must fit every supported locale at phone and
-  desktop widths without overflow (`narrow_layout_test.dart`,
-  `phase5_matrix_test.dart`).
+- Both RTL and LTR layouts must fit every supported locale at every responsive
+  width without overflow (`narrow_layout_test.dart`, `responsive_matrix_test.dart`,
+  `ui_qa_matrix_test.dart`).
 
 ## 10. Tests
 
@@ -484,27 +517,34 @@ English is the canonical key source; Persian is a complete locked register.
 |---|---|
 | `app/test/design_components_test.dart` | behaviour: labels, expand/collapse, tap targets, retry callback, skeleton semantics, token values |
 | `app/test/design_golden_test.dart` | one golden image of the component gallery (`app/test/goldens/design_system.png`) |
-| `app/test/phase5_matrix_test.dart` | 4-tier breakpoints/gutters/fluid type; 360x800 bottom nav + persisted 2D mode; 768x1024 rail + fluid grid; 1280x800 sidebar + full-width grids; 1920x1080/2560x1440 grids beyond 1120 px; all eight palettes switch cleanly; all six locales RTL/LTR at phone/laptop |
+| `app/test/responsive_matrix_test.dart` | 4-tier breakpoints/gutters/fluid type; 360x800 bottom nav + persisted 2D mode; 768x1024 rail + fluid grid; 1280x800 sidebar + full-width grids; 1920x1080/2560x1440 grids beyond 1120 px; all eight palettes switch cleanly; all six locales RTL/LTR at phone/laptop |
+| `app/test/workbench_charts_test.dart` | responsive form grid 1/2/3 columns and full-width rows; numbered step rail/disclosure; tinted answer-card header and quick actions; painted coordinate-grid two-pane placeholder; plot toolbar zoom/reset/grid/fullscreen; edge-aware hover readout; 3D camera/fullscreen controls |
+| `app/test/ui_qa_matrix_test.dart` | final QA sweep: nine widths `320/360/390/768/1024/1280/1360/1920/2560` render every shell destination; eight palettes plus High Contrast stay valid and WCAG-AA at every width; all six locales keep RTL/LTR direction and fit every width; representative workbenches and 3D pages, chart cards, fullscreen and `SolidPreview` are overflow-free across themes |
 | `app/test/contrast_test.dart`, `app/test/theme_switch_test.dart` | WCAG AA contrast on all eight palettes in both modes/high contrast; native tonal surface hierarchy and palette selection |
-| `app/test/navigation_test.dart`, `app/test/narrow_layout_test.dart` | 4-tab shell tiers; Tools accordion first-open/toggle/search, branch persistence, Geometry categorization; Settings→About route; 320 dp plus 200% text across all six locales and the Phase 2 width matrix |
+| `app/test/navigation_test.dart`, `app/test/narrow_layout_test.dart` | 4-tab shell tiers; Tools accordion first-open/toggle/search, branch persistence, Geometry categorization; Settings→About route; 320 dp plus 200% text across all six locales and the responsive width matrix |
 | `app/test/library_test.dart` | saved favorites/module bookmarks, full-width phone Library actions without About, Persian saved typography with no forced `SpaceGrotesk` |
 | `app/test/two_pane_test.dart` | 1280x800 stays stacked/full width; >= 1360 renders a Row with 58/42 flex; left input/result scroll independently of the pinned plot at 1920x1080 and 2560x1440; stable right-pane placeholder pre/post plot; RTL start-side input; shortcuts |
 | `app/test/assistant_page_test.dart` | 360x800 pinned composer outside the scrolling list and above `viewInsets`; 1024–1279 modal overlay with unchanged workspace width, docked 400 dp side panel at >= 1280; disabled banner one-tap enable; Model Settings sheet |
 | `app/test/settings_groups_test.dart`, `app/test/widget_test.dart` | three Settings sections, palette swatches, restored High contrast/Reduce motion/Copy as LaTeX switches with persistence, pruned/relocated controls, footer-free Home, notebook overflow Scan/Handwrite and Tools/Library discovery, persisted input mode |
 | `app/test/ux_matrix_test.dart` | intentional home/workbench/settings goldens at phone/tablet/desktop in light/dark and en/de plus Persian equal card heights |
-| `app/test/ui_polish_test.dart` | Phase 6 chrome/navigation, notebook Home + overflow actions, wide two-pane shell, desktop interaction/surface polish: one-pixel hairlines across all eight palettes, sidebar/Tools branch/tool/header/palette hover+pointer+focus+Enter, ArrowDown+Enter palette selection |
+| `app/test/ui_polish_test.dart` | chrome/navigation, Quick Solve home + notebook overflow actions, wide two-pane shell, desktop interaction/surface polish: one-pixel hairlines across all eight palettes, sidebar/Tools branch/tool/header/palette hover+pointer+focus+Enter, ArrowDown+Enter palette selection |
+| `app/test/library_notebook_actions_test.dart`, `app/test/solve_home_test.dart`, `app/test/assistant_redesign_test.dart`, `app/test/shell_redesign_test.dart` | shell/sidebar/command palette, Quick Solve hero/keyboard/continuity/areas, Assistant header/starters/model cards, Tools accordion/Library/Notebook polish |
 
 Verification matrix: all eight themes (`indigo`, `catppuccin`, `dracula`,
-`nord`, `gruvbox`, `tokyo_night`, `paper`, `frost`) and all six locales (`en`,
-`fa`, `de`, `es`, `fr`, `ru`) are exercised across
-`320/360/390/768/1280/1920/2560` widths by `phase5_matrix_test.dart`,
+`nord`, `gruvbox`, `tokyo_night`, `paper`, `frost`), High Contrast and all six
+locales (`en`, `fa`, `de`, `es`, `fr`, `ru`) are exercised across all nine
+widths `320/360/390/768/1024/1280/1360/1920/2560` by
+`ui_qa_matrix_test.dart`, together with `responsive_matrix_test.dart`,
 `narrow_layout_test.dart`, `ui_polish_test.dart`, `theme_switch_test.dart`,
 `contrast_test.dart` and `ux_matrix_test.dart`. The colour, contrast and
 type-scale pass regenerated all 25 golden images (the component gallery plus
 the 24 matrix goldens) after unifying palette contrast, the closed type scale
 and math sizes. It kept every key name unchanged, normalised English
 spelling/ellipsis copy and lowered the fallback baseline to `de 1827`,
-`es 1805`, `fr 1836`, `ru 1791`.
+`es 1805`, `fr 1836`, `ru 1791` (7,259 prose strings; 2,351 missing keys per
+catalogue, recorded in `docs/i18n_gaps.md`). The component gallery pass
+intentionally updated only `app/test/goldens/design_system.png` for the refined
+component gallery; the 24 matrix goldens were unchanged.
 
 Regenerate a golden only after reviewing the diff:
 
@@ -544,16 +584,18 @@ derivation scrolls while the plot stays pinned in view (locked at 1920x1080
 and 2560x1440). An embedded instance with unbounded height keeps the split
 geometry without owning scroll controllers. In RTL the input stays on the
 start side (right) and the split mirrors. `1280`, `1920` and `2560` are covered
-explicitly in `two_pane_test.dart`, `phase5_matrix_test.dart` and
+explicitly in `two_pane_test.dart`, `responsive_matrix_test.dart` and
 `ui_polish_test.dart`.
 
-On compact phones Home opens directly into the notebook with plain-text cells
-and no on-screen Math Keyboard (`math-keyboard` is not mounted). Each cell can
-toggle an inline 2D `MathEditorView` (`ui.editor_2d` / `ui.editor_text`
-tooltip) without raising the OS keyboard, while `MathKeyboard` remains a
-standalone shared widget. The persisted input-mode preference (`input-mode-2d`
-/ `input-mode-text`, compact defaults to 2D) lives in Settings. The
-Assistant shares the same pinned-composer contract: a bounded `Column` places
+Home is the decoupled `SolveHomePage` (`solve-home`); it does not embed the
+notebook. The persisted input-mode preference (`input-mode-2d` /
+`input-mode-text`, compact defaults to 2D, desktop defaults to text) lives in
+Settings, and compact phones dock the three-tab `MathKeyboard` only while the
+2D editor has focus (`keyboard_hide`/outside tap dismisses it; it is not
+mounted while unfocused). The dedicated Notebook destination keeps plain-text
+cells; each cell can toggle an inline 2D `MathEditorView` (`ui.editor_2d` /
+`ui.editor_text` tooltip) without raising the OS keyboard. The Assistant
+shares the same pinned-composer contract: a bounded `Column` places
 the scrolling `assistant-message-list` above the composer and adds
 `MediaQuery.viewInsets.bottom` plus `SafeArea` so the input never scrolls away
 or hides behind the keyboard. When local assistant is disabled, `AssistantPage`
@@ -595,12 +637,59 @@ in the workbench rather than stealing keys from every page.
   standards in §8d.
 - Persian numerals apply to counts and preference labels through `L10n.n`,
   never to formulas or input.
-- There is no first-run modal. Home opens directly into the notebook with an
-  empty first cell; camera Scan and Handwriting live in the notebook overflow
-  menu. Navigation is the four-destination adaptive shell from §8b: bottom bar
-  on compact phones, rail on tablets and collapsible sidebar on desktop, with
-  Settings and About in the header/sidebar/command palette and a searchable
-  Tools hub for every module.
+- There is no first-run modal. Home opens into the Quick Solve centerpiece
+  (`solve-home`) with Scan and Handwrite actions; the dedicated Notebook
+  destination starts with an empty first cell and also exposes Scan and
+  Handwriting in its overflow menu. Navigation is the four-destination
+  adaptive shell from §8b: bottom bar on compact phones, rail on tablets and
+  collapsible sidebar on desktop, with Settings and About in the
+  header/sidebar/command palette and a searchable Tools hub for every module.
+
+## 10c. Workbench forms, answer cards and interactive charts
+
+Every workbench input and chart shares one responsive language.
+
+- **Forms.** Use `ResponsiveFormGrid` with `ResponsiveFormField` entries;
+  mark primary expressions, matrices, pickers and long lists `fullWidth`, and
+  leave short numeric inputs to flow one column below 360 dp, two from 360 dp
+  and three from 720 dp. `ResponsiveFieldRow` groups short fields. Do not
+  hard-code `width` on `LabelledField` or `MatrixInput`; both fill their cell.
+- **Answers and steps.** `ResultAnswerCard` paints a start accent rule and a
+  tinted header band (`result-answer-header`) with verified badge and quick
+  actions (`result-copy-answer`, `result-bookmark`). Result tabs are a pilled,
+  horizontally scrolling strip. `StepCard` has a numbered badge and vertical
+  rail, a 48 dp header with `expanded` semantics, and an `AnimatedSize` body
+  built only while expanded.
+- **Workbench placeholder.** The pre-solve `two-pane-plot-placeholder` paints
+  a coordinate grid (`two-pane-plot-placeholder-grid`) and sample curves
+  instead of a blank box, keeping a stable height before and after solving.
+- **Chart cards.** `PlotCard` owns the hairline frame, accent header, title or
+  formula header, and an end `PlotToolbar` (`plot-zoom-in`, `plot-zoom-out`,
+  `plot-reset-view`, `plot-toggle-grid`, `plot-fullscreen`) plus optional
+  caller `extra` actions (for example reset-camera). `InteractivePlot` and
+  `ZoomableDiagramCard` wrap canvases with responsive height
+  (`responsivePlotHeight`: compact clamps 240–280 dp, >= 1024 clamps 340–440
+  dp, mid widths keep the requested height). `showPlotFullscreen` opens a
+  themed modal that sizes the canvas with `fullscreenPlotHeight`.
+- **`MathPlot`.** The canvas stays canvas-anchored at the top-left with height
+  `widget.height`; wrappers own the card chrome. It supports hover crosshair
+  with snapped readout and edge-aware label placement, clickable legend pills
+  toggling series, wheel/pinch zoom, drag pan, reset, grid toggle and a
+  failure fallback. `MathPlotController` can drive it from a toolbar while
+  bare callers let it own an internal controller. Keep the
+  `resolvePlotBounds`/`resolvePlotFrame`/`plotTicks`/`plotTickText` contracts
+  intact.
+- **2.5D and 3D canvases.** `PlotCanvasController` shares zoom/pan state
+  between inline and fullscreen 2.5D diagrams. `Mesh3DViewController` shares
+  reset/zoom for 3D previews; `Mesh3DView` keeps its conditional reset badge
+  (absent before a drag, present after, gone after reset) and 3D wrappers put
+  camera/fullscreen controls in the owning card toolbar. `GraphTopologyView`
+  keeps a single `CustomPaint` subtree, so its header uses plain `Text` and
+  toolbar buttons avoid ink layers (`PlotActionButton`).
+- **Tests.** `workbench_charts_test.dart` locks these contracts and
+  `ui_qa_matrix_test.dart` sweeps `PlotCard`, `InteractivePlot`,
+  `ZoomableDiagramCard` and `SolidPreview` across widths, themes, High
+  Contrast and RTL Persian.
 
 ## 11. Adding a component
 

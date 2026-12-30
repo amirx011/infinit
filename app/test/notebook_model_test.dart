@@ -347,7 +347,7 @@ void main() {
       controller.undoRemove();
       expect(controller.session.snapshot().variables, {'a': '2'});
       expect(controller.document.cells.first.source, 'a := 2');
-      // Phase 2 tracks the value the answer actually read, and undo restored
+      // The model tracks the value the answer actually read, and undo restored
       // exactly that value, so the answer is current again without a re-run.
       expect(controller.isStale(use), isFalse);
     },
