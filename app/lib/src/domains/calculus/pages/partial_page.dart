@@ -212,6 +212,19 @@ class _PartialPageState extends State<PartialPage> {
         ),
       ],
     );
+    final plot = showGraphs && r != null && r.ok && _plotVars.length >= 2
+        ? SurfacePlot(
+            engine: widget.engine,
+            expression: _plotText,
+            l10n: l,
+            xVariable: _plotVars[0],
+            yVariable: _plotVars[1],
+            title: l.t('ui.contour_map_of_the_surface'),
+            caption: l.t(
+              'ui.colour_shows_the_value_of_f_x_y_warm_regions_are',
+            ),
+          )
+        : null;
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -232,19 +245,7 @@ class _PartialPageState extends State<PartialPage> {
             child: ResultView(
               result: r,
               l10n: l,
-              visual: showGraphs && r.ok && _plotVars.length >= 2
-                  ? SurfacePlot(
-                      engine: widget.engine,
-                      expression: _plotText,
-                      l10n: l,
-                      xVariable: _plotVars[0],
-                      yVariable: _plotVars[1],
-                      title: l.t('ui.contour_map_of_the_surface'),
-                      caption: l.t(
-                        'ui.colour_shows_the_value_of_f_x_y_warm_regions_are',
-                      ),
-                    )
-                  : null,
+              visual: plot,
             ),
           ),
         ],
@@ -255,6 +256,7 @@ class _PartialPageState extends State<PartialPage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 }

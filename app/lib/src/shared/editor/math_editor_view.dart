@@ -17,6 +17,9 @@ class MathEditorView extends StatefulWidget {
     this.onSubmitted,
     this.fontSize = 20,
     this.focusNode,
+    this.showPalette = true,
+    this.onFocusChanged,
+    this.semanticsLabel,
   });
 
   final MathEditorController controller;
@@ -25,6 +28,18 @@ class MathEditorView extends StatefulWidget {
 
   /// Optional external focus, used by a page's "edit input" action.
   final FocusNode? focusNode;
+
+  /// Whether to render the built-in wrap palette under the editor.  The Quick
+  /// Solve hero hides it on phones because the docked math keyboard replaces
+  /// it there.
+  final bool showPalette;
+
+  /// Reports focus changes so a host page can dock the mobile math keyboard
+  /// only while the 2D editor is active.
+  final ValueChanged<bool>? onFocusChanged;
+
+  /// Spoken label for the editor surface; localized by the host page.
+  final String? semanticsLabel;
 
   @override
   State<MathEditorView> createState() => _MathEditorViewState();
@@ -53,6 +68,7 @@ class _MathEditorViewState extends State<MathEditorView> {
 
   void _onFocusChanged() {
     if (mounted) setState(() {});
+    widget.onFocusChanged?.call(_focus.hasFocus);
   }
 
   @override
@@ -125,50 +141,58 @@ class _MathEditorViewState extends State<MathEditorView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Focus(
-            focusNode: _focus,
-            onKeyEvent: _handleKey,
-            child: GestureDetector(
-              onTap: () => _focus.requestFocus(),
-              child: ListenableBuilder(
-                listenable: widget.controller,
-                builder: (context, _) {
-                  return Container(
-                    width: double.infinity,
-                    constraints: BoxConstraints(
-                      minHeight: widget.fontSize * 2.4,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: _focus.hasFocus ? accent : theme.dividerColor,
-                        width: _focus.hasFocus ? 1.6 : 1.0,
+          Semantics(
+            label: widget.semanticsLabel,
+            button: true,
+            onTap: _focus.requestFocus,
+            child: Focus(
+              focusNode: _focus,
+              onKeyEvent: _handleKey,
+              child: GestureDetector(
+                excludeFromSemantics: true,
+                onTap: () => _focus.requestFocus(),
+                child: ListenableBuilder(
+                  listenable: widget.controller,
+                  builder: (context, _) {
+                    return Container(
+                      width: double.infinity,
+                      constraints: BoxConstraints(
+                        minHeight: widget.fontSize * 2.4,
                       ),
-                    ),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: _SlotWidget(
-                        slot: widget.controller.root,
-                        controller: widget.controller,
-                        fontSize: widget.fontSize,
-                        onFocus: onFocus,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
                       ),
-                    ),
-                  );
-                },
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: _focus.hasFocus ? accent : theme.dividerColor,
+                          width: _focus.hasFocus ? 1.6 : 1.0,
+                        ),
+                      ),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: _SlotWidget(
+                          slot: widget.controller.root,
+                          controller: widget.controller,
+                          fontSize: widget.fontSize,
+                          onFocus: onFocus,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          _EditorPalette(
-            fontSize: widget.fontSize,
-            onAction: _tap,
-            controller: widget.controller,
-          ),
+          if (widget.showPalette) ...[
+            const SizedBox(height: 8),
+            _EditorPalette(
+              fontSize: widget.fontSize,
+              onAction: _tap,
+              controller: widget.controller,
+            ),
+          ],
         ],
       ),
     );
@@ -326,6 +350,7 @@ class _SlotWidget extends StatelessWidget {
 
     if (slot.isEmpty) {
       return GestureDetector(
+        excludeFromSemantics: true,
         onTap: () {
           controller.setCursor(slot, 0);
           onFocus();
@@ -356,6 +381,7 @@ class _SlotWidget extends StatelessWidget {
         final node = slot.children[i];
         items.add(
           GestureDetector(
+            excludeFromSemantics: true,
             onTap: () {
               controller.setCursor(slot, i + 1);
               onFocus();

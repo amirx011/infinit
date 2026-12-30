@@ -221,23 +221,21 @@ void main() {
           find.ancestor(of: header, matching: find.byType(DecoratedBox)),
           findsOneWidget,
         );
+        final side = find.byKey(const ValueKey('nav-side'));
+        expect(side, findsOneWidget);
+        final expandedWidth = tester.getSize(side).width;
+        final toggle = find.byTooltip('Show or hide the sidebar');
+        expect(toggle, findsOneWidget);
         expect(
-          find.descendant(
-            of: find.byTooltip('Open menu'),
-            matching: find.byType(Image),
-          ),
+          find.descendant(of: toggle, matching: find.byType(Image)),
           findsOneWidget,
         );
+        expect(find.byTooltip('Open menu'), findsNothing);
+        expect(find.byTooltip('Close menu'), findsNothing);
 
-        await tester.tap(find.byTooltip('Open menu'));
+        await tester.tap(toggle);
         await tester.pumpAndSettle();
-        expect(
-          find.descendant(
-            of: find.byTooltip('Close menu'),
-            matching: find.byType(Image),
-          ),
-          findsOneWidget,
-        );
+        expect(tester.getSize(side).width, lessThan(expandedWidth));
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

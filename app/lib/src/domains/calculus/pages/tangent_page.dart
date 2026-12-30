@@ -198,6 +198,7 @@ class _TangentPageState extends State<TangentPage> {
         ),
       ],
     );
+    final plot = r == null || _fieldExpression == null ? null : _plot(r);
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -218,7 +219,7 @@ class _TangentPageState extends State<TangentPage> {
             child: ResultView(
               result: r,
               l10n: l,
-              visual: _fieldExpression == null ? null : _plot(r),
+              visual: plot,
             ),
           ),
         ],
@@ -229,6 +230,7 @@ class _TangentPageState extends State<TangentPage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

@@ -25,6 +25,9 @@ class SavedPage extends StatefulWidget {
     required this.onOpenModule,
     required this.destinationFor,
     required this.areaFor,
+    this.onOpenAssistant,
+    this.onStudySite,
+    this.onOpenAbout,
   });
 
   final L10n l10n;
@@ -32,6 +35,9 @@ class SavedPage extends StatefulWidget {
   final ValueChanged<int> onOpenModule;
   final SavedDestination? Function(int page) destinationFor;
   final String Function(int page) areaFor;
+  final VoidCallback? onOpenAssistant;
+  final VoidCallback? onStudySite;
+  final VoidCallback? onOpenAbout;
 
   @override
   State<SavedPage> createState() => _SavedPageState();
@@ -89,9 +95,52 @@ class _SavedPageState extends State<SavedPage> {
           .contains(query);
     }).toList();
 
+    final actions = <({IconData icon, String title, String subtitle, VoidCallback onTap})>[
+      if (widget.onOpenAssistant != null)
+        (
+          icon: Icons.psychology_alt_rounded,
+          title: l.t('ui.assistant'),
+          subtitle: l.t('assistant.subtitle'),
+          onTap: widget.onOpenAssistant!,
+        ),
+      if (widget.onStudySite != null)
+        (
+          icon: Icons.auto_stories_outlined,
+          title: l.t('ui.study_library'),
+          subtitle: l.t('ui.study_notes'),
+          onTap: widget.onStudySite!,
+        ),
+      if (widget.onOpenAbout != null)
+        (
+          icon: Icons.info_outline_rounded,
+          title: l.t('ui.about'),
+          subtitle: l.t('ui.about.tagline'),
+          onTap: widget.onOpenAbout!,
+        ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (actions.isNotEmpty) ...[
+          Wrap(
+            spacing: OdeSpace.md,
+            runSpacing: OdeSpace.md,
+            children: [
+              for (final action in actions)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: _LibraryActionCard(
+                    icon: action.icon,
+                    title: action.title,
+                    subtitle: action.subtitle,
+                    onTap: action.onTap,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: OdeSpace.lg),
+        ],
         TextField(
           controller: _search,
           onChanged: (value) => setState(() => _query = value),
@@ -219,6 +268,80 @@ class _SavedPageState extends State<SavedPage> {
           ),
         ),
       );
+  }
+}
+
+class _LibraryActionCard extends StatelessWidget {
+  const _LibraryActionCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final body = Theme.of(context).textTheme;
+    return Material(
+      color: c.card,
+      borderRadius: OdeRadius.card,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: OdeRadius.card,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
+          decoration: BoxDecoration(
+            borderRadius: OdeRadius.card,
+            border: Border.all(color: c.line),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: c.accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 19, color: c.accent),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: body.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: body.bodySmall?.copyWith(color: c.muted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 18, color: c.muted),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

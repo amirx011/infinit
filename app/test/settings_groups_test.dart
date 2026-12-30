@@ -5,6 +5,7 @@ import 'package:infinit/src/app_version.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/models/library.dart';
+import 'package:infinit/src/features/assistant/widgets/assistant_model_settings_sheet.dart';
 import 'package:infinit/src/features/settings/pages/settings_page.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
@@ -44,15 +45,15 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final group in const [
-      'Appearance',
-      'Language',
-      'Reading',
-      'Solutions & graphs',
-      'Data',
-      'This device',
+      'Appearance & Language',
+      'Math Preferences',
+      'Data & About',
     ]) {
       expect(find.text(group), findsWidgets, reason: 'missing $group');
     }
+    expect(find.text('Reading'), findsNothing);
+    expect(find.text('Solutions & graphs'), findsNothing);
+    expect(find.text('This device'), findsNothing);
 
     // The footer keeps only the version and the way back to the defaults.
     // The expected value comes from the generated single source, so a release
@@ -82,6 +83,7 @@ void main() {
     await first.setReduceMotion(true);
     await first.setHighContrast(true);
     await first.setCompact(true);
+    await first.setAngleUnit('rad');
 
     final second = AppSettings(persistence: store);
     await second.load();
@@ -97,8 +99,92 @@ void main() {
     expect(second.reduceMotion, isTrue);
     expect(second.highContrast, isTrue);
     expect(second.compact, isTrue);
+    expect(second.angleUnit, 'rad');
   });
-  testWidgets('HF host and token save on blur and show canonical values', (
+
+  test('preferences export round-trips through import', () async {
+    final first = await _settings();
+    await first.setPalette('frost');
+    await first.setLocale(const Locale('fr'));
+    await first.setTextScale(1.25);
+    await first.setAngleUnit('rad');
+    await first.setDecimalPlaces(6);
+
+    final raw = first.exportPreferences();
+    final second = await _settings();
+    expect(await second.importPreferences(raw), isTrue);
+    expect(second.palette, 'frost');
+    expect(second.locale.languageCode, 'fr');
+    expect(second.textScale, 1.25);
+    expect(second.angleUnit, 'rad');
+    expect(second.decimalPlaces, 6);
+    expect(await second.importPreferences('not json'), isFalse);
+  });
+  testWidgets('assistant model settings sheet fits a Persian phone at 200%', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final settings = await _settings();
+    final l10n = const L10n(Locale('fa'));
+    final errors = <String>[];
+    final previous = FlutterError.onError;
+    FlutterError.onError = (details) => errors.add(details.exceptionAsString());
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(2)),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: FilledButton(
+                  key: const ValueKey('open-assistant-model-sheet'),
+                  onPressed: () => showAssistantModelSettingsSheet(
+                    context,
+                    settings: settings,
+                    l10n: l10n,
+                  ),
+                  child: const Text('باز کردن'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open-assistant-model-sheet')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('assistant-model-settings-sheet')),
+        findsOneWidget,
+      );
+      final advanced = find.text(l10n.t('ui.advanced'));
+      await tester.ensureVisible(advanced);
+      await tester.pumpAndSettle();
+      await tester.tap(advanced);
+      await tester.pumpAndSettle();
+      final hostField = find.byKey(const ValueKey('settings-hf-host'));
+      await tester.ensureVisible(hostField);
+      await tester.pumpAndSettle();
+      expect(hostField, findsOneWidget);
+    } finally {
+      FlutterError.onError = previous;
+    }
+    expect(errors, isEmpty, reason: errors.join('\n'));
+  });
+
+  testWidgets('assistant model sheet saves HF host and token on blur', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 2600);
@@ -111,15 +197,30 @@ void main() {
       MaterialApp(
         theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: SettingsPage(
-              settings: settings,
-              l10n: const L10n(Locale('en')),
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                key: const ValueKey('open-assistant-model-sheet'),
+                onPressed: () => showAssistantModelSettingsSheet(
+                  context,
+                  settings: settings,
+                  l10n: const L10n(Locale('en')),
+                ),
+                child: const Text('Open'),
+              ),
             ),
           ),
         ),
       ),
     );
+    await tester.tap(find.byKey(const ValueKey('open-assistant-model-sheet')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-model-settings-sheet')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();
 
     final hostField = find.byKey(const ValueKey('settings-hf-host'));

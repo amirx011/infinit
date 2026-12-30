@@ -9,6 +9,8 @@
 // colour, so a palette change cannot break spacing.
 import 'package:flutter/widgets.dart';
 
+import 'breakpoints.dart';
+
 /// 4 dp spacing scale.
 abstract final class OdeSpace {
   static const double xxs = 2;
@@ -23,10 +25,16 @@ abstract final class OdeSpace {
   static const double giant = 48;
   static const double monster = 64;
 
-  /// Page gutter. Phones get 16, wider layouts 24; the shell already clips the
-  /// content column, so this is the inner breathing room of a card.
-  static EdgeInsets page(double width) =>
-      EdgeInsets.symmetric(horizontal: width < 560 ? lg : xxl, vertical: xl);
+  /// Page gutter derived from the four-tier responsive breakpoints.
+  static EdgeInsets page(double width) => OdeBreakpoints.outerPadding(width);
+
+  /// Fluid spacing: scales a 4 dp token with the viewport's fluid factor.
+  static double fluid(double width, double base) =>
+      OdeBreakpoints.scaled(width, base);
+
+  /// Fluid gutter for one horizontal side.
+  static double gutter(double width) =>
+      OdeBreakpoints.horizontalGutter(width);
 
   static const EdgeInsets card = EdgeInsets.all(xxl);
   static const EdgeInsets cardTight = EdgeInsets.symmetric(

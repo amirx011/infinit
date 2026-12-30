@@ -209,7 +209,7 @@ class _NoteBlock extends StatelessWidget {
     final c = context.colors;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 11),
       decoration: BoxDecoration(
         color: c.accentSoft.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(11),
@@ -369,7 +369,7 @@ class StepCard extends StatelessWidget {
             ),
             if (expanded)
               Padding(
-                padding: const EdgeInsets.fromLTRB(
+                padding: const EdgeInsetsDirectional.fromSTEB(
                   OdeSpace.md,
                   0,
                   OdeSpace.md,

@@ -2,7 +2,9 @@ part of '../../main.dart';
 
 extension _MainAssistantScannerWiring on HomeScreenState {
   void _configureAssistantController() {
-    _assistantController.configure(
+    final controller = _assistantController;
+    if (controller == null) return;
+    controller.configure(
       activeModelId: widget.settings.activeModelId,
       storage: widget.assistantStorage,
       llmThreads: widget.settings.llmThreads,

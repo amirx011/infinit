@@ -58,14 +58,21 @@ class ScanFieldButton extends StatelessWidget {
           painter.dispose();
           final fits =
               !constraints.maxWidth.isFinite ||
-              constraints.maxWidth >= iconSize + 5 + labelWidth;
+              constraints.maxWidth >= iconSize + 5 + labelWidth + 1;
           return Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.document_scanner_outlined, size: iconSize),
               if (fits) ...[
                 const SizedBox(width: 5),
-                Text(label, maxLines: 1, style: style),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  ),
+                ),
               ],
             ],
           );

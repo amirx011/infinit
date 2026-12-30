@@ -257,6 +257,36 @@ class _DerivativePageState extends State<DerivativePage> {
         ),
       ],
     );
+    final plot =
+        showGraphs &&
+            _first != null &&
+            !_first!.implicit &&
+            _first!.normalized != null &&
+            _first!.solution != null
+        ? MultiCurvePlot(
+            engine: widget.engine,
+            l10n: l,
+            variable: _first!.variable.isEmpty ? 'x' : _first!.variable,
+            curves: [
+              PlotCurveSpec(
+                expression: _first!.normalized!.plain,
+                color: c.accent,
+                label: 'f(x)',
+              ),
+              PlotCurveSpec(
+                expression: _first!.solution!.plain,
+                color: c.accentAlt,
+                label: 'f′(x)',
+              ),
+            ],
+            xmin: -8,
+            xmax: 8,
+            title: l.t('ui.function_and_derivative'),
+            caption: l.t(
+              'ui.the_derivative_is_the_slope_of_the_original_curv',
+            ),
+          )
+        : null;
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -294,37 +324,7 @@ class _DerivativePageState extends State<DerivativePage> {
             child: ResultView(
               result: _first!,
               l10n: l,
-              visual:
-                  showGraphs &&
-                      !_first!.implicit &&
-                      _first!.normalized != null &&
-                      _first!.solution != null
-                  ? MultiCurvePlot(
-                      engine: widget.engine,
-                      l10n: l,
-                      variable: _first!.variable.isEmpty
-                          ? 'x'
-                          : _first!.variable,
-                      curves: [
-                        PlotCurveSpec(
-                          expression: _first!.normalized!.plain,
-                          color: c.accent,
-                          label: 'f(x)',
-                        ),
-                        PlotCurveSpec(
-                          expression: _first!.solution!.plain,
-                          color: c.accentAlt,
-                          label: 'f′(x)',
-                        ),
-                      ],
-                      xmin: -8,
-                      xmax: 8,
-                      title: l.t('ui.function_and_derivative'),
-                      caption: l.t(
-                        'ui.the_derivative_is_the_slope_of_the_original_curv',
-                      ),
-                    )
-                  : null,
+              visual: plot,
             ),
           ),
           const SizedBox(height: 14),
@@ -422,6 +422,7 @@ class _DerivativePageState extends State<DerivativePage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 }

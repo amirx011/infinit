@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/models/library.dart';
 import 'package:infinit/src/features/saved/pages/saved_page.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
@@ -157,6 +158,54 @@ void main() {
     });
   });
 
+  testWidgets('empty saved problems keeps its heading, icon and copy', (
+    tester,
+  ) async {
+    for (final code in const ['en', 'fa', 'de', 'es', 'fr', 'ru']) {
+      final settings = await _settings();
+      await settings.setLocale(Locale(code));
+      final l10n = L10n(Locale(code));
+      await tester.pumpWidget(InfinitApp(settings: settings));
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final section = find.byKey(const ValueKey('home-recent'));
+      expect(section, findsOneWidget, reason: '$code home saved section');
+      expect(
+        find.descendant(
+          of: section,
+          matching: find.text(l10n.t('ui.saved_problems')),
+        ),
+        findsOneWidget,
+        reason: '$code saved problems heading',
+      );
+      expect(
+        find.descendant(
+          of: section,
+          matching: find.byIcon(Icons.bookmark_rounded),
+        ),
+        findsOneWidget,
+        reason: '$code saved problems heading icon',
+      );
+      expect(
+        find.descendant(
+          of: section,
+          matching: find.byIcon(Icons.bookmark_border_rounded),
+        ),
+        findsOneWidget,
+        reason: '$code empty saved problems icon',
+      );
+      expect(
+        find.descendant(
+          of: section,
+          matching: find.text(l10n.t('ui.recent_empty')),
+        ),
+        findsOneWidget,
+        reason: '$code empty saved problems copy',
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('a saved problem appears on the home screen', (tester) async {
     final settings = await _settings();
     await settings.toggleFavorite(
@@ -165,7 +214,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Favorites'), findsOneWidget);
+    expect(find.text('Saved problems'), findsOneWidget);
     expect(find.text('x^2 - 4'), findsOneWidget);
 
     await tester.ensureVisible(find.text('x^2 - 4'));
@@ -198,7 +247,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(settings.favorites, isEmpty);
-    expect(find.text('Favorites'), findsNothing);
+    expect(find.text('x^2'), findsNothing);
+    final list = tester.widget<ScrollView>(
+      find.byKey(const ValueKey('home-scroll')),
+    );
+    list.controller!.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(find.text('Problems you bookmark appear here.'), findsOneWidget);
   });
   testWidgets(
     'clearing a filtered area after its last bookmark resets the chip',
@@ -215,12 +270,10 @@ void main() {
       await tester.pumpWidget(InfinitApp(settings: settings));
       await tester.pump(const Duration(milliseconds: 300));
 
-      await tester.tap(find.byIcon(Icons.menu_rounded).first);
-      await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
-          of: find.byType(Drawer),
-          matching: find.text('Favorites'),
+          of: find.byKey(const ValueKey('nav-side')),
+          matching: find.text('Library'),
         ),
       );
       await tester.pumpAndSettle();
@@ -239,8 +292,14 @@ void main() {
         find.descendant(of: saved, matching: find.text('Geometry')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('alpha'), findsOneWidget);
-      expect(find.text('beta'), findsNothing);
+      expect(
+        find.descendant(of: saved, matching: find.text('alpha')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: saved, matching: find.text('beta')),
+        findsNothing,
+      );
 
       await tester.tap(
         find.descendant(
@@ -251,8 +310,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(settings.favorites.map((entry) => entry.input), ['beta']);
-      expect(find.text('alpha'), findsNothing);
-      expect(find.text('beta'), findsOneWidget);
+      expect(
+        find.descendant(of: saved, matching: find.text('alpha')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: saved, matching: find.text('beta')),
+        findsOneWidget,
+      );
       expect(
         find.descendant(of: saved, matching: find.text('Geometry')),
         findsNothing,

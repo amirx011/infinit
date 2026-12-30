@@ -434,7 +434,12 @@ class _MathInputFieldState extends State<MathInputField> {
               // the reader where focus is.
               filled: false,
               isDense: true,
-              contentPadding: const EdgeInsets.fromLTRB(8, 12, 4, 12),
+              contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                8,
+                12,
+                4,
+                12,
+              ),
               hintText: widget.hint,
               prefixIcon: Icon(Icons.edit_outlined, size: 20, color: c.muted),
               suffixIcon: Row(

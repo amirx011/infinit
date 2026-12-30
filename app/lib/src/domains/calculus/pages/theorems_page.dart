@@ -368,6 +368,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
         ),
       ],
     );
+    final plot = result == null || _fieldF == null ? null : _plot(result);
     final resultPane = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -392,7 +393,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
             child: ResultView(
               result: result,
               l10n: l,
-              visual: _fieldF == null ? null : _plot(result),
+              visual: plot,
             ),
           ),
         ],
@@ -403,6 +404,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: resultPane,
+      plot: plot,
     );
   }
 

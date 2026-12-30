@@ -366,6 +366,31 @@ class _OdePageState extends State<OdePage> {
         ],
       ],
     );
+    final plot = _result == null || _fieldEquation == null
+        ? null
+        : ((_result?.order ?? 1) <= 1
+              ? FieldPlot(
+                  engine: widget.engine,
+                  expression: _result?.normalized?.plain ?? _fieldEquation!,
+                  l10n: l,
+                  xVariable: _fieldX,
+                  yVariable: _fieldY,
+                  title: l.t('ui.direction_field_solution_family'),
+                  caption: l.t(
+                    'ui.each_arrow_is_the_local_slope_of_a_solution_the',
+                  ),
+                )
+              : OdeSolutionPlot(
+                  engine: widget.engine,
+                  expression: _result?.normalized?.plain ?? _fieldEquation!,
+                  l10n: l,
+                  xVariable: _fieldX,
+                  yVariable: _fieldY,
+                  title: l.t('ui.solution_family_numeric_rk4'),
+                  caption: l.t(
+                    'ui.higher_order_equations_have_no_single_slope_fiel',
+                  ),
+                ));
     final result = _result == null
         ? EmptyState(
             icon: Icons.insights_outlined,
@@ -379,33 +404,7 @@ class _OdePageState extends State<OdePage> {
               l10n: l,
               problem: _input.text,
               onEditInput: () => _inputFocus.requestFocus(),
-              visual: _fieldEquation == null
-                  ? null
-                  : ((_result?.order ?? 1) <= 1
-                        ? FieldPlot(
-                            engine: widget.engine,
-                            expression:
-                                _result?.normalized?.plain ?? _fieldEquation!,
-                            l10n: l,
-                            xVariable: _fieldX,
-                            yVariable: _fieldY,
-                            title: l.t('ui.direction_field_solution_family'),
-                            caption: l.t(
-                              'ui.each_arrow_is_the_local_slope_of_a_solution_the',
-                            ),
-                          )
-                        : OdeSolutionPlot(
-                            engine: widget.engine,
-                            expression:
-                                _result?.normalized?.plain ?? _fieldEquation!,
-                            l10n: l,
-                            xVariable: _fieldX,
-                            yVariable: _fieldY,
-                            title: l.t('ui.solution_family_numeric_rk4'),
-                            caption: l.t(
-                              'ui.higher_order_equations_have_no_single_slope_fiel',
-                            ),
-                          )),
+              visual: plot,
             ),
           );
     return TwoPaneWorkbench(
@@ -414,6 +413,7 @@ class _OdePageState extends State<OdePage> {
       onClear: _clear,
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

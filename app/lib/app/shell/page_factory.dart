@@ -77,14 +77,11 @@ extension _MainPageFactory on HomeScreenState {
       _ => null,
     };
     if (group == null) {
-      return _HomePage(
+      return SolveHomePage(
         l10n: l10n,
-        engine: _engine,
-        engineError: _engineError,
-        store: widget.notebookStore,
-        workspace: _notebookWorkspace,
         scrollController: _scroll,
         onOpen: _open,
+        onSolve: (source) => unawaited(_sendToNotebook(source)),
         onScan: _scanFromHome,
         onSaved: () => _open(kSavedPage),
         onStudySite: _openStudySite,
@@ -121,6 +118,14 @@ extension _MainPageFactory on HomeScreenState {
   }
 
   Widget _page(L10n l10n) {
+    if (_index == kToolsPage) {
+      return _ToolsPage(
+        key: const ValueKey('tools-page'),
+        l10n: l10n,
+        onOpen: (page, {seed, fields}) =>
+            _open(page, seed: seed, fields: fields),
+      );
+    }
     final topicId = kTopicPages[_index];
     if (topicId != null) {
       return TopicWorkbenchPage(
@@ -186,6 +191,9 @@ extension _MainPageFactory on HomeScreenState {
           return (label: entry.label, icon: entry.icon);
         },
         areaFor: _areaFor,
+        onOpenAssistant: () => _open(kAssistantPage),
+        onStudySite: _openStudySite,
+        onOpenAbout: () => _open(kAboutPage),
       );
     }
     if (_index == kAboutPage) {
@@ -455,14 +463,11 @@ extension _MainPageFactory on HomeScreenState {
           );
         }
       default:
-        return _HomePage(
+        return SolveHomePage(
           l10n: l10n,
-          engine: _engine,
-          engineError: _engineError,
-          store: widget.notebookStore,
-          workspace: _notebookWorkspace,
           scrollController: _scroll,
           onOpen: _open,
+          onSolve: (source) => unawaited(_sendToNotebook(source)),
           onScan: _scanFromHome,
           onSaved: () => _open(kSavedPage),
           onStudySite: _openStudySite,

@@ -88,6 +88,31 @@ class AssistantPageReadingScope extends InheritedWidget {
       !identical(reading, oldWidget.reading);
 }
 
+/// Tells a [ResultView] that its plot already lives in a dedicated pane.
+///
+/// On a wide monitor the two-pane workbench docks the plot to the right of the
+/// input and answer, so the result must not repeat it as a tab.
+class ResultPlotPaneScope extends InheritedWidget {
+  const ResultPlotPaneScope({
+    super.key,
+    this.docked = false,
+    required super.child,
+  });
+
+  final bool docked;
+
+  static bool dockedOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<ResultPlotPaneScope>()
+            ?.docked ??
+        false;
+  }
+
+  @override
+  bool updateShouldNotify(ResultPlotPaneScope oldWidget) =>
+      docked != oldWidget.docked;
+}
+
 /// Lets a solved workbench append its problem to the active notebook without
 /// knowing where the shared workspace lives.  Absent outside the app shell.
 class NotebookActionsScope extends InheritedWidget {

@@ -1,10 +1,6 @@
 part of 'widgets.dart';
 
 extension _ResultSpecializedAnswers on ResultView {
-  String _angleText(double angle) => angle == angle.roundToDouble()
-      ? '${angle.toStringAsFixed(0)}°'
-      : '${angle.toStringAsFixed(1)}°';
-
   String _joinFormNames(List<String> names) =>
       names.join(l10n.t('ui.list_separator'));
 

@@ -5,11 +5,14 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/app/shell/app_state.dart';
+import 'package:infinit/app/shell/desktop_viewport.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/features/notebook/data/notebook_store.dart';
+import 'package:infinit/src/features/saved/pages/saved_page.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/widgets/widgets.dart';
 
 Future<AppSettings> _settings() async {
   final settings = AppSettings(persistence: MemorySettingsPersistence());
@@ -31,11 +34,27 @@ Future<void> _awaitEngine(WidgetTester tester, Finder done) async {
   fail('The native engine did not finish within 5 seconds.');
 }
 
-/// The result panel keeps Steps, Graph and Families in one segmented control;
-/// only the selected body is built. A test that needs the plot must open the
-/// Graph segment first, then wait for it.
+/// Mounts the retained DesktopViewport component on its own; the shell no
+/// longer wraps pages in it, but zoom, pan and toolbar behaviour stay tested.
+Widget _viewportHost({
+  Widget child = const SizedBox(width: 1100, height: 200),
+  VoidCallback? onSearch,
+  VoidCallback? onSettings,
+}) => MaterialApp(
+  theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+  home: DesktopViewport(
+    l10n: const L10n(Locale('en')),
+    onSearch: onSearch,
+    onSettings: onSettings,
+    child: child,
+  ),
+);
+
+/// The result panel keeps Steps, Plot, Verification and Families in one
+/// segmented control; only the selected body is built. A test that needs the
+/// plot must open the Plot segment first, then wait for it.
 Future<void> _openGraphTab(WidgetTester tester) async {
-  final graph = find.text('Graph');
+  final graph = find.text('Plot');
   if (graph.evaluate().isEmpty) return;
   await tester.ensureVisible(graph.first);
   await tester.pumpAndSettle();
@@ -52,21 +71,67 @@ Future<void> _selectResultTab(WidgetTester tester, String label) async {
   await tester.pump();
 }
 
+/// Opens a shell destination through whichever adaptive navigation is active:
+/// bottom bar on compact, rail on medium, sidebar on wide.
+Future<void> _openDestination(WidgetTester tester, String label) async {
+  Finder? target;
+  for (final key in const ['nav-side', 'nav-rail', 'nav-bottom']) {
+    final shell = find.byKey(ValueKey(key));
+    if (shell.evaluate().isEmpty) continue;
+    final text = find.descendant(of: shell, matching: find.text(label));
+    if (text.evaluate().isNotEmpty) {
+      if (key == 'nav-rail') {
+        // Unselected rail labels are faded to zero and therefore skipped by
+        // hit testing; tap the destination's ink target instead.
+        final ink = find.ancestor(
+          of: text.first,
+          matching: find.byWidgetPredicate((widget) => widget is InkResponse),
+        );
+        target = ink.evaluate().isNotEmpty ? ink.first : text.first;
+      } else {
+        target = text.first;
+      }
+      break;
+    }
+    final tip = find.descendant(of: shell, matching: find.byTooltip(label));
+    if (tip.evaluate().isNotEmpty) {
+      target = tip.first;
+      break;
+    }
+  }
+  expect(target, isNotNull, reason: 'destination "$label" in the shell nav');
+  await tester.ensureVisible(target!);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+/// Types into the Tools hub search and opens the exact result label.
+Future<void> _openToolsSearch(
+  WidgetTester tester,
+  String query,
+  String label,
+) async {
+  final search = find.byKey(const ValueKey('tools-search'));
+  expect(search, findsOneWidget);
+  await tester.enterText(search, query);
+  await tester.pumpAndSettle();
+  final result = find.text(label);
+  expect(result, findsWidgets, reason: 'Tools search "$query" -> "$label"');
+  await tester.ensureVisible(result.first);
+  await tester.pumpAndSettle();
+  await tester.tap(result.first);
+  await tester.pumpAndSettle();
+}
+
 /// Opens a destination through the command palette.
 ///
-/// The drawer only carries the six destinations and the quick areas; the full
-/// module tree lives behind "All modules". The palette is the one search that
-/// still reaches every leaf, so navigation tests use the same path a reader
-/// would: search by name, open the first match.
-///
-/// Group headings that used to be expanded by hand are no longer navigation
-/// rows. When a test taps one, the palette finds nothing; the helper closes it
-/// and returns, and the next call opens the real leaf.
+/// The shell carries destinations only; the Tools hub and the command palette
+/// search the full module tree. The palette reaches every leaf, so navigation
+/// tests use the same path a reader would: search by name, open the first
+/// match. Group headings that used to be expanded by hand are no longer
+/// navigation rows, so a tap on one closes the palette and returns.
 Future<void> _drawerTap(WidgetTester tester, String label) async {
-  if (find.byType(Drawer).evaluate().isNotEmpty) {
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-  }
   if (find.byType(Dialog).evaluate().isNotEmpty) {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
@@ -125,12 +190,23 @@ void main() {
 
     expect(find.text('infinit'), findsOneWidget);
     expect(find.text('Type here…'), findsNothing);
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-    expect(find.text('Run all'), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
+    expect(find.text('Saved problems'), findsOneWidget);
+    expect(find.text('Pinned tools'), findsOneWidget);
+    // The notebook is no longer embedded in the home entry page; the Quick
+    // Solve hero hands a problem to the workspace on submit.
+    expect(find.text('Run all'), findsNothing);
+    expect(find.byKey(const ValueKey('notebook')), findsNothing);
+    await tester.dragUntilVisible(
+      find.text('Areas'),
+      find.byKey(const ValueKey('home-scroll')),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Areas'), findsOneWidget);
     expect(find.text('Differential equations'), findsWidgets);
-    // The notebook is the workspace; the old example list and tip card are
-    // gone from the entry page.
+    // The old example list and tip card are gone from the entry page.
     expect(find.text('Examples'), findsNothing);
     expect(find.text('How to read a solution'), findsNothing);
   });
@@ -148,50 +224,146 @@ void main() {
 
       expect(find.byKey(const ValueKey('home-tools')), findsOneWidget);
       expect(find.text('Advanced math tools'), findsOneWidget);
-      expect(find.text('Laplace & inverse transforms'), findsOneWidget);
+      final laplace = find.descendant(
+        of: find.byKey(const ValueKey('home-tools')),
+        matching: find.text('Laplace & inverse transforms'),
+      );
+      expect(laplace, findsOneWidget);
       expect(find.byKey(const ValueKey('home-numerical')), findsOneWidget);
       expect(find.text('Euler method'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-visual3d')), findsOneWidget);
       expect(find.text('Parametric surfaces'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-study')), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Laplace & inverse transforms'));
+      await tester.ensureVisible(laplace);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Laplace & inverse transforms'));
+      await tester.tap(laplace);
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
+      expect(find.byKey(const ValueKey('solve-home')), findsNothing);
       expect(find.byKey(const ValueKey('topic-laplace-37-0')), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
   });
 
-  testWidgets('mobile home stays compact and the drawer carries the tools', (
+  testWidgets(
+    'mobile home stays compact and Tools reaches the Laplace module',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      try {
+        final settings = await _settings();
+        await tester.pumpWidget(InfinitApp(settings: settings));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+        expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
+        expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+        expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-tools')), findsNothing);
+        expect(find.byKey(const ValueKey('home-numerical')), findsNothing);
+        expect(find.text('Advanced math tools'), findsNothing);
+        expect(find.byKey(const ValueKey('nav-bottom')), findsOneWidget);
+        expect(find.byType(Drawer), findsNothing);
+
+        await _openDestination(tester, 'Tools');
+        expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
+        await _openToolsSearch(tester, 'laplace', 'Laplace transform');
+        expect(find.byKey(const ValueKey('solve-home')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('topic-laplace-37-0')),
+          findsOneWidget,
+        );
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
+
+  testWidgets('compact Quick Solve docks the math keyboard and solves', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     try {
-      await tester.binding.setSurfaceSize(const Size(390, 1600));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
       final settings = await _settings();
       await tester.pumpWidget(InfinitApp(settings: settings));
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-      expect(find.byKey(const ValueKey('home-tools')), findsNothing);
-      expect(find.byKey(const ValueKey('home-numerical')), findsNothing);
-      expect(find.text('Advanced math tools'), findsNothing);
+      expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+      expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('solve-hero')),
+          matching: find.byType(TextField),
+        ),
+        findsNothing,
+      );
 
-      await tester.tap(find.byIcon(Icons.menu_rounded).first);
+      await tester.tap(find.byKey(const ValueKey('math-key-2')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('math-key-+')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('math-key-2')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('solve-submit')));
+      await tester.pump();
+      await _awaitEngine(tester, find.text('Out [1]'));
       await tester.pumpAndSettle();
-      expect(find.text('Advanced math tools'), findsOneWidget);
-      expect(find.text('Laplace & inverse transforms'), findsOneWidget);
-      await tester.ensureVisible(find.text('Laplace & inverse transforms'));
+
+      expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
+      expect(find.text('2+2'), findsWidgets);
+      expect(find.text('Out [1]'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('Quick Solve input mode toggle persists across visits', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    try {
+      final settings = await _settings();
+      await tester.pumpWidget(InfinitApp(settings: settings));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-text-input')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Laplace & inverse transforms'));
+      expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-2d-input')), findsNothing);
+      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+      expect(settings.inputMode, 'text');
+
+      await _openDestination(tester, 'Tools');
+      expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
+      await _openDestination(tester, 'Solve');
+      expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
+      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+
+      // The keyboard toggle hands over to the OS keyboard and remembers text.
+      await tester.tap(find.byKey(const ValueKey('solve-mode-2d')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
-      expect(find.byKey(const ValueKey('topic-laplace-37-0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
+      expect(settings.inputMode, '2d');
+      await tester.tap(find.byKey(const ValueKey('math-keyboard-system')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
+      expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+      expect(settings.inputMode, 'text');
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -239,21 +411,28 @@ void main() {
     expect(find.text('Solve anything'), findsNothing);
   });
 
-  testWidgets('solves any problem from the home notebook', (tester) async {
+  testWidgets('solves any problem from the Quick Solve hero', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Notebook'), findsWidgets);
+    expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
     expect(find.text('Type here…'), findsNothing);
+    final heroField = find.descendant(
+      of: find.byKey(const ValueKey('solve-hero')),
+      matching: find.byType(TextField),
+    );
+    expect(heroField, findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).first, 'x^2 - 4 = 0');
-    await tester.tap(find.byTooltip('Evaluate this cell'));
+    await tester.enterText(heroField, 'x^2 - 4 = 0');
+    await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.pump();
     await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     expect(find.text('Out [1]'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);
   });
@@ -270,18 +449,23 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.enterText(find.byType(TextField).first, 'x^2 + 1');
-    await tester.tap(find.byTooltip('Evaluate this cell').first);
+    final heroField = find.descendant(
+      of: find.byKey(const ValueKey('solve-hero')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(heroField, 'x^2 + 1');
+    await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.pump();
     await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     expect(find.text('Out [1]'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: find.byType(Drawer), matching: find.text('Notebook')),
-    );
-    await tester.pumpAndSettle();
+    // The seeded cell lives in the shared workspace, so revisiting the
+    // notebook route finds the same document instead of a fresh one.
+    await _openDestination(tester, 'Solve');
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    await _openDestination(tester, 'Notebook');
 
     expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     final sources = tester
@@ -299,11 +483,17 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.enterText(find.byType(TextField).first, '[[1, 2], [3, 4]]');
-    await tester.tap(find.byTooltip('Evaluate this cell'));
+    final heroField = find.descendant(
+      of: find.byKey(const ValueKey('solve-hero')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(heroField, '[[1, 2], [3, 4]]');
+    await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.pump();
     await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     expect(find.text('Out [1]'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);
     expect(find.textContaining('calc.bad_expression'), findsNothing);
@@ -334,6 +524,12 @@ void main() {
     await settings.setLocale(const Locale('fa'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('infinit'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('\u0634\u0627\u062e\u0647\u200c\u0647\u0627'),
+      find.byKey(const ValueKey('home-scroll')),
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
     expect(
       find.text('\u0634\u0627\u062e\u0647\u200c\u0647\u0627'),
       findsOneWidget,
@@ -344,21 +540,17 @@ void main() {
     expect(find.text('infinit'), findsOneWidget);
   });
 
-  testWidgets('opens the drawer and enters the integral module', (
-    tester,
-  ) async {
+  testWidgets('opens Tools and enters the integral module', (tester) async {
     final settings = await _settings();
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-    expect(find.text('All modules'), findsOneWidget);
-    expect(find.text('Differential equations'), findsWidgets);
+    expect(find.byKey(const ValueKey('nav-rail')), findsOneWidget);
+    await _openDestination(tester, 'Tools');
+    expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
+    expect(find.text('Differential equations'), findsOneWidget);
 
-    await _drawerTap(tester, 'Differential & integral');
-    await tester.pumpAndSettle();
-    await _drawerTap(tester, 'Integral');
+    await _openToolsSearch(tester, 'integral', 'Integral');
     expect(find.text('Integrals'), findsOneWidget);
     expect(find.text('Study note'), findsNothing);
     expect(find.text('Self-check'), findsNothing);
@@ -371,11 +563,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Differential equations').last);
-    await tester.pumpAndSettle();
-    await _drawerTap(tester, 'Applications');
     await _drawerTap(tester, 'Orthogonal trajectories');
 
     expect(find.text('Orthogonal trajectories'), findsWidgets);
@@ -398,22 +585,15 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
+    // Navigation is destinations only; the module tree lives in Tools and the
+    // command palette, and oblique trajectories stay a secondary route.
+    expect(find.byType(Drawer), findsNothing);
+    await _openDestination(tester, 'Tools');
+    final search = find.byKey(const ValueKey('tools-search'));
+    await tester.enterText(search, 'oblique');
     await tester.pumpAndSettle();
-    // Navigation is destinations only; the module tree moved behind the
-    // command palette and All modules.
-    expect(
-      find.descendant(
-        of: find.byType(Drawer),
-        matching: find.text('Solve an equation'),
-      ),
-      findsNothing,
-    );
-
-    await _drawerTap(tester, 'Oblique trajectories');
     expect(find.text('Oblique trajectories'), findsNothing);
-
-    await _drawerTap(tester, 'Orthogonal trajectories');
+    await _openToolsSearch(tester, 'orthogonal', 'Orthogonal trajectories');
     expect(find.text('Orthogonal trajectories'), findsWidgets);
   });
 
@@ -426,17 +606,13 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('All modules'));
-    await tester.pumpAndSettle();
-
-    final search = find.byType(TextField).first;
+    await _openDestination(tester, 'Tools');
+    final search = find.byKey(const ValueKey('tools-search'));
     await tester.enterText(search, 'related rates');
     await tester.pumpAndSettle();
     expect(find.text('Related rates'), findsOneWidget);
 
-    // Cauchy's theorem is reached from the MVT page, not from this directory.
+    // Cauchy's theorem is reached from the MVT page, not from Tools search.
     await tester.enterText(search, 'cauchy');
     await tester.pumpAndSettle();
     expect(find.text("Cauchy's theorem"), findsNothing);
@@ -449,17 +625,18 @@ void main() {
     expect(find.text("L'Hôpital's rule"), findsWidgets);
   });
 
-  testWidgets('the study library is a drawer shortcut to the site', (
+  testWidgets('the study library is a Library shortcut to the site', (
     tester,
   ) async {
     final settings = await _settings();
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
+    await _openDestination(tester, 'Library');
     expect(find.text('Study library'), findsOneWidget);
     expect(find.text('Study notes'), findsOneWidget);
+    expect(find.text('Assistant'), findsOneWidget);
+    expect(find.text('About'), findsOneWidget);
   });
 
   test('the module directory no longer lists in-app study articles', () {
@@ -479,12 +656,9 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('All modules'));
-    await tester.pumpAndSettle();
+    await _openDestination(tester, 'Tools');
 
-    final search = find.byType(TextField).first;
+    final search = find.byKey(const ValueKey('tools-search'));
     await tester.enterText(search, 'bessel');
     await tester.pumpAndSettle();
 
@@ -506,32 +680,39 @@ void main() {
     await _drawerTap(tester, 'Wronskian');
 
     expect(find.text('Wronskian'), findsWidgets);
-    // The hamburger stays available on an inner page, and the header offers a
-    // way back to the Lab.
-    expect(find.byIcon(Icons.menu_rounded), findsOneWidget);
+    // Medium widths use the rail, so the header offers a way back without a
+    // sidebar toggle or drawer hamburger.
+    expect(find.byIcon(Icons.menu_rounded), findsNothing);
     expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
   });
 
   testWidgets('shows the new sections in Persian', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
     await settings.setLocale(const Locale('fa'));
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-
+    final side = find.byKey(const ValueKey('nav-side'));
+    expect(side, findsOneWidget);
     for (final label in const [
-      'خانه',
-      'همهٔ ماژول‌ها',
-      'کتابخانهٔ آموزشی',
-      'نشان‌شده‌ها',
+      'حل',
+      'ابزارها',
+      'دفترچه',
+      'کتابخانه',
       'تنظیمات',
-      'درباره',
-      'دسترسی سریع',
     ]) {
-      expect(find.text(label), findsOneWidget, reason: label);
+      expect(
+        find.descendant(of: side, matching: find.text(label)),
+        findsOneWidget,
+        reason: label,
+      );
     }
+
+    await _openDestination(tester, 'ابزارها');
+    expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
+    expect(find.text('حساب دیفرانسیل و انتگرال'), findsOneWidget);
 
     await _drawerTap(tester, 'تحلیل رفتار تابع');
     expect(find.text('تحلیل رفتار تابع'), findsWidgets);
@@ -544,8 +725,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Differential equations').last);
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Nonlinear systems & stability');
@@ -563,8 +742,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Differential equations').last);
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Nonlinear systems & stability');
@@ -581,6 +758,7 @@ void main() {
     await _awaitEngine(tester, find.text('Find the eigenvalues'));
     await tester.pumpAndSettle();
     expect(find.text('Simplest answer'), findsOneWidget);
+    await _selectResultTab(tester, 'Verification');
     expect(
       find.text('Characteristic polynomial vanishes at every eigenvalue'),
       findsOneWidget,
@@ -606,8 +784,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Differential equations').last);
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Nonlinear systems & stability');
@@ -624,6 +800,7 @@ void main() {
     await _awaitEngine(tester, find.text('Find the eigenvalues'));
     await tester.pumpAndSettle();
     expect(find.text('Simplest answer'), findsOneWidget);
+    await _selectResultTab(tester, 'Verification');
     expect(
       find.text('Eigenvalues satisfy the characteristic polynomial'),
       findsOneWidget,
@@ -641,8 +818,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Differential equations').last);
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Nonlinear systems & stability');
@@ -670,6 +845,7 @@ void main() {
       find.text('3 critical point(s) were found in the given box.'),
       findsOneWidget,
     );
+    await _selectResultTab(tester, 'Verification');
     expect(
       find.text('The Jacobian matches finite differences'),
       findsOneWidget,
@@ -687,8 +863,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Differential equations').last);
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Nonlinear systems & stability');
@@ -703,6 +877,7 @@ void main() {
     await tester.tap(button);
     await _awaitEngine(tester, find.text('Integrate the populations'));
     await tester.pumpAndSettle();
+    await _selectResultTab(tester, 'Verification');
     expect(find.text('The conserved quantity is constant'), findsOneWidget);
     expect(find.text('The populations stay positive'), findsOneWidget);
     expect(
@@ -719,8 +894,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(
       tester,
       '\u0645\u0639\u0627\u062f\u0644\u0627\u062a \u062f\u06cc\u0641\u0631\u0627\u0646\u0633\u06cc\u0644',
@@ -753,8 +926,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await _drawerTap(tester, 'Differentiation & applications');
     await _drawerTap(tester, 'Applications of the derivative');
@@ -778,8 +949,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await _drawerTap(tester, 'Differentiation & applications');
     await _drawerTap(tester, 'Applications of the derivative');
@@ -803,8 +972,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await _drawerTap(tester, 'Differentiation & applications');
     await _drawerTap(tester, 'Applications of the derivative');
@@ -838,8 +1005,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await _drawerTap(tester, 'Differentiation & applications');
     await _drawerTap(tester, 'Applications of the derivative');
@@ -862,8 +1027,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await _drawerTap(tester, 'Differentiation & applications');
     await _drawerTap(tester, 'Applications of the derivative');
@@ -885,8 +1048,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Integral');
@@ -899,8 +1060,11 @@ void main() {
     expect(find.text('Substitution'), findsOneWidget);
     expect(find.text('How this is solved'), findsOneWidget);
     expect(find.text('Standard form'), findsOneWidget);
-    expect(find.textContaining('Differentiate the result'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);
+
+    // Checks live behind the Verification segment.
+    await _selectResultTab(tester, 'Verification');
+    expect(find.textContaining('Differentiate the result'), findsOneWidget);
 
     // The graph is one tap away and paints once the engine sends curves.
     await _openGraphTab(tester);
@@ -915,8 +1079,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Derivative');
@@ -946,8 +1108,6 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Integral');
@@ -980,8 +1140,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Derivative');
@@ -1002,44 +1160,33 @@ void main() {
   testWidgets('settings uses the palette instead of a theme switch', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(1000, 1400));
+    await tester.binding.setSurfaceSize(const Size(1200, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-    final drawer = find.byType(Drawer);
-    expect(drawer, findsOneWidget);
+    final side = find.byKey(const ValueKey('nav-side'));
+    expect(side, findsOneWidget);
     for (final retired in const ['System', 'Light', 'Dark']) {
       expect(
-        find.descendant(of: drawer, matching: find.text(retired)),
+        find.descendant(of: side, matching: find.text(retired)),
         findsNothing,
       );
     }
-    final settingsItem = find.descendant(
-      of: drawer,
-      matching: find.text('Settings'),
-    );
-    await tester.ensureVisible(settingsItem);
-    await tester.pumpAndSettle();
-    await tester.tap(settingsItem);
-    await tester.pumpAndSettle();
+    await _openDestination(tester, 'Settings');
 
     expect(find.text('Settings'), findsWidgets);
-    expect(find.text('Appearance'), findsWidgets);
+    expect(find.text('Appearance & Language'), findsWidgets);
     expect(find.text('Language'), findsOneWidget);
     for (final retired in const ['System mode', 'Light mode', 'Dark mode']) {
       expect(find.text(retired), findsNothing);
     }
 
-    final dropdown = find.byKey(const ValueKey('palette-indigo'));
-    await tester.ensureVisible(dropdown);
+    final swatch = find.byKey(const ValueKey('palette-option-frost'));
+    await tester.ensureVisible(swatch);
     await tester.pumpAndSettle();
-    await tester.tap(dropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('palette-option-frost')).last);
+    await tester.tap(swatch);
     await tester.pumpAndSettle();
     expect(settings.palette, 'frost');
     expect(settings.isDark, isFalse);
@@ -1064,7 +1211,7 @@ void main() {
     return transform.transform.entry(0, 0);
   }
 
-  testWidgets('desktop mode renders a scaled desktop window', (tester) async {
+  testWidgets('desktop mode setting no longer scales the shell', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
 
@@ -1075,35 +1222,44 @@ void main() {
     }
 
     await pumpAt(1400, 1600);
-    // Navigation is drawer-only, so no width brings a permanent rail back.
-    expect(find.byKey(const ValueKey('nav-side')), findsNothing);
+    // At the expanded breakpoint the collapsible sidebar is permanent.
+    expect(find.byKey(const ValueKey('nav-side')), findsOneWidget);
     expect(find.byKey(const ValueKey('desktop-zoom-bar')), findsNothing);
-    expect(viewportScale(tester), 1);
+    expect(
+      find.byKey(const ValueKey('desktop-viewport-transform')),
+      findsNothing,
+    );
 
     await pumpAt(800, 1600);
     expect(find.byKey(const ValueKey('nav-side')), findsNothing);
+    expect(find.byKey(const ValueKey('nav-rail')), findsOneWidget);
 
     await settings.setDesktopMode(true);
     await pumpAt(800, 1600);
-    expect(find.byKey(const ValueKey('nav-side')), findsNothing);
-    expect(find.byKey(const ValueKey('desktop-zoom-bar')), findsOneWidget);
-    expect(viewportScale(tester), closeTo(800 / 1100, 1e-6));
+    // The stored preference is kept for compatibility, but the shell uses the
+    // native responsive layout instead of a virtual viewport.
+    expect(find.byKey(const ValueKey('nav-rail')), findsOneWidget);
+    expect(find.byKey(const ValueKey('desktop-zoom-bar')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('desktop-viewport-transform')),
+      findsNothing,
+    );
 
     await pumpAt(360, 2400);
-    expect(find.byKey(const ValueKey('nav-side')), findsNothing);
-    expect(viewportScale(tester), closeTo(360 / 1100, 1e-6));
+    expect(find.byKey(const ValueKey('nav-bottom')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('desktop-viewport-transform')),
+      findsNothing,
+    );
 
-    // Wider than the design width: keep the real window instead of stretching.
     await pumpAt(1200, 1600);
-    expect(viewportScale(tester), 1);
+    expect(find.byKey(const ValueKey('nav-side')), findsOneWidget);
   });
 
   testWidgets('pinch and buttons zoom the desktop window', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(400, 900));
-    final settings = await _settings();
-    await settings.setDesktopMode(true);
-    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pumpWidget(_viewportHost());
     await tester.pump(const Duration(milliseconds: 300));
 
     final fit = 400 / 1100;
@@ -1142,9 +1298,7 @@ void main() {
   testWidgets('one finger pans the zoomed desktop window', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(400, 900));
-    final settings = await _settings();
-    await settings.setDesktopMode(true);
-    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pumpWidget(_viewportHost());
     await tester.pump(const Duration(milliseconds: 300));
 
     final bar = find.byKey(const ValueKey('desktop-zoom-bar'));
@@ -1176,15 +1330,24 @@ void main() {
   testWidgets('vertical scrolling still works while zoomed', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(400, 600));
-    final settings = await _settings();
-    await settings.setDesktopMode(true);
-    await tester.pumpWidget(InfinitApp(settings: settings));
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _viewportHost(
+        child: Scaffold(
+          body: ListView.builder(
+            key: const ValueKey('home-scroll'),
+            controller: controller,
+            itemCount: 80,
+            itemBuilder: (_, index) =>
+                SizedBox(height: 44, child: Text('row $index')),
+          ),
+        ),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 300));
 
     final bar = find.byKey(const ValueKey('desktop-zoom-bar'));
-    // Several steps: the entry page has no example list any more, so it can
-    // fit the virtual window until zoomed far enough for the drag below to
-    // have somewhere to scroll.
     for (var i = 0; i < 4; i++) {
       await tester.tap(
         find.descendant(of: bar, matching: find.byIcon(Icons.add_rounded)),
@@ -1193,7 +1356,6 @@ void main() {
     }
 
     final list = find.byKey(const ValueKey('home-scroll'));
-    final controller = tester.widget<ScrollView>(list).controller!;
     controller.jumpTo(0);
     await tester.pumpAndSettle();
     expect(controller.offset, 0);
@@ -1206,9 +1368,14 @@ void main() {
   testWidgets('desktop toolbar opens search and settings', (tester) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(400, 900));
-    final settings = await _settings();
-    await settings.setDesktopMode(true);
-    await tester.pumpWidget(InfinitApp(settings: settings));
+    var searched = 0;
+    var openedSettings = 0;
+    await tester.pumpWidget(
+      _viewportHost(
+        onSearch: () => searched++,
+        onSettings: () => openedSettings++,
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 300));
 
     final bar = find.byKey(const ValueKey('desktop-zoom-bar'));
@@ -1216,18 +1383,13 @@ void main() {
       find.descendant(of: bar, matching: find.byIcon(Icons.search_rounded)),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsOneWidget);
-
-    await tester.tapAt(const Offset(6, 6));
-    await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsNothing);
+    expect(searched, 1);
 
     await tester.tap(
       find.descendant(of: bar, matching: find.byIcon(Icons.settings_rounded)),
     );
     await tester.pumpAndSettle();
-    // The phone shell also labels its bottom-bar destination "Settings".
-    expect(find.text('Settings'), findsWidgets);
+    expect(openedSettings, 1);
   });
 
   testWidgets('desktop mode hides the Android status bar', (tester) async {
@@ -1242,9 +1404,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(400, 900));
-    final settings = await _settings();
-    await settings.setDesktopMode(true);
-    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pumpWidget(_viewportHost());
     await tester.pump(const Duration(milliseconds: 300));
 
     List<Object?> bars() => calls
@@ -1253,7 +1413,7 @@ void main() {
         .toList();
     expect(bars(), contains(true));
 
-    await settings.setDesktopMode(false);
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     expect(bars().last, isFalse);
   });
@@ -1263,23 +1423,35 @@ void main() {
   ) async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.binding.setSurfaceSize(const Size(400, 300));
-    final settings = await _settings();
-    await settings.setDesktopMode(true);
-    await tester.pumpWidget(InfinitApp(settings: settings));
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _viewportHost(
+        child: Scaffold(
+          body: ListView.builder(
+            key: const ValueKey('home-scroll'),
+            controller: controller,
+            itemCount: 80,
+            itemBuilder: (_, index) =>
+                SizedBox(height: 44, child: Text('row $index')),
+          ),
+        ),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 300));
 
-    final list = find.byKey(const ValueKey('home-scroll'));
-    final controller = tester.widget<ScrollView>(list).controller!;
     controller.jumpTo(0);
     await tester.pumpAndSettle();
     expect(controller.offset, 0);
 
-    await tester.dragFrom(const Offset(200, 150), const Offset(0, -120));
+    await tester.dragFrom(const Offset(200, 100), const Offset(0, -120));
     await tester.pumpAndSettle();
     expect(controller.offset, greaterThan(0));
   });
 
-  testWidgets('enables desktop mode from settings', (tester) async {
+  testWidgets('settings no longer offers a desktop-mode toggle', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(900, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
@@ -1288,37 +1460,35 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.settings_rounded).first);
     await tester.pumpAndSettle();
-    expect(find.text('Desktop mode'), findsOneWidget);
+    expect(find.text('Desktop mode'), findsNothing);
+    expect(find.byKey(const ValueKey('desktop-zoom-bar')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('desktop-viewport-transform')),
+      findsNothing,
+    );
+    expect(find.text('Math Preferences'), findsWidgets);
+    expect(find.text('Angle unit'), findsOneWidget);
 
-    final row = find
-        .ancestor(of: find.text('Desktop mode'), matching: find.byType(Row))
-        .first;
-    final toggle = find.descendant(of: row, matching: find.byType(Switch));
-    await tester.ensureVisible(toggle);
+    final radians = find.byKey(const ValueKey('angle-unit-rad'));
+    await tester.ensureVisible(radians);
     await tester.pumpAndSettle();
-    await tester.tap(toggle);
+    await tester.tap(radians);
     await tester.pumpAndSettle();
-
-    expect(settings.desktopMode, isTrue);
-    expect(find.byKey(const ValueKey('nav-side')), findsNothing);
-    expect(find.byKey(const ValueKey('desktop-zoom-bar')), findsOneWidget);
-    // The settings page stays open while the layout switches.
-    expect(find.text('Desktop mode'), findsOneWidget);
+    expect(settings.angleUnit, 'rad');
   });
 
-  testWidgets('narrow Persian home fits the desktop window', (tester) async {
+  testWidgets('narrow Persian home fits the phone layout', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
-    await settings.setDesktopMode(true);
     await settings.setLocale(const Locale('fa'));
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Type here…'), findsNothing);
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
     expect(find.text('شاخه‌ها'), findsOneWidget);
-    expect(find.byKey(const ValueKey('nav-side')), findsNothing);
+    expect(find.byKey(const ValueKey('nav-bottom')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1377,15 +1547,21 @@ void main() {
     expect(find.text('Ajustes'), findsWidgets);
   });
 
-  testWidgets('settings lives in the header and the drawer', (tester) async {
+  testWidgets('desktop settings lives only in the sidebar, not the header', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.settings_rounded), findsNothing);
     expect(
-      find.descendant(of: find.byType(Drawer), matching: find.text('Settings')),
+      find.descendant(
+        of: find.byKey(const ValueKey('nav-side')),
+        matching: find.text('Settings'),
+      ),
       findsOneWidget,
     );
   });
@@ -1409,10 +1585,11 @@ void main() {
     expect(find.byType(Math), findsWidgets);
     await _selectResultTab(tester, 'Steps');
     expect(find.text('Solution path'), findsOneWidget);
+    await _selectResultTab(tester, 'Verification');
     expect(find.text('Check by substitution'), findsOneWidget);
   });
 
-  testWidgets('puts Steps, Graph and Families behind one control', (
+  testWidgets('puts Steps, Plot and Families behind one control', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1200, 4000));
@@ -1488,7 +1665,14 @@ void main() {
     await tester.tap(find.text('Solve equation'));
     await _awaitEngine(tester, find.text('Explicit solution'));
 
-    final copyButton = find.byIcon(Icons.copy_rounded).first;
+    final answerMath = find.byWidgetPredicate(
+      (w) => w is MathBlock && w.math.plain.startsWith('y ='),
+    );
+    expect(answerMath, findsWidgets);
+    final copyButton = find.descendant(
+      of: answerMath.first,
+      matching: find.byIcon(Icons.copy_rounded),
+    );
     await tester.ensureVisible(copyButton);
     await tester.pumpAndSettle();
     await tester.tap(copyButton);
@@ -1525,8 +1709,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Derivative');
@@ -1611,7 +1793,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    final context = tester.element(find.text('Areas'));
+    final context = tester.element(find.byKey(const ValueKey('solve-home')));
     expect(context.colors.accent, OdePalette.indigo.darkAccent);
   });
 
@@ -1629,14 +1811,7 @@ void main() {
     expect(settings.palette, 'indigo');
     expect(settings.isDark, isTrue);
 
-    final dropdown = find.byKey(const ValueKey('palette-indigo'));
-    await tester.ensureVisible(dropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(dropdown);
-    await tester.pumpAndSettle();
-
-    // All six choices are present in the dropdown menu. The button keeps its
-    // own hidden copy of every item, so the open menu holds a second copy.
+    // All six choices are visible as swatches, without opening a menu.
     for (final id in const [
       'indigo',
       'rose',
@@ -1647,21 +1822,24 @@ void main() {
     ]) {
       expect(
         find.byKey(ValueKey('palette-option-$id')),
-        findsWidgets,
+        findsOneWidget,
         reason: id,
       );
     }
 
-    await tester.tap(find.byKey(const ValueKey('palette-option-frost')).last);
+    final frost = find.byKey(const ValueKey('palette-option-frost'));
+    await tester.ensureVisible(frost);
+    await tester.pumpAndSettle();
+    await tester.tap(frost);
     await tester.pumpAndSettle();
     expect(settings.palette, 'frost');
     expect(settings.isDark, isFalse);
-    expect(find.text('Frost'), findsOneWidget);
 
     // A dark palette returns the app to dark surfaces.
-    await tester.tap(find.byKey(const ValueKey('palette-frost')));
+    final emerald = find.byKey(const ValueKey('palette-option-emerald'));
+    await tester.ensureVisible(emerald);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('palette-option-emerald')).last);
+    await tester.tap(emerald);
     await tester.pumpAndSettle();
     expect(settings.palette, 'emerald');
     expect(settings.isDark, isTrue);
@@ -1695,8 +1873,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await _drawerTap(tester, 'Taylor & Maclaurin');
 
@@ -1718,8 +1894,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await _drawerTap(tester, 'Integral applications');
 
@@ -1741,8 +1915,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await _drawerTap(tester, 'Partial derivatives');
 
@@ -1765,8 +1937,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await _drawerTap(tester, 'Series & convergence');
 
@@ -1789,8 +1959,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential & integral');
     await _drawerTap(tester, 'Series & convergence');
 
@@ -1816,8 +1984,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Section overview');
 
     // The section opens on its map, not on a single workbench.
@@ -1847,8 +2013,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Linear algebra');
     await _drawerTap(tester, 'Coordinates in a basis');
 
@@ -1871,8 +2035,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Linear algebra');
     await _drawerTap(tester, 'QR decomposition');
 
@@ -1895,8 +2057,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Linear algebra');
     await _drawerTap(tester, 'Matrices and elimination');
     await _drawerTap(tester, 'Linear systems (Gauss / Cramer)');
@@ -1934,8 +2094,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Differential equations');
     await _drawerTap(tester, 'Applications');
     await _drawerTap(tester, 'Growth & decay');
@@ -1973,8 +2131,6 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
 
-      await tester.tap(find.byIcon(Icons.menu_rounded).first);
-      await tester.pumpAndSettle();
       await _drawerTap(tester, 'Differential equations');
       await _drawerTap(tester, 'Transforms');
       await _drawerTap(tester, title);
@@ -2000,7 +2156,12 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.settings_rounded).first);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('nav-side')),
+        matching: find.text('Settings'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Native engine'), findsNothing);
@@ -2016,8 +2177,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Differential equations').last);
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Applications');
@@ -2025,8 +2184,6 @@ void main() {
     expect(find.text('Damped & forced oscillations'), findsWidgets);
     expect(find.text('Show the answer and steps'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await _drawerTap(tester, 'Numerical methods');
     await _drawerTap(tester, 'Improved Euler (Heun)');
     expect(find.text('Improved Euler (Heun)'), findsWidgets);
@@ -2040,8 +2197,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Differential equations').last);
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Numerical methods');
@@ -2055,6 +2210,7 @@ void main() {
     await _awaitEngine(tester, find.text('Write the multistep rule'));
     await tester.pumpAndSettle();
     expect(find.text('Simplest answer'), findsOneWidget);
+    await _selectResultTab(tester, 'Verification');
     expect(find.text('Agreement with RK4'), findsOneWidget);
     expect(find.textContaining('= C'), findsNothing);
   });
@@ -2066,8 +2222,6 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Differential equations').last);
     await tester.pumpAndSettle();
     await _drawerTap(tester, 'Numerical methods');
@@ -2080,28 +2234,33 @@ void main() {
     await tester.tap(button);
     await _awaitEngine(tester, find.text('Measure the convergence order'));
     await tester.pumpAndSettle();
+    await _selectResultTab(tester, 'Verification');
     expect(find.text('Observed convergence order'), findsOneWidget);
     expect(find.text('Error shrinks when the step is halved'), findsOneWidget);
   });
 
-  testWidgets('the drawer puts Notebook before the module search', (
+  testWidgets('the sidebar puts search above the shell destinations', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-
-    final drawer = find.byType(Drawer);
+    final side = find.byKey(const ValueKey('nav-side'));
+    expect(side, findsOneWidget);
     final search = tester.getTopLeft(
-      find.descendant(of: drawer, matching: find.text('Search modules')),
+      find.descendant(of: side, matching: find.text('Search tools…')),
     );
     final notebook = tester.getTopLeft(
-      find.descendant(of: drawer, matching: find.text('Notebook')),
+      find.descendant(of: side, matching: find.text('Notebook')),
     );
-    expect(notebook.dy, lessThan(search.dy));
+    final library = tester.getTopLeft(
+      find.descendant(of: side, matching: find.text('Library')),
+    );
+    expect(search.dy, lessThan(notebook.dy));
+    expect(notebook.dy, lessThan(library.dy));
   });
 
   testWidgets('a module bookmark is listed under favorites', (tester) async {
@@ -2112,18 +2271,14 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(Drawer),
-        matching: find.text('Favorites'),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _openDestination(tester, 'Library');
 
-    expect(find.text('Favorite modules'), findsOneWidget);
-    expect(find.text('Triangle solver'), findsOneWidget);
+    final saved = find.byType(SavedPage);
+    expect(find.text('Favorite tools'), findsOneWidget);
+    expect(
+      find.descendant(of: saved, matching: find.text('Triangle solver')),
+      findsOneWidget,
+    );
     expect(find.text('Saved problems'), findsNothing);
 
     await tester.tap(find.byIcon(Icons.bookmark_remove_outlined));
@@ -2149,7 +2304,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(Dialog),
-        matching: find.text('Search modules…'),
+        matching: find.text('Search tools…'),
       ),
       findsWidgets,
     );

@@ -57,7 +57,7 @@ void main() {
     expect(find.text('Distance from the point to the first line'), findsOneWidget);
     expect(find.text('Angle between the lines'), findsOneWidget);
 
-    final graph = find.text('Graph');
+    final graph = find.text('Plot');
     expect(graph, findsOneWidget);
     await tester.tap(graph);
     await tester.pump();
@@ -93,7 +93,7 @@ void main() {
     await tester.tap(solve);
     await _waitFor(tester, find.text('Simplest answer'));
 
-    final graph = find.text('Graph');
+    final graph = find.text('Plot');
     expect(graph, findsOneWidget);
     await tester.tap(graph);
     await tester.pump();
@@ -219,7 +219,7 @@ void main() {
     await tester.tap(solve);
     await _waitFor(tester, find.text('Simplest answer'));
 
-    final graph = find.text('Graph');
+    final graph = find.text('Plot');
     expect(graph, findsOneWidget);
     await tester.tap(graph);
     await tester.pump();

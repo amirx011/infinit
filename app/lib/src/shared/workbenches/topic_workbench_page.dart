@@ -686,6 +686,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         ),
       ],
     );
+    final plot = r == null ? null : _visual(r, l);
     final resultPane = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -707,7 +708,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
               result: r,
               l10n: l,
               problem: _notebookSeed(),
-              visual: _visual(r, l),
+              visual: plot,
             ),
           ),
         ],
@@ -718,6 +719,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: resultPane,
+      plot: plot,
     );
   }
 }

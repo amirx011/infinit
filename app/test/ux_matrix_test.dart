@@ -16,11 +16,8 @@ import 'support/ux_harness.dart';
 ///
 ///   flutter test --update-goldens test/ux_matrix_test.dart
 ///
-/// "Desktop" here is 1280 dp: wide enough for the shell to show its inline
-/// search, still narrow enough that the sidebar is hidden. The sidebar carries
-/// the engine version, which would otherwise pin every desktop golden to a
-/// build number. The 1440 dp desktop with the sidebar is captured locally as a
-/// review image by `tool/ux_screenshots_test.dart` (git-ignored output).
+/// "Desktop" here is 1280 dp: the breakpoint at 1024 dp shows the collapsible
+/// sidebar and inline search, matching the expanded shell tier.
 const _sizes = <String, Size>{
   'phone': phoneSize,
   'tablet': tabletSize,
@@ -107,13 +104,14 @@ void main() {
     }
   });
 
-  testWidgets('the six area cards share one height in Persian', (tester) async {
+  testWidgets('the seven area cards share one height in Persian', (tester) async {
     final settings = await uxSettings(locale: const Locale('fa'), dark: true);
     await pumpApp(tester, settings, desktopSize);
 
     final l10n = L10n(const Locale('fa'));
     final heights = <double>{};
     for (final key in const [
+      'ui.area.calculus',
       'ui.area.de',
       'ui.area.linalg',
       'ui.area.applications',
@@ -128,10 +126,6 @@ void main() {
     }
     // A one-line blurb used to make its card shorter than the rest.
     expect(heights, hasLength(1), reason: 'card heights: $heights');
-
-    // The home map is not a directory: calculus keeps its section and drawer
-    // links, but it no longer takes an area tile.
-    expect(find.text(l10n.t('ui.area.calculus')), findsNothing);
   });
 
   testWidgets('the matrix ran with the bundled fonts', (tester) async {

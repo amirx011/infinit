@@ -112,20 +112,26 @@ void main() {
     expect(cards.length, greaterThan(2));
     expect(cards.every((card) => card.expanded), isTrue);
 
-    await tester.ensureVisible(find.text('Copy answer'));
+    final more = find.byKey(const ValueKey('result-more-actions'));
+    await tester.ensureVisible(more);
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Copy answer'));
     await tester.pumpAndSettle();
     expect(copied, isNotNull);
     expect(copied!.trim(), isNotEmpty);
 
-    await tester.ensureVisible(find.text('Save'));
-    await tester.tap(find.text('Save'));
+    final bookmark = find.byKey(const ValueKey('result-bookmark'));
+    await tester.ensureVisible(bookmark);
+    await tester.pumpAndSettle();
+    await tester.tap(bookmark);
     await tester.pumpAndSettle();
     expect(settings.favorites.single.input, problem);
 
     // Home shows what was just solved, and the card reopens it.
     await _home(tester);
-    expect(find.text('Favorites'), findsOneWidget);
+    expect(find.text('Saved problems'), findsOneWidget);
     final card = find.text(problem).first;
     await tester.ensureVisible(card);
     await tester.pumpAndSettle();
@@ -144,12 +150,20 @@ void main() {
 
     await tester.enterText(find.byType(TextField).first, 'x*exp(x)');
     await tester.tap(find.text('Compute integral'));
-    await _awaitResult(tester, find.text('Copy answer'));
+    await _awaitResult(
+      tester,
+      find.byKey(const ValueKey('result-more-actions')),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Copy answer'), findsOneWidget);
-    await tester.ensureVisible(find.text('Save'));
-    await tester.tap(find.text('Save'));
+    expect(
+      find.byKey(const ValueKey('result-more-actions')),
+      findsOneWidget,
+    );
+    final bookmark = find.byKey(const ValueKey('result-bookmark'));
+    await tester.ensureVisible(bookmark);
+    await tester.pumpAndSettle();
+    await tester.tap(bookmark);
     await tester.pumpAndSettle();
 
     expect(settings.favorites, isNotEmpty);

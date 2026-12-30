@@ -298,6 +298,31 @@ class _LimitPageState extends State<LimitPage> {
         ],
       ],
     );
+    final plot = _result == null || _plottedExpr == null
+        ? null
+        : CurvePlot(
+            engine: widget.engine,
+            expression: _plottedExpr!,
+            variable: _plottedVar,
+            l10n: l,
+            xmin: _plotWindow.$1,
+            xmax: _plotWindow.$2,
+            height: 280,
+            color: c.accent,
+            title: l.t('ui.near_point', {
+              'var': _plottedVar,
+              'point': _plottedPoint,
+            }),
+            caption: l.t(
+              'ui.the_dashed_guide_marks_the_point_being_approache',
+            ),
+            guides: [
+              if (_guideX != null && !(_result!.limitInfinite)) _guideX!,
+            ],
+            asymptotes: [
+              if (_guideX != null && _result!.limitInfinite) _guideX!,
+            ],
+          );
     final result = _result == null
         ? EmptyState(
             icon: Icons.insights_outlined,
@@ -311,32 +336,7 @@ class _LimitPageState extends State<LimitPage> {
               l10n: l,
               problem: _input.text,
               onEditInput: () => _inputFocus.requestFocus(),
-              visual: _plottedExpr == null
-                  ? null
-                  : CurvePlot(
-                      engine: widget.engine,
-                      expression: _plottedExpr!,
-                      variable: _plottedVar,
-                      l10n: l,
-                      xmin: _plotWindow.$1,
-                      xmax: _plotWindow.$2,
-                      height: 280,
-                      color: c.accent,
-                      title: l.t('ui.near_point', {
-                        'var': _plottedVar,
-                        'point': _plottedPoint,
-                      }),
-                      caption: l.t(
-                        'ui.the_dashed_guide_marks_the_point_being_approache',
-                      ),
-                      guides: [
-                        if (_guideX != null && !(_result!.limitInfinite))
-                          _guideX!,
-                      ],
-                      asymptotes: [
-                        if (_guideX != null && _result!.limitInfinite) _guideX!,
-                      ],
-                    ),
+              visual: plot,
             ),
           );
     return TwoPaneWorkbench(
@@ -345,6 +345,7 @@ class _LimitPageState extends State<LimitPage> {
       onClear: _clear,
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

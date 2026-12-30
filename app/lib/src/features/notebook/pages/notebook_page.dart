@@ -6,6 +6,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../../shared/i18n/l10n.dart';
+import '../../../shared/ui/breakpoints.dart';
 import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -91,6 +92,11 @@ enum _NotebookAction {
   exportMarkdown,
   exportLatex,
   exportHtml,
+  markdown,
+  restart,
+  undo,
+  clearOutputs,
+  history,
 }
 
 class _NotebookPageState extends State<NotebookPage> {
@@ -268,26 +274,28 @@ class _NotebookPageState extends State<NotebookPage> {
           title: Text(l.t('ui.notebook_templates')),
           content: SizedBox(
             width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final template in NotebookTemplate.values)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(switch (template) {
-                      NotebookTemplate.blank => Icons.note_add_outlined,
-                      NotebookTemplate.calculus => Icons.functions_rounded,
-                      NotebookTemplate.ode => Icons.timeline_rounded,
-                      NotebookTemplate.linalg => Icons.grid_on_rounded,
-                      NotebookTemplate.probability => Icons.percent_rounded,
-                    }, size: 20),
-                    title: Text(
-                      l.t(notebookTemplateTitleKey(template)),
-                      style: theme.textTheme.bodyMedium,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final template in NotebookTemplate.values)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(switch (template) {
+                        NotebookTemplate.blank => Icons.note_add_outlined,
+                        NotebookTemplate.calculus => Icons.functions_rounded,
+                        NotebookTemplate.ode => Icons.timeline_rounded,
+                        NotebookTemplate.linalg => Icons.grid_on_rounded,
+                        NotebookTemplate.probability => Icons.percent_rounded,
+                      }, size: 20),
+                      title: Text(
+                        l.t(notebookTemplateTitleKey(template)),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      onTap: () => Navigator.of(context).pop(template),
                     ),
-                    onTap: () => Navigator.of(context).pop(template),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           actions: [
@@ -784,6 +792,16 @@ class _NotebookPageState extends State<NotebookPage> {
         unawaited(_exportLatex());
       case _NotebookAction.exportHtml:
         unawaited(_exportHtml());
+      case _NotebookAction.markdown:
+        _controller.addCell(kind: NotebookCellKind.markdown);
+      case _NotebookAction.restart:
+        if (!_controller.busy) unawaited(_restart());
+      case _NotebookAction.undo:
+        if (_controller.hasUndo) _controller.undo();
+      case _NotebookAction.clearOutputs:
+        _controller.clearOutputs();
+      case _NotebookAction.history:
+        unawaited(_showHistory());
     }
   }
 
@@ -794,6 +812,7 @@ class _NotebookPageState extends State<NotebookPage> {
       animation: _workspace,
       builder: (context, _) {
         final width = MediaQuery.sizeOf(context).width;
+        final gutter = OdeBreakpoints.horizontalGutter(width);
         final narrow = width < 560;
         final wide = width >= 1040;
         final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -805,7 +824,7 @@ class _NotebookPageState extends State<NotebookPage> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverPadding(
-              padding: const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 0),
+              padding: EdgeInsetsDirectional.fromSTEB(gutter, 20, gutter, 0),
               sliver: SliverToBoxAdapter(
                 child: PageTitle(
                   icon: Icons.menu_book_outlined,
@@ -821,12 +840,13 @@ class _NotebookPageState extends State<NotebookPage> {
               pinned: true,
               delegate: _NotebookToolbarHeader(
                 height: toolbarHeight,
+                horizontalPadding: gutter,
                 child: _toolbar(l, narrow),
               ),
             ),
             if (_controller.definitions.isNotEmpty)
               SliverPadding(
-                padding: const EdgeInsetsDirectional.fromSTEB(24, 4, 24, 0),
+                padding: EdgeInsetsDirectional.fromSTEB(gutter, 4, gutter, 0),
                 sliver: SliverToBoxAdapter(
                   child: _SessionStrip(
                     l10n: l,
@@ -838,7 +858,7 @@ class _NotebookPageState extends State<NotebookPage> {
             const SliverToBoxAdapter(child: SizedBox(height: 2)),
             if (wide && _railOpen)
               SliverPadding(
-                padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 0),
+                padding: EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, 0),
                 sliver: SliverToBoxAdapter(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -846,7 +866,7 @@ class _NotebookPageState extends State<NotebookPage> {
                       Expanded(child: _cellsColumn(l)),
                       const SizedBox(width: 16),
                       SizedBox(
-                        width: 288,
+                        width: OdeBreakpoints.inspectorWidth(width),
                         child: _InspectorRail(
                           l10n: l,
                           controller: _controller,
@@ -859,7 +879,7 @@ class _NotebookPageState extends State<NotebookPage> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 0),
+                padding: EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, 0),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
@@ -900,7 +920,7 @@ class _NotebookPageState extends State<NotebookPage> {
               ),
             if (widget.footer.isNotEmpty)
               SliverPadding(
-                padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 48),
+                padding: EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, 48),
                 sliver: SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -944,47 +964,33 @@ class _NotebookPageState extends State<NotebookPage> {
               icon: const Icon(Icons.update_rounded, size: 17),
               label: Text(l.t('ui.notebook_run_stale_cells')),
             ),
-        OutlinedButton.icon(
-          onPressed: () => _controller.addCell(),
-          style: _compactOutlined,
-          icon: const Icon(Icons.add_rounded, size: 17),
-          label: Text(l.t('ui.notebook_add_cell')),
-        ),
-        // On a phone the action bar is a single horizontal strip; variables
-        // are the one inspection tool the audit wants always at hand, so it
-        // stays beside the two primary actions instead of scrolling away.
+        // Three primary actions: Run all, add a cell, and inspect variables.
+        // Everything else lives in the overflow menu below.
+        if (narrow)
+          _toolIcon(
+            Icons.add_rounded,
+            l.t('ui.notebook_add_cell'),
+            () => _controller.addCell(),
+          )
+        else
+          OutlinedButton.icon(
+            onPressed: () => _controller.addCell(),
+            style: _compactOutlined,
+            icon: const Icon(Icons.add_rounded, size: 17),
+            label: Text(l.t('ui.notebook_add_cell')),
+          ),
         if (narrow)
           _toolIcon(
             Icons.data_object_rounded,
             l.t('ui.notebook_variables'),
             _toggleInspector,
-          ),
-        IconButton(
-          tooltip: l.t('ui.notebook_add_markdown'),
-          onPressed: () => _controller.addCell(kind: NotebookCellKind.markdown),
-          icon: const Icon(Icons.notes_rounded, size: 19),
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-          padding: EdgeInsets.zero,
-        ),
-        IconButton(
-          tooltip: l.t('ui.notebook_restart'),
-          onPressed: _controller.busy ? null : _restart,
-          icon: const Icon(Icons.restart_alt_rounded, size: 19),
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-          padding: EdgeInsets.zero,
-        ),
-        if (narrow)
-          _toolIcon(
-            Icons.undo_rounded,
-            l.t('ui.notebook_undo'),
-            _controller.hasUndo ? _controller.undo : null,
           )
         else
           TextButton.icon(
-            onPressed: _controller.hasUndo ? _controller.undo : null,
+            onPressed: _toggleInspector,
             style: _compactText,
-            icon: const Icon(Icons.undo_rounded, size: 17),
-            label: Text(l.t('ui.notebook_undo')),
+            icon: const Icon(Icons.data_object_rounded, size: 17),
+            label: Text(l.t('ui.notebook_variables')),
           ),
         PopupMenuButton<_NotebookAction>(
           tooltip: l.t('ui.notebook_file'),
@@ -1064,37 +1070,50 @@ class _NotebookPageState extends State<NotebookPage> {
             ),
           ],
         ),
-        if (narrow) ...[
-          _toolIcon(
-            Icons.layers_clear_outlined,
-            l.t('ui.notebook_clear_outputs'),
-            _controller.clearOutputs,
-          ),
-          _toolIcon(
-            Icons.history_rounded,
-            l.t('ui.notebook_history'),
-            _showHistory,
-          ),
-        ] else ...[
-          TextButton.icon(
-            onPressed: _controller.clearOutputs,
-            style: _compactText,
-            icon: const Icon(Icons.layers_clear_outlined, size: 17),
-            label: Text(l.t('ui.notebook_clear_outputs')),
-          ),
-          TextButton.icon(
-            onPressed: _toggleInspector,
-            style: _compactText,
-            icon: const Icon(Icons.data_object_rounded, size: 17),
-            label: Text(l.t('ui.notebook_variables')),
-          ),
-          TextButton.icon(
-            onPressed: _showHistory,
-            style: _compactText,
-            icon: const Icon(Icons.history_rounded, size: 17),
-            label: Text(l.t('ui.notebook_history')),
-          ),
-        ],
+        PopupMenuButton<_NotebookAction>(
+          key: const ValueKey('notebook-overflow'),
+          tooltip: l.t('ui.notebook_more'),
+          onSelected: _onAction,
+          icon: const Icon(Icons.more_horiz_rounded, size: 21),
+          padding: const EdgeInsets.all(12),
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: _NotebookAction.markdown,
+              child: _menuRow(
+                Icons.notes_rounded,
+                l.t('ui.notebook_add_markdown'),
+              ),
+            ),
+            PopupMenuItem(
+              value: _NotebookAction.restart,
+              enabled: !_controller.busy,
+              child: _menuRow(
+                Icons.restart_alt_rounded,
+                l.t('ui.notebook_restart'),
+              ),
+            ),
+            PopupMenuItem(
+              value: _NotebookAction.undo,
+              enabled: _controller.hasUndo,
+              child: _menuRow(Icons.undo_rounded, l.t('ui.notebook_undo')),
+            ),
+            const PopupMenuDivider(),
+            PopupMenuItem(
+              value: _NotebookAction.clearOutputs,
+              child: _menuRow(
+                Icons.layers_clear_outlined,
+                l.t('ui.notebook_clear_outputs'),
+              ),
+            ),
+            PopupMenuItem(
+              value: _NotebookAction.history,
+              child: _menuRow(
+                Icons.history_rounded,
+                l.t('ui.notebook_history'),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -1184,9 +1203,14 @@ class _NotebookPageState extends State<NotebookPage> {
 }
 
 class _NotebookToolbarHeader extends SliverPersistentHeaderDelegate {
-  const _NotebookToolbarHeader({required this.height, required this.child});
+  const _NotebookToolbarHeader({
+    required this.height,
+    required this.horizontalPadding,
+    required this.child,
+  });
 
   final double height;
+  final double horizontalPadding;
   final Widget child;
 
   @override
@@ -1215,7 +1239,7 @@ class _NotebookToolbarHeader extends SliverPersistentHeaderDelegate {
           alignment: AlignmentDirectional.centerStart,
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
             child: Center(child: child),
           ),
         ),

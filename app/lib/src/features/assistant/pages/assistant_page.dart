@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../../../app/shell/app_state.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
@@ -17,6 +18,7 @@ import '../data/model_memory_lifecycle.dart';
 import '../knowledge/knowledge_retriever.dart';
 import '../model/model_provider.dart';
 import '../widgets/assistant_message_tile.dart';
+import '../widgets/assistant_model_settings_sheet.dart';
 import 'model_manager_page.dart';
 
 /// Context carried when a solved result asks the assistant for an explanation.
@@ -470,44 +472,225 @@ class _AssistantPageState extends State<AssistantPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.embedded) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: _body(context),
+    final settings = SettingsScope.maybeOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final bounded = constraints.hasBoundedHeight && constraints.maxHeight.isFinite;
+        if (widget.embedded) {
+          return _layout(context, settings: settings, bounded: bounded);
+        }
+        final shellTitle = ShellPageTitleScope.maybeOf(context);
+        final title = PageTitle(
+          icon: Icons.psychology_alt_rounded,
+          title: shellTitle?.headerTitle ?? _l.t('assistant.title'),
+          subtitle: _l.t('assistant.subtitle'),
+        );
+        if (!bounded) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                title,
+                const SizedBox(height: OdeSpace.lg),
+                _layout(context, settings: settings, bounded: false),
+              ],
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              title,
+              const SizedBox(height: OdeSpace.lg),
+              Expanded(
+                child: _layout(context, settings: settings, bounded: true),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// Bounded layout pins the composer below a scrollable message stream; an
+  /// unbounded host (a scroll view in tests or an embedded document) keeps the
+  /// same children stacked without an [Expanded].
+  Widget _layout(
+    BuildContext context, {
+    required AppSettings? settings,
+    required bool bounded,
+  }) {
+    final controller = _controller;
+    if (controller == null) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: LoadingSkeleton(lines: 4),
       );
     }
+    if (!controller.selectionResolved &&
+        controller.state == AssistantEngineState.unloaded) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: LoadingSkeleton(lines: 4),
+      );
+    }
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    final busy = _chat?.busy ?? false;
+    final header = _headerWidgets(context);
+    final messages = _chat?.messages ?? const <AssistantChatMessage>[];
+    final messageBody = messages.isEmpty
+        ? EmptyState(
+            icon: Icons.psychology_alt_rounded,
+            title: _l.t('assistant.empty_title'),
+            message: _l.t('assistant.empty_message'),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < messages.length; i++) ...[
+                AssistantMessageTile(
+                  message: messages[i],
+                  l10n: _l,
+                  streaming: busy && i == messages.length - 1,
+                ),
+                const SizedBox(height: OdeSpace.md),
+              ],
+            ],
+          );
+    final settingsButton = settings == null
+        ? null
+        : Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: OutlinedButton.icon(
+              key: const ValueKey('assistant-model-settings'),
+              onPressed: () => showAssistantModelSettingsSheet(
+                context,
+                settings: settings,
+                l10n: _l,
+                onManageModels: _openManager,
+              ),
+              icon: const Icon(Icons.tune_rounded, size: 17),
+              label: Text(_l.t('ui.model_settings')),
+            ),
+          );
+    final scrollChildren = <Widget>[
+      if (settingsButton != null) ...[
+        settingsButton,
+        const SizedBox(height: OdeSpace.md),
+      ],
+      ...header,
+      if (header.isNotEmpty) const SizedBox(height: OdeSpace.lg),
+      messageBody,
+    ];
+    final composer = _composer(context, busy: busy, c: c, theme: theme);
+    if (!bounded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...scrollChildren,
+          const SizedBox(height: OdeSpace.sm),
+          composer,
+        ],
+      );
+    }
+    final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PageTitle(
-          icon: Icons.psychology_alt_rounded,
-          title: _l.t('assistant.title'),
-          subtitle: _l.t('assistant.subtitle'),
+        Expanded(
+          child: ListView(
+            key: const ValueKey('assistant-message-list'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            keyboardDismissBehavior:
+                ScrollViewKeyboardDismissBehavior.onDrag,
+            children: scrollChildren,
+          ),
         ),
-        const SizedBox(height: OdeSpace.lg),
-        ..._body(context),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(16, 8, 16, 12 + viewInsets),
+            child: composer,
+          ),
+        ),
       ],
     );
   }
 
-  List<Widget> _body(BuildContext context) {
+  Widget _composer(
+    BuildContext context, {
+    required bool busy,
+    required OdeColors c,
+    required TextTheme theme,
+  }) {
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      color: c.cardAlt,
+      elevated: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const ValueKey('assistant-input'),
+            controller: _input,
+            enabled: !busy,
+            minLines: 1,
+            maxLines: 4,
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => busy ? null : unawaited(_send()),
+            decoration: InputDecoration(
+              hintText: _l.t('assistant.input_hint'),
+              border: InputBorder.none,
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: OdeSpace.sm),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  busy
+                      ? _l.t('assistant.thinking')
+                      : _l.t('assistant.exact_core_note'),
+                  style: theme.bodySmall,
+                ),
+              ),
+              const SizedBox(width: OdeSpace.sm),
+              if (busy)
+                FilledButton.tonalIcon(
+                  key: const ValueKey('assistant-cancel'),
+                  onPressed: _cancel,
+                  icon: const Icon(Icons.stop_rounded, size: 18),
+                  label: Text(_l.t('assistant.cancel')),
+                )
+              else
+                FilledButton.icon(
+                  key: const ValueKey('assistant-send'),
+                  onPressed: _send,
+                  icon: const Icon(Icons.send_rounded, size: 18),
+                  label: Text(_l.t('assistant.send')),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _headerWidgets(BuildContext context) {
     final c = context.colors;
     final theme = Theme.of(context).textTheme;
-    final controller = _controller;
-    if (controller == null) {
-      return const [LoadingSkeleton(lines: 4)];
-    }
+    final controller = _controller!;
     final managerButton = OutlinedButton.icon(
       key: const ValueKey('assistant-manage-models'),
       onPressed: _openManager,
       icon: const Icon(Icons.memory_rounded, size: 18),
       label: Text(_l.t('assistant.models.manage')),
     );
-
-    if (!controller.selectionResolved &&
-        controller.state == AssistantEngineState.unloaded) {
-      return const [LoadingSkeleton(lines: 4)];
-    }
 
     final header = <Widget>[];
     if (controller.state == AssistantEngineState.error) {
@@ -627,85 +810,7 @@ class _AssistantPageState extends State<AssistantPage> {
       }
     }
 
-    final messages = _chat?.messages ?? const <AssistantChatMessage>[];
-    final busy = _chat?.busy ?? false;
-    return [
-      ...header,
-      if (header.isNotEmpty) const SizedBox(height: OdeSpace.lg),
-      if (messages.isEmpty)
-        EmptyState(
-          icon: Icons.psychology_alt_rounded,
-          title: _l.t('assistant.empty_title'),
-          message: _l.t('assistant.empty_message'),
-        )
-      else
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < messages.length; i++) ...[
-              AssistantMessageTile(
-                message: messages[i],
-                l10n: _l,
-                streaming: busy && i == messages.length - 1,
-              ),
-              const SizedBox(height: OdeSpace.md),
-            ],
-          ],
-        ),
-      const SizedBox(height: OdeSpace.sm),
-      SoftCard(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        color: c.cardAlt,
-        elevated: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              key: const ValueKey('assistant-input'),
-              controller: _input,
-              enabled: !busy,
-              minLines: 1,
-              maxLines: 4,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => busy ? null : unawaited(_send()),
-              decoration: InputDecoration(
-                hintText: _l.t('assistant.input_hint'),
-                border: InputBorder.none,
-                isDense: true,
-              ),
-            ),
-            const SizedBox(height: OdeSpace.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    busy
-                        ? _l.t('assistant.thinking')
-                        : _l.t('assistant.exact_core_note'),
-                    style: theme.bodySmall,
-                  ),
-                ),
-                const SizedBox(width: OdeSpace.sm),
-                if (busy)
-                  FilledButton.tonalIcon(
-                    key: const ValueKey('assistant-cancel'),
-                    onPressed: _cancel,
-                    icon: const Icon(Icons.stop_rounded, size: 18),
-                    label: Text(_l.t('assistant.cancel')),
-                  )
-                else
-                  FilledButton.icon(
-                    key: const ValueKey('assistant-send'),
-                    onPressed: _send,
-                    icon: const Icon(Icons.send_rounded, size: 18),
-                    label: Text(_l.t('assistant.send')),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ];
+    return header;
   }
 
   Widget _offlineBanner(

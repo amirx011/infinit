@@ -96,10 +96,10 @@ void main() {
     // The first reading is linear; the corrected reading is separable, so the
     // type label proves that the second solve actually ran with the fix.
     await _awaitEngine(tester, find.text('Separable'));
-    // The plot lives behind the Graph segment now; open it and let the
+    // The plot lives behind the Plot segment now; open it and let the
     // direction field for the corrected equation finish so the test does not
     // leave the engine timeout timer pending.
-    final graph = find.text('Graph');
+    final graph = find.text('Plot');
     if (graph.evaluate().isNotEmpty) {
       await tester.ensureVisible(graph.first);
       await tester.pumpAndSettle();

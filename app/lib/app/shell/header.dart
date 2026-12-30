@@ -8,11 +8,13 @@ class _Header extends StatelessWidget {
     required this.l10n,
     required this.title,
     required this.isHome,
-    required this.onMenu,
     required this.onBack,
     required this.onSearch,
     required this.onSettings,
     required this.onShortcuts,
+    this.showSearch = true,
+    this.showSettings = true,
+    this.showAssistant = false,
   });
 
   final L10n l10n;
@@ -21,29 +23,37 @@ class _Header extends StatelessWidget {
   /// show where the reader is, so the title is the way back marker.
   final String title;
   final bool isHome;
-  final VoidCallback onMenu;
   final VoidCallback? onBack;
   final VoidCallback onSearch;
   final VoidCallback onSettings;
   final VoidCallback? onShortcuts;
 
+  /// False when the desktop sidebar already owns the search entry point, so
+  /// the header does not show a second palette or a redundant search icon.
+  final bool showSearch;
+
+  /// False when the desktop sidebar already owns the Settings entry, so the
+  /// header does not repeat the gear on wide screens.
+  final bool showSettings;
+
+  /// True only on desktop, where the header replaces the floating assistant
+  /// button with a compact toggle.
+  final bool showAssistant;
+
   @override
   Widget build(BuildContext context) {
+    final assistantHost = showAssistant
+        ? AssistantHostScope.maybeOf(context)
+        : null;
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 700;
-        final showPalette = constraints.maxWidth >= 880;
+        final showPalette = showSearch && constraints.maxWidth >= 880;
         return SizedBox(
           key: const ValueKey('app-header'),
           height: 48,
           child: Row(
             children: [
-              _RoundIconButton(
-                tooltip: l10n.t('ui.open_menu'),
-                icon: Icons.menu_rounded,
-                systemIcon: SystemIconKind.menu,
-                onPressed: onMenu,
-              ),
               if (onBack != null) ...[
                 const SizedBox(width: 2),
                 _RoundIconButton(
@@ -116,8 +126,9 @@ class _Header extends StatelessWidget {
                   onPressed: onShortcuts!,
                 ),
               ],
-              // The palette field already is the search on wide screens.
-              if (!showPalette) ...[
+              // The palette field already is the search on wide screens; when
+              // the sidebar owns search neither header affordance is shown.
+              if (showSearch && !showPalette) ...[
                 const SizedBox(width: 2),
                 _RoundIconButton(
                   tooltip: _isMobilePlatform
@@ -127,11 +138,19 @@ class _Header extends StatelessWidget {
                   onPressed: onSearch,
                 ),
               ],
-              // A phone has room for the page name, search and one action.
-              // Settings stays in the drawer, one clearly labelled tap away.
-              // Below 360 dp the brand needs that room more than the gear does.
-              if (!compact ||
-                  (isHome && MediaQuery.sizeOf(context).width >= 360)) ...[
+              if (assistantHost != null && assistantHost.enabled) ...[
+                const SizedBox(width: 4),
+                _HeaderAssistantButton(
+                  l10n: l10n,
+                  open: assistantHost.open,
+                  onPressed: assistantHost.onToggle,
+                  showLabel: constraints.maxWidth >= 620,
+                ),
+              ],
+              // Settings stays reachable from the header on every phone and
+              // tablet width (including 320 dp phones), on all four tabs.
+              // Desktop keeps the single entry at the bottom of the sidebar.
+              if (showSettings) ...[
                 const SizedBox(width: 2),
                 _RoundIconButton(
                   tooltip: l10n.t('ui.settings_ctrl'),
@@ -143,6 +162,100 @@ class _Header extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// The desktop header trigger for the docked Assistant panel. The pill carries
+/// an accent fill and border while the panel is open so its state is visible
+/// without taking focus away from the page.
+class _HeaderAssistantButton extends StatelessWidget {
+  const _HeaderAssistantButton({
+    required this.l10n,
+    required this.open,
+    required this.onPressed,
+    required this.showLabel,
+  });
+
+  final L10n l10n;
+  final bool open;
+  final VoidCallback onPressed;
+  final bool showLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final tooltip = l10n.t(
+      open ? 'assistant.close' : 'assistant.open_global',
+    );
+    final radius = BorderRadius.circular(OdeRadius.pill);
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        toggled: open,
+        label: l10n.t('ui.assistant'),
+        child: Material(
+          color: open ? c.accentSoft : c.cardAlt,
+          borderRadius: radius,
+          child: InkWell(
+            key: const ValueKey('header-assistant-toggle'),
+            onTap: onPressed,
+            borderRadius: radius,
+            hoverColor: c.accent.withValues(alpha: 0.10),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 36),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                showLabel ? 10 : 8,
+                7,
+                showLabel ? 12 : 8,
+                7,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: open
+                      ? c.accent.withValues(alpha: 0.65)
+                      : c.line,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.psychology_alt_rounded,
+                    size: 17,
+                    color: open ? c.accent : c.muted,
+                  ),
+                  if (showLabel) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      l10n.t('ui.assistant'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: open ? c.accent : c.text,
+                      ),
+                    ),
+                  ],
+                  if (open) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: c.accent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -169,7 +282,10 @@ class _HeaderSearch extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(9),
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 320),
+            constraints: const BoxConstraints(
+              minWidth: 220,
+              maxWidth: 520,
+            ),
             padding: const EdgeInsetsDirectional.fromSTEB(9, 6, 6, 6),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(9),
@@ -268,17 +384,12 @@ class _RoundIconButton extends StatelessWidget {
     required this.tooltip,
     required this.icon,
     required this.onPressed,
-    this.systemIcon,
     this.mirror = false,
   });
 
   final String tooltip;
   final IconData icon;
   final VoidCallback onPressed;
-
-  /// When set, the desktop takes the glyph from the operating system; other
-  /// platforms keep [icon].
-  final SystemIconKind? systemIcon;
 
   /// Back and forward arrows follow the reading direction; a tool that has a
   /// fixed direction (a settings cog) does not.
@@ -287,19 +398,9 @@ class _RoundIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final Widget glyph;
-    if (systemIcon != null) {
-      glyph = SystemIcon(
-        kind: systemIcon!,
-        fallback: icon,
-        size: 18,
-        color: c.muted,
-      );
-    } else if (mirror) {
-      glyph = MirrorIcon(icon, size: 18, color: c.muted);
-    } else {
-      glyph = Icon(icon, size: 18, color: c.muted);
-    }
+    final Widget glyph = mirror
+        ? MirrorIcon(icon, size: 18, color: c.muted)
+        : Icon(icon, size: 18, color: c.muted);
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,

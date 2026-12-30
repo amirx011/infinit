@@ -219,6 +219,15 @@ class _SeriesPageState extends State<SeriesPage> {
         ],
       ],
     );
+    final plot = showGraphs && r != null && r.ok && r.partialSums.length > 1
+        ? _PartialSumPlot(
+            sums: r.partialSums,
+            start: _plotStart,
+            color: c.accent,
+            limitColor: c.accentAlt,
+            l10n: l,
+          )
+        : null;
     final result = r == null
         ? EmptyState(
             icon: Icons.insights_outlined,
@@ -232,15 +241,7 @@ class _SeriesPageState extends State<SeriesPage> {
               l10n: l,
               problem: _plotProblem,
               onEditInput: () => _inputFocus.requestFocus(),
-              visual: showGraphs && r.ok && r.partialSums.length > 1
-                  ? _PartialSumPlot(
-                      sums: r.partialSums,
-                      start: _plotStart,
-                      color: c.accent,
-                      limitColor: c.accentAlt,
-                      l10n: l,
-                    )
-                  : null,
+              visual: plot,
             ),
           );
     return TwoPaneWorkbench(
@@ -249,6 +250,7 @@ class _SeriesPageState extends State<SeriesPage> {
       onClear: _clear,
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

@@ -258,6 +258,26 @@ class _ContinuityPageState extends State<ContinuityPage> {
         ),
       ],
     );
+    final plot = _plottedExpr == null
+        ? null
+        : CurvePlot(
+            engine: widget.engine,
+            expression: _plottedExpr!,
+            variable: _plottedVar,
+            l10n: l,
+            xmin: _plotWindow.$1,
+            xmax: _plotWindow.$2,
+            height: 270,
+            color: c.accent,
+            title: l.t('ui.around_point', {
+              'var': _plottedVar,
+              'point': _plottedPoint,
+            }),
+            caption: l.t(
+              'ui.continuity_is_a_visual_agreement_the_curve_must',
+            ),
+            guides: [?_guideX],
+          );
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -295,26 +315,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
             child: ResultView(
               result: _result!,
               l10n: l,
-              visual: _plottedExpr == null
-                  ? null
-                  : CurvePlot(
-                      engine: widget.engine,
-                      expression: _plottedExpr!,
-                      variable: _plottedVar,
-                      l10n: l,
-                      xmin: _plotWindow.$1,
-                      xmax: _plotWindow.$2,
-                      height: 270,
-                      color: c.accent,
-                      title: l.t('ui.around_point', {
-                        'var': _plottedVar,
-                        'point': _plottedPoint,
-                      }),
-                      caption: l.t(
-                        'ui.continuity_is_a_visual_agreement_the_curve_must',
-                      ),
-                      guides: [?_guideX],
-                    ),
+              visual: plot,
             ),
           ),
         ],
@@ -325,6 +326,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 }

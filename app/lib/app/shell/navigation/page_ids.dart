@@ -44,6 +44,11 @@ const int kAboutPage = 164;
 /// tree, addressed by a fixed index like Saved and About.
 const int kAssistantPage = 303;
 
+/// The Tools hub: the seven-branch directory that replaces the old nested
+/// drawer. It is a shell destination rather than a curriculum slot, so it sits
+/// just above [kLastPageIndex] and is never persisted as a resume page.
+const int kToolsPage = 304;
+
 /// Legacy “Solve anything” route. The page was merged into the notebook; 165
 /// stays routable because persisted start-page and history values still carry
 /// it, and it renders [kNotebookPage] instead of a page of its own.

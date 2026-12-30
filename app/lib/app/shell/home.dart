@@ -2,8 +2,9 @@ part of '../../main.dart';
 
 // --------------------------------------------------------------------- home
 
-class _LibrarySection extends StatelessWidget {
-  const _LibrarySection({
+/// Saved problems kept in the local library, as a fluid card grid.
+class _RecentCalculationsSection extends StatelessWidget {
+  const _RecentCalculationsSection({
     required this.l10n,
     required this.onOpen,
     this.onSeeAll,
@@ -16,8 +17,7 @@ class _LibrarySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = SettingsScope.of(context);
-    final favorites = settings.favorites;
-    if (favorites.isEmpty) return const SizedBox.shrink();
+    final favorites = settings.favorites.take(6).toList();
     final nav = _flattenNav(_navSections(l10n));
 
     _DrawerEntry? entryFor(int page) {
@@ -34,47 +34,20 @@ class _LibrarySection extends StatelessWidget {
       return null;
     }
 
-    Widget strip(List<LibraryEntry> entries) {
-      final cardHeight = (148 * MediaQuery.textScalerOf(context).scale(1))
-          .clamp(148.0, 220.0)
-          .toDouble();
-      return SizedBox(
-        height: cardHeight,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: entries.length,
-          separatorBuilder: (context, index) => const SizedBox(width: 10),
-          itemBuilder: (context, index) {
-            final entry = entries[index];
-            final target = entryFor(entry.page);
-            return SizedBox(
-              width: 262,
-              child: _LibraryCard(
-                entry: entry,
-                title: target?.label ?? l10n.t('ui.unknown_workbench'),
-                icon: target?.icon ?? Icons.functions_rounded,
-                isFavorite: settings.isFavorite(entry),
-                onOpen: () => onOpen(entry),
-                onToggleFavorite: () => settings.toggleFavorite(entry),
-              ),
-            );
-          },
-        ),
-      );
-    }
-
+    final c = context.colors;
     return Column(
+      key: const ValueKey('home-recent'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             Expanded(
               child: SectionLabel(
-                l10n.t('ui.favorite_problems'),
+                l10n.t('ui.saved_problems'),
                 icon: Icons.bookmark_rounded,
               ),
             ),
-            if (onSeeAll != null)
+            if (favorites.isNotEmpty && onSeeAll != null)
               TextButton(
                 onPressed: onSeeAll,
                 child: Text(l10n.t('ui.see_all')),
@@ -82,9 +55,205 @@ class _LibrarySection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        strip(favorites),
-        const SizedBox(height: 20),
+        if (favorites.isEmpty)
+          SoftCard(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Icon(Icons.bookmark_border_rounded, size: 18, color: c.muted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l10n.t('ui.recent_empty'),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: c.muted, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          _HomeCardGrid(
+            key: const ValueKey('home-recent-grid'),
+            children: [
+              for (final entry in favorites)
+                _LibraryCard(
+                  entry: entry,
+                  title:
+                      entryFor(entry.page)?.label ??
+                      l10n.t('ui.unknown_workbench'),
+                  icon: entryFor(entry.page)?.icon ?? Icons.functions_rounded,
+                  isFavorite: settings.isFavorite(entry),
+                  onOpen: () => onOpen(entry),
+                  onToggleFavorite: () => settings.toggleFavorite(entry),
+                ),
+            ],
+          ),
       ],
+    );
+  }
+}
+
+/// Pinned tools: the reader's pinned modules, or a sensible starter shelf.
+class _PinnedToolsSection extends StatelessWidget {
+  const _PinnedToolsSection({required this.l10n, required this.onOpen});
+
+  final L10n l10n;
+  final ValueChanged<int> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsScope.of(context);
+    final nav = _flattenNav(_navSections(l10n));
+    final byPage = <int, _DrawerEntry>{
+      for (final entry in nav)
+        if (entry.index != null) entry.index!: entry,
+    };
+    final pinned =
+        <
+          ({int page, IconData icon, String title, String? blurb, bool fixed})
+        >[];
+    for (final page in settings.moduleFavorites.take(6)) {
+      final entry = byPage[page];
+      if (entry == null) continue;
+      pinned.add((
+        page: page,
+        icon: entry.icon,
+        title: entry.label,
+        blurb: entry.hint,
+        fixed: true,
+      ));
+    }
+    if (pinned.isEmpty) {
+      for (final tool in _mathTools.take(6)) {
+        pinned.add((
+          page: tool.page,
+          icon: tool.icon,
+          title: l10n.t(tool.titleKey),
+          blurb: l10n.t(tool.blurbKey),
+          fixed: false,
+        ));
+      }
+    }
+    return Column(
+      key: const ValueKey('home-pinned'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionLabel(l10n.t('ui.pinned_tools'), icon: Icons.push_pin_outlined),
+        const SizedBox(height: 10),
+        _HomeCardGrid(
+          key: const ValueKey('home-pinned-grid'),
+          children: [
+            for (final tool in pinned)
+              _PinnedToolCard(
+                icon: tool.icon,
+                title: tool.title,
+                blurb: tool.blurb,
+                pinned: tool.fixed,
+                onTap: () => onOpen(tool.page),
+                onTogglePin: () => settings.toggleModuleFavorite(tool.page),
+                pinTooltip: tool.fixed
+                    ? l10n.t('ui.remove_from_favorites')
+                    : l10n.t('ui.add_to_favorites'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _PinnedToolCard extends StatelessWidget {
+  const _PinnedToolCard({
+    required this.icon,
+    required this.title,
+    required this.blurb,
+    required this.pinned,
+    required this.onTap,
+    required this.onTogglePin,
+    required this.pinTooltip,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? blurb;
+  final bool pinned;
+  final VoidCallback onTap;
+  final VoidCallback onTogglePin;
+  final String pinTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final body = Theme.of(context).textTheme;
+    return _HoverSurface(
+      onTap: onTap,
+      radius: 16,
+      childBuilder: (context, hovered) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 6, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: c.accent.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.accent.withValues(alpha: 0.3)),
+                ),
+                child: Icon(icon, size: 19, color: c.accent),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: body.titleSmall?.copyWith(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                        color: hovered ? c.accent : c.text,
+                      ),
+                    ),
+                    if (blurb != null && blurb!.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        blurb!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: body.bodySmall?.copyWith(
+                          color: c.muted,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: pinTooltip,
+                onPressed: onTogglePin,
+                icon: Icon(
+                  pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                  size: 17,
+                  color: pinned ? c.accent : c.muted,
+                ),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 36,
+                  height: 36,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -116,7 +285,7 @@ class _LibraryCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         onTap: onOpen,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 8, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -163,7 +332,7 @@ class _LibraryCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const Expanded(child: SizedBox()),
+              const SizedBox(height: 6),
               Directionality(
                 textDirection: TextDirection.ltr,
                 child: Text(
@@ -185,87 +354,488 @@ class _LibraryCard extends StatelessWidget {
   }
 }
 
-class _HomePage extends StatelessWidget {
-  const _HomePage({
+/// The decoupled Quick Solve home: a smart hero input, recent calculations
+/// and pinned tools above the general area cards.
+class SolveHomePage extends StatefulWidget {
+  const SolveHomePage({
+    super.key,
     required this.l10n,
-    required this.engine,
-    this.engineError,
-    this.store,
-    this.workspace,
-    this.scrollController,
     required this.onOpen,
+    required this.onSolve,
     required this.onScan,
     required this.onSaved,
+    this.scrollController,
     this.onStudySite,
   });
 
   final L10n l10n;
-  final NativeEngine? engine;
-  final String? engineError;
-  final NotebookStore? store;
-  final NotebookWorkspace? workspace;
-  final ScrollController? scrollController;
   final void Function(int index, {String? seed, Map<String, String>? fields})
   onOpen;
+  final ValueChanged<String> onSolve;
   final ValueChanged<ScanSource> onScan;
   final VoidCallback onSaved;
+  final ScrollController? scrollController;
   final VoidCallback? onStudySite;
 
   @override
-  Widget build(BuildContext context) {
-    final l = l10n;
+  State<SolveHomePage> createState() => _SolveHomePageState();
+}
+
+class _SolveHomePageState extends State<SolveHomePage> {
+  final _plainController = TextEditingController();
+  final _editorController = MathEditorController();
+  final _textFocus = FocusNode();
+  final _editorFocus = FocusNode();
+  bool _is2D = false;
+  bool _modeInitialized = false;
+  bool _syncing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _editorController.addListener(_syncToPlain);
+    _plainController.addListener(_syncFromPlain);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_modeInitialized) return;
+    _modeInitialized = true;
+    final width = MediaQuery.sizeOf(context).width;
     final settings = SettingsScope.of(context);
-    final hasLibrary = settings.favorites.isNotEmpty;
+    _is2D =
+        settings.inputModeFor(compact: OdeBreakpoints.isCompact(width)) == '2d';
+  }
+
+  @override
+  void dispose() {
+    _editorController.removeListener(_syncToPlain);
+    _plainController.removeListener(_syncFromPlain);
+    _plainController.dispose();
+    _editorController.dispose();
+    _textFocus.dispose();
+    _editorFocus.dispose();
+    super.dispose();
+  }
+
+  void _syncToPlain() {
+    if (!_is2D) return;
+    final canonical = _editorController.canonicalText;
+    if (_plainController.text == canonical) return;
+    _syncing = true;
+    _plainController.value = TextEditingValue(
+      text: canonical,
+      selection: TextSelection.collapsed(offset: canonical.length),
+    );
+    _syncing = false;
+  }
+
+  void _syncFromPlain() {
+    if (_syncing || !_is2D) return;
+    final text = _plainController.text;
+    if (text.trim().isEmpty) {
+      if (!_editorController.root.isEmpty) _editorController.clear();
+      return;
+    }
+    if (text == _editorController.canonicalText) return;
+    _editorController.loadFromCanonical(text);
+  }
+
+  void _applyMode(bool twoD, {bool persist = true}) {
+    if (_is2D == twoD) return;
+    setState(() => _is2D = twoD);
+    if (twoD) {
+      final text = _plainController.text.trim();
+      if (text.isNotEmpty && text != _editorController.canonicalText) {
+        _editorController.loadFromCanonical(text);
+      }
+    } else {
+      final canonical = _editorController.canonicalText;
+      if (canonical != _plainController.text) {
+        _syncing = true;
+        _plainController.text = canonical;
+        _syncing = false;
+      }
+    }
+    if (persist) {
+      final settings = SettingsScope.of(context);
+      unawaited(settings.setInputMode(twoD ? '2d' : 'text'));
+    }
+  }
+
+  void _submit() {
+    final raw = _is2D ? _editorController.canonicalText : _plainController.text;
+    final text = raw.trim();
+    if (text.isEmpty) {
+      if (_is2D) {
+        _editorFocus.requestFocus();
+      } else {
+        _textFocus.requestFocus();
+      }
+      return;
+    }
+    widget.onSolve(text);
+    if (_is2D) {
+      _editorController.clear();
+    }
+    _plainController.clear();
+  }
+
+  void _focusInput() {
+    if (_is2D) {
+      _editorFocus.requestFocus();
+    } else {
+      _textFocus.requestFocus();
+    }
+  }
+
+  void _useSystemKeyboard() {
+    if (_is2D) _applyMode(false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _textFocus.requestFocus();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.l10n;
+    final settings = SettingsScope.of(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = OdeBreakpoints.isCompact(width);
     final desktop = !_isMobilePlatform;
-    // The notebook is the home workspace: the first cell is ready to type in
-    // without opening a separate screen first.  The sections below it ride in
-    // the notebook's own scroll view so its toolbar can pin and cells can
-    // virtualize.
-    return NotebookPage(
-      key: const ValueKey('home-notebook'),
-      engine: engine,
-      engineError: engineError,
-      l10n: l,
-      store: store,
-      workspace: workspace,
-      scrollController: scrollController,
-      scrollKey: const ValueKey('home-scroll'),
-      footer: [
-        const SizedBox(height: 18),
-        _HomeActions(
-          l10n: l,
-          onScan: () => onScan(ScanSource.camera),
-          onWrite: () => onScan(ScanSource.ink),
-          onUpload: () => onScan(ScanSource.gallery),
-        ),
-        if (hasLibrary) ...[
-          const SizedBox(height: 24),
-          _LibrarySection(
-            l10n: l,
-            onOpen: (entry) =>
-                onOpen(entry.page, seed: entry.input, fields: entry.fields),
-            onSeeAll: onSaved,
+    final preferred = settings.inputModeFor(compact: compact) == '2d';
+    if (preferred != _is2D) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && preferred != _is2D) {
+          _applyMode(preferred, persist: false);
+        }
+      });
+    }
+    final gutter = OdeBreakpoints.horizontalGutter(width);
+    return Column(
+      key: const ValueKey('solve-home'),
+      children: [
+        Expanded(
+          child: ListView(
+            key: const ValueKey('home-scroll'),
+            controller: widget.scrollController,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: EdgeInsetsDirectional.fromSTEB(
+              gutter,
+              compact ? 12 : 20,
+              gutter,
+              48,
+            ),
+            children: [
+              _SolveHero(
+                l10n: l,
+                compact: compact,
+                is2D: _is2D,
+                plainController: _plainController,
+                editorController: _editorController,
+                textFocus: _textFocus,
+                editorFocus: _editorFocus,
+                onModeChanged: _applyMode,
+                onSubmit: _submit,
+                onFocusInput: _focusInput,
+                onScan: () => widget.onScan(ScanSource.camera),
+                onHandwrite: () => widget.onScan(ScanSource.ink),
+              ),
+              const SizedBox(height: 24),
+              _RecentCalculationsSection(
+                l10n: l,
+                onOpen: (entry) => widget.onOpen(
+                  entry.page,
+                  seed: entry.input,
+                  fields: entry.fields,
+                ),
+                onSeeAll: widget.onSaved,
+              ),
+              const SizedBox(height: 24),
+              _PinnedToolsSection(
+                l10n: l,
+                onOpen: (page) => widget.onOpen(page),
+              ),
+              const SizedBox(height: 28),
+              SectionLabel(l.t('ui.areas'), icon: Icons.grid_view_rounded),
+              const SizedBox(height: 12),
+              _Areas(l10n: l, onOpen: widget.onOpen),
+              if (desktop) ...[
+                const SizedBox(height: 28),
+                _HomeToolsSection(
+                  l10n: l,
+                  onOpen: (page) => widget.onOpen(page),
+                ),
+                const SizedBox(height: 28),
+                _HomeNumericalSection(
+                  l10n: l,
+                  onOpen: (page) => widget.onOpen(page),
+                ),
+                const SizedBox(height: 28),
+                _HomeVisual3dSection(
+                  l10n: l,
+                  onOpen: (page) => widget.onOpen(page),
+                ),
+                if (widget.onStudySite != null) ...[
+                  const SizedBox(height: 28),
+                  _HomeStudyCard(l10n: l, onTap: widget.onStudySite!),
+                ],
+              ],
+            ],
           ),
-        ],
-        const SizedBox(height: 26),
-        // The notebook is the workspace; the sections below it are optional
-        // entry points into the rest of the app.
-        SectionLabel(l.t('ui.areas'), icon: Icons.grid_view_rounded),
-        const SizedBox(height: 12),
-        _Areas(l10n: l, onOpen: onOpen),
-        if (desktop) ...[
-          const SizedBox(height: 28),
-          _HomeToolsSection(l10n: l, onOpen: (page) => onOpen(page)),
-          const SizedBox(height: 28),
-          _HomeNumericalSection(l10n: l, onOpen: (page) => onOpen(page)),
-          const SizedBox(height: 28),
-          _HomeVisual3dSection(l10n: l, onOpen: (page) => onOpen(page)),
-          if (onStudySite != null) ...[
-            const SizedBox(height: 28),
-            _HomeStudyCard(l10n: l, onTap: onStudySite!),
-          ],
-        ],
+        ),
+        if (compact && _is2D)
+          MathKeyboard(
+            l10n: l,
+            onInsert: _editorController.insertText,
+            onFraction: _editorController.insertFraction,
+            onPower: _editorController.insertPower,
+            onRoot: _editorController.insertRoot,
+            onBigOp: _editorController.insertBigOp,
+            onBackspace: _editorController.backspace,
+            onMoveLeft: _editorController.moveLeft,
+            onMoveRight: _editorController.moveRight,
+            onToggleSystemKeyboard: _useSystemKeyboard,
+          ),
       ],
+    );
+  }
+}
+
+class _SolveHero extends StatelessWidget {
+  const _SolveHero({
+    required this.l10n,
+    required this.compact,
+    required this.is2D,
+    required this.plainController,
+    required this.editorController,
+    required this.textFocus,
+    required this.editorFocus,
+    required this.onModeChanged,
+    required this.onSubmit,
+    required this.onFocusInput,
+    required this.onScan,
+    required this.onHandwrite,
+  });
+
+  final L10n l10n;
+  final bool compact;
+  final bool is2D;
+  final TextEditingController plainController;
+  final MathEditorController editorController;
+  final FocusNode textFocus;
+  final FocusNode editorFocus;
+  final ValueChanged<bool> onModeChanged;
+  final VoidCallback onSubmit;
+  final VoidCallback onFocusInput;
+  final VoidCallback onScan;
+  final VoidCallback onHandwrite;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l = l10n;
+    final body = Theme.of(context).textTheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 860),
+        child: Container(
+          key: const ValueKey('solve-hero'),
+          padding: EdgeInsets.all(compact ? 14 : 22),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(OdeRadius.lg),
+            border: Border.all(color: c.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: c.accentSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: c.accent.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 20,
+                      color: c.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l.t('ui.solve'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: body.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          l.t('ui.solve_subtitle'),
+                          maxLines: compact ? 2 : 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: body.bodySmall?.copyWith(
+                            color: c.muted,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _InputModeToggle(
+                    l10n: l,
+                    is2D: is2D,
+                    onChanged: onModeChanged,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (is2D)
+                KeyedSubtree(
+                  key: const ValueKey('solve-2d-input'),
+                  child: MathEditorView(
+                    controller: editorController,
+                    focusNode: editorFocus,
+                    fontSize: 22,
+                    onSubmitted: onSubmit,
+                    showPalette: !compact,
+                    semanticsLabel: l.t('ui.editor_2d'),
+                  ),
+                )
+              else
+                KeyedSubtree(
+                  key: const ValueKey('solve-text-input'),
+                  child: MathInputField(
+                    controller: plainController,
+                    l10n: l,
+                    hint: l.t('ui.solve_hint'),
+                    focusNode: textFocus,
+                    compact: true,
+                    onSubmitted: (_) => onSubmit(),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: const ValueKey('solve-submit'),
+                onPressed: onSubmit,
+                icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                label: Text(
+                  l.t('ui.solve'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                decoration: BoxDecoration(
+                  color: c.cardAlt,
+                  borderRadius: BorderRadius.circular(OdeRadius.md),
+                  border: Border.all(color: c.line),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _PathAction(
+                          key: const ValueKey('solve-action-type'),
+                          icon: Icons.keyboard_alt_outlined,
+                          label: l.t('ui.action_type'),
+                          onTap: onFocusInput,
+                        ),
+                      ),
+                      VerticalDivider(color: c.line, width: 1),
+                      Expanded(
+                        child: _PathAction(
+                          key: const ValueKey('solve-action-scan'),
+                          icon: Icons.photo_camera_outlined,
+                          label: l.t('ui.action_scan'),
+                          onTap: onScan,
+                        ),
+                      ),
+                      VerticalDivider(color: c.line, width: 1),
+                      Expanded(
+                        child: _PathAction(
+                          key: const ValueKey('solve-action-handwrite'),
+                          icon: Icons.draw_outlined,
+                          label: l.t('ui.action_handwrite'),
+                          onTap: onHandwrite,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InputModeToggle extends StatelessWidget {
+  const _InputModeToggle({
+    required this.l10n,
+    required this.is2D,
+    required this.onChanged,
+  });
+
+  final L10n l10n;
+  final bool is2D;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<bool>(
+      showSelectedIcon: false,
+      style: const ButtonStyle(
+        minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+      segments: [
+        ButtonSegment(
+          value: true,
+          label: Tooltip(
+            message: l10n.t('ui.editor_2d'),
+            child: Icon(
+              Icons.functions_rounded,
+              size: 18,
+              key: const ValueKey('solve-mode-2d'),
+            ),
+          ),
+        ),
+        ButtonSegment(
+          value: false,
+          label: Tooltip(
+            message: l10n.t('ui.editor_text'),
+            child: Icon(
+              Icons.keyboard_alt_outlined,
+              size: 18,
+              key: const ValueKey('solve-mode-text'),
+            ),
+          ),
+        ),
+      ],
+      selected: {is2D},
+      onSelectionChanged: (value) => onChanged(value.first),
     );
   }
 }
@@ -463,7 +1033,7 @@ class _HomeToolRow extends StatelessWidget {
 }
 
 class _HomeCardGrid extends StatelessWidget {
-  const _HomeCardGrid({required this.children});
+  const _HomeCardGrid({super.key, required this.children});
 
   final List<Widget> children;
 
@@ -472,8 +1042,8 @@ class _HomeCardGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final columns = width >= 900 ? 3 : (width < 420 ? 1 : 2);
-        const gap = 10.0;
+        const gap = 16.0;
+        final columns = (width / (340 + gap)).ceil().clamp(1, 6);
         final itemWidth = (width - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,
@@ -595,6 +1165,7 @@ class _HomeNumericalSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _HomeCardGrid(
+          key: const ValueKey('home-numerical-grid'),
           children: [
             for (final method in methods)
               _HomeMiniCard(
@@ -652,6 +1223,7 @@ class _HomeVisual3dSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _HomeCardGrid(
+          key: const ValueKey('home-visual3d-grid'),
           children: [
             for (final card in cards)
               _HomeMiniCard(
@@ -741,67 +1313,10 @@ class _HomeStudyCard extends StatelessWidget {
   }
 }
 
-/// Secondary input paths for a notebook cell: scan, handwrite or upload.
-class _HomeActions extends StatelessWidget {
-  const _HomeActions({
-    required this.l10n,
-    required this.onScan,
-    required this.onWrite,
-    required this.onUpload,
-  });
-
-  final L10n l10n;
-  final VoidCallback onScan;
-  final VoidCallback onWrite;
-  final VoidCallback onUpload;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(OdeRadius.lg),
-        border: Border.all(color: c.line, width: 1.2),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: _PathAction(
-                icon: Icons.photo_camera_outlined,
-                label: l10n.t('ui.ask_scan'),
-                onTap: onScan,
-              ),
-            ),
-            VerticalDivider(color: c.line, width: 1),
-            Expanded(
-              child: _PathAction(
-                icon: Icons.draw_outlined,
-                label: l10n.t('ui.ask_write'),
-                onTap: onWrite,
-              ),
-            ),
-            VerticalDivider(color: c.line, width: 1),
-            Expanded(
-              child: _PathAction(
-                icon: Icons.image_outlined,
-                label: l10n.t('ui.ask_upload'),
-                onTap: onUpload,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One labeled secondary input path inside the entry card.
+/// One labeled input path inside the Quick Solve hero.
 class _PathAction extends StatelessWidget {
   const _PathAction({
+    super.key,
     required this.icon,
     required this.label,
     required this.onTap,
@@ -853,11 +1368,10 @@ class _PathAction extends StatelessWidget {
   }
 }
 
-/// Six areas, each with the plain-language one-liner the plan asks for.
+/// Seven areas, each with the plain-language one-liner the plan asks for.
 ///
-/// The entry page is the subject map, not a directory: discrete mathematics
-/// and probability share it with the original four areas. Calculus keeps its
-/// drawer and quick-area links but no longer takes a card here.
+/// The entry page is the subject map, not a directory: every area in the Tools
+/// hub has a card here, including Calculus.
 class _Areas extends StatelessWidget {
   const _Areas({required this.l10n, required this.onOpen});
 
@@ -898,6 +1412,13 @@ class _Areas extends StatelessWidget {
         () => onOpen(kGeometryHomePage),
       ),
       _Area(
+        Icons.architecture_rounded,
+        l10n.t('ui.area.calculus'),
+        l10n.t('ui.area.calculus.blurb'),
+        c.warning,
+        () => onOpen(kCalculusHomePage),
+      ),
+      _Area(
         Icons.calculate_rounded,
         l10n.t('ui.area.discrete'),
         l10n.t('ui.area.discrete.blurb'),
@@ -915,23 +1436,23 @@ class _Areas extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // Two word columns inside a 272 dp content box clip long area names,
-        // so the narrowest phones get full-width rows instead.
-        final columns = width >= 900 ? 3 : (width < 300 ? 1 : 2);
-        // On a phone the six blurbs were six extra lines of prose between the
+        const gap = 16.0;
+        final columns = (width / (340 + gap)).ceil().clamp(1, 6);
+        // On a phone the area blurbs were extra lines of prose between the
         // reader and the thing they tapped. The icon and the name survive; the
         // sentence is still on the section home behind each card.
         final compact = width < 600;
-        const gap = 10.0;
         final itemWidth = (width - gap * (columns - 1)) / columns;
         return Wrap(
+          key: const ValueKey('home-areas'),
           spacing: gap,
           runSpacing: gap,
           children: [
-            for (final area in areas)
+            for (var i = 0; i < areas.length; i++)
               SizedBox(
+                key: ValueKey('home-area-$i'),
                 width: itemWidth,
-                child: _AreaCard(area: area, compact: compact),
+                child: _AreaCard(area: areas[i], compact: compact),
               ),
           ],
         );
@@ -1115,7 +1636,7 @@ class _WideCard extends StatelessWidget {
       onTap: onTap,
       radius: 16,
       childBuilder: (context, hovered) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 10, 16),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 10, 16),
         child: Row(
           children: [
             Container(

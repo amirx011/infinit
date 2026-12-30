@@ -59,28 +59,23 @@ Future<void> _openViaSearch(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-/// Enters a section home through the drawer's quick-area list, which is how a
-/// reader reaches the middle level of the shell.
-Future<void> _openCalculusHome(WidgetTester tester) async {
-  await tester.tap(find.byIcon(Icons.menu_rounded).first);
-  await tester.pumpAndSettle();
-  await tester.tap(
-    find
-        .descendant(of: find.byType(Drawer), matching: find.text('Calculus'))
-        .first,
-  );
+/// Opens the Tools hub, a stable middle-level destination on desktop.
+Future<void> _openTools(WidgetTester tester) async {
+  await _openSideDestination(tester, 'Tools');
+}
+
+/// Taps a top-level destination in the desktop sidebar.
+Future<void> _openSideDestination(WidgetTester tester, String label) async {
+  final side = find.byKey(const ValueKey('nav-side'));
+  expect(side, findsOneWidget);
+  await tester.tap(find.descendant(of: side, matching: find.text(label)).first);
   await tester.pumpAndSettle();
 }
 
-/// Taps a top-level drawer tile such as Favorites.
-Future<void> _openFromDrawer(WidgetTester tester, String label) async {
-  await tester.tap(find.byIcon(Icons.menu_rounded).first);
-  await tester.pumpAndSettle();
-  await tester.tap(
-    find.descendant(of: find.byType(Drawer), matching: find.text(label)).first,
-  );
-  await tester.pumpAndSettle();
-}
+Finder _headerTitle(String title) => find.descendant(
+  of: find.byKey(const ValueKey('app-header')),
+  matching: find.text(title),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -90,8 +85,9 @@ void main() {
     tester,
   ) async {
     await _pumpApp(tester);
-    await _openCalculusHome(tester);
-    expect(find.text('Differential & integral'), findsWidgets);
+    await _openTools(tester);
+    expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
+    expect(_headerTitle('Tools'), findsOneWidget);
 
     await _openViaSearch(tester, 'Taylor & Maclaurin');
     expect(find.text('Build the polynomial'), findsOneWidget);
@@ -99,7 +95,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
     await tester.pumpAndSettle();
     expect(find.text('Build the polynomial'), findsNothing);
-    expect(find.text('Differential & integral'), findsWidgets);
+    expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
+    expect(_headerTitle('Tools'), findsOneWidget);
     expect(find.text('infinit'), findsNothing);
 
     await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
@@ -110,13 +107,14 @@ void main() {
 
   testWidgets('system Back follows the same page history', (tester) async {
     await _pumpApp(tester);
-    await _openCalculusHome(tester);
-    await _openFromDrawer(tester, 'Favorites');
-    expect(find.text('Favorites'), findsWidgets);
+    await _openTools(tester);
+    await _openSideDestination(tester, 'Library');
+    expect(_headerTitle('Library'), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Differential & integral'), findsWidgets);
+    expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
+    expect(_headerTitle('Tools'), findsOneWidget);
     expect(find.text('infinit'), findsNothing);
 
     await tester.binding.handlePopRoute();
@@ -126,24 +124,16 @@ void main() {
 
   testWidgets('Home clears the page history', (tester) async {
     await _pumpApp(tester);
-    await _openCalculusHome(tester);
+    await _openTools(tester);
     await _openViaSearch(tester, 'Taylor & Maclaurin');
 
-    await tester.tap(find.byIcon(Icons.menu_rounded).first);
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find
-          .descendant(of: find.byType(Drawer), matching: find.text('Home'))
-          .first,
-    );
-    await tester.pumpAndSettle();
-
+    await _openSideDestination(tester, 'Solve');
     expect(find.text('infinit'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
 
     // A fresh visit starts a fresh stack: Back lands on Home again.
-    await _openCalculusHome(tester);
-    expect(find.text('Differential & integral'), findsWidgets);
+    await _openTools(tester);
+    expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
     await tester.tap(find.byIcon(Icons.arrow_back_rounded).first);
     await tester.pumpAndSettle();
     expect(find.text('infinit'), findsOneWidget);
@@ -162,7 +152,12 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text('x^2'));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('solve-home')),
+        matching: find.text('x^2'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('infinit'), findsOneWidget);

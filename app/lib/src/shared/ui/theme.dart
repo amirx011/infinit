@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'breakpoints.dart';
+
 /// Surface and semantic tokens for a palette's native light or dark mode.
 ///
 /// Accent roles come from [OdePalette], so one palette record plus these
@@ -592,12 +594,19 @@ ThemeData buildOdeTheme({
   OdePalette palette = OdePalette.indigo,
   bool highContrast = false,
   bool compact = false,
+  double? viewportWidth,
 }) {
   final c = OdeColors.themed(
     palette: palette,
     dark: dark,
     highContrast: highContrast,
   );
+  // Smoothly scale type with the viewport width instead of switching on a
+  // binary compact flag. Callers without a viewport keep the 1.0x baseline.
+  final fluid = viewportWidth == null
+      ? 1.0
+      : OdeBreakpoints.fluidScale(viewportWidth);
+  double type(double base) => base * fluid;
   final scheme =
       ColorScheme.fromSeed(
         brightness: dark ? Brightness.dark : Brightness.light,
@@ -674,7 +683,7 @@ ThemeData buildOdeTheme({
     textTheme: textTheme.copyWith(
       headlineSmall: role(
         textTheme.headlineSmall,
-        fontSize: 25,
+        fontSize: type(25),
         fontWeight: FontWeight.w700,
         letterSpacing: -0.4,
         height: 1.35,
@@ -682,33 +691,33 @@ ThemeData buildOdeTheme({
       ),
       titleLarge: role(
         textTheme.titleLarge,
-        fontSize: 19,
+        fontSize: type(19),
         fontWeight: FontWeight.w700,
         height: 1.4,
         color: c.text,
       ),
       titleMedium: role(
         textTheme.titleMedium,
-        fontSize: 15.5,
+        fontSize: type(15.5),
         fontWeight: FontWeight.w600,
         height: 1.5,
         color: c.text,
       ),
       bodyMedium: role(
         textTheme.bodyMedium,
-        fontSize: 14,
+        fontSize: type(14),
         height: 1.7,
         color: c.text,
       ),
       bodySmall: role(
         textTheme.bodySmall,
-        fontSize: 12.5,
+        fontSize: type(12.5),
         height: 1.6,
         color: c.muted,
       ),
       labelLarge: role(
         textTheme.labelLarge,
-        fontSize: 14,
+        fontSize: type(14),
         fontWeight: FontWeight.w600,
         color: c.text,
       ),

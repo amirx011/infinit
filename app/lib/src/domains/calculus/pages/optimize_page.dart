@@ -220,6 +220,7 @@ class _OptimizePageState extends State<OptimizePage> {
         ),
       ],
     );
+    final plot = r == null || _fieldExpression == null ? null : _plot(r);
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -240,7 +241,7 @@ class _OptimizePageState extends State<OptimizePage> {
             child: ResultView(
               result: r,
               l10n: l,
-              visual: _fieldExpression == null ? null : _plot(r),
+              visual: plot,
             ),
           ),
         ],
@@ -251,6 +252,7 @@ class _OptimizePageState extends State<OptimizePage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

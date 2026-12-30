@@ -225,6 +225,37 @@ class _TaylorPageState extends State<TaylorPage> {
         ],
       ],
     );
+    final plot =
+        showGraphs &&
+            r != null &&
+            r.ok &&
+            r.normalized != null &&
+            r.polynomial != null
+        ? MultiCurvePlot(
+            engine: widget.engine,
+            l10n: l,
+            variable: r.variable.isEmpty ? 'x' : r.variable,
+            curves: [
+              PlotCurveSpec(
+                expression: r.normalized!.plain,
+                color: c.accent,
+                label: 'f(x)',
+              ),
+              PlotCurveSpec(
+                expression: r.polynomial!.plain,
+                color: c.accentAlt,
+                dashed: true,
+                label: l.t('ui.taylor_polynomial'),
+              ),
+            ],
+            xmin: _plotCenter - 5,
+            xmax: _plotCenter + 5,
+            title: l.t('ui.function_and_taylor_polynomial'),
+            caption: l.t(
+              'ui.the_polynomial_agrees_with_f_at_the_centre_and_m',
+            ),
+          )
+        : null;
     final result = r == null
         ? EmptyState(
             icon: Icons.insights_outlined,
@@ -238,36 +269,7 @@ class _TaylorPageState extends State<TaylorPage> {
               l10n: l,
               problem: _input.text,
               onEditInput: () => _inputFocus.requestFocus(),
-              visual:
-                  showGraphs &&
-                      r.ok &&
-                      r.normalized != null &&
-                      r.polynomial != null
-                  ? MultiCurvePlot(
-                      engine: widget.engine,
-                      l10n: l,
-                      variable: r.variable.isEmpty ? 'x' : r.variable,
-                      curves: [
-                        PlotCurveSpec(
-                          expression: r.normalized!.plain,
-                          color: c.accent,
-                          label: 'f(x)',
-                        ),
-                        PlotCurveSpec(
-                          expression: r.polynomial!.plain,
-                          color: c.accentAlt,
-                          dashed: true,
-                          label: l.t('ui.taylor_polynomial'),
-                        ),
-                      ],
-                      xmin: _plotCenter - 5,
-                      xmax: _plotCenter + 5,
-                      title: l.t('ui.function_and_taylor_polynomial'),
-                      caption: l.t(
-                        'ui.the_polynomial_agrees_with_f_at_the_centre_and_m',
-                      ),
-                    )
-                  : null,
+              visual: plot,
             ),
           );
     return TwoPaneWorkbench(
@@ -276,6 +278,7 @@ class _TaylorPageState extends State<TaylorPage> {
       onClear: _clear,
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

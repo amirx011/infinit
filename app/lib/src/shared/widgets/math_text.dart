@@ -7,6 +7,32 @@ import '../i18n/l10n.dart';
 import '../models/models.dart';
 import '../ui/theme.dart';
 
+/// Tells page headers what the shell header already displays.
+///
+/// The shell header names the active page on every breakpoint. Rendering the
+/// same heading again in a large [PageTitle] banner directly underneath it
+/// wastes vertical space (especially on phones), so matching titles are
+/// suppressed. On wider layouts the subtitle survives as a compact caption so
+/// context is not lost.
+class ShellPageTitleScope extends InheritedWidget {
+  const ShellPageTitleScope({
+    super.key,
+    required this.headerTitle,
+    required this.compact,
+    required super.child,
+  });
+
+  final String headerTitle;
+  final bool compact;
+
+  static ShellPageTitleScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ShellPageTitleScope>();
+
+  @override
+  bool updateShouldNotify(ShellPageTitleScope oldWidget) =>
+      headerTitle != oldWidget.headerTitle || compact != oldWidget.compact;
+}
+
 class PageTitle extends StatelessWidget {
   const PageTitle({
     super.key,
@@ -28,6 +54,16 @@ class PageTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final accent = tone ?? c.accent;
+    final shell = ShellPageTitleScope.maybeOf(context);
+    if (shell != null && shell.headerTitle.trim() == title.trim()) {
+      if (shell.compact || subtitle.trim().isEmpty) {
+        return const SizedBox.shrink();
+      }
+      return MathText(
+        subtitle,
+        style: Theme.of(context).textTheme.bodySmall,
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -624,7 +660,7 @@ class MathText extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -726,7 +762,7 @@ class MathText extends StatelessWidget {
         // a formula that is wider than the column inside it from overflowing.
         final formula = FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           child: Math.tex(
             display ? tex : inlineSafeMath(tex),
             mathStyle: display ? MathStyle.display : MathStyle.text,

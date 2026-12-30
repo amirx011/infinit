@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/src/features/assistant/catalog/model_catalog.dart';
+import 'package:infinit/src/features/assistant/data/assistant_engine_controller.dart';
 import 'package:infinit/src/features/assistant/storage/assistant_database.dart';
 import 'package:infinit/src/features/assistant/storage/message_store.dart';
 import 'package:infinit/src/features/assistant/storage/session_store.dart';
@@ -13,7 +14,6 @@ import 'package:infinit/src/features/assistant/data/model_downloader.dart';
 import 'package:infinit/src/features/assistant/pages/assistant_page.dart';
 import 'package:infinit/src/features/assistant/pages/model_manager_page.dart';
 import 'package:infinit/src/features/assistant/widgets/global_assistant_host.dart';
-import 'package:infinit/src/features/settings/pages/settings_page.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
@@ -35,6 +35,15 @@ Future<void> _pumpUntil(
   }
 }
 
+
+class _TrackingAssistantController extends AssistantEngineController {
+  int resolveCalls = 0;
+
+  @override
+  Future<void> resolveSelection() async {
+    resolveCalls++;
+  }
+}
 
 void _seedRestoredHistory(Directory directory) {
   directory.createSync(recursive: true);
@@ -273,6 +282,66 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pump();
+    },
+  );
+
+  testWidgets(
+    '360x800 keeps the assistant composer pinned above the keyboard',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final stateDir = Directory('${temp.path}/state');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                size: const Size(360, 800),
+                viewInsets: const EdgeInsets.only(bottom: 240),
+              ),
+              child: Scaffold(
+                body: AssistantPage(
+                  l10n: const L10n(Locale('en')),
+                  catalog: const [],
+                  storage: storage,
+                  engine: MockLlmEngine(),
+                  stateDirectory: stateDir,
+                  knowledgeRetrieverLoader: () async => null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await _pumpUntil(
+        tester,
+        () => find.byKey(const ValueKey('assistant-input')).evaluate().isNotEmpty,
+      );
+
+      final list = find.byKey(const ValueKey('assistant-message-list'));
+      final input = find.byKey(const ValueKey('assistant-input'));
+      expect(list, findsOneWidget);
+      expect(input, findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final listRect = tester.getRect(list);
+      final inputRect = tester.getRect(input);
+      expect(inputRect.top, greaterThanOrEqualTo(listRect.bottom));
+      expect(inputRect.bottom, lessThanOrEqualTo(800 - 240));
+      expect(
+        find.ancestor(of: input, matching: list),
+        findsNothing,
+        reason: 'composer must be outside the scrollable message list',
+      );
+
+      await tester.drag(list, const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(input), inputRect);
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -709,6 +778,90 @@ void main() {
     expect(engine.generateCalls, isEmpty);
   });
 
+  testWidgets('disabled host stays unbound until the assistant is enabled', (
+    tester,
+  ) async {
+    final controller = _TrackingAssistantController();
+    addTearDown(controller.dispose);
+
+    Widget build(bool enabled) => MaterialApp(
+      theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+      home: Scaffold(
+        body: GlobalAssistantHost(
+          l10n: const L10n(Locale('en')),
+          enabled: enabled,
+          controller: controller,
+          contextProvider: () => const {},
+          child: const Center(child: Text('Child page')),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(build(false));
+    await tester.pump();
+    expect(controller.resolveCalls, 0);
+    expect(find.byKey(const ValueKey('global-assistant-fab')), findsNothing);
+
+    await tester.pumpWidget(build(true));
+    await tester.pump();
+    expect(controller.resolveCalls, 1);
+    expect(find.byKey(const ValueKey('global-assistant-fab')), findsOneWidget);
+
+    await tester.pumpWidget(build(false));
+    await tester.pump();
+    expect(controller.resolveCalls, 1);
+    expect(find.byKey(const ValueKey('global-assistant-fab')), findsNothing);
+
+    await tester.pumpWidget(build(true));
+    await tester.pump();
+    expect(controller.resolveCalls, 2);
+  });
+
+  testWidgets('hiding the floating button drops the offstage panel', (
+    tester,
+  ) async {
+    final controller = _TrackingAssistantController();
+    addTearDown(controller.dispose);
+
+    Widget build({required bool floatingButton}) => MaterialApp(
+      theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+      home: Scaffold(
+        body: GlobalAssistantHost(
+          l10n: const L10n(Locale('en')),
+          controller: controller,
+          storage: storage,
+          catalog: [spec],
+          floatingButton: floatingButton,
+          contextProvider: () => const {},
+          child: const Center(child: Text('Child page')),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(build(floatingButton: true));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('global-assistant-fab')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('global-assistant-panel'), skipOffstage: false),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('global-assistant-close')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('global-assistant-panel'), skipOffstage: false),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(build(floatingButton: false));
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('global-assistant-panel'), skipOffstage: false),
+      findsNothing,
+    );
+  });
+
   testWidgets('floating button can be disabled while assistant is enabled', (
     tester,
   ) async {
@@ -730,7 +883,7 @@ void main() {
     expect(find.byKey(const ValueKey('global-assistant-fab')), findsNothing);
   });
 
-  testWidgets('settings exposes the math reasoning models controls', (
+  testWidgets('assistant model settings sheet exposes model controls', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 2400);
@@ -741,24 +894,50 @@ void main() {
     final settings = AppSettings(persistence: MemorySettingsPersistence());
     await settings.load();
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: SettingsPage(
-              settings: settings,
+      SettingsScope(
+        settings: settings,
+        child: MaterialApp(
+          theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+          home: Scaffold(
+            body: AssistantPage(
               l10n: const L10n(Locale('en')),
+              catalog: const [],
+              storage: storage,
+              engine: MockLlmEngine(),
             ),
           ),
         ),
       ),
     );
+    await _pumpUntil(
+      tester,
+      () =>
+          find.byKey(const ValueKey('assistant-model-settings')).evaluate().isNotEmpty,
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-model-settings')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Math reasoning models'), findsWidgets);
+    expect(
+      find.byKey(const ValueKey('assistant-model-settings-sheet')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('assistant-model-settings-sheet')),
+        matching: find.text('Model settings'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Enable assistant'), findsOneWidget);
+    expect(find.text('Floating button'), findsOneWidget);
+    expect(find.text('Manage models'), findsOneWidget);
+
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
     expect(find.text('Worker threads'), findsOneWidget);
     expect(find.text('Context window'), findsOneWidget);
-    expect(find.text('Manage models'), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-hf-host')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-hf-token')), findsOneWidget);
   });
 
   testWidgets('command palette reaches the assistant without a model', (
@@ -790,6 +969,10 @@ void main() {
           .last,
     );
     await tester.pumpAndSettle();
+    await _pumpUntil(
+      tester,
+      () => find.text('No math model installed').evaluate().isNotEmpty,
+    );
 
     expect(find.text('No math model installed'), findsOneWidget);
     expect(find.text('Open model manager'), findsWidgets);

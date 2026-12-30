@@ -313,6 +313,49 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
         ),
       ],
     );
+    final plot = showGraphs && r != null && r.ok
+        ? (_kind == _IntegralApp.area
+              ? MultiCurvePlot(
+                  engine: widget.engine,
+                  l10n: l,
+                  curves: [
+                    PlotCurveSpec(
+                      expression: _plotF,
+                      color: c.accent,
+                      label: 'f(x)',
+                    ),
+                    if (_plotG.isNotEmpty)
+                      PlotCurveSpec(
+                        expression: _plotG,
+                        color: c.accentAlt,
+                        label: 'g(x)',
+                      ),
+                  ],
+                  xmin: _plotLo(),
+                  xmax: _plotHi(),
+                  title: l.t('ui.curves_and_the_enclosed_region'),
+                  caption: l.t(
+                    'ui.the_area_integral_adds_thin_vertical_strips_of_h',
+                  ),
+                )
+              : CurvePlot(
+                  engine: widget.engine,
+                  l10n: l,
+                  expression: _plotF,
+                  xmin: _plotLo(),
+                  xmax: _plotHi(),
+                  title: _kind == _IntegralApp.volume
+                      ? l.t('ui.generating_curve')
+                      : l.t('ui.curve_whose_length_is_measured'),
+                  caption: _kind == _IntegralApp.volume
+                      ? l.t(
+                          'ui.rotating_this_curve_about_the_chosen_axis_sweeps',
+                        )
+                      : l.t(
+                          'ui.the_arc_length_adds_the_hypotenuses_of_tiny_step',
+                        ),
+                ))
+        : null;
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -333,49 +376,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
             child: ResultView(
               result: r,
               l10n: l,
-              visual: showGraphs && r.ok
-                  ? (_kind == _IntegralApp.area
-                        ? MultiCurvePlot(
-                            engine: widget.engine,
-                            l10n: l,
-                            curves: [
-                              PlotCurveSpec(
-                                expression: _plotF,
-                                color: c.accent,
-                                label: 'f(x)',
-                              ),
-                              if (_plotG.isNotEmpty)
-                                PlotCurveSpec(
-                                  expression: _plotG,
-                                  color: c.accentAlt,
-                                  label: 'g(x)',
-                                ),
-                            ],
-                            xmin: _plotLo(),
-                            xmax: _plotHi(),
-                            title: l.t('ui.curves_and_the_enclosed_region'),
-                            caption: l.t(
-                              'ui.the_area_integral_adds_thin_vertical_strips_of_h',
-                            ),
-                          )
-                        : CurvePlot(
-                            engine: widget.engine,
-                            l10n: l,
-                            expression: _plotF,
-                            xmin: _plotLo(),
-                            xmax: _plotHi(),
-                            title: _kind == _IntegralApp.volume
-                                ? l.t('ui.generating_curve')
-                                : l.t('ui.curve_whose_length_is_measured'),
-                            caption: _kind == _IntegralApp.volume
-                                ? l.t(
-                                    'ui.rotating_this_curve_about_the_chosen_axis_sweeps',
-                                  )
-                                : l.t(
-                                    'ui.the_arc_length_adds_the_hypotenuses_of_tiny_step',
-                                  ),
-                          ))
-                  : null,
+              visual: plot,
             ),
           ),
         ],
@@ -386,6 +387,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

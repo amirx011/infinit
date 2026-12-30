@@ -29,9 +29,10 @@ extension _ResultAnswerCard on ResultView {
     }
     if (result.mode == 'oblique') {
       final angle = result.trajectoryAngle;
-      final text = angle == angle.roundToDouble()
-          ? r'$\alpha = ' + angle.toStringAsFixed(0) + r'^\circ$'
-          : r'$\alpha = ' + angle.toStringAsFixed(1) + r'^\circ$';
+      final text =
+          r'$\alpha = ' +
+          _formatAngle(context, angle).replaceAll('°', r'^\circ') +
+          r'$';
       badges.add(TypeBadge(text, icon: Icons.straighten_rounded));
     }
     if (!result.closedForm) {
@@ -82,7 +83,51 @@ extension _ResultAnswerCard on ResultView {
     }
 
     final children = <Widget>[];
-    children.add(Wrap(spacing: 8, runSpacing: 8, children: badges));
+    final entry = _libraryEntry(context);
+    final settings = SettingsScope.maybeOf(context);
+    final saved = entry != null && settings?.isFavorite(entry) == true;
+    final answer = _answerText;
+    final quick = <Widget>[
+      if (answer.isNotEmpty)
+        IconButton(
+          key: const ValueKey('result-copy-answer'),
+          tooltip: l10n.t('ui.copy_answer'),
+          onPressed: () => _copyText(context, answer),
+          icon: const Icon(Icons.copy_rounded, size: 18),
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          padding: EdgeInsets.zero,
+        ),
+      if (entry != null && settings != null)
+        IconButton(
+          key: const ValueKey('result-bookmark'),
+          tooltip: l10n.t(saved ? 'ui.saved_problem' : 'ui.save_problem'),
+          onPressed: () => settings.toggleFavorite(entry),
+          icon: Icon(
+            saved ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
+            size: 18,
+          ),
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          padding: EdgeInsets.zero,
+        ),
+    ];
+    if (quick.isEmpty) {
+      children.add(Wrap(spacing: 8, runSpacing: 8, children: badges));
+    } else {
+      children.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Wrap(spacing: 8, runSpacing: 8, children: badges),
+            ),
+            const SizedBox(width: 8),
+            Row(mainAxisSize: MainAxisSize.min, children: quick),
+          ],
+        ),
+      );
+    }
     final alternates = <String>[];
     for (final id in result.alsoForms) {
       if (id == result.typeId) continue;
@@ -514,7 +559,7 @@ extension _ResultAnswerCard on ResultView {
             _NoteRow(
               icon: Icons.straighten_rounded,
               text: l10n.t('ui.oblique_angle', {
-                'angle': _angleText(result.trajectoryAngle),
+                'angle': _formatAngle(context, result.trajectoryAngle),
               }),
               color: c.muted,
             ),

@@ -6,12 +6,12 @@ English, but they lag in two ways, both measured by
 `python/tests/test_i18n_guard.py`:
 
 1. **Keys added by the recent work** are absent, and the app falls back to the
-   English value. There are 2,034 such keys today (8,136 strings over four
+   English value. There are 2,351 such keys today (9,404 strings over four
    catalogues); they are listed at the end of this file.
 2. **Older sentences are still English words in a translated file.** The four
-   catalogues translate the main UI, but 1,828 to 1,874 sentences each are
+   catalogues translate the main UI, but 1,801 to 1,846 sentences each are
    byte-for-byte English: solver steps, theorem statements, check descriptions
-   and many field descriptions. That is 7,408 strings in total, recorded per
+   and many field descriptions. That is 7,299 strings in total, recorded per
    language in `i18n_english_fallback_baseline.txt`.
 
 Nothing is broken by (2): the sentence is correct English and the interface
@@ -21,19 +21,19 @@ untranslated string can sneak in; translating one lowers the baseline.
 
 ## Fully translated
 
-- `en.json` — source language (5,913 keys).
-- `fa.json` — Persian, written register, complete and checked by the L0/L1
-  guard. It keeps three English labels on purpose: the proper noun `LaTeX` and
-  the solver names `BiCGSTAB` and `GMRES`.
+- `en.json` — source language (6,289 keys).
+- `fa.json` — standard polite Persian using «را», complete and checked by the
+  L0/L1 guard. It keeps three English labels on purpose: the proper noun
+  `LaTeX` and the solver names `BiCGSTAB` and `GMRES`.
 
 ## English prose per catalogue
 
 | Catalogue | Keys | Missing keys | English sentences |
 | --- | ---: | ---: | ---: |
-| `de` | 3,879 | 2,034 | 1,864 |
-| `es` | 3,879 | 2,034 | 1,842 |
-| `fr` | 3,879 | 2,034 | 1,874 |
-| `ru` | 3,879 | 2,034 | 1,828 |
+| `de` | 3,938 | 2,351 | 1,837 |
+| `es` | 3,938 | 2,351 | 1,815 |
+| `fr` | 3,938 | 2,351 | 1,846 |
+| `ru` | 3,938 | 2,351 | 1,801 |
 
 The shape is the same in every one of them (counts from `de`): solver steps,
 UI descriptions, ODE notes, topic notes, error sentences,
@@ -42,7 +42,7 @@ smaller groups. The geometry tool pages and the global surface module add
 topic, field, choice, step, check, warning and error strings to the same
 groups.
 
-The 2,034 missing keys are the work of recent UI work: shell, the calculator
+The 2,351 missing keys are the work of recent UI work: shell, the calculator
 input, result actions, method names and reasons, curriculum topics, Persian
 numerals and the geometry campaign tool pages. They are listed
 below; the parity test (`app/test/i18n_parity_test.dart`) fails if a missing
@@ -59,12 +59,12 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.about.engine` `ui.about.engine_missing` `ui.about.privacy_body`
 `ui.about.privacy_title` `ui.about.tagline`
 `ui.about.version`
-`ui.add_to_favorites` `ui.all_areas` `ui.all_modules` `ui.answer_appears_here`
+`ui.add_to_favorites` `ui.all_areas` `ui.answer_appears_here`
 `ui.approximate_rk4` `ui.area.applications` `ui.area.applications.blurb` `ui.area.calculus`
 `ui.area.calculus.blurb` `ui.area.de` `ui.area.de.blurb` `ui.area.geometry`
 `ui.area.geometry.blurb` `ui.area.linalg` `ui.area.linalg.blurb` `ui.areas` `ui.ask_scan`
 `ui.ask_write`
-`ui.check_by_substitution` `ui.clear_favorites` `ui.clear_input_shortcut`
+`ui.check_by_substitution` `ui.clear_favorites`
 `ui.collapse_all` `ui.copy_answer` `ui.copy_latex`
 `ui.could_not_draw_the_plot` `ui.data` `ui.data_subtitle` `ui.delete` `ui.edit_input`
 `ui.engine_timed_out`
@@ -86,7 +86,7 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.method.numeric` `ui.method.reduction_of_order` `ui.method.rewrite` `ui.method.riccati`
 `ui.method.runge_kutta` `ui.method.separable` `ui.method.special_function`
 `ui.method.undetermined_coefficients` `ui.method.variation_of_parameters`
-`ui.no_favorites_matches` `ui.no_favorites_yet`
+`ui.no_favorites_matches`
 `ui.numeric_graph_note` `ui.palette.catppuccin` `ui.palette.frost` `ui.palette.paper` `ui.persian_digits` `ui.persian_digits_subtitle` `ui.plot_timed_out`
 `ui.preview` `ui.preview_unavailable` `ui.quick_areas`
 `ui.remove_from_favorites`
@@ -94,7 +94,7 @@ missing key is not on this page, or if a key listed here is no longer missing.
 `ui.study_library` `ui.try_a_smaller_interval` `ui.try_again`
 `ui.type_a_function_and_a_centre_and_solve` `ui.type_a_limit_and_solve`
 `ui.type_a_problem_and_solve` `ui.type_a_series_and_solve` `ui.type_an_equation_and_solve`
-`ui.type_an_integral_and_solve` `ui.undo` `ui.unknown_workbench` `ui.verified`
+`ui.type_an_integral_and_solve` `ui.undo` `ui.verified`
 `ui.version_value` `ui.what_we_tried` `ui.why.bernoulli` `ui.why.cauchy_euler`
 `ui.why.characteristic_equation` `ui.why.clairaut` `ui.why.constant` `ui.why.definite`
 `ui.why.direct_integration` `ui.why.exact` `ui.why.expand` `ui.why.homogeneous_substitution`
@@ -664,12 +664,11 @@ missing key is not on this page, or if a key listed here is no longer missing.
 
 
  `ui.balanced` `ui.draw_surface` `ui.fast`
-`ui.fine` `ui.implicit_mesh_capped` `ui.implicit_surface`
-`ui.implicit_surface_subtitle` `ui.implicit_triangles` `ui.resolution`
+`ui.fine` `ui.implicit_mesh_capped` `ui.implicit_triangles` `ui.resolution`
 `ui.ultra`
-`plot.empty_curve` `ui.curve_3d` `ui.curve_3d_subtitle` `ui.curve_points`
-`ui.curve_x` `ui.curve_y` `ui.curve_z` `ui.draw_curve` `ui.param_surface_3d`
-`ui.param_surface_3d_subtitle` `ui.param_triangles` `ui.surface_x`
+`plot.empty_curve` `ui.curve_points`
+`ui.curve_x` `ui.curve_y` `ui.curve_z` `ui.draw_curve`
+`ui.param_triangles` `ui.surface_x`
 `ui.surface_y` `ui.surface_z`
 `ui.the_native_engine_is_not_loaded_so_the_curve_c`
 

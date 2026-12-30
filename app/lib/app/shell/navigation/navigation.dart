@@ -159,414 +159,320 @@ class _SectionHomePage extends StatelessWidget {
   }
 }
 
-class _AppDrawer extends StatelessWidget {
-  const _AppDrawer({
-    required this.l10n,
-    required this.selected,
-    required this.onSelected,
-    required this.onBrowse,
-    required this.onSearch,
-    required this.onStudySite,
+/// One top-level branch of the Tools hub.
+class _ToolsBranch {
+  const _ToolsBranch({
+    required this.id,
+    required this.icon,
+    required this.title,
+    required this.children,
+    this.blurb,
   });
 
-  final L10n l10n;
-  final int selected;
-  final ValueChanged<int> onSelected;
-  final VoidCallback onBrowse;
-  final VoidCallback onSearch;
-  final VoidCallback onStudySite;
+  final String id;
+  final IconData icon;
+  final String title;
+  final String? blurb;
+  final List<_DrawerEntry> children;
+}
 
-  bool _at(int page) => selected == page;
+_DrawerEntry? _sectionByLabel(List<_DrawerEntry> sections, String label) {
+  for (final section in sections) {
+    if (section.isGroup && section.label == label) return section;
+  }
+  return null;
+}
+
+/// The seven Tools branches. They split the existing navigation tree into the
+/// textbook areas and pull the three 3D workbenches out of Geometry so 3D
+/// visualisation has its own destination. Every reachable module appears in
+/// exactly one branch.
+List<_ToolsBranch> _toolsBranches(L10n l10n) {
+  final sections = _navSections(l10n);
+  List<_DrawerEntry> childrenOf(String label) =>
+      _sectionByLabel(sections, label)?.children ?? const [];
+
+  final geometryChildren = childrenOf(l10n.t('ui.area.geometry'));
+  const threeDIds = {kImplicitSurfacePage, kCurve3DPage, kParamSurfacePage};
+  final threeD = [
+    for (final entry in geometryChildren)
+      if (entry.index != null && threeDIds.contains(entry.index)) entry,
+  ];
+  final geometry2d = [
+    for (final entry in geometryChildren)
+      if (entry.index == null || !threeDIds.contains(entry.index)) entry,
+  ];
+
+  return [
+    _ToolsBranch(
+      id: 'calculus',
+      icon: Icons.calculate_rounded,
+      title: l10n.t('ui.area.calculus'),
+      blurb: l10n.t('ui.area.calculus.blurb'),
+      children: childrenOf(l10n.t('ui.differential_integral')),
+    ),
+    _ToolsBranch(
+      id: 'de',
+      icon: Icons.functions_rounded,
+      title: l10n.t('ui.area.de'),
+      blurb: l10n.t('ui.area.de.blurb'),
+      children: childrenOf(l10n.t('ui.differential_equations')),
+    ),
+    _ToolsBranch(
+      id: 'linalg',
+      icon: Icons.grid_on_rounded,
+      title: l10n.t('ui.area.linalg'),
+      blurb: l10n.t('ui.area.linalg.blurb'),
+      children: childrenOf(l10n.t('nav.group.linalg')),
+    ),
+    _ToolsBranch(
+      id: 'geometry',
+      icon: Icons.join_inner_rounded,
+      title: l10n.t('ui.area.geometry'),
+      blurb: l10n.t('ui.area.geometry.blurb'),
+      children: geometry2d,
+    ),
+    _ToolsBranch(
+      id: 'discrete',
+      icon: Icons.calculate_rounded,
+      title: l10n.t('ui.area.discrete'),
+      blurb: l10n.t('ui.area.discrete.blurb'),
+      children: childrenOf(l10n.t('ui.area.discrete')),
+    ),
+    _ToolsBranch(
+      id: 'probability',
+      icon: Icons.insights_rounded,
+      title: l10n.t('ui.area.probability'),
+      blurb: l10n.t('ui.area.probability.blurb'),
+      children: childrenOf(l10n.t('ui.area.probability')),
+    ),
+    _ToolsBranch(
+      id: 'visual3d',
+      icon: Icons.view_in_ar_rounded,
+      title: l10n.t('ui.home.visual3d'),
+      children: threeD,
+    ),
+  ];
+}
+
+/// Every page index the Tools hub offers, in display order. It must cover the
+/// navigation tree exactly once; the navigation test compares the two sets.
+@visibleForTesting
+List<int> moduleDirectoryIndices(L10n l10n) {
+  final seen = <int>{};
+  final result = <int>[];
+  for (final branch in _toolsBranches(l10n)) {
+    for (final entry in _flattenNav(branch.children)) {
+      final index = entry.index;
+      if (index == null || index == 0 || index == 22) continue;
+      if (seen.add(index)) result.add(index);
+    }
+  }
+  return result;
+}
+
+bool _fuzzyToken(String token, String haystack) {
+  if (haystack.contains(token)) return true;
+  // Subsequence match so "dl" finds "differential" and "int" finds "integral".
+  var at = 0;
+  for (var i = 0; i < haystack.length && at < token.length; i++) {
+    if (haystack[i] == token[at]) at++;
+  }
+  return at == token.length;
+}
+
+bool _fuzzyMatches(_DrawerEntry entry, List<String> tokens) {
+  if (tokens.isEmpty) return true;
+  final haystack = '${entry.label} ${entry.hint ?? ''}'.toLowerCase();
+  return tokens.every((token) => _fuzzyToken(token, haystack));
+}
+
+class _ToolsBranchChip extends StatelessWidget {
+  const _ToolsBranchChip({
+    required this.branch,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _ToolsBranch branch;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final settings = SettingsScope.of(context);
-    // 340 dp is comfortable on a normal phone; a 320 dp screen would have the
-    // panel run past its edge, so the drawer yields to the screen width.
-    final drawerWidth = (MediaQuery.sizeOf(context).width - 48).clamp(
-      280.0,
-      340.0,
-    );
-    return Drawer(
-      width: drawerWidth,
-      backgroundColor: Theme.of(context).brightness == Brightness.dark
-          ? c.backgroundAlt
-          : c.card,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(18, 12, 8, 10),
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected ? c.accentSoft : c.card,
+          borderRadius: BorderRadius.circular(OdeRadius.pill),
+          child: InkWell(
+            key: ValueKey('tools-branch-${branch.id}'),
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(OdeRadius.pill),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(OdeRadius.pill),
+                border: Border.all(color: selected ? c.accent : c.line),
+              ),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const InfinitMark(size: 32),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                'infinit',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(
-                                      fontFamily: 'SpaceGrotesk',
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.3,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  Icon(
+                    branch.icon,
+                    size: 17,
+                    color: selected ? c.accent : c.muted,
                   ),
-                  IconButton(
-                    tooltip: l10n.t('ui.close_menu'),
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: SystemIcon(
-                      kind: SystemIconKind.close,
-                      fallback: Icons.close_rounded,
-                      size: 18,
-                      color: c.muted,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-            ),
-            Divider(color: c.line, height: 1),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _DrawerTile(
-                      icon: Icons.home_outlined,
-                      label: l10n.t('ui.home'),
-                      selected: _at(0),
-                      onTap: () => onSelected(0),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.menu_book_outlined,
-                      label: l10n.t('ui.notebook'),
-                      selected: _at(kNotebookPage),
-                      onTap: () => onSelected(kNotebookPage),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.psychology_alt_rounded,
-                      label: l10n.t('ui.assistant'),
-                      selected: _at(kAssistantPage),
-                      onTap: () => onSelected(kAssistantPage),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.search_rounded,
-                      label: l10n.t('ui.search_modules'),
-                      hint: _isMobilePlatform ? null : 'Ctrl K',
-                      selected: false,
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onSearch();
-                      },
-                    ),
-                    _DrawerTile(
-                      icon: Icons.widgets_outlined,
-                      label: l10n.t('ui.all_modules'),
-                      selected: false,
-                      onTap: onBrowse,
-                    ),
-                    _DrawerTile(
-                      icon: Icons.auto_stories_outlined,
-                      label: l10n.t('ui.study_library'),
-                      hint: l10n.t('ui.study_notes'),
-                      selected: false,
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onStudySite();
-                      },
-                    ),
-                    _DrawerTile(
-                      icon: Icons.bookmark_border_rounded,
-                      label: l10n.t('ui.favorite_problems'),
-                      selected: _at(kSavedPage),
-                      onTap: () => onSelected(kSavedPage),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                      child: Divider(color: c.line, height: 1),
-                    ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        13,
-                        6,
-                        13,
-                        6,
-                      ),
-                      child: Text(
-                        l10n.t('ui.quick_areas'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: c.muted,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ),
-                    _quick(
-                      context,
-                      kDeHomePage,
-                      Icons.functions_rounded,
-                      'ui.area.de',
-                    ),
-                    _quick(
-                      context,
-                      kCalculusHomePage,
-                      Icons.architecture_rounded,
-                      'ui.area.calculus',
-                    ),
-                    _quick(context, 1, Icons.grid_on_rounded, 'ui.area.linalg'),
-                    _quick(
-                      context,
-                      kGeometryHomePage,
-                      Icons.join_inner_rounded,
-                      'ui.area.geometry',
-                    ),
-                    _quick(
-                      context,
-                      kDiscreteHomePage,
-                      Icons.calculate_rounded,
-                      'ui.area.discrete',
-                    ),
-                    _quick(
-                      context,
-                      kProbabilityHomePage,
-                      Icons.insights_rounded,
-                      'ui.area.probability',
-                    ),
-                    if (_isMobilePlatform) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                        child: Divider(color: c.line, height: 1),
-                      ),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          13,
-                          6,
-                          13,
-                          6,
-                        ),
-                        child: Text(
-                          l10n.t('ui.home.tools'),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: c.muted,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.2,
-                              ),
-                        ),
-                      ),
-                      for (final tool in _mathTools)
-                        _DrawerTile(
-                          icon: tool.icon,
-                          label: l10n.t(tool.titleKey),
-                          selected: _at(tool.page),
-                          onTap: () => onSelected(tool.page),
-                        ),
-                    ],
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                      child: Divider(color: c.line, height: 1),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.settings_outlined,
-                      label: l10n.t('ui.settings'),
-                      selected: _at(22),
-                      onTap: () => onSelected(22),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.info_outline_rounded,
-                      label: l10n.t('ui.about'),
-                      selected: _at(kAboutPage),
-                      onTap: () => onSelected(kAboutPage),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Divider(color: c.line, height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-              child: Column(
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _showLanguageDialog(context, l10n),
-                      icon: const Icon(Icons.translate_rounded, size: 18),
-                      label: Text(
-                        '${languageFor(settings.locale.languageCode).nativeName}'
-                        '  ·  ${languageFor(settings.locale.languageCode).englishName}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: c.text,
-                        alignment: AlignmentDirectional.centerStart,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 11,
-                        ),
-                        side: BorderSide(color: c.line),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
+                  const SizedBox(width: 7),
+                  Text(
+                    branch.title,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? c.accent : c.text,
                     ),
                   ),
                 ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _quick(
-    BuildContext context,
-    int page,
-    IconData icon,
-    String labelKey,
-  ) {
-    return _DrawerTile(
-      icon: icon,
-      label: l10n.t(labelKey),
-      selected: _at(page),
-      onTap: () => onSelected(page),
+class _ToolsLinkGrid extends StatelessWidget {
+  const _ToolsLinkGrid({
+    required this.l10n,
+    required this.entries,
+    required this.onOpen,
+  });
+
+  final L10n l10n;
+  final List<_DrawerEntry> entries;
+  final ValueChanged<int> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        const gap = 16.0;
+        final columns = (width / (340 + gap)).ceil().clamp(1, 6);
+        final itemWidth = (width - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final entry in entries)
+              SizedBox(
+                width: itemWidth,
+                child: _WideCard(
+                  page: entry.index!,
+                  l10n: l10n,
+                  icon: entry.icon,
+                  title: entry.label,
+                  subtitle: entry.hint ?? '',
+                  onTap: () => onOpen(entry.index!),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
-Future<void> _showLanguageDialog(BuildContext context, L10n l10n) async {
-  final settings = SettingsScope.of(context);
-  final current = settings.locale.languageCode;
-  final chosen = await showDialog<String>(
-    context: context,
-    builder: (context) => SimpleDialog(
-      title: Text(l10n.t('ui.language')),
-      children: [
-        for (final language in appLanguages)
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(context).pop(language.code),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        language.nativeName,
-                        style: TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontWeight: language.code == current
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                      Text(
-                        language.englishName,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                if (language.code == current)
-                  Icon(
-                    Icons.check_rounded,
-                    size: 18,
-                    color: context.colors.accent,
-                  ),
-              ],
-            ),
-          ),
-      ],
-    ),
-  );
-  if (chosen != null) await settings.setLocale(Locale(chosen));
-}
-
-/// One top-level section of the module directory.
-class _ModuleGroup {
-  const _ModuleGroup({this.title, required this.icon, required this.entries});
-
-  final String? title;
-  final IconData icon;
-  final List<_DrawerEntry> entries;
-}
-
-/// Every reachable workbench, grouped the same way as the navigation tree and
-/// deduplicated by page index, so the directory and the drawer cannot disagree.
-List<_ModuleGroup> _moduleGroups(L10n l10n) {
-  final seen = <int>{};
-  final groups = <_ModuleGroup>[];
-  for (final section in _navSections(l10n)) {
-    final entries = <_DrawerEntry>[];
-    for (final entry in _flattenNav([section])) {
-      final index = entry.index;
-      if (index == null || index == 0 || index == 22) continue;
-      if (!seen.add(index)) continue;
-      entries.add(entry);
-    }
-    if (entries.isNotEmpty) {
-      groups.add(
-        _ModuleGroup(
-          title: section.isGroup ? section.label : null,
-          icon: section.icon,
-          entries: entries,
-        ),
-      );
-    }
-  }
-  return groups;
-}
-
-/// Every page index the directory offers, in display order. It must cover the
-/// navigation tree exactly once; the navigation test compares the two sets.
-@visibleForTesting
-List<int> moduleDirectoryIndices(L10n l10n) => [
-  for (final group in _moduleGroups(l10n))
-    for (final entry in group.entries) entry.index!,
-];
-
-/// A searchable, grouped list of every module. It returns the chosen page index
-/// to the shell, which owns navigation and the scroll position.
-class _ModuleDirectoryPage extends StatefulWidget {
-  const _ModuleDirectoryPage({required this.l10n});
+/// Renders a branch recursively inside the Tools page, so the reader drills
+/// down without leaving the shell.
+class _ToolsBranchBody extends StatelessWidget {
+  const _ToolsBranchBody({
+    required this.l10n,
+    required this.entries,
+    required this.onOpen,
+  });
 
   final L10n l10n;
+  final List<_DrawerEntry> entries;
+  final ValueChanged<int> onOpen;
+
+  Widget _entry(BuildContext context, _DrawerEntry entry, int depth) {
+    if (!entry.isGroup) return const SizedBox.shrink();
+    final direct = entry.children.where((child) => !child.isGroup).toList();
+    final groups = entry.children.where((child) => child.isGroup).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsetsDirectional.only(
+            top: depth == 0 ? 0 : 18,
+            bottom: 8,
+          ),
+          child: SectionLabel(entry.label, icon: entry.icon),
+        ),
+        if (entry.hint != null && entry.hint!.isNotEmpty) ...[
+          Text(
+            entry.hint!,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: context.colors.muted),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (direct.isNotEmpty) ...[
+          _ToolsLinkGrid(l10n: l10n, entries: direct, onOpen: onOpen),
+          const SizedBox(height: 12),
+        ],
+        for (final group in groups)
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: depth == 0 ? 0 : 12),
+            child: _entry(context, group, depth + 1),
+          ),
+      ],
+    );
+  }
 
   @override
-  State<_ModuleDirectoryPage> createState() => _ModuleDirectoryPageState();
+  Widget build(BuildContext context) {
+    final direct = entries.where((entry) => !entry.isGroup).toList();
+    final groups = entries.where((entry) => entry.isGroup).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (direct.isNotEmpty) ...[
+          _ToolsLinkGrid(l10n: l10n, entries: direct, onOpen: onOpen),
+          const SizedBox(height: 18),
+        ],
+        for (final group in groups) _entry(context, group, 0),
+      ],
+    );
+  }
 }
 
-class _ModuleDirectoryPageState extends State<_ModuleDirectoryPage> {
+/// The Tools hub: seven branch chips, instant fuzzy search across every
+/// module, a Frequently Used strip and the selected branch's drill-down.
+class _ToolsPage extends StatefulWidget {
+  const _ToolsPage({super.key, required this.l10n, required this.onOpen});
+
+  final L10n l10n;
+  final void Function(int page, {String? seed, Map<String, String>? fields})
+  onOpen;
+
+  @override
+  State<_ToolsPage> createState() => _ToolsPageState();
+}
+
+class _ToolsPageState extends State<_ToolsPage> {
   final _search = TextEditingController();
   String _query = '';
+  String _branchId = 'calculus';
 
   @override
   void dispose() {
@@ -578,124 +484,180 @@ class _ModuleDirectoryPageState extends State<_ModuleDirectoryPage> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final c = context.colors;
-    final query = _query.trim().toLowerCase();
-    final groups = <_ModuleGroup>[];
-    for (final group in _moduleGroups(l)) {
-      final matches = group.entries
-          .where(
-            (entry) =>
-                query.isEmpty ||
-                entry.label.toLowerCase().contains(query) ||
-                (entry.hint ?? '').toLowerCase().contains(query),
-          )
-          .toList();
-      if (matches.isNotEmpty) {
-        groups.add(
-          _ModuleGroup(title: group.title, icon: group.icon, entries: matches),
-        );
+    final settings = SettingsScope.of(context);
+    final branches = _toolsBranches(l);
+    final activeBranch = branches.firstWhere(
+      (branch) => branch.id == _branchId,
+      orElse: () => branches.first,
+    );
+    final tokens = _query
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((token) => token.isNotEmpty)
+        .toList();
+    final allEntries = <_DrawerEntry>[
+      for (final branch in branches)
+        for (final entry in _flattenNav(branch.children))
+          if (entry.index != null) entry,
+    ];
+    final matches = tokens.isEmpty
+        ? const <_DrawerEntry>[]
+        : allEntries.where((entry) => _fuzzyMatches(entry, tokens)).toList();
+
+    final byPage = <int, _DrawerEntry>{
+      for (final entry in allEntries) entry.index!: entry,
+    };
+    final frequent =
+        <({String label, IconData icon, int page, LibraryEntry? favorite})>[];
+    for (final page in settings.moduleFavorites.take(5)) {
+      final entry = byPage[page];
+      if (entry == null) continue;
+      frequent.add((
+        label: entry.label,
+        icon: entry.icon,
+        page: page,
+        favorite: null,
+      ));
+    }
+    final remaining = 5 - frequent.length;
+    if (remaining > 0) {
+      for (final entry in settings.favorites.take(remaining)) {
+        final destination = byPage[entry.page];
+        frequent.add((
+          label: entry.input.trim().isEmpty
+              ? (destination?.label ?? l.t('ui.unknown_workbench'))
+              : entry.input,
+          icon: destination?.icon ?? Icons.functions_rounded,
+          page: entry.page,
+          favorite: entry,
+        ));
       }
     }
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        title: Text(l.t('ui.modules')),
-        backgroundColor: c.background,
-        surfaceTintColor: Colors.transparent,
-      ),
-      body: Container(
-        decoration: pageBackground(c),
-        child: SafeArea(
-          top: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-                children: [
-                  TextField(
-                    controller: _search,
-                    autofocus: false,
-                    decoration: InputDecoration(
-                      hintText: l.t('ui.search_modules'),
-                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      suffixIcon: _query.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: l.t('ui.clear'),
-                              icon: const Icon(Icons.close_rounded, size: 18),
-                              onPressed: () {
-                                _search.clear();
-                                setState(() => _query = '');
-                              },
-                            ),
-                    ),
-                    onChanged: (value) => setState(() => _query = value),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const ValueKey('tools-search'),
+          controller: _search,
+          autofocus: false,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: l.t('ui.search_modules'),
+            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: l.t('ui.clear'),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: () {
+                      _search.clear();
+                      setState(() => _query = '');
+                    },
                   ),
-                  const SizedBox(height: 18),
-                  if (groups.isEmpty)
-                    SoftCard(
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.search_off_rounded,
-                            size: 20,
-                            color: c.muted,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              l.t('ui.no_module_matches_that_search'),
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    for (final group in groups) ...[
-                      if (group.title != null) ...[
-                        SectionLabel(group.title!, icon: group.icon),
-                        const SizedBox(height: 10),
-                      ],
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final width = constraints.maxWidth;
-                          final columns = width >= 900
-                              ? 3
-                              : (width >= 580 ? 2 : 1);
-                          const gap = 10.0;
-                          final itemWidth =
-                              (width - gap * (columns - 1)) / columns;
-                          return Wrap(
-                            spacing: gap,
-                            runSpacing: gap,
-                            children: [
-                              for (final entry in group.entries)
-                                SizedBox(
-                                  width: itemWidth,
-                                  child: _WideCard(
-                                    page: entry.index!,
-                                    l10n: l,
-                                    icon: entry.icon,
-                                    title: entry.label,
-                                    subtitle: entry.hint ?? '',
-                                    onTap: () =>
-                                        Navigator.of(context).pop(entry.index),
-                                  ),
-                                ),
-                            ],
-                          );
+          ),
+          onChanged: (value) => setState(() => _query = value),
+        ),
+        const SizedBox(height: 16),
+        if (frequent.isNotEmpty) ...[
+          Column(
+            key: const ValueKey('tools-frequently-used'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionLabel(
+                l.t('ui.frequently_used'),
+                icon: Icons.history_rounded,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final item in frequent)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 240),
+                      child: ActionChip(
+                        avatar: Icon(item.icon, size: 16, color: c.accent),
+                        label: Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onPressed: () {
+                          if (item.favorite != null) {
+                            widget.onOpen(
+                              item.page,
+                              seed: item.favorite!.input,
+                              fields: item.favorite!.fields,
+                            );
+                          } else {
+                            widget.onOpen(item.page);
+                          }
                         },
                       ),
-                      const SizedBox(height: 24),
-                    ],
+                    ),
                 ],
               ),
-            ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        SingleChildScrollView(
+          key: const ValueKey('tools-branches'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              for (final branch in branches)
+                _ToolsBranchChip(
+                  branch: branch,
+                  selected: tokens.isEmpty && activeBranch.id == branch.id,
+                  onTap: () => setState(() {
+                    _branchId = branch.id;
+                    _query = '';
+                    _search.clear();
+                  }),
+                ),
+            ],
           ),
         ),
-      ),
+        const SizedBox(height: 18),
+        if (tokens.isNotEmpty) ...[
+          if (matches.isEmpty)
+            SoftCard(
+              child: Row(
+                children: [
+                  Icon(Icons.search_off_rounded, size: 20, color: c.muted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l.t('ui.no_module_matches_that_search'),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            _ToolsLinkGrid(l10n: l, entries: matches, onOpen: widget.onOpen),
+        ] else ...[
+          if (activeBranch.blurb != null) ...[
+            Text(
+              activeBranch.blurb!,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: c.muted, height: 1.4),
+            ),
+            const SizedBox(height: 14),
+          ],
+          _ToolsBranchBody(
+            l10n: l,
+            entries: activeBranch.children,
+            onOpen: widget.onOpen,
+          ),
+        ],
+        const SizedBox(height: 32),
+      ],
     );
   }
 }
@@ -1755,84 +1717,516 @@ List<_DrawerEntry> _navSections(L10n l10n) {
   ]);
 }
 
-/// One destination row in the drawer. Icon plus label, never icon alone: the
-/// subject does not depend on colour memory.
-class _DrawerTile extends StatelessWidget {
-  const _DrawerTile({
+/// The four top-level shell destinations. Every tier maps the same pages; only
+/// the presentation changes (bottom bar, rail or sidebar).
+typedef _ShellDestination = ({int page, IconData icon, String label});
+
+List<_ShellDestination> _shellDestinations(L10n l10n) => [
+  (page: 0, icon: Icons.edit_note_rounded, label: l10n.t('ui.solve')),
+  (page: kToolsPage, icon: Icons.widgets_outlined, label: l10n.t('ui.tools')),
+  (
+    page: kNotebookPage,
+    icon: Icons.menu_book_outlined,
+    label: l10n.t('ui.notebook'),
+  ),
+  (
+    page: kSavedPage,
+    icon: Icons.collections_bookmark_outlined,
+    label: l10n.t('ui.library'),
+  ),
+];
+
+class _ShellNavigationBar extends StatelessWidget {
+  const _ShellNavigationBar({
+    required this.l10n,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final L10n l10n;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final destinations = _shellDestinations(l10n);
+    return NavigationBar(
+      key: const ValueKey('nav-bottom'),
+      height: 68,
+      selectedIndex: selected.clamp(0, destinations.length - 1),
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      onDestinationSelected: (i) => onSelect(destinations[i].page),
+      destinations: [
+        for (final destination in destinations)
+          NavigationDestination(
+            icon: Icon(destination.icon),
+            selectedIcon: Icon(destination.icon),
+            label: destination.label,
+            tooltip: destination.label,
+          ),
+      ],
+    );
+  }
+}
+
+class _ShellNavigationRail extends StatelessWidget {
+  const _ShellNavigationRail({
+    required this.l10n,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final L10n l10n;
+  final int? selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final destinations = _shellDestinations(l10n);
+    return Container(
+      key: const ValueKey('nav-rail'),
+      width: OdeBreakpoints.railWidth,
+      decoration: BoxDecoration(
+        color: c.backgroundAlt,
+        border: BorderDirectional(end: BorderSide(color: c.line)),
+      ),
+      child: NavigationRail(
+        backgroundColor: Colors.transparent,
+        minWidth: OdeBreakpoints.railWidth,
+        selectedIndex: selected,
+        labelType: NavigationRailLabelType.selected,
+        onDestinationSelected: (i) => onSelect(destinations[i].page),
+        selectedIconTheme: IconThemeData(color: c.accent, size: 22),
+        unselectedIconTheme: IconThemeData(color: c.muted, size: 21),
+        selectedLabelTextStyle: TextStyle(
+          fontFamily: 'Vazirmatn',
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: c.accent,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          fontFamily: 'Vazirmatn',
+          fontSize: 10.5,
+          fontWeight: FontWeight.w500,
+          color: c.muted,
+        ),
+        destinations: [
+          for (final destination in destinations)
+            NavigationRailDestination(
+              icon: Tooltip(
+                message: destination.label,
+                child: Icon(destination.icon),
+              ),
+              selectedIcon: Tooltip(
+                message: destination.label,
+                child: Icon(destination.icon, color: c.accent),
+              ),
+              label: Text(
+                destination.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
     required this.icon,
     required this.label,
     required this.selected,
     required this.onTap,
-    this.hint,
+    this.collapsed = false,
+    this.tooltip,
+    this.systemIcon = false,
   });
 
   final IconData icon;
   final String label;
-  final String? hint;
   final bool selected;
+  final VoidCallback onTap;
+  final bool collapsed;
+  final String? tooltip;
+
+  /// Uses the desktop's own menu glyph on Linux/Windows for the sidebar
+  /// collapse toggle, matching the rest of the desktop chrome.
+  final bool systemIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final color = selected ? c.accent : c.muted;
+    final glyph = systemIcon
+        ? SystemIcon(
+            kind: SystemIconKind.menu,
+            fallback: icon,
+            size: 19,
+            color: color,
+          )
+        : Icon(icon, size: 19, color: color);
+    final content = Material(
+      color: selected ? c.accentSoft : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              collapsed ? 0 : 11,
+              9,
+              collapsed ? 0 : 10,
+              9,
+            ),
+            child: Row(
+              mainAxisAlignment: collapsed
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
+              children: [
+                glyph,
+                if (!collapsed) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Vazirmatn',
+                        fontSize: 13,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: selected ? c.accent : c.text,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final tip = tooltip ?? (collapsed ? label : null);
+    final semantics = Semantics(
+      button: true,
+      selected: selected,
+      label: collapsed ? label : null,
+      child: content,
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: collapsed ? 8 : 10,
+        vertical: 2,
+      ),
+      child: tip == null
+          ? semantics
+          : Tooltip(message: tip, child: semantics),
+    );
+  }
+}
+
+/// The desktop sidebar: search at the top, four destinations, a compact
+/// Pinned/Recent strip (max five entries), and Settings plus a theme quick
+/// toggle at the bottom. The full module tree lives in the Tools page.
+class _DesktopSidebar extends StatefulWidget {
+  const _DesktopSidebar({
+    required this.l10n,
+    required this.width,
+    required this.collapsed,
+    required this.selected,
+    required this.settingsSelected,
+    required this.onSelect,
+    required this.onOpenFavorite,
+    required this.onSearch,
+    required this.onSettings,
+    required this.onCycleTheme,
+    required this.onToggleCollapsed,
+  });
+
+  final L10n l10n;
+  final double width;
+  final bool collapsed;
+  final int? selected;
+  final bool settingsSelected;
+  final ValueChanged<int> onSelect;
+  final void Function(int page, {String? seed, Map<String, String>? fields})
+  onOpenFavorite;
+  final VoidCallback onSearch;
+  final VoidCallback onSettings;
+  final VoidCallback onCycleTheme;
+  final VoidCallback onToggleCollapsed;
+
+  @override
+  State<_DesktopSidebar> createState() => _DesktopSidebarState();
+}
+
+class _DesktopSidebarState extends State<_DesktopSidebar> {
+  bool _pinnedOpen = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l = widget.l10n;
+    final settings = SettingsScope.of(context);
+    final destinations = _shellDestinations(l);
+    final nav = _flattenNav(_navSections(l));
+    final byPage = <int, _DrawerEntry>{
+      for (final entry in nav)
+        if (entry.index != null) entry.index!: entry,
+    };
+
+    final pinned =
+        <({String label, IconData icon, int page, LibraryEntry? favorite})>[];
+    for (final page in settings.moduleFavorites.take(5)) {
+      final entry = byPage[page];
+      if (entry == null) continue;
+      pinned.add((
+        label: entry.label,
+        icon: entry.icon,
+        page: page,
+        favorite: null,
+      ));
+    }
+    final remaining = 5 - pinned.length;
+    if (remaining > 0) {
+      for (final entry in settings.favorites.take(remaining)) {
+        final destination = byPage[entry.page];
+        pinned.add((
+          label: entry.input.trim().isEmpty
+              ? (destination?.label ?? l.t('ui.unknown_workbench'))
+              : entry.input,
+          icon: destination?.icon ?? Icons.functions_rounded,
+          page: entry.page,
+          favorite: entry,
+        ));
+      }
+    }
+
+    final hasPinned = pinned.isNotEmpty;
+    final width = widget.collapsed
+        ? OdeBreakpoints.collapsedSidebarWidth
+        : widget.width;
+
+    return AnimatedContainer(
+      key: const ValueKey('nav-side'),
+      duration: MediaQuery.maybeOf(context)?.disableAnimations ?? false
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      width: width,
+      decoration: BoxDecoration(
+        color: c.backgroundAlt,
+        border: BorderDirectional(end: BorderSide(color: c.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 10, 6),
+            child: widget.collapsed
+                ? _SidebarItem(
+                    icon: Icons.search_rounded,
+                    label: l.t('ui.search_modules_ctrl_k'),
+                    selected: false,
+                    collapsed: true,
+                    onTap: widget.onSearch,
+                  )
+                : _SidebarSearchButton(l10n: l, onTap: widget.onSearch),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Column(
+              children: [
+                for (final destination in destinations)
+                  _SidebarItem(
+                    icon: destination.icon,
+                    label: destination.label,
+                    selected:
+                        widget.selected == destinations.indexOf(destination),
+                    collapsed: widget.collapsed,
+                    onTap: () => widget.onSelect(destination.page),
+                  ),
+              ],
+            ),
+          ),
+          if (hasPinned && !widget.collapsed) ...[
+            Divider(color: c.line, height: 20),
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 8, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l.t('ui.pinned'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: c.muted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l.t(
+                      _pinnedOpen ? 'ui.close_menu' : 'ui.open_menu',
+                    ),
+                    onPressed: () => setState(() => _pinnedOpen = !_pinnedOpen),
+                    icon: Icon(
+                      _pinnedOpen
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      size: 18,
+                      color: c.muted,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 32,
+                      height: 32,
+                    ),
+                    padding: EdgeInsets.zero,
+                  ),
+                ],
+              ),
+            ),
+            if (_pinnedOpen)
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  children: [
+                    for (final item in pinned)
+                      _SidebarItem(
+                        icon: item.icon,
+                        label: item.label,
+                        selected: false,
+                        onTap: () {
+                          if (item.favorite != null) {
+                            widget.onOpenFavorite(
+                              item.page,
+                              seed: item.favorite!.input,
+                              fields: item.favorite!.fields,
+                            );
+                          } else {
+                            widget.onSelect(item.page);
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              )
+            else
+              const Spacer(),
+          ] else
+            const Spacer(),
+          Divider(color: c.line, height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Column(
+              children: [
+                _SidebarItem(
+                  icon: Icons.settings_outlined,
+                  label: l.t('ui.settings'),
+                  selected: widget.settingsSelected,
+                  collapsed: widget.collapsed,
+                  onTap: widget.onSettings,
+                ),
+                _SidebarItem(
+                  icon: settings.isDark
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                  label: l.t('ui.theme_quick_toggle'),
+                  selected: false,
+                  collapsed: widget.collapsed,
+                  onTap: widget.onCycleTheme,
+                ),
+                _SidebarItem(
+                  icon: widget.collapsed
+                      ? Icons.menu_rounded
+                      : Icons.menu_open_rounded,
+                  label: l.t('ui.toggle_sidebar_shortcut'),
+                  tooltip: l.t('ui.toggle_sidebar_shortcut'),
+                  systemIcon: true,
+                  selected: false,
+                  collapsed: widget.collapsed,
+                  onTap: widget.onToggleCollapsed,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SidebarSearchButton extends StatelessWidget {
+  const _SidebarSearchButton({required this.l10n, required this.onTap});
+
+  final L10n l10n;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+    return Semantics(
+      button: true,
+      label: l10n.t('ui.search_modules_ctrl_k'),
       child: Material(
-        color: selected ? c.accentSoft : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        color: c.cardAlt,
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 8, 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: c.line),
+            ),
             child: Row(
               children: [
-                Icon(icon, size: 19, color: selected ? c.accent : c.muted),
-                const SizedBox(width: 11),
+                Icon(Icons.search_rounded, size: 16, color: c.muted),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 13,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: selected ? c.accent : c.text,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    l10n.t('ui.search_modules_2'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: 12,
+                      color: c.muted,
+                    ),
                   ),
                 ),
-                if (selected)
-                  Container(
-                    width: 5,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: c.accent,
-                      shape: BoxShape.circle,
-                    ),
-                  )
-                else if (hint != null && hint!.isNotEmpty)
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 6),
-                      child: Text(
-                        hint!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 12,
-                          color: c.muted,
-                        ),
-                      ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.card,
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: c.line),
+                  ),
+                  child: Text(
+                    'Ctrl K',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontFamily: 'SpaceGrotesk',
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.muted,
                     ),
                   ),
+                ),
               ],
             ),
           ),

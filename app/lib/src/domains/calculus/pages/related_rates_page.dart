@@ -272,6 +272,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
         ),
       ],
     );
+    final plot = r == null || _fieldRelation == null ? null : _plot(r);
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -292,7 +293,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
             child: ResultView(
               result: r,
               l10n: l,
-              visual: _fieldRelation == null ? null : _plot(r),
+              visual: plot,
             ),
           ),
         ],
@@ -303,6 +304,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

@@ -393,6 +393,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
         ),
       ],
     );
+    final plot = _fieldPlot(l, c);
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -430,7 +431,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
             child: ResultView(
               result: _result!,
               l10n: l,
-              visual: _fieldPlot(l, c),
+              visual: plot,
             ),
           ),
         ],
@@ -441,6 +442,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

@@ -74,6 +74,22 @@ class MathEditorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Inserts an empty stacked fraction with the caret in the numerator.
+  void insertFraction() {
+    final frac = FracNode();
+    _cursor.slot.children.insert(_cursor.index, frac);
+    _cursor = EditorCursor(frac.numerator, 0);
+    notifyListeners();
+  }
+
+  /// Inserts a named function such as `sin` so the next operand becomes its
+  /// argument (`sin(x)`).
+  void insertFunction(String name) {
+    _cursor.slot.children.insert(_cursor.index, OperatorNode(name));
+    _cursor = EditorCursor(_cursor.slot, _cursor.index + 1);
+    notifyListeners();
+  }
+
   /// Inserts a square root with an empty radicand slot.
   void insertRoot() {
     final rootNode = RootNode();

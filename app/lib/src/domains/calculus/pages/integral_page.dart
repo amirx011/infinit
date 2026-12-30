@@ -415,6 +415,51 @@ class _IntegralPageState extends State<IntegralPage> {
         ],
       ],
     );
+    final plot =
+        showGraphs &&
+            _result != null &&
+            _result!.ok &&
+            _result!.normalized != null &&
+            _dimension == 1
+        ? (!_result!.definite && _result!.solution != null
+              ? MultiCurvePlot(
+                  engine: widget.engine,
+                  l10n: l,
+                  variable: _result!.variable.isEmpty
+                      ? 'x'
+                      : _result!.variable,
+                  curves: [
+                    PlotCurveSpec(
+                      expression: _result!.normalized!.plain,
+                      color: c.accent,
+                      label: l.t('ui.integrand_f_x'),
+                    ),
+                    PlotCurveSpec(
+                      expression: _result!.solution!.plain,
+                      color: c.accentAlt,
+                      label: l.t('ui.antiderivative_f_x'),
+                    ),
+                  ],
+                  xmin: -8,
+                  xmax: 8,
+                  title: l.t('ui.integrand_and_antiderivative'),
+                  caption: l.t(
+                    'ui.f_is_one_antiderivative_of_f_its_slope_at_every',
+                  ),
+                )
+              : CurvePlot(
+                  engine: widget.engine,
+                  l10n: l,
+                  expression: _result!.normalized!.plain,
+                  variable: _result!.variable.isEmpty
+                      ? 'x'
+                      : _result!.variable,
+                  title: l.t('ui.integrand_over_the_bounds'),
+                  caption: l.t(
+                    'ui.the_definite_integral_is_the_signed_area_between',
+                  ),
+                ))
+        : null;
     final result = _result == null
         ? EmptyState(
             icon: Icons.insights_outlined,
@@ -428,50 +473,7 @@ class _IntegralPageState extends State<IntegralPage> {
               l10n: l,
               problem: _input.text,
               onEditInput: () => _inputFocus.requestFocus(),
-              visual:
-                  showGraphs &&
-                      _result!.ok &&
-                      _result!.normalized != null &&
-                      _dimension == 1
-                  ? (!_result!.definite && _result!.solution != null
-                        ? MultiCurvePlot(
-                            engine: widget.engine,
-                            l10n: l,
-                            variable: _result!.variable.isEmpty
-                                ? 'x'
-                                : _result!.variable,
-                            curves: [
-                              PlotCurveSpec(
-                                expression: _result!.normalized!.plain,
-                                color: c.accent,
-                                label: l.t('ui.integrand_f_x'),
-                              ),
-                              PlotCurveSpec(
-                                expression: _result!.solution!.plain,
-                                color: c.accentAlt,
-                                label: l.t('ui.antiderivative_f_x'),
-                              ),
-                            ],
-                            xmin: -8,
-                            xmax: 8,
-                            title: l.t('ui.integrand_and_antiderivative'),
-                            caption: l.t(
-                              'ui.f_is_one_antiderivative_of_f_its_slope_at_every',
-                            ),
-                          )
-                        : CurvePlot(
-                            engine: widget.engine,
-                            l10n: l,
-                            expression: _result!.normalized!.plain,
-                            variable: _result!.variable.isEmpty
-                                ? 'x'
-                                : _result!.variable,
-                            title: l.t('ui.integrand_over_the_bounds'),
-                            caption: l.t(
-                              'ui.the_definite_integral_is_the_signed_area_between',
-                            ),
-                          ))
-                  : null,
+              visual: plot,
             ),
           );
     return TwoPaneWorkbench(
@@ -480,6 +482,7 @@ class _IntegralPageState extends State<IntegralPage> {
       onClear: _clear,
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

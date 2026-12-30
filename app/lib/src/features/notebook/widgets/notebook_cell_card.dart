@@ -529,6 +529,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                                       focusNode: _mathFocus,
                                       onSubmitted: _runFromMathEditor,
                                       fontSize: 19,
+                                      semanticsLabel: l.t('ui.editor_2d'),
                                     )
                                   : TextField(
                                       controller: _source,

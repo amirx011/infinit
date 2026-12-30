@@ -288,6 +288,9 @@ class _WronskianPageState extends State<WronskianPage> {
         ),
       ],
     );
+    final plot = showGraphs && _result != null && _result!.ok
+        ? _functionsPlot(context, l, c)
+        : null;
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -325,9 +328,7 @@ class _WronskianPageState extends State<WronskianPage> {
             child: ResultView(
               result: _result!,
               l10n: l,
-              visual: showGraphs && _result!.ok
-                  ? _functionsPlot(context, l, c)
-                  : null,
+              visual: plot,
             ),
           ),
         ],
@@ -338,6 +339,7 @@ class _WronskianPageState extends State<WronskianPage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 
