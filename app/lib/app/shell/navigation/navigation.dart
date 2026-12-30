@@ -1957,7 +1957,7 @@ List<_DrawerEntry> _navSections(L10n l10n) {
 typedef _ShellDestination = ({int page, IconData icon, String label});
 
 List<_ShellDestination> _shellDestinations(L10n l10n) => [
-  (page: 0, icon: Icons.edit_note_rounded, label: l10n.t('ui.solve')),
+  (page: 0, icon: Icons.edit_note_rounded, label: l10n.t('ui.home')),
   (page: kToolsPage, icon: Icons.widgets_outlined, label: l10n.t('ui.tools')),
   (
     page: kNotebookPage,

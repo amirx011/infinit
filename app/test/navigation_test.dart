@@ -57,7 +57,7 @@ void main() {
   });
 
   testWidgets(
-    'compact phones use bottom navigation in Solve/Tools/Notebook/Library order',
+    'compact phones use bottom navigation in Home/Tools/Notebook/Library order',
     (tester) async {
       _phone(tester);
       final settings = await _settings();
@@ -70,7 +70,7 @@ void main() {
       expect(find.byTooltip('Open menu'), findsNothing);
       expect(find.byTooltip('Show or hide the sidebar'), findsNothing);
 
-      final labels = ['Solve', 'Tools', 'Notebook', 'Library'];
+      final labels = ['Home', 'Tools', 'Notebook', 'Library'];
       for (final label in labels) {
         expect(_navBottomLabel(label), findsOneWidget, reason: label);
       }
@@ -136,7 +136,7 @@ void main() {
     expect(find.byTooltip('Show or hide the sidebar'), findsOneWidget);
 
     final side = find.byKey(const ValueKey('nav-side'));
-    for (final label in ['Solve', 'Tools', 'Notebook', 'Library', 'Settings']) {
+    for (final label in ['Home', 'Tools', 'Notebook', 'Library', 'Settings']) {
       expect(
         find.descendant(of: side, matching: find.text(label)),
         findsOneWidget,
@@ -301,7 +301,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(_sidebarRowSelected(tester, 'Solve'), isTrue);
+    expect(_sidebarRowSelected(tester, 'Home'), isTrue);
     expect(_sidebarRowSelected(tester, 'Settings'), isFalse);
 
     final side = find.byKey(const ValueKey('nav-side'));
@@ -310,7 +310,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Appearance & Language'), findsWidgets);
-    for (final label in ['Solve', 'Tools', 'Notebook', 'Library']) {
+    for (final label in ['Home', 'Tools', 'Notebook', 'Library']) {
       expect(
         _sidebarRowSelected(tester, label),
         isFalse,

@@ -127,7 +127,7 @@ void main() {
     await _openTools(tester);
     await _openViaSearch(tester, 'Taylor & Maclaurin');
 
-    await _openSideDestination(tester, 'Solve');
+    await _openSideDestination(tester, 'Home');
     expect(find.text('infinit'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
 

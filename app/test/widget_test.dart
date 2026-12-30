@@ -324,7 +324,7 @@ void main() {
   });
 
   testWidgets(
-    'Solve and Notebook destinations share the same notebook workspace',
+    'Home and Notebook destinations share the same notebook workspace',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       tester.view.physicalSize = const Size(390, 844);
@@ -353,7 +353,7 @@ void main() {
             .toList();
         expect(sources, contains('x + 1'));
 
-        await _openDestination(tester, 'Solve');
+        await _openDestination(tester, 'Home');
         expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
         expect(find.byKey(const ValueKey('home-footer')), findsOneWidget);
         sources = tester
@@ -501,7 +501,7 @@ void main() {
 
     // The cell lives in the shared workspace, so returning to Solve finds
     // the same document and restores the home footer instead of a fresh one.
-    await _openDestination(tester, 'Solve');
+    await _openDestination(tester, 'Home');
     expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-footer')), findsOneWidget);
     sources = tester
@@ -748,7 +748,7 @@ void main() {
     final side = find.byKey(const ValueKey('nav-side'));
     expect(side, findsOneWidget);
     for (final label in const [
-      'حل',
+      'خانه',
       'ابزارها',
       'دفترچه',
       'کتابخانه',

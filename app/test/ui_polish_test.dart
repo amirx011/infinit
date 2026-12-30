@@ -148,7 +148,7 @@ void main() {
           );
           await tester.pump(const Duration(milliseconds: 300));
 
-          for (final tab in ['Solve', 'Tools', 'Notebook', 'Library']) {
+          for (final tab in ['Home', 'Tools', 'Notebook', 'Library']) {
             await _openBottom(tester, tab);
             final header = find.byKey(const ValueKey('app-header'));
             expect(

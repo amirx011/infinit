@@ -198,7 +198,7 @@ void main() {
           expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
           expect(find.byKey(const ValueKey('notebook')), findsNothing);
           expect(find.byType(TextField), findsWidgets);
-          expect(find.text(l10n.t('ui.solve')), findsWidgets);
+          expect(find.text(l10n.t('ui.home')), findsWidgets);
           final direction = Directionality.of(
             tester.element(find.byType(Scaffold).first),
           );
@@ -295,7 +295,7 @@ void main() {
       expect(find.byType(Drawer), findsNothing);
       final bar = find.byKey(const ValueKey('nav-bottom'));
       expect(bar, findsOneWidget);
-      final keys = const ['ui.solve', 'ui.tools', 'ui.notebook', 'ui.library'];
+      final keys = const ['ui.home', 'ui.tools', 'ui.notebook', 'ui.library'];
       final xs = <double>[];
       for (final key in keys) {
         final label = find.descendant(
@@ -441,7 +441,7 @@ void main() {
       );
       expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
       expect(find.byType(TextField), findsWidgets);
-      expect(find.text(L10n(const Locale('fa')).t('ui.solve')), findsWidgets);
+      expect(find.text(L10n(const Locale('fa')).t('ui.home')), findsWidgets);
       await _dispose(tester);
     }
   });
