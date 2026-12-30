@@ -201,23 +201,28 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('infinit'), findsOneWidget);
-    expect(find.text('Type here…'), findsNothing);
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
     expect(find.byKey(const ValueKey('notebook')), findsNothing);
-    expect(find.byKey(const ValueKey('solve-hero')), findsNothing);
-    expect(find.text('Run all'), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
+    expect(find.text('Run all'), findsNothing);
     expect(find.byType(TextField), findsOneWidget);
-    // Home is only the notebook; discovery lives in Tools and Library.
+    // Home is the focused Solve centerpiece plus a conditional resume strip.
     expect(find.byKey(const ValueKey('home-footer')), findsNothing);
+    expect(find.byKey(const ValueKey('home-continuity')), findsNothing);
     expect(find.text('Saved problems'), findsNothing);
     expect(find.text('Pinned tools'), findsNothing);
-    expect(find.text('Areas'), findsNothing);
-    // The old example list and tip card are gone from the entry page.
-    expect(find.text('Examples'), findsNothing);
-    expect(find.text('How to read a solution'), findsNothing);
+    expect(find.text('Quick examples'), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-examples')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-action-scan')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('solve-action-handwrite')),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('desktop home keeps discovery in Tools and notebook menus', (
+  testWidgets('desktop home shows Quick Solve and keeps discovery in Tools', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
@@ -228,12 +233,27 @@ void main() {
       await tester.pumpWidget(InfinitApp(settings: settings));
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
       expect(find.byKey(const ValueKey('home-footer')), findsNothing);
       expect(find.byKey(const ValueKey('home-tools')), findsNothing);
       expect(find.text('Advanced math tools'), findsNothing);
+      expect(find.byKey(const ValueKey('solve-action-scan')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('solve-action-handwrite')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('solve-action-notebook')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('solve-examples')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-areas')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-continuity')), findsNothing);
 
-      // Scan and handwrite live in the notebook overflow menu.
+      // The notebook keeps its own overflow menu for scan and handwrite.
+      await _openDestination(tester, 'Notebook');
+      expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('notebook-overflow')));
       await tester.pumpAndSettle();
       expect(find.text('Scan'), findsOneWidget);
@@ -278,9 +298,9 @@ void main() {
         await tester.pumpWidget(InfinitApp(settings: settings));
         await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-        expect(find.text('Run all'), findsOneWidget);
-        expect(find.byType(TextField), findsOneWidget);
+        expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
+        expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
         expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
         expect(find.byKey(const ValueKey('home-tools')), findsNothing);
         expect(find.byKey(const ValueKey('home-numerical')), findsNothing);
@@ -291,7 +311,7 @@ void main() {
         await _openDestination(tester, 'Tools');
         expect(find.byKey(const ValueKey('tools-page')), findsOneWidget);
         await _openToolsSearch(tester, 'laplace', 'Laplace transform');
-        expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
+        expect(find.byKey(const ValueKey('solve-home')), findsNothing);
         expect(
           find.byKey(const ValueKey('topic-laplace-37-0')),
           findsOneWidget,
@@ -302,7 +322,7 @@ void main() {
     },
   );
 
-  testWidgets('compact home runs a notebook cell and keeps the answer', (
+  testWidgets('compact home solves a typed expression inline and keeps it', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -315,23 +335,24 @@ void main() {
       await tester.pumpWidget(InfinitApp(settings: settings));
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
       expect(find.byKey(const ValueKey('notebook')), findsNothing);
-      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
       expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
 
-      await tester.enterText(find.byType(TextField).first, '2+2');
-      final run = find.byTooltip('Evaluate this cell');
-      await tester.ensureVisible(run);
+      await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
       await tester.pumpAndSettle();
-      await tester.tap(run);
+      expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '2+2');
+      await tester.tap(find.byKey(const ValueKey('solve-submit')));
       await tester.pump();
-      await _awaitEngine(tester, find.text('Out [1]'));
+      await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
       expect(find.byKey(const ValueKey('notebook')), findsNothing);
-      expect(find.text('Out [1]'), findsOneWidget);
       expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
       expect(tester.takeException(), isNull);
     } finally {
@@ -339,49 +360,42 @@ void main() {
     }
   });
 
-  testWidgets(
-    'Home and Notebook destinations share the same notebook workspace',
-    (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      try {
-        final settings = await _settings();
-        await tester.pumpWidget(InfinitApp(settings: settings));
-        await tester.pump(const Duration(milliseconds: 300));
+  testWidgets('Notebook destination keeps its document when visiting Home', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    try {
+      final settings = await _settings();
+      await tester.pumpWidget(InfinitApp(settings: settings));
+      await tester.pump(const Duration(milliseconds: 300));
 
-        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-        expect(find.byKey(const ValueKey('home-footer')), findsNothing);
-        expect(find.byKey(const ValueKey('notebook')), findsNothing);
+      await _openDestination(tester, 'Notebook');
+      expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-home')), findsNothing);
 
-        await tester.enterText(find.byType(TextField).first, 'x + 1');
-        await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'x + 1');
+      await tester.pump();
 
-        await _openDestination(tester, 'Notebook');
-        expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
-        expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
-        expect(find.byKey(const ValueKey('home-footer')), findsNothing);
-        var sources = tester
-            .widgetList<TextField>(find.byType(TextField))
-            .map((field) => field.controller?.text)
-            .toList();
-        expect(sources, contains('x + 1'));
+      await _openDestination(tester, 'Home');
+      expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+      expect(find.byKey(const ValueKey('notebook')), findsNothing);
+      expect(find.byKey(const ValueKey('home-footer')), findsNothing);
 
-        await _openDestination(tester, 'Home');
-        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-        expect(find.byKey(const ValueKey('home-footer')), findsNothing);
-        sources = tester
-            .widgetList<TextField>(find.byType(TextField))
-            .map((field) => field.controller?.text)
-            .toList();
-        expect(sources, contains('x + 1'));
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
-    },
-  );
+      await _openDestination(tester, 'Notebook');
+      expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
+      final sources = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .map((field) => field.controller?.text)
+          .toList();
+      expect(sources, contains('x + 1'));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets('module examples stay collapsed until opened', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1800));
@@ -425,16 +439,15 @@ void main() {
     expect(find.text('Solve anything'), findsNothing);
   });
 
-  testWidgets('home notebook solves a typed expression', (tester) async {
+  testWidgets('notebook solves a typed expression', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-    expect(find.byKey(const ValueKey('solve-hero')), findsNothing);
-    expect(find.text('Type here…'), findsNothing);
+    await _openDestination(tester, 'Notebook');
+    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'x^2 - 4 = 0');
@@ -443,8 +456,7 @@ void main() {
     await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-    expect(find.byKey(const ValueKey('notebook')), findsNothing);
+    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     expect(find.text('Out [1]'), findsOneWidget);
     final result = tester
         .widget<NotebookResultView>(find.byType(NotebookResultView))
@@ -453,7 +465,7 @@ void main() {
     expect(find.byType(Math), findsWidgets);
   });
 
-  testWidgets('home notebook routes bare ODEs through the ODE engine', (
+  testWidgets('notebook routes bare ODEs through the ODE engine', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1200, 2200));
@@ -462,6 +474,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
+    await _openDestination(tester, 'Notebook');
     await tester.enterText(
       find.byType(TextField).first,
       "y\" - 2y' = (x + 1)e^x",
@@ -471,7 +484,7 @@ void main() {
     await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     final result = tester
         .widget<NotebookResultView>(find.byType(NotebookResultView))
         .result;
@@ -481,9 +494,7 @@ void main() {
     expect(result.resultExpr, contains('e^(2*x)'));
   });
 
-  testWidgets('home and the notebook page share the active document', (
-    tester,
-  ) async {
+  testWidgets('notebook document survives leaving for Home', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 2200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = await _settings();
@@ -493,39 +504,32 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-footer')), findsNothing);
-    expect(find.byKey(const ValueKey('notebook')), findsNothing);
+    await _openDestination(tester, 'Notebook');
+    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'x^2 + 1');
     await tester.tap(find.byTooltip('Evaluate this cell'));
     await tester.pump();
     await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     expect(find.text('Out [1]'), findsOneWidget);
 
+    await _openDestination(tester, 'Home');
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('notebook')), findsNothing);
+    expect(find.byKey(const ValueKey('home-footer')), findsNothing);
+
+    // The cell lives in the shared workspace, so returning to the Notebook
+    // finds the same document untouched.
     await _openDestination(tester, 'Notebook');
     expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-footer')), findsNothing);
     expect(find.text('Out [1]'), findsOneWidget);
-    var sources = tester
+    final sources = tester
         .widgetList<TextField>(find.byType(TextField))
         .map((field) => field.controller?.text)
         .toList();
     expect(sources, contains('x^2 + 1'));
-
-    // The cell lives in the shared workspace, so returning to Home finds the
-    // same document without bringing back a discovery footer.
-    await _openDestination(tester, 'Home');
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-footer')), findsNothing);
-    sources = tester
-        .widgetList<TextField>(find.byType(TextField))
-        .map((field) => field.controller?.text)
-        .toList();
-    expect(sources, contains('x^2 + 1'));
-    expect(find.text('Out [1]'), findsOneWidget);
   });
 
   testWidgets('a matrix literal keeps a matrix answer', (tester) async {
@@ -535,13 +539,14 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
+    await _openDestination(tester, 'Notebook');
     await tester.enterText(find.byType(TextField).first, '[[1, 2], [3, 4]]');
     await tester.tap(find.byTooltip('Evaluate this cell'));
     await tester.pump();
     await _awaitEngine(tester, find.text('Out [1]'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     expect(find.text('Out [1]'), findsOneWidget);
     final result = tester
         .widget<NotebookResultView>(find.byType(NotebookResultView))
@@ -551,6 +556,8 @@ void main() {
     expect(find.byType(Math), findsWidgets);
     expect(find.textContaining('calc.bad_expression'), findsNothing);
 
+    await _openDestination(tester, 'Home');
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
     await _openDestination(tester, 'Notebook');
     expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
     expect(find.text('Out [1]'), findsOneWidget);
@@ -585,13 +592,17 @@ void main() {
     await settings.setLocale(const Locale('fa'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('infinit'), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-    expect(find.text('اجرای همه'), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(
+      find.text(const L10n(Locale('fa')).t('ui.quick_examples')),
+      findsOneWidget,
+    );
 
     await settings.setLocale(const Locale('en'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('infinit'), findsOneWidget);
-    expect(find.text('Run all'), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.text('Quick examples'), findsOneWidget);
   });
 
   testWidgets('opens Tools and enters the integral module', (tester) async {
@@ -1543,17 +1554,22 @@ void main() {
   });
 
   testWidgets('narrow Persian home fits the phone layout', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(360, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.physicalSize = const Size(360, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final settings = await _settings();
     await settings.setLocale(const Locale('fa'));
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Type here…'), findsNothing);
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-footer')), findsNothing);
-    expect(find.text('اجرای همه'), findsOneWidget);
+    expect(
+      find.text(const L10n(Locale('fa')).t('ui.quick_examples')),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('nav-bottom')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -1859,7 +1875,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    final context = tester.element(find.byKey(const ValueKey('home-notebook')));
+    final context = tester.element(find.byKey(const ValueKey('solve-home')));
     expect(context.colors.accent, OdePalette.indigo.darkAccent);
   });
 

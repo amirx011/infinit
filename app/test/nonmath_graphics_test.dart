@@ -195,9 +195,20 @@ void main() {
             locale: locale,
             dark: dark,
           );
-          expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+          expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+          expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
           expect(find.byKey(const ValueKey('notebook')), findsNothing);
-          expect(find.byType(TextField), findsWidgets);
+          expect(
+            find
+                    .byKey(const ValueKey('solve-2d-input'))
+                    .evaluate()
+                    .isNotEmpty ||
+                find
+                    .byKey(const ValueKey('solve-text-input'))
+                    .evaluate()
+                    .isNotEmpty,
+            isTrue,
+          );
           expect(find.text(l10n.t('ui.home')), findsWidgets);
           final direction = Directionality.of(
             tester.element(find.byType(Scaffold).first),
@@ -439,8 +450,8 @@ void main() {
         dark: dark,
         textScale: 1.25,
       );
-      expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-      expect(find.byType(TextField), findsWidgets);
+      expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
       expect(find.text(L10n(const Locale('fa')).t('ui.home')), findsWidgets);
       await _dispose(tester);
     }

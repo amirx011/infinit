@@ -9,6 +9,7 @@ class ResultView extends StatelessWidget {
     this.problem,
     this.problemFields = const {},
     this.onEditInput,
+    this.showScopeActions = true,
   });
 
   final SolveResult result;
@@ -29,6 +30,10 @@ class ResultView extends StatelessWidget {
 
   /// Focuses the input field again. Null on a result the reader cannot edit.
   final VoidCallback? onEditInput;
+
+  /// When false, the surrounding page already renders its own Notebook and
+  /// Assistant actions, so this widget keeps only its overflow actions.
+  final bool showScopeActions;
 
   /// The one formula the copy actions should read, whatever the workbench
   /// stored it in. Roots are a set, so they stay a special case.
@@ -606,23 +611,23 @@ class ResultView extends StatelessWidget {
     }
 
     final actions = <Widget>[
-      if (AssistantActionsScope.maybeOf(context) case final assistant?
-          when trimmed.isNotEmpty)
-        primary(
-          Icons.psychology_alt_rounded,
-          l10n.t('assistant.explain_with'),
-          () => assistant.onExplain(
-            AssistantExplainRequest(
-              problem: trimmed,
-              steps: [for (final step in result.steps) _seedStep(step)],
-              result: _answerText,
-              fields: problemFields,
-              workbench: result.mode,
-              typeLabel: _typeName(),
+      if (showScopeActions && trimmed.isNotEmpty)
+        if (AssistantActionsScope.maybeOf(context) case final assistant?)
+          primary(
+            Icons.psychology_alt_rounded,
+            l10n.t('assistant.explain_with'),
+            () => assistant.onExplain(
+              AssistantExplainRequest(
+                problem: trimmed,
+                steps: [for (final step in result.steps) _seedStep(step)],
+                result: _answerText,
+                fields: problemFields,
+                workbench: result.mode,
+                typeLabel: _typeName(),
+              ),
             ),
           ),
-        ),
-      if (notebook != null && trimmed.isNotEmpty)
+      if (showScopeActions && notebook != null && trimmed.isNotEmpty)
         primary(
           Icons.menu_book_outlined,
           l10n.t('ui.notebook_send_to_notebook'),

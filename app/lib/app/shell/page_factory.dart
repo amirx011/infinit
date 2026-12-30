@@ -117,7 +117,7 @@ extension _MainPageFactory on HomeScreenState {
       _ => null,
     };
     if (group == null) {
-      return _homeNotebook(l10n);
+      return _solveHome(l10n);
     }
     return _SectionHomePage(
       key: ValueKey('section-home-$index'),
@@ -127,12 +127,25 @@ extension _MainPageFactory on HomeScreenState {
     );
   }
 
-  /// Home's notebook entry: the same active workspace as the Notebook
-  /// destination, and nothing below the cells. Discovery lives in Tools and
-  /// Library; scan and handwrite live in the notebook overflow menu.
-  Widget _homeNotebook(L10n l10n, {bool asHome = true}) {
+  /// The Quick Solve entry page (`_index == 0`) with inline solving wired to
+  /// the native engine, a conditional continuity strip and the seven domain
+  /// cards generated from the Tools branches.
+  Widget _solveHome(L10n l10n) => SolveHomePage(
+    l10n: l10n,
+    scrollController: _scroll,
+    engine: _engine,
+    engineError: _engineError,
+    onOpen: _open,
+    onOpenNotebook: (source) => unawaited(_sendToNotebook(source)),
+    onScan: _scanFromHome,
+    onSaved: () => _open(kSavedPage),
+  );
+
+  /// Notebook workspace shared by the Notebook destination and the Universal
+  /// Solver route.
+  Widget _homeNotebook(L10n l10n) {
     return NotebookPage(
-      key: ValueKey(asHome ? 'home-notebook' : 'notebook'),
+      key: const ValueKey('notebook'),
       engine: _engine,
       engineError: _engineError,
       l10n: l10n,
@@ -170,7 +183,7 @@ extension _MainPageFactory on HomeScreenState {
 
   Widget _page(L10n l10n) {
     if (_index == 0) {
-      return _homeNotebook(l10n);
+      return _solveHome(l10n);
     }
     if (_index == kToolsPage) {
       return _ToolsPage(
@@ -279,7 +292,7 @@ extension _MainPageFactory on HomeScreenState {
       );
     }
     if (_index == kUniversalSolverPage || _index == kNotebookPage) {
-      return _homeNotebook(l10n, asHome: false);
+      return _homeNotebook(l10n);
     }
     if (_index == kVisual3dHomePage ||
         (_index >= kDeHomePage && _index <= kProbabilityHomePage)) {

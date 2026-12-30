@@ -1,0 +1,351 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/app/shell/app_state.dart';
+import 'package:infinit/main.dart';
+import 'package:infinit/src/features/settings/settings_store.dart';
+import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'package:infinit/src/shared/models/library.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/widgets/widgets.dart';
+
+Future<AppSettings> _settings({Locale locale = const Locale('en')}) async {
+  final settings = AppSettings(persistence: MemorySettingsPersistence());
+  await settings.load();
+  await settings.setLocale(locale);
+  return settings;
+}
+
+Future<void> _awaitEngine(WidgetTester tester, Finder done) async {
+  for (var attempt = 0; attempt < 80; attempt++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    if (done.evaluate().isNotEmpty) return;
+  }
+  fail('The native engine did not finish within 8 seconds.');
+}
+
+void _size(WidgetTester tester, double width, [double height = 900]) {
+  tester.view.physicalSize = Size(width, height);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+Future<void> _pumpShell(WidgetTester tester, AppSettings settings) async {
+  await tester.pumpWidget(InfinitApp(settings: settings));
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+Future<void> _pumpHome(
+  WidgetTester tester,
+  AppSettings settings, {
+  double width = 1000,
+}) async {
+  final l10n = L10n(settings.locale);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildOdeTheme(dark: successDark(settings)),
+      home: SettingsScope(
+        settings: settings,
+        child: Scaffold(
+          body: SolveHomePage(
+            l10n: l10n,
+            onOpen: (page, {seed, fields}) {},
+            onScan: (_) {},
+            onSaved: () {},
+            onOpenNotebook: (_) {},
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump(const Duration(milliseconds: 200));
+}
+
+bool successDark(AppSettings settings) {
+  final palette = OdePalette.byId(settings.palette);
+  return palette.isDark;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async => I18n.instance = await I18n.load());
+
+  testWidgets('desktop home is the decoupled Quick Solve centerpiece', (
+    tester,
+  ) async {
+    _size(tester, 1280, 1000);
+    final settings = await _settings();
+    await _pumpShell(tester, settings);
+
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
+    expect(find.byKey(const ValueKey('notebook')), findsNothing);
+    // Desktop defaults to the text input.
+    expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-2d-input')), findsNothing);
+    expect(find.byKey(const ValueKey('solve-submit')), findsOneWidget);
+    expect(find.text('Ctrl'), findsOneWidget);
+    // First-class input actions are directly visible.
+    expect(find.byKey(const ValueKey('solve-action-scan')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('solve-action-handwrite')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('solve-action-notebook')), findsOneWidget);
+    // Four one-tap examples.
+    for (var i = 0; i < 4; i++) {
+      expect(find.byKey(ValueKey('solve-example-$i')), findsOneWidget);
+    }
+    // Seven domain cards generated from the Tools branches.
+    for (var i = 0; i < 7; i++) {
+      expect(find.byKey(ValueKey('home-area-$i')), findsOneWidget);
+    }
+    // No continuity strip until there is something to resume.
+    expect(find.byKey(const ValueKey('home-continuity')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact home defaults to 2D with a focus-gated keyboard', (
+    tester,
+  ) async {
+    _size(tester, 390, 844);
+    final settings = await _settings();
+    await _pumpShell(tester, settings);
+
+    expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('solve-hero')),
+        matching: find.byType(TextField),
+      ),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
+
+    // Dismissing via the keyboard's hide control collapses it again.
+    await tester.tap(find.byIcon(Icons.keyboard_hide_rounded).first);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+
+    // Re-focus and solve inline with the docked keys.
+    await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('math-key-2')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('math-key-+')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('math-key-2')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.pump();
+    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
+    expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+    expect(find.byKey(const ValueKey('home-open-notebook')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home-explain-assistant')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('input mode toggle persists across visits', (tester) async {
+    _size(tester, 390, 844);
+    final settings = await _settings();
+    await _pumpShell(tester, settings);
+    expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
+    await tester.pumpAndSettle();
+    expect(settings.inputMode, 'text');
+    expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
+
+    // A fresh shell with the same persisted settings starts in text mode.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpShell(tester, settings);
+    expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-2d-input')), findsNothing);
+  });
+
+  testWidgets('solving inline shows result and opens notebook or assistant', (
+    tester,
+  ) async {
+    _size(tester, 1280, 950);
+    final settings = await _settings();
+    await _pumpShell(tester, settings);
+
+    await tester.enterText(find.byType(TextField).first, '2+2');
+    await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.pump();
+    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
+    final solved = tester.widget<ResultView>(find.byType(ResultView).last);
+    expect(solved.result.ok, isTrue);
+
+    // Explain with Assistant opens the assistant page seeded from the result.
+    final explain = find.byKey(const ValueKey('home-explain-assistant'));
+    await tester.ensureVisible(explain);
+    await tester.pumpAndSettle();
+    await tester.tap(explain);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-message-list')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Open in Notebook sends the solved expression to the workspace', (
+    tester,
+  ) async {
+    _size(tester, 1280, 950);
+    final settings = await _settings();
+    await _pumpShell(tester, settings);
+
+    await tester.enterText(find.byType(TextField).first, '2+2');
+    await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.pump();
+    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
+    await tester.pumpAndSettle();
+
+    final open = find.byKey(const ValueKey('home-open-notebook'));
+    await tester.ensureVisible(open);
+    await tester.pumpAndSettle();
+    await tester.tap(open);
+    await tester.pump();
+    await _awaitEngine(tester, find.text('Out [1]'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
+    expect(find.text('2+2'), findsWidgets);
+    expect(find.text('Out [1]'), findsOneWidget);
+  });
+
+  testWidgets('quick examples fill and solve inline including matrix literals', (
+    tester,
+  ) async {
+    _size(tester, 1280, 950);
+    final settings = await _settings();
+    await _pumpShell(tester, settings);
+
+    // Matrix determinant of [[1, 2], [3, 4]] is -2 via the bare literal route.
+    final matrix = find.byKey(const ValueKey('solve-example-2'));
+    await tester.ensureVisible(matrix);
+    await tester.pumpAndSettle();
+    await tester.tap(matrix);
+    await tester.pump();
+    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-solve-error')), findsNothing);
+    final determinant = tester.widget<ResultView>(find.byType(ResultView).last);
+    expect(determinant.result.ok, isTrue);
+    expect(determinant.result.solution?.plain, contains('-2'));
+
+    // Integral example solves too.
+    final integral = find.byKey(const ValueKey('solve-example-1'));
+    await tester.ensureVisible(integral);
+    await tester.pumpAndSettle();
+    await tester.tap(integral);
+    await tester.pump();
+    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
+    final integrated = tester.widget<ResultView>(find.byType(ResultView).last);
+    expect(integrated.result.ok, isTrue);
+  });
+
+  testWidgets('continuity strip appears only with pinned or saved work', (
+    tester,
+  ) async {
+    _size(tester, 1280, 1200);
+    final settings = await _settings();
+    await _pumpShell(tester, settings);
+    expect(find.byKey(const ValueKey('home-continuity')), findsNothing);
+
+    await settings.toggleModuleFavorite(kGeomTriangleSolverPage);
+    await settings.toggleFavorite(
+      const LibraryEntry(page: 5, input: 'x^2', answer: '2x', at: 1),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pumpShell(tester, settings);
+    expect(find.byKey(const ValueKey('home-continuity')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('home-pin-$kGeomTriangleSolverPage')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('home-saved-5-1')), findsOneWidget);
+
+    // Mobile continuity uses a horizontal strip without overflow.
+    await tester.pumpWidget(const SizedBox.shrink());
+    _size(tester, 360, 844);
+    await _pumpShell(tester, settings);
+    expect(find.byKey(const ValueKey('home-continuity')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('domain hub uses 1/2/3/4 balanced columns by width', (
+    tester,
+  ) async {
+    final settings = await _settings();
+    Future<Map<int, Offset>> positions(double width) async {
+      _size(tester, width, 1800);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpHome(tester, settings, width: width);
+      final result = <int, Offset>{};
+      for (var i = 0; i < 7; i++) {
+        result[i] = tester.getTopLeft(find.byKey(ValueKey('home-area-$i')));
+      }
+      return result;
+    }
+
+    final narrow = await positions(360);
+    expect(narrow[1]!.dy, greaterThan(narrow[0]!.dy));
+
+    final phone = await positions(600);
+    expect(phone[1]!.dy, phone[0]!.dy);
+    expect(phone[2]!.dy, greaterThan(phone[0]!.dy));
+
+    final desktop = await positions(1100);
+    expect(desktop[2]!.dy, desktop[0]!.dy);
+    expect(desktop[3]!.dy, greaterThan(desktop[0]!.dy));
+
+    final ultra = await positions(1500);
+    expect(ultra[3]!.dy, ultra[0]!.dy);
+    expect(ultra[4]!.dy, greaterThan(ultra[0]!.dy));
+  });
+
+  testWidgets('wide hero is centered and capped near 900 dp', (tester) async {
+    final settings = await _settings();
+    _size(tester, 1600, 1000);
+    await _pumpHome(tester, settings, width: 1600);
+    final width = tester
+        .getSize(find.byKey(const ValueKey('solve-hero')))
+        .width;
+    expect(width, lessThanOrEqualTo(900.5));
+    expect(width, greaterThan(700));
+  });
+
+  testWidgets('Persian home is RTL and overflow-free on phone and desktop', (
+    tester,
+  ) async {
+    for (final width in const [320.0, 390.0, 1280.0]) {
+      _size(tester, width, 900);
+      final settings = await _settings(locale: const Locale('fa'));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpShell(tester, settings);
+      expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'fa/$width');
+    }
+  });
+}

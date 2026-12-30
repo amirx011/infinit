@@ -307,13 +307,34 @@ void main() {
       find.descendant(of: dialog, matching: find.text('Pinned')),
       findsOneWidget,
     );
-    expect(find.text('Navigate'), findsOneWidget);
-    expect(find.text('Open'), findsOneWidget);
-    expect(find.text('Close'), findsOneWidget);
-    expect(find.text('↑'), findsOneWidget);
-    expect(find.text('↓'), findsOneWidget);
-    expect(find.text('↵'), findsOneWidget);
-    expect(find.text('Esc'), findsOneWidget);
+    expect(
+      find.descendant(of: dialog, matching: find.text('Navigate')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text('Open')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text('Close')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text('↑')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text('↓')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text('↵')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.text('Esc')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey('command-palette-item-0')),
       findsOneWidget,

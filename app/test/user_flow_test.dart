@@ -150,10 +150,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.favorites.single.input, problem);
 
-    // Home stays notebook-only; the saved problem lives in Library and its
-    // card reopens the workbench with the original input.
+    // Home is the Solve centerpiece with a conditional resume strip; the full
+    // saved-problem list lives in Library and reopens the workbench.
     await _home(tester);
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-continuity')), findsOneWidget);
     expect(find.text('Saved problems'), findsNothing);
     await _openLibrary(tester);
     expect(find.text('Saved problems'), findsOneWidget);

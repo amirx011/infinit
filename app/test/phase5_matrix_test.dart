@@ -151,7 +151,7 @@ void main() {
   });
 
   testWidgets(
-    '360x800 phone: bottom navigation, notebook home, persisted input mode and no overflow',
+    '360x800 phone: bottom navigation, Quick Solve home, persisted input mode and no overflow',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       try {
@@ -166,9 +166,11 @@ void main() {
         expect(find.byKey(const ValueKey('nav-rail')), findsNothing);
         expect(find.byKey(const ValueKey('nav-side')), findsNothing);
         expect(find.byType(Drawer), findsNothing);
-        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+        expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
         expect(find.byKey(const ValueKey('notebook')), findsNothing);
-        expect(find.byType(TextField), findsOneWidget);
+        expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
         expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
         expect(settings.inputModeFor(compact: true), '2d');
 
@@ -186,7 +188,8 @@ void main() {
         final restored = await _settings(persistence: store);
         expect(restored.inputMode, 'text');
         await _pumpApp(tester, restored, const Size(360, 800));
-        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+        expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+        expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
         expect(find.byType(TextField), findsOneWidget);
         expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
 
@@ -215,6 +218,8 @@ void main() {
       final settings = await _settings();
       await _pumpApp(tester, settings, const Size(360, 800));
 
+      await _openDestination(tester, 'Notebook');
+      expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
       expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
       expect(find.byType(MathEditorView), findsNothing);
       await tester.tap(find.byTooltip('2D editor'));
@@ -377,7 +382,7 @@ void main() {
         expect(tester.takeException(), isNull, reason: palette.id);
 
         final context = tester.element(
-          find.byKey(const ValueKey('home-notebook')),
+          find.byKey(const ValueKey('solve-home')),
         );
         final theme = Theme.of(context);
         final colors = theme.extension<OdeColors>()!;

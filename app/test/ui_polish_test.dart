@@ -359,8 +359,8 @@ void main() {
     );
   });
 
-  group('home notebook and destination parity', () {
-    testWidgets('home renders only the notebook without discovery sections', (
+  group('home centerpiece and destination parity', () {
+    testWidgets('home is the Solve centerpiece with inline input actions', (
       tester,
     ) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
@@ -370,16 +370,24 @@ void main() {
       await tester.pumpWidget(InfinitApp(settings: settings));
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
       expect(find.byKey(const ValueKey('notebook')), findsNothing);
-      expect(find.byKey(const ValueKey('solve-hero')), findsNothing);
       expect(find.byKey(const ValueKey('home-footer')), findsNothing);
-      expect(find.byKey(const ValueKey('home-areas')), findsNothing);
       expect(find.byKey(const ValueKey('home-numerical')), findsNothing);
       expect(find.byKey(const ValueKey('home-visual3d')), findsNothing);
+      expect(find.byKey(const ValueKey('solve-action-scan')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('solve-action-handwrite')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('home-areas')), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
 
-      // Scan and handwrite moved from the old footer to the notebook menu.
+      // The notebook keeps its own overflow menu for scan and handwrite.
+      await _openDestination(tester, 'Notebook');
+      expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('notebook-overflow')));
       await tester.pumpAndSettle();
       expect(find.text('Scan'), findsOneWidget);
@@ -387,7 +395,7 @@ void main() {
     });
 
     testWidgets(
-      'home cell evaluates in place and the Notebook destination keeps it',
+      'home solves in place and Open in Notebook carries the problem',
       (tester) async {
         _size(tester, 1200, 1800);
         final settings = await _settings();
@@ -395,16 +403,21 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
 
         await tester.enterText(find.byType(TextField).first, 'x^2 - 4 = 0');
-        await tester.tap(find.byTooltip('Evaluate this cell'));
+        await tester.tap(find.byKey(const ValueKey('solve-submit')));
+        await tester.pump();
+        await _awaitFinder(tester, find.byKey(const ValueKey('home-result')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
+
+        final open = find.byKey(const ValueKey('home-open-notebook'));
+        await tester.ensureVisible(open);
+        await tester.pumpAndSettle();
+        await tester.tap(open);
         await tester.pump();
         await _awaitFinder(tester, find.text('Out [1]'));
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
-        expect(find.text('Out [1]'), findsOneWidget);
-        expect(find.byType(Math), findsWidgets);
-
-        await _openDestination(tester, 'Notebook');
         expect(find.byKey(const ValueKey('notebook')), findsOneWidget);
         expect(find.byKey(const ValueKey('home-footer')), findsNothing);
         expect(find.text('Out [1]'), findsOneWidget);
@@ -413,6 +426,7 @@ void main() {
             .map((field) => field.controller?.text)
             .toList();
         expect(sources, contains('x^2 - 4 = 0'));
+        expect(find.byType(Math), findsWidgets);
       },
     );
 

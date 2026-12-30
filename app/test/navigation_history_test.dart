@@ -175,7 +175,7 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('home-notebook')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
     expect(find.text('infinit'), findsOneWidget);
     expect(find.text('Modules'), findsNothing);
     expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);

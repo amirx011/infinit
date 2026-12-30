@@ -100,6 +100,15 @@ extension _MainAssistantScannerWiring on HomeScreenState {
     );
   }
 
+  Future<void> _scanFromHome(ScanSource source) async {
+    final l10n = L10n(widget.settings.locale);
+    final outcome = await scanExpression(context, l10n: l10n, source: source);
+    if (outcome == null || !mounted) return;
+    // Every reading goes to the notebook, which hands it to the exact kernel
+    // and keeps the expression in an editable cell.
+    _open(kNotebookPage, seed: outcome.text);
+  }
+
   Future<void> _scanIntoNotebook(ScanSource source) async {
     final l10n = L10n(widget.settings.locale);
     final outcome = await scanExpression(context, l10n: l10n, source: source);
