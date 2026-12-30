@@ -464,6 +464,33 @@ void main() {
     expect(find.byType(Math), findsWidgets);
   });
 
+  testWidgets('Quick Solve routes bare ODEs through the ODE engine', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 2200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final settings = await _settings();
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final heroField = find.descendant(
+      of: find.byKey(const ValueKey('solve-hero')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(heroField, "y\" - 2y' = (x + 1)e^x");
+    await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.pump();
+    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    final result = tester.widget<ResultView>(find.byType(ResultView)).result;
+    expect(result.ok, isTrue);
+    expect(result.mode, 'ode');
+    expect(result.solution?.plain, contains('C2'));
+    expect(result.solution?.plain, contains('e^(2*x)'));
+  });
+
   testWidgets('home and the notebook page share the active document', (
     tester,
   ) async {

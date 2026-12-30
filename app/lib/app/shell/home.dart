@@ -519,21 +519,30 @@ class _SolveHomePageState extends State<SolveHomePage> {
     SolveResult? result;
     String? error;
     try {
+      final lang = l.isFa ? 'fa' : 'en';
+      // Share the notebook's differential-equation routing: the universal
+      // kernel treats bare y' / y'' notation as an algebraic unknown.
+      final differential = NativeKernelClient.differentialRoute(text);
       // A bare matrix literal is a matrix value, not a scalar expression; the
       // notebook routes it through the determinant/matrix topic and Quick
       // Solve keeps the same answer inline.
       final matrix = NativeKernelClient.matrixLiteralPayload(text);
-      if (matrix != null) {
+      if (differential?.mode == 'ode') {
+        result = await engine.solveOdeAsync(differential!.input, lang: lang);
+      } else if (differential?.mode == 'pde') {
+        result = await engine.solveAsync({
+          'mode': 'pde',
+          'input': differential!.input,
+          'lang': lang,
+        });
+      } else if (matrix != null) {
         result = await engine.topicAsync(
           'linalg_det',
           params: {'matrix': matrix},
-          lang: l.isFa ? 'fa' : 'en',
+          lang: lang,
         );
       } else {
-        result = await engine.solveAnythingAsync(
-          text,
-          lang: l.isFa ? 'fa' : 'en',
-        );
+        result = await engine.solveAnythingAsync(text, lang: lang);
       }
     } catch (e) {
       error = e.toString();
@@ -673,8 +682,7 @@ class _SolveHomePageState extends State<SolveHomePage> {
               l10n: l,
               onInsert: (text) =>
                   _withEditor(() => _editorController.insertText(text)),
-              onFraction: () =>
-                  _withEditor(_editorController.insertFraction),
+              onFraction: () => _withEditor(_editorController.insertFraction),
               onPower: () => _withEditor(_editorController.insertPower),
               onRoot: () => _withEditor(_editorController.insertRoot),
               onBigOp: (op) =>
@@ -926,9 +934,8 @@ class _HomeResultSection extends StatelessWidget {
                     Expanded(
                       child: Text(
                         l.t('ui.solving'),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: c.muted,
-                        ),
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: c.muted),
                       ),
                     ),
                   ],
@@ -1555,11 +1562,7 @@ class _AreaCard extends StatelessWidget {
               width: OdeBorder.hairline,
             ),
           ),
-          child: Icon(
-            area.icon,
-            size: compact ? 18 : 20,
-            color: area.tone,
-          ),
+          child: Icon(area.icon, size: compact ? 18 : 20, color: area.tone),
         );
         final content = compact
             ? Row(

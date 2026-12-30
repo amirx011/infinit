@@ -156,6 +156,32 @@ class NativeKernelClient implements KernelClient {
     );
   }
 
+  /// The differential-equation route shared by the notebook and Quick Solve.
+  /// Returns the mode (`ode` or `pde`) and the expression with any wrapper
+  /// removed, or null when the expression belongs to the universal kernel.
+  static ({String mode, String input})? differentialRoute(String expression) {
+    final text = expression.trim();
+    final wrapper = _wrapperCall.firstMatch(text);
+    final wrapperName = wrapper?.group(1)?.toLowerCase();
+    final unwrapped = wrapper == null ? null : _unwrapCall(text);
+    if (wrapperName == 'pde' && unwrapped != null) {
+      return (mode: 'pde', input: unwrapped);
+    }
+    if (wrapperName == 'ode' || wrapperName == 'dsolve') {
+      if (unwrapped != null) return (mode: 'ode', input: unwrapped);
+      // A malformed wrapper goes to the kernel so it reports its own parse
+      // error instead of being mistaken for a bare differential equation.
+      return null;
+    }
+    if (wrapperName == null && _looksLikePde(text)) {
+      return (mode: 'pde', input: text);
+    }
+    if (wrapperName == null && _looksLikeOde(text)) {
+      return (mode: 'ode', input: text);
+    }
+    return null;
+  }
+
   @override
   Future<KernelResult> evaluate(
     String expression, {
@@ -164,22 +190,12 @@ class NativeKernelClient implements KernelClient {
     SessionEnvironment env = SessionEnvironment.empty,
   }) async {
     final text = expression.trim();
-    final wrapper = _wrapperCall.firstMatch(text);
-    final wrapperName = wrapper?.group(1)?.toLowerCase();
-    final unwrapped = wrapper == null ? null : _unwrapCall(text);
-    if (wrapperName == 'pde' && unwrapped != null) {
-      return _evaluatePde(unwrapped, lang: lang, env: env);
-    }
-    if (wrapperName == 'ode' || wrapperName == 'dsolve') {
-      if (unwrapped != null) {
-        return _evaluateOde(unwrapped, lang: lang, env: env);
+    final differential = differentialRoute(text);
+    if (differential != null) {
+      if (differential.mode == 'pde') {
+        return _evaluatePde(differential.input, lang: lang, env: env);
       }
-      // A malformed wrapper goes to the kernel so it reports its own parse
-      // error instead of being mistaken for a bare differential equation.
-    } else if (wrapperName == null && _looksLikePde(text)) {
-      return _evaluatePde(text, lang: lang, env: env);
-    } else if (wrapperName == null && _looksLikeOde(text)) {
-      return _evaluateOde(text, lang: lang, env: env);
+      return _evaluateOde(differential.input, lang: lang, env: env);
     }
     final literalMatrix = matrixLiteralPayload(text);
     if (literalMatrix != null) {
