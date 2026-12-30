@@ -45,9 +45,7 @@ Future<void> _openFromPalette(WidgetTester tester, String label) async {
 Future<void> _openSideDestination(WidgetTester tester, String label) async {
   final side = find.byKey(const ValueKey('nav-side'));
   expect(side, findsOneWidget);
-  await tester.tap(
-    find.descendant(of: side, matching: find.text(label)).first,
-  );
+  await tester.tap(find.descendant(of: side, matching: find.text(label)).first);
   await tester.pumpAndSettle();
 }
 
@@ -268,6 +266,38 @@ void main() {
     );
     await tester.tap(find.text('Edit input'));
     expect(edited, isTrue);
+  });
+
+  testWidgets('kernel diagnostic codes resolve through the catalogue', (
+    tester,
+  ) async {
+    final result = SolveResult.fromJson({
+      'ok': false,
+      'mode': 'solve',
+      'error_code': 'calc.unsupported_form',
+      'error': 'unsupported form',
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ResultView(result: result, l10n: const L10n(Locale('en'))),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text('This form is not in the supported tables yet.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('calc.unsupported_form'), findsNothing);
+    expect(
+      find.textContaining('This family has no exact solver yet'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a numeric-only calculator answer reads as an approximation', (

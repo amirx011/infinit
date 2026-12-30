@@ -88,10 +88,7 @@ class ResultView extends StatelessWidget {
     final unit = SettingsScope.maybeOf(context)?.angleUnit ?? 'deg';
     if (unit == 'rad') {
       final radians = degrees * 3.141592653589793 / 180;
-      final fixed = radians.toStringAsFixed(3).replaceFirst(
-        RegExp(r'0+$'),
-        '',
-      );
+      final fixed = radians.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), '');
       final text = fixed.endsWith('.')
           ? fixed.substring(0, fixed.length - 1)
           : fixed;
@@ -168,7 +165,8 @@ class ResultView extends StatelessWidget {
     final c = context.colors;
 
     final hasSteps = showSteps && result.steps.isNotEmpty;
-    final hasNotes = result.warnings.isNotEmpty || result.assumptions.isNotEmpty;
+    final hasNotes =
+        result.warnings.isNotEmpty || result.assumptions.isNotEmpty;
     final hasChecks = showChecks && result.checks.isNotEmpty;
     final hasNotesVisible = showChecks && hasNotes;
     final stepsBody = _stepsCard(context);
@@ -335,7 +333,6 @@ class ResultView extends StatelessWidget {
     );
   }
 
-
   /// The forms the engine checked before it gave up.
   ///
   /// The failure message names them in one sentence; this card repeats the
@@ -420,12 +417,28 @@ class ResultView extends StatelessWidget {
     );
   }
 
+  /// Maps kernel diagnostic codes such as `calc.unsupported_form` onto the
+  /// catalogue's `error.*` vocabulary.  The kernel namespaces its codes, but
+  /// the catalogue keeps one shared sentence per failure.
+  String _catalogErrorCode(String code) {
+    if (!code.startsWith('calc.')) return code;
+    final suffix = code.substring(5);
+    const aliases = {
+      'bad_ir': 'bad_expression',
+      'human_parse_failed': 'bad_expression',
+      'action_list_failed': 'unavailable',
+      'internal_limit': 'max_steps_exceeded',
+      'protocol': 'unavailable',
+    };
+    return aliases[suffix] ?? suffix;
+  }
+
   /// The next action for a failure, chosen by what kind of failure it is.
   ///
   /// The engine's message says what went wrong; this line says what to change,
   /// which is the part a reader cannot infer from "integration failed".
   String? _errorHint() {
-    final code = result.errorCode;
+    final code = _catalogErrorCode(result.errorCode);
     const simplify = {
       'not_integrable',
       'integration_failed',
@@ -465,14 +478,12 @@ class ResultView extends StatelessWidget {
       if (result.hasErrorPoint && result.errorPoint != null) {
         params['point'] = _formatNumber(result.errorPoint!);
       }
-      final key = 'error.$code';
-      final text = l10n.t(key, params);
-      if (text != key) return text;
+      final key = 'error.${_catalogErrorCode(code)}';
+      if (l10n.has(key)) return l10n.t(key, params);
     }
     if (result.error.isNotEmpty) return result.error;
     return l10n.t('error.unavailable');
   }
-
 
   String _typeName() {
     if (result.mode == 'derivative') {
@@ -521,7 +532,6 @@ class ResultView extends StatelessWidget {
     return l10n.isFa ? result.typeFa : result.typeEn;
   }
 
-
   int _decimals(BuildContext context) =>
       SettingsScope.maybeOf(context)?.decimalPlaces ?? 0;
 
@@ -543,7 +553,6 @@ class ResultView extends StatelessWidget {
     if (s.endsWith('.')) s = s.substring(0, s.length - 1);
     return s;
   }
-
 
   String _seedStep(StepView step) {
     String resolve(String raw, String key) {
