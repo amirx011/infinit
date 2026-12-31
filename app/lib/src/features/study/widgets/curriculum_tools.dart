@@ -13,7 +13,6 @@ import '../data/curriculum_articles.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/models/models.dart';
 import '../../../engine/native_engine.dart';
-import '../../scanner/flow/scan_button.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
@@ -231,7 +230,6 @@ class _ClassificationState extends State<_Classification> {
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
               labelText: l.t(I18nKeys.ui_differential_equation),
-              suffixIcon: ScanFieldButton(controller: _input, iconSize: 20),
             ),
           ),
           const SizedBox(height: 12),
@@ -370,7 +368,6 @@ class _ExistenceState extends State<_Existence> {
                   textDirection: TextDirection.ltr,
                   decoration: InputDecoration(
                     labelText: 'f(x, y)',
-                    suffixIcon: ScanFieldButton(controller: _f, iconSize: 20),
                   ),
                 ),
               ),

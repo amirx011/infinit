@@ -197,10 +197,26 @@ class StudyLibrary {
     if (fetch != null) return _load(fetch: fetch);
     final cached = _cached;
     if (cached != null) return Future.value(cached);
-    return _loading ??= _load().then((library) {
-      _cached = library;
-      return library;
-    });
+    final pending = _loading;
+    if (pending != null) return pending;
+    final future = _load()
+        .then((library) {
+          // Only a successful non-empty load is cached, so an offline start
+          // does not pin an empty index for the rest of the session.
+          if (library.articles.isNotEmpty) _cached = library;
+          return library;
+        })
+        .whenComplete(() {
+          _loading = null;
+        });
+    _loading = future;
+    return future;
+  }
+
+  /// Clears the memoized hosted payload (used by tests).
+  static void clearCacheForTesting() {
+    _cached = null;
+    _loading = null;
   }
 
   static Future<StudyLibrary> _load({

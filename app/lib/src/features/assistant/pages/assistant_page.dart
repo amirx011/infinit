@@ -466,6 +466,21 @@ class _AssistantPageState extends State<AssistantPage> {
     await _controller?.unloadModel();
   }
 
+  Future<void> _selectModel(String? id) async {
+    final controller = _controller;
+    if (controller == null) return;
+    final normalized = id == null || id.trim().isEmpty ? null : id.trim();
+    final wasLoaded = controller.isLoaded;
+    if (controller.selectedModelId == normalized) return;
+    _activeModelId = normalized;
+    await widget.onActiveModelChanged?.call(normalized);
+    if (!mounted || controller != _controller) return;
+    _configureController();
+    await controller.selectModel(normalized);
+    if (!mounted || controller != _controller) return;
+    if (wasLoaded) await _loadModel();
+  }
+
   Future<void> _openManager() async {
     final controller = _controller;
     if (controller == null) return;
@@ -868,24 +883,24 @@ class _AssistantPageState extends State<AssistantPage> {
               Expanded(
                 child: Row(
                   children: [
-                    Icon(
-                      busy
-                          ? Icons.hourglass_top_rounded
-                          : Icons.verified_outlined,
-                      size: 14,
-                      color: c.muted,
-                    ),
-                    const SizedBox(width: OdeSpace.xs),
-                    Expanded(
-                      child: Text(
-                        busy
-                            ? _l.t(I18nKeys.assistant_thinking)
-                            : _l.t(I18nKeys.assistant_exact_core_note),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.bodySmall,
+                    Flexible(child: _modelPicker(context, busy: busy, c: c)),
+                    if (busy) ...[
+                      const SizedBox(width: OdeSpace.xs),
+                      Icon(
+                        Icons.hourglass_top_rounded,
+                        size: 14,
+                        color: c.muted,
                       ),
-                    ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          _l.t(I18nKeys.assistant_thinking),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.bodySmall,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -911,6 +926,282 @@ class _AssistantPageState extends State<AssistantPage> {
         ],
       ),
     );
+  }
+
+  Widget _modelPicker(
+    BuildContext context, {
+    required bool busy,
+    required OdeColors c,
+  }) {
+    final controller = _controller!;
+    final theme = Theme.of(context).textTheme;
+    final loaded = controller.loaded;
+    final selectedName = controller.isLoaded
+        ? (controller.loadedSpec?.name ??
+              loaded?.modelId ??
+              controller.selectedName)
+        : controller.selectedName;
+    final hasSelection = selectedName.trim().isNotEmpty;
+    final title = hasSelection
+        ? selectedName
+        : _l.t(I18nKeys.assistant_models_none_active);
+    final (statusLabel, statusColor) = switch (controller.state) {
+      AssistantEngineState.loaded => (
+        _l.t(I18nKeys.assistant_status_model_loaded),
+        c.success,
+      ),
+      AssistantEngineState.loading => (
+        _l.t(I18nKeys.assistant_status_model_loading),
+        c.warning,
+      ),
+      AssistantEngineState.error => (
+        _l.t(I18nKeys.assistant_status_offline_core_ready),
+        c.warning,
+      ),
+      AssistantEngineState.unloaded => (
+        _l.t(I18nKeys.assistant_status_offline_core_ready),
+        c.muted,
+      ),
+    };
+
+    return MenuAnchor(
+      key: const ValueKey('assistant-model-picker-anchor'),
+      alignmentOffset: const Offset(0, 6),
+      style: MenuStyle(
+        alignment: AlignmentDirectional.bottomStart,
+        backgroundColor: WidgetStatePropertyAll(c.cardAlt),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(8),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(vertical: 6),
+        ),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: c.line, width: OdeBorder.hairline),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(OdeRadius.md)),
+        ),
+        minimumSize: const WidgetStatePropertyAll(Size(240, 0)),
+        maximumSize: const WidgetStatePropertyAll(Size(320, 420)),
+      ),
+      menuChildren: _modelPickerMenu(context, c, theme),
+      builder: (context, menuController, _) {
+        return Tooltip(
+          message: _l.t(I18nKeys.assistant_model_picker_tooltip),
+          child: OutlinedButton(
+            key: const ValueKey('assistant-model-picker'),
+            onPressed: () {
+              if (menuController.isOpen) {
+                menuController.close();
+              } else {
+                menuController.open();
+              }
+            },
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 4, 8, 4),
+              foregroundColor: c.text,
+              backgroundColor: c.cardAlt,
+              side: BorderSide(color: c.line, width: OdeBorder.hairline),
+              shape: const StadiumBorder(),
+              visualDensity: VisualDensity.compact,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  controller.isLoaded
+                      ? Icons.check_circle_rounded
+                      : controller.state == AssistantEngineState.error
+                      ? Icons.error_outline_rounded
+                      : Icons.memory_rounded,
+                  size: 16,
+                  color: statusColor,
+                ),
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.labelMedium?.copyWith(
+                          color: c.text,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        statusLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.labelSmall?.copyWith(
+                          color: c.muted,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.expand_more_rounded, size: 18, color: c.muted),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _modelPickerMenu(
+    BuildContext context,
+    OdeColors c,
+    TextTheme theme,
+  ) {
+    final controller = _controller!;
+    final selectedId = controller.selectedModelId ?? controller.loadedModelId;
+    final choices = controller.modelChoices;
+    final entries = <Widget>[
+      Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 12, 4),
+        child: Text(
+          _l.t(I18nKeys.assistant_model_picker_title),
+          style: theme.labelSmall?.copyWith(
+            color: c.muted,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    ];
+    if (choices.isEmpty) {
+      entries.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          child: Text(
+            _l.t(I18nKeys.assistant_models_none_installed),
+            style: theme.bodySmall,
+          ),
+        ),
+      );
+    } else {
+      for (final choice in choices) {
+        final selected = choice.id == selectedId;
+        final subtitle = choice.quantization.isNotEmpty
+            ? choice.quantization
+            : choice.minRamMb > 0
+            ? _l.t(I18nKeys.assistant_model_ram_requirement, {
+                'mb': '${choice.minRamMb}',
+              })
+            : '';
+        entries.add(
+          MenuItemButton(
+            key: ValueKey('assistant-model-option-${choice.id}'),
+            onPressed: () => unawaited(_selectModel(choice.id)),
+            leadingIcon: Icon(
+              selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+              size: 18,
+              color: selected ? c.accent : c.muted,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  choice.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.bodyMedium?.copyWith(
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+                if (subtitle.isNotEmpty)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.labelSmall?.copyWith(color: c.muted),
+                  ),
+              ],
+            ),
+          ),
+        );
+      }
+    }
+    entries.add(Divider(height: 9, color: c.line));
+    if (controller.isLoading) {
+      entries.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          child: Row(
+            children: [
+              const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _l.t(I18nKeys.assistant_loading_model),
+                  style: theme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else if (controller.isLoaded) {
+      entries.add(
+        MenuItemButton(
+          key: const ValueKey('assistant-picker-unload'),
+          onPressed: () => unawaited(_unload()),
+          leadingIcon: Icon(Icons.eject_rounded, size: 18, color: c.muted),
+          child: Text(_l.t(I18nKeys.assistant_unload_free_ram)),
+        ),
+      );
+    } else if (selectedId != null &&
+        selectedId.isNotEmpty &&
+        controller.selectedAvailable) {
+      entries.add(
+        MenuItemButton(
+          key: const ValueKey('assistant-picker-load'),
+          onPressed: () => unawaited(_loadModel()),
+          leadingIcon: Icon(
+            Icons.play_arrow_rounded,
+            size: 18,
+            color: c.accent,
+          ),
+          child: Text(_l.t(I18nKeys.assistant_load_model)),
+        ),
+      );
+    }
+    if (selectedId != null &&
+        selectedId.isNotEmpty &&
+        !controller.selectedAvailable &&
+        !controller.isLoaded &&
+        !controller.isLoading) {
+      entries.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+          child: Text(
+            _l.t(I18nKeys.assistant_models_missing_file),
+            style: theme.labelSmall?.copyWith(color: c.warning),
+          ),
+        ),
+      );
+    }
+    entries.add(
+      MenuItemButton(
+        key: const ValueKey('assistant-picker-manage'),
+        onPressed: () => unawaited(_openManager()),
+        leadingIcon: Icon(Icons.memory_rounded, size: 18, color: c.muted),
+        child: Text(_l.t(I18nKeys.assistant_models_manage)),
+      ),
+    );
+    entries.add(const SizedBox(height: 4));
+    return entries;
   }
 
   List<Widget> _headerWidgets(BuildContext context) {

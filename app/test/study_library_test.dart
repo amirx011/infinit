@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -35,6 +36,77 @@ Map<String, dynamic> _article(
   'examples': <dynamic>[],
   'search': '$title $subtitle $search',
 };
+
+class _FakeHttpHeaders implements HttpHeaders {
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpResponse extends Stream<List<int>>
+    implements HttpClientResponse {
+  _FakeHttpResponse(this.body);
+
+  final List<int> body;
+
+  @override
+  int get statusCode => HttpStatus.ok;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int>)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => Stream<List<int>>.value(body).listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpRequest implements HttpClientRequest {
+  _FakeHttpRequest(this.response);
+
+  final HttpClientResponse response;
+
+  @override
+  HttpHeaders get headers => _FakeHttpHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async => response;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpClient implements HttpClient {
+  _FakeHttpClient(this.handler);
+
+  final Future<HttpClientResponse> Function(Uri uri) handler;
+  int requests = 0;
+
+  @override
+  Duration? connectionTimeout;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async {
+    requests++;
+    return _FakeHttpRequest(await handler(url));
+  }
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 String _fixtureHtml() {
   final data = <String, dynamic>{
@@ -131,6 +203,31 @@ void main() {
         fetch: (_) async => throw const SocketException('offline'),
       );
       expect(unavailable.articles, isEmpty);
+    });
+
+    test('retries after an offline load and caches only a non-empty index',
+        () async {
+      StudyLibrary.clearCacheForTesting();
+      addTearDown(StudyLibrary.clearCacheForTesting);
+      var offline = true;
+      final client = _FakeHttpClient((uri) async {
+        if (offline) throw const SocketException('offline');
+        return _FakeHttpResponse(utf8.encode(_fixtureHtml()));
+      });
+      await HttpOverrides.runZoned(() async {
+        final failed = await StudyLibrary.load();
+        expect(failed.articles, isEmpty);
+        expect(client.requests, 1);
+
+        offline = false;
+        final recovered = await StudyLibrary.load();
+        expect(recovered.articles, hasLength(8));
+        expect(client.requests, 2);
+
+        final cached = await StudyLibrary.load();
+        expect(identical(cached, recovered), isTrue);
+        expect(client.requests, 2);
+      }, createHttpClient: (_) => client);
     });
 
     test('extracts math annotations as TeX instead of MathML', () {

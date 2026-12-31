@@ -142,7 +142,13 @@ void main() {
     expect(find.byKey(const ValueKey('assistant-header')), findsOneWidget);
     expect(find.byKey(const ValueKey('assistant-status-pill')), findsOneWidget);
     expect(find.byKey(const ValueKey('assistant-status-dot')), findsOneWidget);
-    expect(find.text('Offline core ready'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('assistant-status-pill')),
+        matching: find.text('Offline core ready'),
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('assistant-new-chat')), findsOneWidget);
   });
 
@@ -174,15 +180,33 @@ void main() {
           .evaluate()
           .isNotEmpty,
     );
-    expect(find.text('Offline core ready'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('assistant-status-pill')),
+        matching: find.text('Offline core ready'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const ValueKey('assistant-load-model')));
     await _pumpUntil(
       tester,
       () => find.text('Model loaded').evaluate().isNotEmpty,
     );
-    expect(find.text('Model loaded'), findsOneWidget);
-    expect(find.text('Offline core ready'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('assistant-status-pill')),
+        matching: find.text('Model loaded'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('assistant-status-pill')),
+        matching: find.text('Offline core ready'),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('New chat clears the active conversation', (tester) async {

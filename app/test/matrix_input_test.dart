@@ -381,7 +381,7 @@ void main() {
     focus.removeListener(listener);
   });
 
-  testWidgets('expression fields expose the scanner, numeric ones do not', (
+  testWidgets('shared expression fields do not embed scanner buttons', (
     tester,
   ) async {
     final controller = TextEditingController(text: 'x');
@@ -399,17 +399,6 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byIcon(Icons.document_scanner_outlined), findsOneWidget);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildOdeTheme(dark: false),
-        home: Scaffold(
-          body: LabelledField(controller: controller, label: 'a', scan: true),
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(find.byIcon(Icons.document_scanner_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.document_scanner_outlined), findsNothing);
   });
 }

@@ -176,24 +176,6 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
                               children: [_advanced(context)],
                             ),
                           ),
-                          const SizedBox(height: 10),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.info_outline_rounded,
-                                size: 15,
-                                color: c.muted,
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: Text(
-                                  l.t(I18nKeys.ui_llm_settings_note),
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ),
-                            ],
-                          ),
                         ],
                       ),
                     ),

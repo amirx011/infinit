@@ -12,7 +12,6 @@ import '../charts/charts.dart';
 import '../i18n/sentence.dart';
 import '../i18n/l10n.dart';
 import '../models/models.dart';
-import '../../features/scanner/flow/scan_button.dart';
 import '../ui/theme.dart';
 import 'widgets.dart';
 import '../ui/design.dart';
@@ -411,7 +410,6 @@ class LabelledField extends StatelessWidget {
     this.hint,
     this.width,
     this.onSubmitted,
-    this.scan = false,
     this.focusNode,
   });
 
@@ -423,10 +421,6 @@ class LabelledField extends StatelessWidget {
   final double? width;
   final VoidCallback? onSubmitted;
   final FocusNode? focusNode;
-
-  /// Shows the scanner button. Numeric side fields leave it off; expression
-  /// fields turn it on.
-  final bool scan;
 
   @override
   Widget build(BuildContext context) {
@@ -440,9 +434,6 @@ class LabelledField extends StatelessWidget {
           labelText: label,
           hintText: hint,
           isDense: true,
-          suffixIcon: scan
-              ? ScanFieldButton(controller: controller, iconSize: 18)
-              : null,
         ),
         onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
     );
@@ -482,7 +473,6 @@ class ExpressionField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: hint,
         prefixIcon: Icon(Icons.edit_outlined, size: 20, color: c.muted),
-        suffixIcon: ScanFieldButton(controller: controller),
       ),
       onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
     );

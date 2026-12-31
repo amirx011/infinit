@@ -88,6 +88,62 @@ void main() {
     }
   });
 
+  test('treats only the hosted document as fatal for WebView errors', () {
+    final root = Uri.parse('https://amirx011.github.io/infinit-study/');
+    final slashless = Uri.parse('https://amirx011.github.io/infinit-study');
+    final article = StudySiteLauncher.buildUri(
+      articleId: 'laplace',
+      darkMode: true,
+    );
+    final favicon = Uri.parse(
+      'https://amirx011.github.io/infinit-study/favicon.svg',
+    );
+    final external = Uri.parse('https://cdn.example.com/lib.js');
+
+    for (final uri in [root, slashless, article]) {
+      expect(StudySiteLauncher.isSiteDocumentUri(uri), isTrue, reason: '$uri');
+      expect(StudySiteLauncher.shouldFailOnHttpError(uri), isTrue);
+    }
+    for (final uri in [favicon, external]) {
+      expect(StudySiteLauncher.isSiteDocumentUri(uri), isFalse, reason: '$uri');
+      expect(StudySiteLauncher.shouldFailOnHttpError(uri), isFalse);
+    }
+    expect(StudySiteLauncher.shouldFailOnHttpError(null), isFalse);
+
+    expect(
+      StudySiteLauncher.isMainFrameError(
+        isForMainFrame: false,
+        url: root.toString(),
+      ),
+      isFalse,
+    );
+    expect(
+      StudySiteLauncher.isMainFrameError(
+        isForMainFrame: true,
+        url: favicon.toString(),
+      ),
+      isTrue,
+    );
+    expect(
+      StudySiteLauncher.isMainFrameError(
+        isForMainFrame: null,
+        url: root.toString(),
+      ),
+      isTrue,
+    );
+    expect(
+      StudySiteLauncher.isMainFrameError(
+        isForMainFrame: null,
+        url: favicon.toString(),
+      ),
+      isFalse,
+    );
+    expect(
+      StudySiteLauncher.isMainFrameError(isForMainFrame: null),
+      isFalse,
+    );
+  });
+
   test('allows the library and infinit://solve inside the WebView', () {
     expect(
       StudySiteLauncher.isAllowedNavigation(

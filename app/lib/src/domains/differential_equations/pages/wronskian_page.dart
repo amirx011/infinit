@@ -5,7 +5,6 @@ import '../../../shared/charts/charts.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/models/models.dart';
 import '../../../engine/native_engine.dart';
-import '../../../features/scanner/flow/scan_button.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -199,10 +198,6 @@ class _WronskianPageState extends State<WronskianPage> {
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 13,
-                          ),
-                          suffixIcon: ScanFieldButton(
-                            controller: _functions[i],
-                            iconSize: 18,
                           ),
                         ),
                         onSubmitted: (_) => _solve(),

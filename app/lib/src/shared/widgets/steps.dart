@@ -66,7 +66,6 @@ class _StepsCardState extends State<_StepsCard> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final steps = widget.result.steps;
     return SoftCard(
       child: Column(
@@ -98,36 +97,22 @@ class _StepsCardState extends State<_StepsCard> {
             typeName: widget.typeName,
           ),
           const SizedBox(height: 18),
-          Stack(
-            clipBehavior: Clip.none,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PositionedDirectional(
-                start: 28,
-                top: 10,
-                bottom: 8,
-                child: Container(
-                  width: 1,
-                  color: c.line.withValues(alpha: 0.55),
+              for (var i = 0; i < steps.length; i++)
+                StepCard(
+                  key: ValueKey('step-$i'),
+                  index: i + 1,
+                  title: _title(context, steps[i]),
+                  expanded: _open.contains(i),
+                  onToggle: () => _toggle(i),
+                  child: _StepBody(
+                    step: steps[i],
+                    l10n: widget.l10n,
+                    onCopy: widget.onCopy,
+                  ),
                 ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < steps.length; i++)
-                    StepCard(
-                      key: ValueKey('step-$i'),
-                      index: i + 1,
-                      title: _title(context, steps[i]),
-                      expanded: _open.contains(i),
-                      onToggle: () => _toggle(i),
-                      child: _StepBody(
-                        step: steps[i],
-                        l10n: widget.l10n,
-                        onCopy: widget.onCopy,
-                      ),
-                    ),
-                ],
-              ),
             ],
           ),
         ],
@@ -403,27 +388,14 @@ class StepCard extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 alignment: AlignmentDirectional.topStart,
                 child: expanded
-                    ? Stack(
-                        children: [
-                          PositionedDirectional(
-                            start: OdeSpace.md + 14.5,
-                            top: 0,
-                            bottom: OdeSpace.md,
-                            child: Container(
-                              width: 1,
-                              color: c.accent.withValues(alpha: 0.18),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsetsDirectional.fromSTEB(
-                              OdeSpace.md,
-                              0,
-                              OdeSpace.md,
-                              OdeSpace.md,
-                            ),
-                            child: child,
-                          ),
-                        ],
+                    ? Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          OdeSpace.md,
+                          0,
+                          OdeSpace.md,
+                          OdeSpace.md,
+                        ),
+                        child: child,
                       )
                     : const SizedBox(width: double.infinity),
               ),

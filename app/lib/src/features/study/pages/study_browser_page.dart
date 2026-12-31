@@ -41,6 +41,7 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
   WebViewController? _controller;
   String? _error;
   double _progress = 0;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -59,8 +60,9 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
   }
 
   Future<void> _initBrowser() async {
+    final generation = ++_loadGeneration;
     if (!StudySiteLauncher.supportsInAppWebView) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() => _error = 'webview-unavailable');
       return;
     }
@@ -75,25 +77,28 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
         ..setNavigationDelegate(
           NavigationDelegate(
             onProgress: (progress) {
-              if (mounted) {
-                setState(() => _progress = progress / 100.0);
-              }
+              if (!mounted || generation != _loadGeneration) return;
+              setState(() => _progress = progress / 100.0);
             },
             onPageFinished: (_) async {
-              if (!mounted) return;
+              if (!mounted || generation != _loadGeneration) return;
               await _syncTheme(widget.darkMode);
             },
             onWebResourceError: (error) {
-              if (!mounted) return;
-              if (!(error.isForMainFrame ?? true)) return;
+              if (!mounted || generation != _loadGeneration) return;
+              if (!StudySiteLauncher.isMainFrameError(
+                isForMainFrame: error.isForMainFrame,
+                url: error.url,
+              )) {
+                return;
+              }
               _showLoadError();
             },
             onHttpError: (error) {
-              if (!mounted) return;
-              final uri = error.request?.uri;
-              if (uri != null &&
-                  StudySiteLauncher.isSiteUri(uri) &&
-                  !_isSiteRootPath(uri)) {
+              if (!mounted || generation != _loadGeneration) return;
+              if (!StudySiteLauncher.shouldFailOnHttpError(
+                error.request?.uri,
+              )) {
                 return;
               }
               _showLoadError();
@@ -120,30 +125,24 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
                   : NavigationDecision.prevent;
             },
           ),
-        )
-        ..loadRequest(
-          StudySiteLauncher.buildUri(
-            articleId: widget.articleId,
-            darkMode: widget.darkMode,
-          ),
         );
 
       setState(() {
         _controller = controller;
         _error = null;
+        _progress = 0;
       });
+      await controller.loadRequest(
+        StudySiteLauncher.buildUri(
+          articleId: widget.articleId,
+          darkMode: widget.darkMode,
+        ),
+      );
     } catch (error) {
-      if (!mounted) return;
-      setState(() => _error = error.toString());
+      if (!mounted || generation != _loadGeneration) return;
+      debugPrint('Infinit study: browser load failed: $error');
+      _showLoadError();
     }
-  }
-
-  static bool _isSiteRootPath(Uri uri) {
-    final base = StudySiteLauncher.baseUri.path;
-    final trimmed = base.endsWith('/')
-        ? base.substring(0, base.length - 1)
-        : base;
-    return uri.path == base || uri.path == trimmed;
   }
 
   void _showLoadError() {
@@ -152,6 +151,16 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
       _error = 'load-failed';
       _controller = null;
     });
+  }
+
+  void _retry() {
+    if (!mounted) return;
+    setState(() {
+      _error = null;
+      _controller = null;
+      _progress = 0;
+    });
+    _initBrowser();
   }
 
   /// Overrides the hosted reader's tokens with the active app palette. The
@@ -243,6 +252,7 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
               messageKey: _error == 'webview-unavailable'
                   ? I18nKeys.ui_study_unavailable
                   : I18nKeys.ui_study_site_failed,
+              onRetry: _error == 'webview-unavailable' ? null : _retry,
               onOpenExternally: _openExternally,
             )
           : _controller == null
@@ -263,11 +273,13 @@ class _Unavailable extends StatelessWidget {
     required this.l10n,
     required this.messageKey,
     required this.onOpenExternally,
+    this.onRetry,
   });
 
   final L10n l10n;
   final String messageKey;
   final VoidCallback onOpenExternally;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -281,10 +293,33 @@ class _Unavailable extends StatelessWidget {
             const SizedBox(height: 12),
             Text(l10n.t(messageKey), textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: onOpenExternally,
-              icon: const Icon(Icons.open_in_new_rounded),
-              label: Text(l10n.t(I18nKeys.ui_study_open_external)),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                if (onRetry != null)
+                  FilledButton.icon(
+                    key: const ValueKey('study-retry'),
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(l10n.t(I18nKeys.ui_try_again)),
+                  ),
+                if (onRetry != null)
+                  OutlinedButton.icon(
+                    key: const ValueKey('study-open-external'),
+                    onPressed: onOpenExternally,
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: Text(l10n.t(I18nKeys.ui_study_open_external)),
+                  )
+                else
+                  FilledButton.icon(
+                    key: const ValueKey('study-open-external'),
+                    onPressed: onOpenExternally,
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: Text(l10n.t(I18nKeys.ui_study_open_external)),
+                  ),
+              ],
             ),
           ],
         ),

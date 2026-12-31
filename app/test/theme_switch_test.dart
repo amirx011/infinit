@@ -90,10 +90,11 @@ void main() {
     const gutter = Color(0xFF141414);
     const surface = Color(0xFF1F1F1F);
     const elevated = Color(0xFF252526);
-    final line = Color.alphaBlend(
-      const Color(0xFF2B2B2B).withValues(alpha: 0.55),
-      canvas,
-    );
+    final line = Color.lerp(
+      const Color(0xFF2B2B2B),
+      const Color(0xFFECECEC),
+      0.22,
+    )!;
 
     expect(theme.scaffoldBackgroundColor, canvas);
     expect(theme.colorScheme.surface, canvas);
@@ -159,12 +160,7 @@ void main() {
       expect(c.surfaceHighest, native.surfaceHighest, reason: palette.id);
       expect(
         c.line,
-        palette.isDark
-            ? Color.alphaBlend(
-                native.line.withValues(alpha: 0.55),
-                c.background,
-              )
-            : native.line,
+        Color.lerp(native.line, native.text, palette.isDark ? 0.22 : 0.18),
         reason: palette.id,
       );
       expect(c.text, native.text, reason: palette.id);

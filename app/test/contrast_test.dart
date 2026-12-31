@@ -133,6 +133,41 @@ void main() {
     expect(failures, isEmpty, reason: failures.join('\n'));
   });
 
+  test('borders stay visible on every surface and mode', () {
+    final failures = <String>[];
+    void check(String tag, String name, Color fg, Color bg, double min) {
+      final ratio = contrast(fg, bg);
+      if (ratio + 0.01 < min) {
+        failures.add('$tag $name = ${ratio.toStringAsFixed(2)} < $min');
+      }
+    }
+
+    for (final t in _allTokens()) {
+      expect(t.theme.colorScheme.outlineVariant, t.colors.line, reason: t.tag);
+      for (final surface in t.surfaces().entries) {
+        if (t.highContrast) continue;
+        // Elevated `surfaceHighest` sits closest to the line colour; it keeps
+        // a visible border, while the main surfaces reach the 2:1 dark target.
+        final min = surface.key == 'surfaceHighest'
+            ? (t.dark ? 1.7 : 1.45)
+            : (t.dark ? 2.0 : 1.6);
+        check(t.tag, 'line/${surface.key}', t.colors.line, surface.value, min);
+      }
+      if (t.highContrast) {
+        final background = t.surfaces()['background']!;
+        final normal = _Tokens(t.palette, t.dark, false);
+        final before = contrast(normal.colors.line, normal.colors.background);
+        final after = contrast(t.colors.line, background);
+        if (after + 1e-9 < before) {
+          failures.add(
+            '${t.tag} line ${before.toStringAsFixed(2)} -> ${after.toStringAsFixed(2)}',
+          );
+        }
+      }
+    }
+    expect(failures, isEmpty, reason: failures.join('\n'));
+  });
+
   test('the high-contrast mode never lowers a ratio', () {
     final failures = <String>[];
     for (final palette in OdePalette.all) {

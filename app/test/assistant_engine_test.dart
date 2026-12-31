@@ -5,8 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/features/assistant/data/assistant_engine_controller.dart';
 import 'package:infinit/src/features/assistant/data/ffi_llm_engine.dart';
 import 'package:infinit/src/features/assistant/data/llm_engine.dart';
+import 'package:infinit/src/features/assistant/catalog/model_catalog.dart';
 import 'package:infinit/src/features/assistant/data/mock_llm_engine.dart';
 import 'package:infinit/src/features/assistant/data/model_downloader.dart';
+import 'package:infinit/src/features/assistant/data/model_registry.dart';
 
 String? _nativeLibrary() {
   final candidates = [
@@ -180,6 +182,97 @@ void main() {
       controller.dispose();
     });
   });
+
+    test('lists installed choices and switches selection without loading', () async {
+      final temp = await Directory.systemTemp.createTemp(
+        'infinit-engine-choices-',
+      );
+      addTearDown(() => temp.delete(recursive: true));
+      final storage = ModelStorage(Directory('${temp.path}/models'));
+      storage.root.createSync(recursive: true);
+      storage.modelFile('b-model').writeAsBytesSync(const [1]);
+      storage.modelFile('a-model').writeAsBytesSync(const [1]);
+      final registry = ModelRegistryStore.file(storage.registryFile());
+      await registry.load();
+      await registry.register(
+        ModelRegistryEntry(
+          id: 'entry-a',
+          name: 'Alpha model',
+          localPath: storage.modelFile('a-model').path,
+          specId: 'a-model',
+          quantization: 'Q4_K_M',
+          minRamMb: 1024,
+        ),
+        makeActive: true,
+      );
+      await registry.register(
+        ModelRegistryEntry(
+          id: 'entry-b',
+          name: 'Beta model',
+          localPath: storage.modelFile('b-model').path,
+          specId: 'b-model',
+          quantization: 'Q8_0',
+          minRamMb: 2048,
+        ),
+      );
+      const first = ModelSpec(
+        id: 'a-model',
+        name: 'Alpha model',
+        url: 'http://example.invalid/a.gguf',
+        sha256: 'a',
+        sizeBytes: 1,
+        minRamMb: 1024,
+        contextLength: 4096,
+        quantization: 'Q4_K_M',
+      );
+      const second = ModelSpec(
+        id: 'b-model',
+        name: 'Beta model',
+        url: 'http://example.invalid/b.gguf',
+        sha256: 'b',
+        sizeBytes: 1,
+        minRamMb: 2048,
+        contextLength: 4096,
+        quantization: 'Q8_0',
+      );
+      final engine = MockLlmEngine();
+      final controller = AssistantEngineController(
+        engine: engine,
+        storage: storage,
+        catalog: const [first, second],
+        idleTimeout: null,
+      );
+      addTearDown(controller.dispose);
+      controller.configure(activeModelId: 'a-model');
+      await controller.resolveSelection();
+
+      expect(
+        controller.modelChoices.map((choice) => choice.id),
+        ['a-model', 'b-model'],
+      );
+      expect(controller.modelChoices.first.name, 'Alpha model');
+      expect(controller.modelChoices.first.quantization, 'Q4_K_M');
+      expect(controller.modelChoices.last.minRamMb, 2048);
+      expect(controller.selectedModelId, 'a-model');
+      expect(controller.selectedName, 'Alpha model');
+
+      await controller.selectModel('b-model');
+      expect(controller.selectedModelId, 'b-model');
+      expect(controller.selectedName, 'Beta model');
+      expect(controller.selectedAvailable, isTrue);
+      expect(engine.loadCount, 0);
+
+      final persisted = ModelRegistryStore.file(storage.registryFile());
+      await persisted.load();
+      expect(persisted.activeModelId, 'entry-b');
+
+      await controller.selectModel(null);
+      expect(controller.selectedModelId, isNull);
+      expect(controller.modelChoices, hasLength(2));
+      final cleared = ModelRegistryStore.file(storage.registryFile());
+      await cleared.load();
+      expect(cleared.activeModelId, isNull);
+    });
 
   group('FfiLlmEngine', () {
     test('reports a library error when the shared library is absent', () async {

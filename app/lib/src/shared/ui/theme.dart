@@ -532,17 +532,17 @@ class OdeColors extends ThemeExtension<OdeColors> {
         : (native?.surfaceHighest ??
               tint(base.surfaceHighest, dark ? 0.030 : 0.012));
 
-    // Dark palettes keep borders subtle: blend the native line toward the page
-    // background so cards, dividers and the desktop title-bar hairline stay
-    // visible without glowing. High contrast keeps its stronger line above.
+    // Lift the native line toward the ink so cards, dividers, inputs and the
+    // desktop title-bar hairline read at roughly 2:1 on dark surfaces instead
+    // of disappearing into the page. High contrast keeps a clearly stronger
+    // line than the normal mode on every palette.
     final rawLine =
         native?.line ??
         (dark ? tint(base.line, 0.04) : tint(base.line, 0.02));
+    final ink = native?.text ?? base.text;
     final line = highContrast
-        ? (dark ? const Color(0xFF454545) : const Color(0xFFB7C5DC))
-        : (dark
-              ? Color.alphaBlend(rawLine.withValues(alpha: 0.55), background)
-              : rawLine);
+        ? (dark ? const Color(0xFF6A6A6A) : const Color(0xFF7C8BA1))
+        : Color.lerp(rawLine, ink, dark ? 0.22 : 0.18)!;
 
     return base.copyWith(
       background: background,
@@ -709,7 +709,7 @@ ThemeData buildOdeTheme({
         surfaceContainerHigh: dark ? c.cardAlt : null,
         surfaceContainerHighest: dark ? c.surfaceHighest : null,
         outline: c.line,
-        outlineVariant: dark ? c.line : c.line.withValues(alpha: 0.65),
+        outlineVariant: c.line,
         error: dark ? const Color(0xFFF4A8A0) : const Color(0xFFB3261E),
       );
 

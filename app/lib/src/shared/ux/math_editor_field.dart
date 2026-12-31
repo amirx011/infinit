@@ -4,8 +4,6 @@ import '../editor/math_editor_controller.dart';
 import '../editor/math_editor_view.dart';
 import '../i18n/l10n.dart';
 import '../../engine/native_engine.dart';
-import '../../features/scanner/flow/scan_button.dart';
-import '../../features/scanner/flow/scan_flow.dart';
 import 'math_input.dart';
 import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
@@ -26,7 +24,6 @@ class MathEditorField extends StatefulWidget {
     this.engine,
     this.hint,
     this.compact = false,
-    this.showScanner = true,
     this.initialMode2D = true,
   });
 
@@ -34,7 +31,7 @@ class MathEditorField extends StatefulWidget {
   final L10n l10n;
   final VoidCallback? onSubmitted;
 
-  /// Suffix widget for the linear field (usually the scan button).
+  /// Optional suffix widget for the linear field.
   final Widget? trailing;
   final FocusNode? focusNode;
 
@@ -42,7 +39,6 @@ class MathEditorField extends StatefulWidget {
   final NativeEngine? engine;
   final String? hint;
   final bool compact;
-  final bool showScanner;
   final bool initialMode2D;
 
   @override
@@ -116,20 +112,6 @@ class _MathEditorFieldState extends State<MathEditorField> {
     }
   }
 
-  Widget _scanButton() {
-    return ScanFieldButton(
-      controller: widget.plainController,
-      onFilled: _onScanned,
-    );
-  }
-
-  void _onScanned(ScanOutcome outcome) {
-    final latex = outcome.result?.latex;
-    final source = (latex != null && latex.isNotEmpty) ? latex : outcome.text;
-    _editorController.loadFromLatex(source);
-    _syncToPlain();
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = widget.l10n;
@@ -167,7 +149,6 @@ class _MathEditorFieldState extends State<MathEditorField> {
               onSelectionChanged: (value) => _setMode(value.first),
             ),
             const Spacer(),
-            if (_is2DMode && widget.showScanner) _scanButton(),
           ],
         ),
         const SizedBox(height: 10),
@@ -186,8 +167,7 @@ class _MathEditorFieldState extends State<MathEditorField> {
             hint: widget.hint,
             focusNode: widget.focusNode,
             compact: widget.compact,
-            trailing:
-                widget.trailing ?? (widget.showScanner ? _scanButton() : null),
+            trailing: widget.trailing,
             onSubmitted: (_) => widget.onSubmitted?.call(),
           ),
       ],

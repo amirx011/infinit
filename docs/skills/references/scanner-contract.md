@@ -1,30 +1,26 @@
 # Scanner and camera contracts
 
 Reference material for the scanner and camera; read it before changing that
-area. The test gates in `SKILL.md` sections 5 and 11 still apply.
-
-The scanner is a second product inside the same library. It has its own hard
-rules; changing the engine must not break them.
+area. The test gates in `SKILL.md` sections 5 and 11 still apply. The scanner
+is a second product inside the same library with its own hard rules; changing
+the engine must not break them.
 
 ## Engine
 
 - One recognizer since the 2026-12 classical-to-neural replacement: an INT8
   ONNX encoder + decoder (`scanner/src/onnx_engine.*`), a byte-level
-  detokeniser (`tokenizer.*`) and the deterministic converter in
-  `core/src/foundation/presentation/latex_doc.cpp`. The classical template pipeline, the glyph bank and
-  `scan_debug` were deleted; there is no classical fallback.
+  detokeniser (`tokenizer.*`) and `core/src/foundation/presentation/latex_doc.cpp`.
+  The classical template pipeline, glyph bank and `scan_debug` are gone; no classical fallback.
 - Weights (`encoder_model.onnx`, `decoder_model.onnx`, about 31 MB) stay out of
   git. `scripts/common/fetch_scanner_model.sh` downloads and SHA-256-verifies them;
-  local and release builds stage them with `INFINIT_RECOGNIZER=1` (Android
-  stages the model by default). A build without weights reports the reader as
-  unavailable; it does not silently fall back.
+  `INFINIT_RECOGNIZER=1` stages them (Android by default); without weights the
+  reader reports unavailable, never silently falling back.
 - Photos and ink share one path: decode (stb_image, EXIF) -> 384x384 model
   input -> encoder/decoder -> LaTeX -> `latexToDocument` (kind + parts). Ink
   strokes render to a clean canvas first.
 - C ABI: `scanner_model_load`, `scanner_read` (neural), `scanner_read_ink`,
-  `scanner_cancel`, `scanner_stage`. Top-K alternatives carry their converted
-  `kind` and `parts`. The legacy session/prototype entry points are safe stubs,
-  not a working per-glyph correction session.
+  `scanner_cancel`, `scanner_stage`. Top-K alternatives carry converted `kind`
+  and `parts`; legacy per-glyph session entry points are safe stubs.
 - A reading runs in a background isolate (`Isolate.run`), never on the UI
   thread.
 
@@ -36,11 +32,10 @@ Measured in 2026-12 on the committed corpus:
 - Android `SM_A175F` (arm64-v8a): 36/36 exact, about 0.77 s per reading.
 - Converter round trip: 324/324.
 
-The corpus is small and synthetic. The product must not claim 90-100 % on
-arbitrary handwritten pages; do not turn these numbers into such a claim. Known
-gaps: the decoder has no `past_key_values` cache (latency only), and a Windows
-release built without `INFINIT_RECOGNIZER=1` ships with no reader; verify the
-build before claiming a Windows scanner.
+The corpus is small and synthetic. Never claim 90-100 % on arbitrary
+handwritten pages; do not generalise these numbers. Known gaps: no
+`past_key_values` cache (latency only), and a Windows release built without
+`INFINIT_RECOGNIZER=1` ships no reader; verify the build before claiming it.
 
 Benchmark command (from the repo root; needs the ONNX Runtime on the loader
 path):
@@ -52,17 +47,17 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
 
 ## Where the scanner lives in the UI
 
-- Every expression field gets the scanner. `ScanFieldButton` is a labelled
-  accent chip; it stays an `IconButton` because an `OutlinedButton.icon` inside
-  `suffixIcon` produced thousands of "Invisible SemanticsNodes" test failures.
+- Scan is entered from Home (`solve-action-scan`) and the notebook overflow
+  (Scan/Handwrite); expression fields and workbenches no longer carry per-field
+  scan buttons. Do not restore `ScanFieldButton` on every field.
 - The standalone "اسکنر ریاضی" page was removed (drawer index 200, `case 200`,
   `scanner_page.dart`, its test). `ScannerLabPage` remains for diagnostics only.
 - Matrices use the rows × columns grid (`matrix_input.dart`), never `;`/`,`
   text entry.
 - The source sheet offers Camera only on Android; gallery, handwriting and
-  typing are available everywhere, and desktop adds paste. `scanExpression`
-  treats a `ScanSource.camera` request off Android as no preset source and
-  opens the source sheet, so Home/notebook Scan actions still work on desktop.
+  typing work everywhere, and desktop adds paste. `scanExpression` treats a
+  `ScanSource.camera` request off Android as no preset source and opens the
+  sheet, so Home/notebook Scan still work on desktop.
 
 ## Camera: Android-only in-app Camera2
 
@@ -70,8 +65,8 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
   (`previewStart`, `previewCapture`, `previewZoom`, `previewTorch`,
   `previewFocus`, `previewStop`). No `ACTION_IMAGE_CAPTURE`, no FileProvider.
 - Linux/Windows have no in-app camera: `CameraScanPage` talks only to the
-  Android Camera2 channel, and the source sheet hides Camera off Android.
-  Desktop scanning uses a photo, the handwriting board or typed input.
+  Android channel, Camera hides off Android, and desktop scans via photo,
+  handwriting board or typed input.
 - The shared `camera.dart` system-camera shim, the `capturePhoto` channel and
   the desktop OpenCV/`desktop_camera.dart` feed were removed. The app must
   never leave itself for a photo and desktop builds link no OpenCV.
@@ -83,14 +78,13 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
 - A reading is "sure" only when `status == 'ok'`, `parseValid != false`,
   confidence `>= 0.55` and the text has no `?`. A weak reading leads with
   `Review`; a failed reading hides `Insert` and offers `Review` only. A correct
-  reading can score about 0.665, so do not raise the threshold to the review
-  screen's 0.80.
+  reading can score about 0.665; do not raise it to review's 0.80.
 - `Review` pushes the normal `ScanFlowPage`; cancelling it returns to the card,
   and `Retake` inside review keeps the camera open. A matrix reading inserts
   `parts['matrix']`, not the parser text.
 - If Android reports no camera, a permission denial or a failed start, the
-  camera page shows a clear "camera unavailable" state with a retry; the
-  source sheet, gallery, handwriting and typing still work.
+  camera page shows "camera unavailable" with a retry; the source sheet,
+  gallery, handwriting and typing still work.
 
 ## Build dependencies and packaging
 
@@ -121,6 +115,6 @@ python3 -m pytest python/tests/test_i18n_guard.py -q # 8 tests
 - `app/test/domain_layout_test.dart` pins the domain roots, rejects the
   retired flat folders, resolves every relative import/export/`part`, and
   checks that `models.dart` stays an export barrel.
-- Every new `scan.confirm.*` key goes into all 6 locale files. The old
-  `scan.camera.system` key was removed with the system-camera fallback.
+- Every new `scan.confirm.*` key goes into all 6 locale files; retired scan
+  keys are removed from all six catalogues.
 

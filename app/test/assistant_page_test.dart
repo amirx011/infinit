@@ -233,7 +233,20 @@ void main() {
               .isNotEmpty &&
           find.textContaining('Earlier verified answer').evaluate().isNotEmpty,
     );
-    expect(find.text('Fixture UI'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('assistant-load-card')),
+        matching: find.text('Fixture UI'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('assistant-model-picker')),
+        matching: find.text('Fixture UI'),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('512 MB'), findsOneWidget);
     expect(find.byKey(const ValueKey('assistant-load-model')), findsOneWidget);
     expect(
@@ -913,7 +926,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(engine.loadCount, 0);
-    expect(find.text('Fixture UI'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('assistant-load-card')),
+        matching: find.text('Fixture UI'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('assistant-model-picker')),
+        matching: find.text('Fixture UI'),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('512 MB'), findsOneWidget);
     expect(find.text('Load Model'), findsOneWidget);
 
@@ -1308,6 +1334,206 @@ void main() {
 
     expect(find.text('No math model installed'), findsOneWidget);
     expect(find.text('Open model manager'), findsWidgets);
+  });
+
+  testWidgets('composer model picker selects, loads and unloads installed models', (
+    tester,
+  ) async {
+    storage.root.createSync(recursive: true);
+    storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
+    final second = ModelSpec(
+      id: 'fixture-second',
+      name: 'Second UI',
+      url: 'http://example.invalid/second.gguf',
+      sha256: 'def',
+      sizeBytes: 4,
+      minRamMb: 512,
+      contextLength: 4096,
+      quantization: 'Q4',
+    );
+    storage.modelFile(second.id).writeAsBytesSync(const [1, 2, 3, 4]);
+    final engine = MockLlmEngine();
+    final selected = <String?>[];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AssistantPage(
+              l10n: const L10n(Locale('en')),
+              catalog: [spec, second],
+              storage: storage,
+              engine: engine,
+              activeModelId: spec.id,
+              onActiveModelChanged: (id) async => selected.add(id),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-model-picker'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('assistant-model-picker')),
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-model-picker')));
+    await tester.pumpAndSettle();
+    expect(find.text('Model'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('assistant-model-option-fixture-ui')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('assistant-model-option-fixture-second')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('assistant-model-option-fixture-second')),
+    );
+    await _pumpUntil(tester, () => selected.contains('fixture-second'));
+    await tester.pumpAndSettle();
+    expect(selected, ['fixture-second']);
+    expect(engine.loadCount, 0);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('assistant-model-picker')),
+        matching: find.text('Second UI'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('assistant-model-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('assistant-picker-load')));
+    await _pumpUntil(tester, () => engine.loadCount == 1);
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-unload'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+    expect(engine.loadCount, 1);
+
+    await tester.tap(find.byKey(const ValueKey('assistant-model-picker')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-picker-unload')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-picker-unload')));
+    await _pumpUntil(tester, () => engine.unloadCount == 1);
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-load-model'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.pumpAndSettle();
+    expect(engine.unloadCount, 1);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+  });
+
+  testWidgets('composer model picker can open the model manager', (
+    tester,
+  ) async {
+    storage.root.createSync(recursive: true);
+    storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AssistantPage(
+              l10n: const L10n(Locale('en')),
+              catalog: [spec],
+              storage: storage,
+              engine: MockLlmEngine(),
+              activeModelId: spec.id,
+            ),
+          ),
+        ),
+      ),
+    );
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-model-picker'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('assistant-model-picker')),
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-model-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('assistant-picker-manage')));
+    await tester.pumpAndSettle();
+    expect(find.text('Math reasoning models'), findsWidgets);
+  });
+
+  testWidgets('composer model picker fits a narrow RTL phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    storage.root.createSync(recursive: true);
+    storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        locale: const Locale('fa'),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: AssistantPage(
+              l10n: const L10n(Locale('fa')),
+              catalog: [spec],
+              storage: storage,
+              engine: MockLlmEngine(),
+              activeModelId: spec.id,
+            ),
+          ),
+        ),
+      ),
+    );
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-model-picker'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('assistant-model-picker')),
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-model-picker')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('assistant-model-option-fixture-ui')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('assistant-picker-manage')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   test('assistant preferences persist across restarts', () async {

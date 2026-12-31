@@ -7,9 +7,9 @@ The English study library is hosted separately at <https://amirx011.github.io/in
 The source and built Pages artifact live in [`amirx011/infinit-study`](https://github.com/amirx011/infinit-study). This repository keeps only the client integration:
 
 - `app/lib/src/features/study/study_site.dart` — hosted URL, reader query parameters, navigation allow-list and system-browser fallback;
-- `app/lib/src/features/study/pages/study_browser_page.dart` — in-app WebView with load-error fallback;
+- `app/lib/src/features/study/pages/study_browser_page.dart` — in-app WebView with load-error fallback and retry;
 - `app/lib/src/features/assistant/harness/study_library.dart` — remote `window.STUDY_DATA` loader for conceptual assistant answers;
-- `app/test/study_site_test.dart`, `app/test/study_library_test.dart` — URL, navigation, fallback and fixture tests;
+- `app/test/study_site_test.dart`, `app/test/study_library_test.dart` — URL, navigation, error-filter, retry/cache and fixture tests;
 - this document — the schema and build contract.
 
 Nothing from the library ships inside the app or its packages.
@@ -26,9 +26,15 @@ node build.mjs
 
 `build.mjs` inlines React, ReactDOM, htm, the article data and the three.js scene bundle, and renders every LaTeX formula to MathML with KaTeX at build time. It writes `index.html` in the clone. The Pages workflow in `infinit-study` runs on every push to `main`: scene checks, build, size and structure guards, then GitHub Pages deploy. Build-enforced size caps are 4 MiB for the whole HTML and 700 KiB for the three.js scene bundle. `npm run check` runs the scene tests.
 
+## Loading and failure handling
+
+- Only HTTP or resource failures on the hosted document path are fatal; a missing favicon, external subresource or Android's missing `isForMainFrame` flag must not replace a loaded library page.
+- The in-app error state offers **Try again** (recreate the WebView and reload) and **Open in the system browser**; WebView-unavailable keeps the external-browser fallback.
+- The assistant's in-memory library cache stores only a non-empty index, so an offline launch retries on the next turn instead of pinning an empty index for the session.
+
 ## Tests
 
-`app/test/study_site_test.dart` checks the public URL, reader query builder, navigation allow-list and WebView-unavailable fallback. `app/test/study_library_test.dart` checks remote payload loading and extraction against inline fixtures, including the empty fallback on malformed or unavailable payloads.
+`app/test/study_site_test.dart` checks the public URL, reader query builder, navigation allow-list, main-document error filtering and WebView-unavailable fallback. `app/test/study_library_test.dart` checks remote payload loading and extraction against inline fixtures, retry after an offline failure, and the empty fallback on malformed or unavailable payloads.
 
 ## Content schema
 

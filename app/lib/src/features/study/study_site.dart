@@ -54,6 +54,33 @@ class StudySiteLauncher {
     return path == trimmed;
   }
 
+  /// True for the hosted library's main document path (with or without a
+  /// trailing slash), regardless of query or fragment.
+  static bool isSiteDocumentUri(Uri uri) {
+    if (!isSiteUri(uri)) return false;
+    final basePath = baseUri.path;
+    final trimmed = basePath.endsWith('/')
+        ? basePath.substring(0, basePath.length - 1)
+        : basePath;
+    return uri.path == basePath || uri.path == trimmed;
+  }
+
+  /// Whether a WebView resource error belongs to the page itself.
+  ///
+  /// Android does not always fill `isForMainFrame` for subresource failures, so
+  /// a missing flag only counts when the failing URL is the library document.
+  static bool isMainFrameError({required bool? isForMainFrame, String? url}) {
+    if (isForMainFrame == false) return false;
+    if (isForMainFrame == true) return true;
+    final uri = url == null ? null : Uri.tryParse(url);
+    return uri != null && isSiteDocumentUri(uri);
+  }
+
+  /// Only HTTP failures on the hosted document itself are fatal; a missing
+  /// favicon or other subresource must not replace a working library page.
+  static bool shouldFailOnHttpError(Uri? uri) =>
+      uri != null && isSiteDocumentUri(uri);
+
   /// Navigation allowed inside the study WebView: the hosted library plus the
   /// `infinit://solve` deep link handled by the app.
   static bool isAllowedNavigation(Uri uri) {

@@ -1088,6 +1088,13 @@ class _NotebookPageState extends State<NotebookPage> {
           ),
         const SizedBox(width: 6),
         _variablesPill(context, l, narrow: narrow, count: count),
+        if (_workspace.store != null)
+          _toolIcon(
+            Icons.folder_open_rounded,
+            l.t(I18nKeys.ui_notebook_open),
+            () => unawaited(_openSaved()),
+            key: const ValueKey('notebook-open'),
+          ),
         PopupMenuButton<_NotebookAction>(
           tooltip: l.t(I18nKeys.ui_notebook_file),
           onSelected: _onAction,
@@ -1277,6 +1284,46 @@ class _NotebookPageState extends State<NotebookPage> {
     required int count,
   }) {
     final c = context.colors;
+    if (narrow) {
+      return IconButton(
+        key: const ValueKey('notebook-variables'),
+        tooltip: l.t(I18nKeys.ui_notebook_variables),
+        onPressed: _toggleInspector,
+        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+        padding: EdgeInsets.zero,
+        icon: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            const Icon(Icons.data_object_rounded, size: 19),
+            if (count > 0)
+              PositionedDirectional(
+                top: -5,
+                end: -8,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 15),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: c.accentSoft,
+                    borderRadius: BorderRadius.circular(OdeRadius.pill),
+                    border: Border.all(color: c.line, width: OdeBorder.hairline),
+                  ),
+                  child: Text(
+                    l.n(count),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: OdeType.micro,
+                      fontWeight: FontWeight.w700,
+                      color: c.accent,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     return Tooltip(
       message: l.t(I18nKeys.ui_notebook_variables),
       child: OdeTapSurface(
@@ -1417,8 +1464,14 @@ class _NotebookPageState extends State<NotebookPage> {
     ),
   );
 
-  static Widget _toolIcon(IconData icon, String tooltip, VoidCallback? onTap) {
+  static Widget _toolIcon(
+    IconData icon,
+    String tooltip,
+    VoidCallback? onTap, {
+    Key? key,
+  }) {
     return IconButton(
+      key: key,
       tooltip: tooltip,
       onPressed: onTap,
       icon: Icon(icon, size: 19),

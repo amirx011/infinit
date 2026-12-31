@@ -18,6 +18,7 @@ import 'package:infinit/src/shared/charts/charts.dart';
 import 'package:infinit/src/shared/editor/math_editor_view.dart';
 import 'package:infinit/src/shared/models/models.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/widgets/widgets.dart';
 
 /// A notebook file whose writes can be held open, so a widget test can close
 /// the dialog while a delete is still being persisted.
@@ -1192,6 +1193,87 @@ void main() {
       FlutterError.onError = previous;
     }
     expect(errors, isEmpty, reason: errors.join('\n'));
+  });
+
+  testWidgets('mobile Variables is a plain icon control without the pill', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+
+    final variables = find.byKey(const ValueKey('notebook-variables'));
+    expect(variables, findsOneWidget);
+    expect(tester.widget(variables), isA<IconButton>());
+    expect(
+      find.ancestor(of: variables, matching: find.byType(OdeTapSurface)),
+      findsNothing,
+    );
+    expect(find.text('Variables'), findsNothing);
+    expect(find.byTooltip('Variables'), findsOneWidget);
+
+    await tester.ensureVisible(variables);
+    await tester.tap(variables);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
+
+  testWidgets('desktop Variables keeps the labelled pill', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_page());
+    await tester.pumpAndSettle();
+
+    final variables = find.byKey(const ValueKey('notebook-variables'));
+    expect(
+      find.ancestor(of: variables, matching: find.byType(OdeTapSurface)),
+      findsOneWidget,
+    );
+    expect(find.text('Variables'), findsOneWidget);
+  });
+
+  testWidgets('toolbar Open action opens saved notebooks directly', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final storage = MemoryNotebookStorage(
+      jsonEncode({
+        'schema': NotebookStore.storageSchema,
+        'saved': <dynamic>[],
+        'autosave': NotebookDocument.empty().toJson(),
+        'autosave_name': '',
+        'autosave_id': '',
+      }),
+    );
+    final store = NotebookStore(storage);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: NotebookPage(
+            engine: null,
+            l10n: const L10n(Locale('en')),
+            store: store,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final open = find.byKey(const ValueKey('notebook-open'));
+    expect(open, findsOneWidget);
+    expect(find.byTooltip('Open'), findsOneWidget);
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    expect(find.text('Saved notebooks'), findsOneWidget);
+    expect(find.text('No saved notebooks yet.'), findsOneWidget);
   });
 
   testWidgets('deleting a saved notebook after closing the dialog is safe', (

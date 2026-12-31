@@ -89,6 +89,13 @@ void main() {
     await tester.tap(find.text('Separate the variables'));
     await tester.pumpAndSettle();
     expect(find.text('BODY'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(StepCard),
+        matching: find.byType(Positioned),
+      ),
+      findsNothing,
+    );
 
     final semantics = tester.widget<Semantics>(
       find

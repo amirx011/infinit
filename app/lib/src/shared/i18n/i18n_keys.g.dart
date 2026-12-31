@@ -56,7 +56,6 @@ abstract final class I18nKeys {
   static const String assistant_err_tool_loop = 'assistant.err.tool_loop';
   static const String assistant_err_unavailable = 'assistant.err.unavailable';
   static const String assistant_err_unknown_tool = 'assistant.err.unknown_tool';
-  static const String assistant_exact_core_note = 'assistant.exact_core_note';
   static const String assistant_expand = 'assistant.expand';
   static const String assistant_explain_with = 'assistant.explain_with';
   static const String assistant_explanation = 'assistant.explanation';
@@ -89,6 +88,8 @@ abstract final class I18nKeys {
   static const String assistant_load_model = 'assistant.load_model';
   static const String assistant_loading_model = 'assistant.loading_model';
   static const String assistant_model_load_hint = 'assistant.model_load_hint';
+  static const String assistant_model_picker_title = 'assistant.model_picker_title';
+  static const String assistant_model_picker_tooltip = 'assistant.model_picker_tooltip';
   static const String assistant_model_ram_requirement = 'assistant.model_ram_requirement';
   static const String assistant_models_active = 'assistant.models.active';
   static const String assistant_models_cancel = 'assistant.models.cancel';
@@ -1871,8 +1872,6 @@ abstract final class I18nKeys {
   static const String scan_board_undo = 'scan.board_undo';
   static const String scan_board_unreadable = 'scan.board_unreadable';
   static const String scan_board_use = 'scan.board_use';
-  static const String scan_button_label = 'scan.button.label';
-  static const String scan_button_tooltip = 'scan.button.tooltip';
   static const String scan_camera_capture = 'scan.camera.capture';
   static const String scan_camera_flash = 'scan.camera.flash';
   static const String scan_camera_hint = 'scan.camera.hint';
@@ -5663,7 +5662,6 @@ abstract final class I18nKeys {
   static const String ui_linear_algebra = 'ui.linear_algebra';
   static const String ui_list_separator = 'ui.list_separator';
   static const String ui_llm_max_ctx = 'ui.llm_max_ctx';
-  static const String ui_llm_settings_note = 'ui.llm_settings_note';
   static const String ui_llm_threads = 'ui.llm_threads';
   static const String ui_llm_threads_auto = 'ui.llm_threads_auto';
   static const String ui_local_preferences = 'ui.local_preferences';

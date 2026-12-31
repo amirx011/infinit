@@ -4,7 +4,6 @@ import '../../../shared/charts/charts.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/models/models.dart';
 import '../../../engine/native_engine.dart';
-import '../../../features/scanner/flow/scan_button.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/calc_widgets.dart';
@@ -181,7 +180,6 @@ class _ContinuityPageState extends State<ContinuityPage> {
                     size: 20,
                     color: c.muted,
                   ),
-                  suffixIcon: ScanFieldButton(controller: _input),
                 ),
                 onSubmitted: (_) => _compute(),
               ),

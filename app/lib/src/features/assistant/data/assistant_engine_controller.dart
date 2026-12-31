@@ -33,6 +33,27 @@ class AssistantLoadedModel {
   final GgufInfo? info;
 }
 
+/// One installed model offered by the assistant's inline composer picker.
+class AssistantModelChoice {
+  const AssistantModelChoice({
+    required this.id,
+    required this.name,
+    required this.available,
+    this.quantization = '',
+    this.minRamMb = 0,
+    this.spec,
+    this.entry,
+  });
+
+  final String id;
+  final String name;
+  final bool available;
+  final String quantization;
+  final int minRamMb;
+  final ModelSpec? spec;
+  final ModelRegistryEntry? entry;
+}
+
 /// Owns the single [LlmEngine] shared by the standalone assistant page and the
 /// global floating assistant host.
 ///
@@ -89,6 +110,7 @@ class AssistantEngineController extends ChangeNotifier {
   String? _selectedModelPath;
   bool _selectedAvailable = false;
   ModelOverrides _selectedOverrides = const ModelOverrides();
+  List<AssistantModelChoice> _modelChoices = const [];
   bool _disposed = false;
   bool _selectionResolved = false;
 
@@ -128,6 +150,10 @@ class AssistantEngineController extends ChangeNotifier {
   String? get selectedModelPath => _selectedModelPath;
   bool get selectedAvailable => _selectedAvailable;
   ModelOverrides get selectedOverrides => _selectedOverrides;
+
+  /// Installed models found on disk during the last selection resolution.
+  List<AssistantModelChoice> get modelChoices =>
+      List.unmodifiable(_modelChoices);
 
   String get selectedName =>
       _selectedSpec?.name ?? _selectedEntry?.name ?? _selectedModelId ?? '';
@@ -236,6 +262,7 @@ class AssistantEngineController extends ChangeNotifier {
       final selectedId = (configured != null && configured.isNotEmpty)
           ? configured
           : registry.activeModelId;
+      final choices = _buildChoices(storage, registry);
       if (selectedId == null || selectedId.isEmpty) {
         _applySelection(
           modelId: null,
@@ -244,6 +271,7 @@ class AssistantEngineController extends ChangeNotifier {
           path: null,
           available: false,
           overrides: const ModelOverrides(),
+          choices: choices,
         );
         return;
       }
@@ -278,6 +306,7 @@ class AssistantEngineController extends ChangeNotifier {
         path: path,
         available: available,
         overrides: entry?.overrides ?? const ModelOverrides(),
+        choices: choices,
       );
     } catch (error) {
       if (_disposed || generation != _selectionGeneration) return;
@@ -288,9 +317,92 @@ class AssistantEngineController extends ChangeNotifier {
         path: null,
         available: false,
         overrides: const ModelOverrides(),
+        choices: _modelChoices,
         error: error,
       );
     }
+  }
+
+  List<AssistantModelChoice> _buildChoices(
+    ModelStorage storage,
+    ModelRegistryStore registry,
+  ) {
+    ModelSpec? specForEntry(ModelRegistryEntry entry) {
+      for (final spec in _catalog) {
+        if (spec.id == entry.id || spec.id == entry.specId) {
+          return spec;
+        }
+      }
+      return null;
+    }
+
+    final choices = <String, AssistantModelChoice>{};
+    for (final spec in _catalog) {
+      final path = storage.modelFile(spec.id).path;
+      if (!File(path).existsSync()) continue;
+      ModelRegistryEntry? entry = registry.entry(spec.id);
+      entry ??= _entryWithSpec(registry, spec.id);
+      choices[spec.id] = AssistantModelChoice(
+        id: spec.id,
+        name: spec.name,
+        available: true,
+        quantization: entry != null && entry.quantization.isNotEmpty
+            ? entry.quantization
+            : spec.quantization,
+        minRamMb: spec.minRamMb,
+        spec: spec,
+        entry: entry,
+      );
+    }
+    for (final entry in registry.entries) {
+      if (!entry.exists) continue;
+      final spec = specForEntry(entry);
+      final id = spec?.id ?? entry.id;
+      if (choices.containsKey(id)) continue;
+      choices[id] = AssistantModelChoice(
+        id: id,
+        name: spec?.name ?? entry.name,
+        available: true,
+        quantization: entry.quantization.isNotEmpty
+            ? entry.quantization
+            : (spec?.quantization ?? ''),
+        minRamMb: spec != null && spec.minRamMb > 0
+            ? spec.minRamMb
+            : entry.minRamMb,
+        spec: spec,
+        entry: entry,
+      );
+    }
+    final list = choices.values.toList(growable: false)
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return list;
+  }
+
+  static ModelRegistryEntry? _entryWithSpec(
+    ModelRegistryStore registry,
+    String specId,
+  ) {
+    for (final entry in registry.entries) {
+      if (entry.specId == specId) return entry;
+    }
+    return null;
+  }
+
+  bool _sameChoices(
+    List<AssistantModelChoice> a,
+    List<AssistantModelChoice> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].name != b[i].name ||
+          a[i].available != b[i].available ||
+          a[i].quantization != b[i].quantization ||
+          a[i].minRamMb != b[i].minRamMb) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void _applySelection({
@@ -300,15 +412,18 @@ class AssistantEngineController extends ChangeNotifier {
     required String? path,
     required bool available,
     required ModelOverrides overrides,
+    required List<AssistantModelChoice> choices,
     Object? error,
   }) {
     final previous = _selectedOverrides;
+    final choicesChanged = !_sameChoices(_modelChoices, choices);
     final changed =
         _selectedModelId != modelId ||
         _selectedSpec?.id != spec?.id ||
         _selectedEntry?.id != entry?.id ||
         _selectedModelPath != path ||
         _selectedAvailable != available ||
+        choicesChanged ||
         previous.chatTemplateMode != overrides.chatTemplateMode ||
         previous.enableToolCalling != overrides.enableToolCalling ||
         previous.enableThinking != overrides.enableThinking ||
@@ -319,12 +434,44 @@ class AssistantEngineController extends ChangeNotifier {
     _selectedModelPath = path;
     _selectedAvailable = available;
     _selectedOverrides = overrides;
+    _modelChoices = choices;
     _selectionResolved = true;
     if (error != null) {
       _inspectionWarning = '$error';
       debugPrint('Infinit assistant: model selection failed: $error');
     }
     if (changed && !_disposed) notifyListeners();
+  }
+
+  /// Selects an installed model without loading it, persisting the choice in
+  /// the registry when the model has an entry.  Loading stays explicit.
+  Future<void> selectModel(String? modelId) async {
+    if (_disposed) return;
+    final id = modelId == null || modelId.trim().isEmpty
+        ? null
+        : modelId.trim();
+    _activeModelId = id;
+    try {
+      final storage = _storage ??= ModelStorage(
+        await ModelStorage.defaultDirectory(),
+      );
+      final registry = ModelRegistryStore.file(storage.registryFile());
+      try {
+        await registry.load();
+      } catch (_) {
+        // A corrupt or missing registry must not block selection.
+      }
+      if (id == null) {
+        await registry.setActive(null);
+      } else {
+        final entry = registry.entry(id) ?? _entryWithSpec(registry, id);
+        if (entry != null) await registry.setActive(entry.id);
+      }
+    } catch (_) {
+      // Selection still resolves from the configured id and storage below.
+    }
+    if (_disposed) return;
+    await resolveSelection();
   }
 
   /// Explicitly loads the selected model.  Concurrent calls share one load.
