@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../shared/charts/charts.dart';
 import '../../../shared/i18n/l10n.dart';
@@ -101,26 +102,75 @@ class NotebookResultView extends StatelessWidget {
       );
     }
     final exact = !result.numericOnly;
+    final copyText = _copyText();
+    final assistant = AssistantActionsScope.maybeOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (result.typeId.isNotEmpty &&
-                l10n.has('ui.type.${result.typeId}'))
-              _ResultBadge(
-                label: l10n.t('ui.type.${result.typeId}'),
-                color: c.accent,
-                background: c.accentSoft,
+            Expanded(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (result.typeId.isNotEmpty &&
+                      l10n.has('ui.type.${result.typeId}'))
+                    _ResultBadge(
+                      label: l10n.t('ui.type.${result.typeId}'),
+                      color: c.accent,
+                      background: c.accentSoft,
+                    ),
+                  _ResultBadge(
+                    label: l10n.t(exact ? 'ui.method.exact' : 'ui.approximate'),
+                    color: exact ? c.success : c.warning,
+                    background: exact ? c.successSoft : c.warningSoft,
+                  ),
+                ],
               ),
-            _ResultBadge(
-              label: l10n.t(exact ? 'ui.method.exact' : 'ui.approximate'),
-              color: exact ? c.success : c.warning,
-              background: exact ? c.successSoft : c.warningSoft,
             ),
+            if (copyText.isNotEmpty || assistant != null) ...[
+              const SizedBox(width: 6),
+              Wrap(
+                spacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (copyText.isNotEmpty)
+                    _QuickAction(
+                      key: const ValueKey('notebook-result-copy'),
+                      tooltip: l10n.t('ui.copy'),
+                      icon: Icons.copy_rounded,
+                      onTap: () => _copyAnswer(context, copyText),
+                    ),
+                  if (assistant != null)
+                    _QuickAction(
+                      key: const ValueKey('notebook-result-explain'),
+                      tooltip: l10n.t('assistant.explain_with'),
+                      icon: Icons.psychology_alt_rounded,
+                      onTap: () => assistant.onExplain(
+                        AssistantExplainRequest(
+                          problem: source,
+                          result: copyText,
+                          steps: [
+                            for (final step in result.steps)
+                              [step.title, step.latex]
+                                  .where((part) => part.trim().isNotEmpty)
+                                  .join(': '),
+                          ],
+                          workbench: 'notebook',
+                          typeLabel:
+                              result.typeId.isNotEmpty &&
+                                  l10n.has('ui.type.${result.typeId}')
+                              ? l10n.t('ui.type.${result.typeId}')
+                              : '',
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 8),
@@ -135,11 +185,11 @@ class NotebookResultView extends StatelessWidget {
                   '${result.variable} = ${result.finiteSolutions.join(', ')}',
               latex: _rootsLatex(),
             ),
-            size: 21,
+            size: OdeType.headline,
             accent: true,
           )
         else if (answer != null)
-          MathBlock(math: answer, size: 21, accent: true),
+          MathBlock(math: answer, size: OdeType.headline, accent: true),
         if (set != null) ...[
           const SizedBox(height: 12),
           Text(
@@ -150,7 +200,7 @@ class NotebookResultView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          MathBlock(math: set, size: 18),
+          MathBlock(math: set, size: OdeType.titleLarge),
         ],
         if (result.steps.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -178,6 +228,24 @@ class NotebookResultView extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  String _copyText() {
+    if (result.resultExpr.trim().isNotEmpty) return result.resultExpr.trim();
+    if (result.finiteSolutions.isNotEmpty) {
+      return result.finiteSolutions.join(', ');
+    }
+    if (result.solutionSet.trim().isNotEmpty) {
+      return result.solutionSet.trim();
+    }
+    return '';
+  }
+
+  Future<void> _copyAnswer(BuildContext context, String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
   }
 
   String _rootsLatex() {
@@ -218,8 +286,11 @@ class _ResultBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.bodySmall
-            ?.copyWith(color: color, fontSize: 11, fontWeight: FontWeight.w700),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: color,
+          fontSize: OdeType.micro,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -280,7 +351,7 @@ class _ErrorBlock extends StatelessWidget {
                 color: c.muted,
                 fontFamily: 'DejaVu Sans Mono',
                 fontFamilyFallback: const ['monospace', 'Vazirmatn'],
-                fontSize: 11,
+                fontSize: OdeType.micro,
               ),
             ),
           ],
@@ -371,7 +442,7 @@ class _KernelStepsState extends State<_KernelSteps> {
                               l.n(i + 1),
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                    fontSize: 11,
+                                    fontSize: OdeType.micro,
                                     fontWeight: FontWeight.w700,
                                     color: c.accent,
                                   ),
@@ -407,7 +478,7 @@ class _KernelStepsState extends State<_KernelSteps> {
                             pretty: widget.steps[i].latex,
                             latex: widget.steps[i].latex,
                           ),
-                          size: 17,
+                          size: OdeType.titleLarge,
                         ),
                       ],
                       if (widget.steps[i].noteKey.isNotEmpty) ...[
@@ -435,7 +506,7 @@ class _KernelStepsState extends State<_KernelSteps> {
                             pretty: widget.steps[i].noteMath,
                             latex: widget.steps[i].noteMath,
                           ),
-                          size: 15,
+                          size: OdeType.title,
                         ),
                       ],
                     ],
@@ -825,6 +896,47 @@ class _ResultPlotState extends State<_ResultPlot> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Tooltip(
+      message: tooltip,
+      child: OdeTapSurface(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(OdeRadius.xs),
+        hoverColor: c.accent.withValues(alpha: 0.10),
+        childBuilder: (context, hovered, focused) {
+          final active = hovered || focused;
+          return Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: active ? c.accentSoft : c.card,
+              borderRadius: BorderRadius.circular(OdeRadius.xs),
+              border: Border.all(
+                color: active ? c.accent.withValues(alpha: 0.45) : c.line,
+              ),
+            ),
+            child: Icon(icon, size: 16, color: active ? c.accent : c.muted),
+          );
+        },
+      ),
     );
   }
 }

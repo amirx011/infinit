@@ -8,6 +8,7 @@ import '../../../features/scanner/flow/scan_button.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 enum _TrajectoryMode { envelope, orthogonal, oblique }
 
@@ -265,7 +266,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
                 style: const TextStyle(
                   fontFamily: 'DejaVu Sans Mono',
                   fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                  fontSize: 16,
+                  fontSize: OdeType.title,
                   height: 1.5,
                 ),
                 decoration: InputDecoration(
@@ -369,12 +370,12 @@ class _EnvelopePageState extends State<EnvelopePage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _solve,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.alt_route_rounded, size: 19),
@@ -393,6 +394,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
         ),
       ],
     );
+    final plot = _fieldPlot(l, c);
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -427,11 +429,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(
-              result: _result!,
-              l10n: l,
-              visual: _fieldPlot(l, c),
-            ),
+            child: ResultView(result: _result!, l10n: l, visual: plot),
           ),
         ],
       ],
@@ -441,6 +439,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 
@@ -509,7 +508,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
       controller: controller,
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.left,
-      style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+      style: const TextStyle(fontFamily: 'monospace', fontSize: OdeType.body),
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,

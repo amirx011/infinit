@@ -25,6 +25,8 @@ class SavedPage extends StatefulWidget {
     required this.onOpenModule,
     required this.destinationFor,
     required this.areaFor,
+    this.onOpenAssistant,
+    this.onStudySite,
   });
 
   final L10n l10n;
@@ -32,6 +34,8 @@ class SavedPage extends StatefulWidget {
   final ValueChanged<int> onOpenModule;
   final SavedDestination? Function(int page) destinationFor;
   final String Function(int page) areaFor;
+  final VoidCallback? onOpenAssistant;
+  final VoidCallback? onStudySite;
 
   @override
   State<SavedPage> createState() => _SavedPageState();
@@ -57,12 +61,16 @@ class _SavedPageState extends State<SavedPage> {
     final moduleSource = settings.moduleFavorites;
     final query = _query.trim().toLowerCase();
 
-    final areas = <String>{
-      for (final entry in source)
-        if (widget.areaFor(entry.page).isNotEmpty) widget.areaFor(entry.page),
-      for (final page in moduleSource)
-        if (widget.areaFor(page).isNotEmpty) widget.areaFor(page),
-    }.toList()..sort();
+    final areaCounts = <String, int>{};
+    for (final entry in source) {
+      final area = widget.areaFor(entry.page);
+      if (area.isNotEmpty) areaCounts[area] = (areaCounts[area] ?? 0) + 1;
+    }
+    for (final page in moduleSource) {
+      final area = widget.areaFor(page);
+      if (area.isNotEmpty) areaCounts[area] = (areaCounts[area] ?? 0) + 1;
+    }
+    final areas = areaCounts.keys.toList()..sort();
     // Deleting the last bookmark of a selected area must not leave the page
     // filtered by a chip that no longer exists.
     final activeArea = _area != null && areas.contains(_area) ? _area : null;
@@ -89,9 +97,67 @@ class _SavedPageState extends State<SavedPage> {
           .contains(query);
     }).toList();
 
+    final actions =
+        <
+          ({
+            String key,
+            IconData icon,
+            String title,
+            String subtitle,
+            VoidCallback onTap,
+          })
+        >[
+          if (widget.onOpenAssistant != null)
+            (
+              key: 'assistant',
+              icon: Icons.psychology_alt_rounded,
+              title: l.t('ui.assistant'),
+              subtitle: l.t('assistant.subtitle'),
+              onTap: widget.onOpenAssistant!,
+            ),
+          if (widget.onStudySite != null)
+            (
+              key: 'study-library',
+              icon: Icons.auto_stories_outlined,
+              title: l.t('ui.study_library'),
+              subtitle: l.t('ui.study_notes'),
+              onTap: widget.onStudySite!,
+            ),
+        ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (actions.isNotEmpty) ...[
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = OdeSpace.lg;
+              final columns = ((constraints.maxWidth + gap) / (340 + gap))
+                  .floor()
+                  .clamp(1, 6);
+              final itemWidth =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final action in actions)
+                    SizedBox(
+                      width: itemWidth,
+                      child: _LibraryActionCard(
+                        key: ValueKey('library-action-${action.key}'),
+                        icon: action.icon,
+                        title: action.title,
+                        subtitle: action.subtitle,
+                        onTap: action.onTap,
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: OdeSpace.lg),
+        ],
         TextField(
           controller: _search,
           onChanged: (value) => setState(() => _query = value),
@@ -119,12 +185,14 @@ class _SavedPageState extends State<SavedPage> {
             children: [
               _FilterChip(
                 label: l.t('ui.all_areas'),
+                count: source.length + moduleSource.length,
                 selected: activeArea == null,
                 onTap: () => setState(() => _area = null),
               ),
               for (final area in areas)
                 _FilterChip(
                   label: area,
+                  count: areaCounts[area] ?? 0,
                   selected: activeArea == area,
                   onTap: () => setState(() => _area = area),
                 ),
@@ -158,19 +226,38 @@ class _SavedPageState extends State<SavedPage> {
             SectionLabel(
               l.t('ui.saved_problems'),
               icon: Icons.bookmark_outline_rounded,
+              trailing: _CountPill(label: l.n(entries.length)),
             ),
             const SizedBox(height: OdeSpace.sm),
-            for (final entry in entries) ...[
-              _SavedRow(
-                entry: entry,
-                l10n: l,
-                destination: widget.destinationFor(entry.page),
-                area: widget.areaFor(entry.page),
-                onOpen: () => widget.onOpen(entry),
-                onDelete: () => _delete(context, settings, entry),
-              ),
-              const SizedBox(height: OdeSpace.sm),
-            ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const gap = OdeSpace.md;
+                final columns = constraints.maxWidth >= 760 ? 2 : 1;
+                final width =
+                    (constraints.maxWidth - gap * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final entry in entries)
+                      SizedBox(
+                        width: width,
+                        child: _SavedRow(
+                          key: ValueKey(
+                            'saved-entry-${entry.page}-${entry.at}-${entry.input}',
+                          ),
+                          entry: entry,
+                          l10n: l,
+                          destination: widget.destinationFor(entry.page),
+                          area: widget.areaFor(entry.page),
+                          onOpen: () => widget.onOpen(entry),
+                          onDelete: () => _delete(context, settings, entry),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ],
         ],
       ],
@@ -222,6 +309,123 @@ class _SavedPageState extends State<SavedPage> {
   }
 }
 
+class _LibraryActionCard extends StatelessWidget {
+  const _LibraryActionCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final body = Theme.of(context).textTheme;
+    return OdeTapSurface(
+      onTap: onTap,
+      borderRadius: OdeRadius.card,
+      color: c.card,
+      hoverColor: c.accent.withValues(alpha: 0.05),
+      childBuilder: (context, hovered, focused) {
+        final active = hovered || focused;
+        return Container(
+          constraints: const BoxConstraints(minHeight: 84),
+          decoration: BoxDecoration(
+            borderRadius: OdeRadius.card,
+            border: Border.all(
+              color: active ? c.accent.withValues(alpha: 0.55) : c.line,
+              width: active ? OdeBorder.focusRing : OdeBorder.hairline,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Row(
+            children: [
+              Container(
+                width: 4,
+                constraints: const BoxConstraints(minHeight: 84),
+                color: active ? c.accent : c.accent.withValues(alpha: 0.45),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 12, 14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: active ? c.accentSoft : c.cardAlt,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: active
+                                ? c.accent.withValues(alpha: 0.4)
+                                : c.line,
+                          ),
+                        ),
+                        child: Icon(icon, size: 20, color: c.accent),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: body.titleSmall?.copyWith(
+                                fontSize: OdeType.title,
+                                fontWeight: FontWeight.w700,
+                                color: active ? c.accent : c.text,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              subtitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: body.bodySmall?.copyWith(
+                                color: c.muted,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: active ? c.accentSoft : c.cardAlt,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: c.line),
+                        ),
+                        child: Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 15,
+                          color: active ? c.accent : c.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _SavedModuleRow extends StatelessWidget {
   const _SavedModuleRow({
     required this.page,
@@ -246,10 +450,11 @@ class _SavedModuleRow extends StatelessWidget {
     final label = destination?.label ?? l10n.t('ui.unknown_workbench');
     return SoftCard(
       padding: EdgeInsets.zero,
-      child: InkWell(
+      child: OdeTapSurface(
         onTap: onOpen,
         borderRadius: OdeRadius.card,
-        child: Padding(
+        hoverColor: c.accent.withValues(alpha: 0.04),
+        childBuilder: (context, hovered, focused) => Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(
             OdeSpace.lg,
             OdeSpace.md,
@@ -276,9 +481,7 @@ class _SavedModuleRow extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'SpaceGrotesk',
-                        fontSize: 14,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: c.text,
                       ),
@@ -291,7 +494,7 @@ class _SavedModuleRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Vazirmatn',
-                          fontSize: 11,
+                          fontSize: OdeType.micro,
                           color: c.muted,
                         ),
                       ),
@@ -325,38 +528,110 @@ class _FilterChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.count,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final int? count;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Material(
-      color: selected ? c.accent.withValues(alpha: 0.10) : c.card,
-      borderRadius: BorderRadius.circular(OdeRadius.pill),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(OdeRadius.pill),
-        child: Container(
+    final radius = BorderRadius.circular(OdeRadius.pill);
+    return OdeTapSurface(
+      onTap: onTap,
+      borderRadius: radius,
+      color: selected ? c.accentSoft : c.card,
+      hoverColor: c.accent.withValues(alpha: 0.08),
+      childBuilder: (context, hovered, focused) {
+        final active = selected || hovered || focused;
+        return Container(
+          constraints: const BoxConstraints(minHeight: 36),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(OdeRadius.pill),
+            borderRadius: radius,
             border: Border.all(
-              color: selected ? c.accent.withValues(alpha: 0.45) : c.line,
+              color: active
+                  ? c.accent.withValues(alpha: selected ? 0.6 : 0.4)
+                  : c.line,
+              width: selected ? OdeBorder.focusRing : OdeBorder.hairline,
             ),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontFamily: 'Vazirmatn',
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? c.accent : c.text,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Vazirmatn',
+                  fontSize: OdeType.caption,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: active ? c.accent : c.text,
+                ),
+              ),
+              if (count != null && count! > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  constraints: const BoxConstraints(minWidth: 18),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? c.accent
+                        : active
+                        ? c.accentSoft
+                        : c.cardAlt,
+                    borderRadius: BorderRadius.circular(OdeRadius.pill),
+                  ),
+                  child: Text(
+                    L10n.of(context).n(count!),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: OdeType.micro,
+                      fontWeight: FontWeight.w700,
+                      color: selected
+                          ? c.background
+                          : active
+                          ? c.accent
+                          : c.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
+        );
+      },
+    );
+  }
+}
+
+class _CountPill extends StatelessWidget {
+  const _CountPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: c.cardAlt,
+        borderRadius: BorderRadius.circular(OdeRadius.pill),
+        border: Border.all(color: c.line),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          fontSize: OdeType.micro,
+          fontWeight: FontWeight.w700,
+          color: c.muted,
         ),
       ),
     );
@@ -365,6 +640,7 @@ class _FilterChip extends StatelessWidget {
 
 class _SavedRow extends StatelessWidget {
   const _SavedRow({
+    super.key,
     required this.entry,
     required this.l10n,
     required this.destination,
@@ -390,16 +666,25 @@ class _SavedRow extends StatelessWidget {
         '${date.year.toString().padLeft(4, '0')}-'
         '${date.month.toString().padLeft(2, '0')}-'
         '${date.day.toString().padLeft(2, '0')}';
-    return SoftCard(
-      padding: EdgeInsets.zero,
-      child: InkWell(
-        onTap: onOpen,
-        borderRadius: OdeRadius.card,
-        child: Padding(
+    return OdeTapSurface(
+      onTap: onOpen,
+      borderRadius: OdeRadius.card,
+      color: c.card,
+      hoverColor: c.accent.withValues(alpha: 0.04),
+      childBuilder: (context, hovered, focused) {
+        final active = hovered || focused;
+        return Container(
+          decoration: BoxDecoration(
+            borderRadius: OdeRadius.card,
+            border: Border.all(
+              color: active ? c.accent.withValues(alpha: 0.45) : c.line,
+              width: active ? OdeBorder.focusRing : OdeBorder.hairline,
+            ),
+          ),
           padding: const EdgeInsetsDirectional.fromSTEB(
-            OdeSpace.lg,
             OdeSpace.md,
-            OdeSpace.sm,
+            OdeSpace.md,
+            OdeSpace.xs,
             OdeSpace.md,
           ),
           child: Row(
@@ -409,10 +694,15 @@ class _SavedRow extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: c.accentSoft,
+                  color: active ? c.accent : c.accentSoft,
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: active ? c.accent : c.line),
                 ),
-                child: Icon(icon, size: 18, color: c.accent),
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: active ? c.background : c.accent,
+                ),
               ),
               const SizedBox(width: OdeSpace.md),
               Expanded(
@@ -423,12 +713,8 @@ class _SavedRow extends StatelessWidget {
                       entry.input,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'SpaceGrotesk',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        height: 1.35,
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w600, height: 1.35),
                     ),
                     if (entry.answer.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -436,9 +722,8 @@ class _SavedRow extends StatelessWidget {
                         '= ${entry.answer}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'SpaceGrotesk',
-                          fontSize: 12.5,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontSize: OdeType.caption,
                           color: c.muted,
                         ),
                       ),
@@ -450,7 +735,7 @@ class _SavedRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Vazirmatn',
-                        fontSize: 11,
+                        fontSize: OdeType.micro,
                         color: c.muted,
                       ),
                     ),
@@ -472,8 +757,8 @@ class _SavedRow extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

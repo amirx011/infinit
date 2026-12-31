@@ -166,24 +166,19 @@ class _OptimizePageState extends State<OptimizePage> {
                 onSubmitted: _run,
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _xv,
                     label: l.t('ui.variable'),
-                    width: 100,
                   ),
                   LabelledField(
                     controller: _xmin,
                     label: l.t('ui.from_a'),
-                    width: 110,
                   ),
                   LabelledField(
                     controller: _xmax,
                     label: l.t('ui.to_b'),
-                    width: 110,
                   ),
                 ],
               ),
@@ -200,12 +195,12 @@ class _OptimizePageState extends State<OptimizePage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _run,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.vertical_align_bottom_rounded, size: 19),
@@ -220,6 +215,7 @@ class _OptimizePageState extends State<OptimizePage> {
         ),
       ],
     );
+    final plot = r == null || _fieldExpression == null ? null : _plot(r);
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -237,11 +233,7 @@ class _OptimizePageState extends State<OptimizePage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(
-              result: r,
-              l10n: l,
-              visual: _fieldExpression == null ? null : _plot(r),
-            ),
+            child: ResultView(result: r, l10n: l, visual: plot),
           ),
         ],
       ],
@@ -251,6 +243,7 @@ class _OptimizePageState extends State<OptimizePage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

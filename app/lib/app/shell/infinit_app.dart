@@ -63,11 +63,23 @@ class _InfinitAppState extends State<InfinitApp> {
               dark: dark,
               highContrast: settings.highContrast,
             );
-            final content = DesktopChromeSync(
+            final responsiveTheme = buildOdeTheme(
               dark: dark,
-              background: chrome.background,
+              palette: palette,
+              highContrast: settings.highContrast,
+              compact: settings.compact,
+              viewportWidth: media.size.width,
+            );
+            final content = Theme(
+              data: responsiveTheme,
+              child: DesktopChromeSync(
+              dark: dark,
+              // Match the sidebar/gutter tone so the native title bar joins
+              // the sidebar instead of sitting above it as a lighter band.
+              background: chrome.backgroundAlt,
               foreground: chrome.text,
               muted: chrome.muted,
+              line: chrome.line,
               child: SettingsScope(
                 settings: settings,
                 // Shortcuts live above the virtual desktop window.  The zoom
@@ -111,22 +123,17 @@ class _InfinitAppState extends State<InfinitApp> {
                   },
                   child: Focus(
                     autofocus: true,
-                    child: DesktopViewport(
-                      l10n: L10n(settings.locale),
-                      enabled: settings.desktopMode && settings.isMobile,
-                      onSearch: () => _home.currentState?.openSearch(),
-                      onSettings: () => _home.currentState?.openSettings(),
-                      child: MediaQuery(
-                        data: media.copyWith(
-                          textScaler: TextScaler.linear(settings.textScale),
-                          disableAnimations: settings.reduceMotion,
-                        ),
-                        child: child ?? const SizedBox.shrink(),
+                    child: MediaQuery(
+                      data: media.copyWith(
+                        textScaler: TextScaler.linear(settings.textScale),
+                        disableAnimations: settings.reduceMotion,
                       ),
+                      child: child ?? const SizedBox.shrink(),
                     ),
                   ),
                 ),
               ),
+            ),
             );
             if (!dark) return content;
             return AnnotatedRegion<SystemUiOverlayStyle>(

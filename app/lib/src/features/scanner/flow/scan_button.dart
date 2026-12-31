@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/theme.dart';
 import 'scan_flow.dart';
+import '../../../shared/ui/design.dart';
 
 class ScanFieldButton extends StatelessWidget {
   const ScanFieldButton({
@@ -43,7 +44,10 @@ class ScanFieldButton extends StatelessWidget {
       ),
       icon: LayoutBuilder(
         builder: (context, constraints) {
-          const style = TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
+          const style = TextStyle(
+            fontSize: OdeType.caption,
+            fontWeight: FontWeight.w600,
+          );
           final label = l10n.t('scan.button.label');
           // A field's suffix slot is narrower than the word in several
           // languages ("Сканировать" on a 390 dp phone). Measure the label
@@ -58,14 +62,21 @@ class ScanFieldButton extends StatelessWidget {
           painter.dispose();
           final fits =
               !constraints.maxWidth.isFinite ||
-              constraints.maxWidth >= iconSize + 5 + labelWidth;
+              constraints.maxWidth >= iconSize + 5 + labelWidth + 1;
           return Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.document_scanner_outlined, size: iconSize),
               if (fits) ...[
                 const SizedBox(width: 5),
-                Text(label, maxLines: 1, style: style),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  ),
+                ),
               ],
             ],
           );

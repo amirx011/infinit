@@ -4,6 +4,7 @@ import '../../../../app/shell/app_state.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 /// The linear-algebra section home.
 ///
@@ -384,8 +385,10 @@ class _ShelfCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   l10n.t(shelf.titleKey),
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontSize: OdeType.title,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -480,7 +483,7 @@ class _Meta extends StatelessWidget {
             label,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontSize: 12,
+              fontSize: OdeType.caption,
               color: c.muted,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),

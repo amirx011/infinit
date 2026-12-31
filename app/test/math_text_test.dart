@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
+import 'package:infinit/src/shared/models/models.dart';
+import 'package:infinit/src/shared/ui/theme.dart';
 import 'package:infinit/src/shared/widgets/widgets.dart';
 
 Widget _host(Widget child, {bool rtl = false}) => MaterialApp(
@@ -78,6 +80,50 @@ void main() {
       inlineSafeMath(r'x \rightarrow y \leftarrow z \Leftrightarrow w'),
       r'x \rightarrow y \leftarrow z \Leftrightarrow w',
     );
+  });
+
+  test('safe math fills an empty matrix so layout has a cell', () {
+    expect(
+      safeMath(r'\det\left(\begin{bmatrix}\end{bmatrix}\right)'),
+      r'\det\left(\begin{bmatrix}\phantom{0}\end{bmatrix}\right)',
+    );
+    expect(
+      safeMath(r'\begin{array}{ll}\end{array}'),
+      r'\begin{array}{ll}\phantom{0}\end{array}',
+    );
+    const full = r'\begin{bmatrix}1 & 2\\ 3 & 4\end{bmatrix}';
+    expect(safeMath(full), full);
+  });
+
+  testWidgets('an empty matrix from a half-typed preview lays out', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        Theme(
+          data: buildOdeTheme(dark: false),
+          child: MathBlock(
+            math: ExView(
+              plain: 'det([[',
+              pretty: 'det([[',
+              latex: r'\det\left(\begin{bmatrix}\end{bmatrix}\right)',
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Math), findsOneWidget);
+  });
+
+  testWidgets('display math with an empty matrix does not throw', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(const MathText(r'$$\begin{bmatrix}\end{bmatrix}$$')),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Math), findsOneWidget);
   });
 
   test('spoken math expands comparisons without leaving command letters', () {

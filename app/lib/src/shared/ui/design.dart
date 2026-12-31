@@ -9,6 +9,8 @@
 // colour, so a palette change cannot break spacing.
 import 'package:flutter/widgets.dart';
 
+import 'breakpoints.dart';
+
 /// 4 dp spacing scale.
 abstract final class OdeSpace {
   static const double xxs = 2;
@@ -23,10 +25,15 @@ abstract final class OdeSpace {
   static const double giant = 48;
   static const double monster = 64;
 
-  /// Page gutter. Phones get 16, wider layouts 24; the shell already clips the
-  /// content column, so this is the inner breathing room of a card.
-  static EdgeInsets page(double width) =>
-      EdgeInsets.symmetric(horizontal: width < 560 ? lg : xxl, vertical: xl);
+  /// Page gutter derived from the four-tier responsive breakpoints.
+  static EdgeInsets page(double width) => OdeBreakpoints.outerPadding(width);
+
+  /// Fluid spacing: scales a 4 dp token with the viewport's fluid factor.
+  static double fluid(double width, double base) =>
+      OdeBreakpoints.scaled(width, base);
+
+  /// Fluid gutter for one horizontal side.
+  static double gutter(double width) => OdeBreakpoints.horizontalGutter(width);
 
   static const EdgeInsets card = EdgeInsets.all(xxl);
   static const EdgeInsets cardTight = EdgeInsets.symmetric(
@@ -43,12 +50,50 @@ abstract final class OdeSpace {
   );
 }
 
+/// Type scale, matching the theme's text roles plus compact chrome steps.
+///
+/// Prefer a theme text style (`titleMedium`, `bodyMedium`, `bodySmall`, ...)
+/// when a role exists. When a widget must override a size, use one of these
+/// tokens so every screen shares one closed scale instead of adding one-off
+/// values such as 9.5 or 13.2.
+abstract final class OdeType {
+  /// Keycaps, counters, axis ticks and tiny badges.
+  static const double micro = 11;
+
+  /// `bodySmall`: captions, hints and dense metadata.
+  static const double caption = 12;
+
+  /// `textButton` / segmented controls: small labels and compact buttons.
+  static const double label = 13;
+
+  /// `bodyMedium` / `labelLarge`: reading copy and primary button labels.
+  static const double body = 14;
+
+  /// `titleMedium`: card titles, section labels and step titles.
+  static const double title = 15.5;
+
+  /// `titleLarge`: page groups and display formulas.
+  static const double titleLarge = 19;
+
+  /// `headlineSmall`: page titles and enlarged math previews.
+  static const double headline = 25;
+}
+
+/// Border strokes. Every standard surface, input and divider uses the same
+/// one-pixel hairline; only keyboard focus rings are allowed to be heavier so
+/// they stay visible against busy content.
+abstract final class OdeBorder {
+  static const double hairline = 1;
+  static const double focusRing = 1.6;
+}
+
 /// Corner radii. Cards are rounder than controls so the hierarchy is visible
 /// before reading a label.
 abstract final class OdeRadius {
   static const double xs = 8;
   static const double sm = 10;
   static const double md = 14;
+  static const double field = 16;
   static const double lg = 18;
   static const double xl = 20;
   static const double xxl = 24;
@@ -65,7 +110,7 @@ abstract final class OdeElevation {
       ? const []
       : [
           BoxShadow(
-            color: const Color(0xFF0B1220).withValues(alpha: 0.05),
+            color: const Color(0xFF000000).withValues(alpha: 0.05),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),

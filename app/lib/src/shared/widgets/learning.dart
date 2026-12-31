@@ -89,14 +89,14 @@ class _ExampleListState extends State<ExampleList> {
                         child: Text(
                           widget.label,
                           style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontSize: 14.5),
+                              ?.copyWith(fontSize: OdeType.title),
                         ),
                       ),
                       Text(
                         '${entries.length}',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: c.muted,
-                          fontSize: 12,
+                          fontSize: OdeType.caption,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -157,7 +157,7 @@ class _ExampleListState extends State<ExampleList> {
                                             .bodyMedium
                                             ?.copyWith(
                                               fontFamily: 'monospace',
-                                              fontSize: 13.5,
+                                              fontSize: OdeType.body,
                                             ),
                                       ),
                                     ),

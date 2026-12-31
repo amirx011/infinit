@@ -24,21 +24,24 @@ class LinalgTopicChart extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final c = context.colors;
-    return Container(
+    return ZoomableDiagramCard(
       height: height,
-      decoration: BoxDecoration(
-        color: c.cardAlt,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: CustomPaint(
-        painter: _LinalgDiagramPainter(
-          family: family,
-          params: params,
-          colors: c,
+      builder: (context, chartHeight) => Container(
+        height: chartHeight,
+        decoration: BoxDecoration(
+          color: c.cardAlt,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: c.line),
         ),
-        size: Size.infinite,
+        clipBehavior: Clip.antiAlias,
+        child: CustomPaint(
+          painter: _LinalgDiagramPainter(
+            family: family,
+            params: params,
+            colors: c,
+          ),
+          size: Size.infinite,
+        ),
       ),
     );
   }
@@ -130,7 +133,7 @@ class _LinalgDiagramPainter extends CustomPainter {
     String text,
     Offset at, {
     Color? color,
-    double fontSize = 11,
+    double fontSize = OdeType.micro,
     bool alignRight = false,
     bool alignCenter = false,
   }) {

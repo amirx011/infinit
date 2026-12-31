@@ -26,60 +26,159 @@ double contrast(Color a, Color b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-void main() {
-  test('text tokens meet WCAG AA on every palette', () {
-    final failures = <String>[];
-    for (final palette in OdePalette.all) {
-      for (final dark in [false, true]) {
-        final c = OdeColors.themed(palette: palette, dark: dark);
-        void check(String name, Color fg, Color bg, double min) {
-          final ratio = contrast(fg, bg);
-          if (ratio + 0.01 < min) {
-            failures.add(
-              '${palette.id}/${dark ? 'dark' : 'light'} $name '
-              '= ${ratio.toStringAsFixed(2)} < $min',
-            );
-          }
-        }
+class _Tokens {
+  _Tokens(this.palette, this.dark, this.highContrast)
+    : theme = buildOdeTheme(
+        dark: dark,
+        palette: palette,
+        highContrast: highContrast,
+      ) {
+    colors = theme.extension<OdeColors>()!;
+  }
 
-        check('text/background', c.text, c.background, 4.5);
-        check('text/card', c.text, c.card, 4.5);
-        check('text/cardAlt', c.text, c.cardAlt, 4.5);
-        check('muted/background', c.muted, c.background, 4.5);
-        check('muted/card', c.muted, c.card, 4.5);
-        check('accent/background', c.accent, c.background, 4.5);
-        check('accent/card', c.accent, c.card, 4.5);
-        check('accent/accentSoft', c.accent, c.accentSoft, 3.0);
-        check('alt/background', c.accentAlt, c.background, 4.5);
-        check('warning/card', c.warning, c.card, 4.5);
-        check('success/card', c.success, c.card, 4.5);
-        check('info/card', c.info, c.card, 4.5);
-        check('creative/card', c.creative, c.card, 4.5);
+  final OdePalette palette;
+  final bool dark;
+  final bool highContrast;
+  final ThemeData theme;
+  late final OdeColors colors;
+
+  String get tag =>
+      '${palette.id}/${dark ? 'dark' : 'light'}${highContrast ? '/hc' : ''}';
+
+  Map<String, Color> roles() => {
+    'text': colors.text,
+    'muted': colors.muted,
+    'accent': colors.accent,
+    'accentAlt': colors.accentAlt,
+    'warning': colors.warning,
+    'success': colors.success,
+    'info': colors.info,
+    'creative': colors.creative,
+    'error': theme.colorScheme.error,
+  };
+
+  Map<String, Color> surfaces() => {
+    'background': colors.background,
+    'backgroundAlt': colors.backgroundAlt,
+    'surfaceLow': colors.surfaceLow,
+    'card': colors.card,
+    'cardAlt': colors.cardAlt,
+    'surfaceHighest': colors.surfaceHighest,
+  };
+
+  Map<String, (String, Color, Color)> softPairs() => {
+    'accent/accentSoft': ('accent', colors.accent, colors.accentSoft),
+    'accentAlt/accentAltSoft': (
+      'accentAlt',
+      colors.accentAlt,
+      colors.accentAltSoft,
+    ),
+    'warning/warningSoft': ('warning', colors.warning, colors.warningSoft),
+    'success/successSoft': ('success', colors.success, colors.successSoft),
+    'info/infoSoft': ('info', colors.info, colors.infoSoft),
+    'creative/creativeSoft': ('creative', colors.creative, colors.creativeSoft),
+  };
+}
+
+Iterable<_Tokens> _allTokens() sync* {
+  for (final palette in OdePalette.all) {
+    for (final dark in [false, true]) {
+      for (final highContrast in [false, true]) {
+        yield _Tokens(palette, dark, highContrast);
       }
+    }
+  }
+}
+
+void main() {
+  test('every role meets WCAG AA on every surface and soft tint', () {
+    final failures = <String>[];
+    void check(String tag, String name, Color fg, Color bg, double min) {
+      final ratio = contrast(fg, bg);
+      if (ratio + 0.01 < min) {
+        failures.add('$tag $name = ${ratio.toStringAsFixed(2)} < $min');
+      }
+    }
+
+    for (final t in _allTokens()) {
+      for (final role in t.roles().entries) {
+        for (final surface in t.surfaces().entries) {
+          check(
+            t.tag,
+            '${role.key}/${surface.key}',
+            role.value,
+            surface.value,
+            4.5,
+          );
+        }
+      }
+      for (final pair in t.softPairs().values) {
+        check(t.tag, pair.$1, pair.$2, pair.$3, 4.5);
+      }
+      check(
+        t.tag,
+        'onPrimary/accent',
+        t.theme.colorScheme.onPrimary,
+        t.colors.accent,
+        4.5,
+      );
+      check(
+        t.tag,
+        'error/errorContainer',
+        t.theme.colorScheme.error,
+        t.theme.colorScheme.errorContainer,
+        4.5,
+      );
     }
     expect(failures, isEmpty, reason: failures.join('\n'));
   });
 
   test('the high-contrast mode never lowers a ratio', () {
+    final failures = <String>[];
     for (final palette in OdePalette.all) {
       for (final dark in [false, true]) {
-        final normal = OdeColors.themed(palette: palette, dark: dark);
-        final strong = OdeColors.themed(
-          palette: palette,
-          dark: dark,
-          highContrast: true,
-        );
-        expect(
-          contrast(strong.text, strong.background),
-          greaterThanOrEqualTo(contrast(normal.text, normal.background)),
-          reason: '${palette.id}/${dark ? 'dark' : 'light'}',
-        );
-        expect(
-          contrast(strong.muted, strong.background),
-          greaterThanOrEqualTo(contrast(normal.muted, normal.background)),
-          reason: '${palette.id}/${dark ? 'dark' : 'light'} muted',
+        final normal = _Tokens(palette, dark, false);
+        final strong = _Tokens(palette, dark, true);
+        void check(String name, Color fgA, Color bgA, Color fgB, Color bgB) {
+          final before = contrast(fgA, bgA);
+          final after = contrast(fgB, bgB);
+          if (after + 1e-9 < before) {
+            failures.add(
+              '${normal.tag} $name '
+              '${before.toStringAsFixed(2)} -> ${after.toStringAsFixed(2)}',
+            );
+          }
+        }
+
+        final normalRoles = normal.roles();
+        final strongRoles = strong.roles();
+        final normalSurfaces = normal.surfaces();
+        final strongSurfaces = strong.surfaces();
+        for (final role in normalRoles.keys) {
+          for (final surface in normalSurfaces.keys) {
+            check(
+              '$role/$surface',
+              normalRoles[role]!,
+              normalSurfaces[surface]!,
+              strongRoles[role]!,
+              strongSurfaces[surface]!,
+            );
+          }
+        }
+        for (final pair in normal.softPairs().entries) {
+          final n = pair.value;
+          final s = strong.softPairs()[pair.key]!;
+          check('${pair.key} (soft)', n.$2, n.$3, s.$2, s.$3);
+        }
+        check(
+          'error/errorContainer',
+          normal.theme.colorScheme.error,
+          normal.theme.colorScheme.errorContainer,
+          strong.theme.colorScheme.error,
+          strong.theme.colorScheme.errorContainer,
         );
       }
     }
+    expect(failures, isEmpty, reason: failures.join('\n'));
   });
 }

@@ -71,13 +71,35 @@ void main() {
         'y‴ = 6',
         'y^(4) = exp(x)',
         'd²y/dx² + y = 0',
+        // ASCII quote notation and implicit multiplication before y.
+        'y" - 2y\' = (x + 1)e^x',
+        "4y' = y",
       ]) {
         final result = await client.evaluate(source);
         expect(result.ok, isTrue, reason: source);
         expect(result.action, 'ode', reason: source);
+        expect(result.closedForm, isTrue, reason: source);
+        expect(result.resultExpr, isNotEmpty, reason: source);
       }
     },
   );
+
+  test('the notebook client solves the ASCII second-order equation like the ODE module', () async {
+    final client = NativeKernelClient(engine);
+    final result = await client.evaluate("y\" - 2y' = (x + 1)e^x");
+    expect(result.ok, isTrue);
+    expect(result.action, 'ode');
+    expect(result.kind, 'ode');
+    expect(result.closedForm, isTrue);
+    expect(result.typeId, 'linear_cc');
+    final module = engine.solveOde("y\" - 2y' = (x + 1)e^x");
+    expect(module.ok, isTrue);
+    expect(module.solution?.plain, isNotEmpty);
+    expect(result.resultExpr, module.solution!.plain);
+    expect(result.resultExpr, contains('C2'));
+    expect(result.resultExpr, contains('e^(2*x)'));
+    expect(result.resultExpr, contains('e^x'));
+  });
 
   test('the notebook client routes PDE notation to the PDE entry', () async {
     final client = NativeKernelClient(engine);

@@ -10,6 +10,7 @@ class AssistantSettingsStore {
   static const webSearchEnabledKey = 'web_search_enabled';
   static const telemetryEnabledKey = 'telemetry_enabled';
   static const storeHistoryEnabledKey = 'store_history_enabled';
+  static const activeSessionIdKey = 'active_session_id';
 
   final AssistantDatabase _database;
 

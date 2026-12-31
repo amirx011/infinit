@@ -12,6 +12,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/math_editor_field.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class SeriesPage extends StatefulWidget {
   const SeriesPage({
@@ -168,19 +169,15 @@ class _SeriesPageState extends State<SeriesPage> {
                 onSubmitted: () => _run(),
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _nv,
                     label: l.t('ui.index_variable'),
-                    width: 150,
                   ),
                   LabelledField(
                     controller: _start,
                     label: l.t('ui.start_index'),
-                    width: 130,
                   ),
                 ],
               ),
@@ -197,12 +194,12 @@ class _SeriesPageState extends State<SeriesPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _run,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.waves_rounded, size: 19),
@@ -219,6 +216,15 @@ class _SeriesPageState extends State<SeriesPage> {
         ],
       ],
     );
+    final plot = showGraphs && r != null && r.ok && r.partialSums.length > 1
+        ? _PartialSumPlot(
+            sums: r.partialSums,
+            start: _plotStart,
+            color: c.accent,
+            limitColor: c.accentAlt,
+            l10n: l,
+          )
+        : null;
     final result = r == null
         ? EmptyState(
             icon: Icons.insights_outlined,
@@ -232,15 +238,7 @@ class _SeriesPageState extends State<SeriesPage> {
               l10n: l,
               problem: _plotProblem,
               onEditInput: () => _inputFocus.requestFocus(),
-              visual: showGraphs && r.ok && r.partialSums.length > 1
-                  ? _PartialSumPlot(
-                      sums: r.partialSums,
-                      start: _plotStart,
-                      color: c.accent,
-                      limitColor: c.accentAlt,
-                      l10n: l,
-                    )
-                  : null,
+              visual: plot,
             ),
           );
     return TwoPaneWorkbench(
@@ -249,6 +247,7 @@ class _SeriesPageState extends State<SeriesPage> {
       onClear: _clear,
       input: input,
       result: result,
+      plot: plot,
     );
   }
 
@@ -317,7 +316,7 @@ class _PartialSumPlot extends StatelessWidget {
           MathText(
             l10n.t('ui.partial_sums_s_k'),
             style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontSize: 14),
+                ?.copyWith(fontSize: OdeType.body),
           ),
           const SizedBox(height: 12),
           MathPlot(

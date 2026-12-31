@@ -4,7 +4,8 @@
 // Linux, Android and the web without a Python or gnuplot dependency.
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show listEquals, mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/shell/app_state.dart';
@@ -14,10 +15,12 @@ import '../models/models.dart';
 import '../../engine/native_engine.dart';
 import '../ui/theme.dart';
 import '../widgets/widgets.dart';
+import '../ui/design.dart';
 
 export 'plot_models.dart';
 
 part 'plot_canvas.dart';
+part 'plot_shell.dart';
 part 'plot_widgets.dart';
 part 'plot_3d.dart';
 part 'plot_stats.dart';

@@ -157,34 +157,27 @@ class _TaylorPageState extends State<TaylorPage> {
                 onSubmitted: () => _run(),
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _xv,
                     label: l.t('ui.variable'),
-                    width: 100,
                   ),
                   LabelledField(
                     controller: _center,
                     label: l.t('ui.centre_a_0_maclaurin'),
-                    width: 180,
                   ),
-                  SizedBox(
-                    width: 150,
-                    child: InputDecorator(
-                      decoration: InputDecoration(labelText: l.t('ui.order_n')),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          value: _order,
-                          isDense: true,
-                          items: [
-                            for (var i = 0; i <= 12; i++)
-                              DropdownMenuItem(value: i, child: Text('$i')),
-                          ],
-                          onChanged: (v) => setState(() => _order = v ?? 4),
-                        ),
+                  InputDecorator(
+                    decoration: InputDecoration(labelText: l.t('ui.order_n')),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<int>(
+                        value: _order,
+                        isDense: true,
+                        items: [
+                          for (var i = 0; i <= 12; i++)
+                            DropdownMenuItem(value: i, child: Text('$i')),
+                        ],
+                        onChanged: (v) => setState(() => _order = v ?? 4),
                       ),
                     ),
                   ),
@@ -203,12 +196,12 @@ class _TaylorPageState extends State<TaylorPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _run,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.polyline_rounded, size: 19),
@@ -225,6 +218,35 @@ class _TaylorPageState extends State<TaylorPage> {
         ],
       ],
     );
+    final plot =
+        showGraphs &&
+            r != null &&
+            r.ok &&
+            r.normalized != null &&
+            r.polynomial != null
+        ? MultiCurvePlot(
+            engine: widget.engine,
+            l10n: l,
+            variable: r.variable.isEmpty ? 'x' : r.variable,
+            curves: [
+              PlotCurveSpec(
+                expression: r.normalized!.plain,
+                color: c.accent,
+                label: 'f(x)',
+              ),
+              PlotCurveSpec(
+                expression: r.polynomial!.plain,
+                color: c.accentAlt,
+                dashed: true,
+                label: l.t('ui.taylor_polynomial'),
+              ),
+            ],
+            xmin: _plotCenter - 5,
+            xmax: _plotCenter + 5,
+            title: l.t('ui.function_and_taylor_polynomial'),
+            caption: l.t('ui.the_polynomial_agrees_with_f_at_the_centre_and_m'),
+          )
+        : null;
     final result = r == null
         ? EmptyState(
             icon: Icons.insights_outlined,
@@ -238,36 +260,7 @@ class _TaylorPageState extends State<TaylorPage> {
               l10n: l,
               problem: _input.text,
               onEditInput: () => _inputFocus.requestFocus(),
-              visual:
-                  showGraphs &&
-                      r.ok &&
-                      r.normalized != null &&
-                      r.polynomial != null
-                  ? MultiCurvePlot(
-                      engine: widget.engine,
-                      l10n: l,
-                      variable: r.variable.isEmpty ? 'x' : r.variable,
-                      curves: [
-                        PlotCurveSpec(
-                          expression: r.normalized!.plain,
-                          color: c.accent,
-                          label: 'f(x)',
-                        ),
-                        PlotCurveSpec(
-                          expression: r.polynomial!.plain,
-                          color: c.accentAlt,
-                          dashed: true,
-                          label: l.t('ui.taylor_polynomial'),
-                        ),
-                      ],
-                      xmin: _plotCenter - 5,
-                      xmax: _plotCenter + 5,
-                      title: l.t('ui.function_and_taylor_polynomial'),
-                      caption: l.t(
-                        'ui.the_polynomial_agrees_with_f_at_the_centre_and_m',
-                      ),
-                    )
-                  : null,
+              visual: plot,
             ),
           );
     return TwoPaneWorkbench(
@@ -276,6 +269,7 @@ class _TaylorPageState extends State<TaylorPage> {
       onClear: _clear,
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

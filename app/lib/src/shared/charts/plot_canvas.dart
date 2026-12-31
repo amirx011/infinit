@@ -36,7 +36,7 @@ double _tickLabelWidth(double value, TextStyle tickStyle) {
   if (parts.exponent == null) return body.width;
   final power = _layoutText(
     parts.exponent! < 0 ? '−${parts.exponent!.abs()}' : '${parts.exponent}',
-    tickStyle.copyWith(fontSize: (tickStyle.fontSize ?? 10) * 0.72),
+    tickStyle.copyWith(fontSize: (tickStyle.fontSize ?? OdeType.micro) * 0.72),
   );
   return body.width + power.width;
 }
@@ -48,8 +48,9 @@ PlotFrame? resolvePlotFrame(
   PlotSpec spec,
   Size size, {
   required TextStyle tickStyle,
+  PlotWindow? window,
 }) {
-  final bounds = resolvePlotBounds(spec);
+  final bounds = window ?? resolvePlotBounds(spec);
   if (bounds == null || !bounds.valid) return null;
   final xTicks = plotTicks(bounds.x0, bounds.x1);
   final yTicks = plotTicks(bounds.y0, bounds.y1);
@@ -75,12 +76,14 @@ class _PlotReadout {
     required this.y,
     required this.pixel,
     this.label,
+    this.color,
   });
 
   final double x;
   final double y;
   final Offset pixel;
   final String? label;
+  final Color? color;
 }
 
 /// A responsive plot with axes, ticks, optional domain bands, asymptotes,
@@ -96,12 +99,17 @@ class MathPlot extends StatefulWidget {
     this.height = 300,
     this.legend = true,
     this.caption,
+    this.controller,
   });
 
   final PlotSpec spec;
   final double height;
   final bool legend;
   final String? caption;
+
+  /// Optional shared interaction state.  The toolbar in a [PlotCard] drives
+  /// zoom, grid visibility and legend toggles through this controller.
+  final MathPlotController? controller;
 
   @override
   State<MathPlot> createState() => _MathPlotState();
@@ -110,6 +118,45 @@ class MathPlot extends StatefulWidget {
 class _MathPlotState extends State<MathPlot> {
   // Local position of the pointer, or null when it is outside the canvas.
   Offset? _pointer;
+  MathPlotController? _fallback;
+  final Map<int, Offset> _pointers = <int, Offset>{};
+  double? _pinchDistance;
+  bool _mouseInput = false;
+  Offset? _lastDragPosition;
+
+  MathPlotController get _controller =>
+      widget.controller ?? (_fallback ??= MathPlotController());
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.controller == null) _fallback = MathPlotController();
+    _controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant MathPlot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      final previous = oldWidget.controller ?? _fallback;
+      previous?.removeListener(_onControllerChanged);
+      if (widget.controller == null && _fallback == null) {
+        _fallback = MathPlotController();
+      }
+      _controller.addListener(_onControllerChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onControllerChanged);
+    _fallback?.dispose();
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    if (mounted) setState(() {});
+  }
 
   void _move(Offset position) {
     if (_pointer == position) return;
@@ -121,7 +168,17 @@ class _MathPlotState extends State<MathPlot> {
     setState(() => _pointer = null);
   }
 
-  _PlotReadout? _nearest(PlotFrame frame, PlotSpec spec) {
+  double _pointerDistance() {
+    final points = _pointers.values.take(2).toList();
+    if (points.length < 2) return 0;
+    return (points[0] - points[1]).distance;
+  }
+
+  _PlotReadout? _nearest(
+    PlotFrame frame,
+    PlotSpec spec,
+    MathPlotController controller,
+  ) {
     final pointer = _pointer;
     if (pointer == null || !frame.rect.inflate(14).contains(pointer)) {
       return null;
@@ -130,7 +187,7 @@ class _MathPlotState extends State<MathPlot> {
     double bestSquared = 26 * 26;
     _PlotReadout? found;
 
-    void consider(double x, double y, String? label) {
+    void consider(double x, double y, String? label, Color color) {
       if (!x.isFinite || !y.isFinite) return;
       final px =
           rect.left + (x - frame.bounds.x0) / frame.bounds.xSpan * rect.width;
@@ -143,20 +200,28 @@ class _MathPlotState extends State<MathPlot> {
       final squared = dx * dx + dy * dy;
       if (squared > bestSquared) return;
       bestSquared = squared;
-      found = _PlotReadout(x: x, y: y, pixel: Offset(px, py), label: label);
+      found = _PlotReadout(
+        x: x,
+        y: y,
+        pixel: Offset(px, py),
+        label: label,
+        color: color,
+      );
     }
 
     for (final series in spec.series) {
+      final label = series.label;
+      if (label != null && controller.isHidden(label)) continue;
       final n = math.min(series.xs.length, series.ys.length);
       // A long sampled curve does not need every point for a pixel-accurate
       // snap; a bounded stride keeps a hover cheap.
       final step = n > 2000 ? n ~/ 2000 + 1 : 1;
       for (var i = 0; i < n; i += step) {
-        consider(series.xs[i], series.ys[i], series.label);
+        consider(series.xs[i], series.ys[i], label, series.color);
       }
     }
     for (final marker in spec.markers) {
-      consider(marker.x, marker.y, marker.label);
+      consider(marker.x, marker.y, marker.label, marker.color);
     }
     return found;
   }
@@ -170,39 +235,70 @@ class _MathPlotState extends State<MathPlot> {
     final yName = readout.label == null || readout.label!.isEmpty
         ? (spec.yLabel == null || spec.yLabel!.isEmpty ? 'y' : spec.yLabel!)
         : readout.label!;
+    final color = readout.color ?? c.accent;
     final left = (readout.pixel.dx + 12)
-        .clamp(4.0, math.max(4.0, size.width - 190))
+        .clamp(4.0, math.max(4.0, size.width - 198))
         .toDouble();
-    final top = (readout.pixel.dy - 58)
-        .clamp(4.0, math.max(4.0, size.height - 64))
+    final top = (readout.pixel.dy - 66)
+        .clamp(4.0, math.max(4.0, size.height - 78))
         .toDouble();
-    final style = Theme.of(context).textTheme.bodySmall;
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     return Positioned(
       left: left,
       top: top,
       child: IgnorePointer(
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          constraints: const BoxConstraints(maxWidth: 190),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
             color: c.card,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(color: c.line),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(
+                  alpha: Theme.of(context).brightness == Brightness.dark
+                      ? 0.28
+                      : 0.08,
+                ),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                yName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: style?.copyWith(
-                  color: c.muted,
-                  fontSize: 10,
-                  fontFamily: 'Vazirmatn',
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      yName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style?.copyWith(
+                        color: c.muted,
+                        fontSize: OdeType.micro,
+                        fontFamily: 'Vazirmatn',
+                      ),
+                    ),
+                  ),
+                ],
               ),
+              const SizedBox(height: 3),
               Text(
                 '$xName = ${_trim(readout.x)}',
                 style: style?.copyWith(fontFamily: 'Vazirmatn'),
@@ -211,7 +307,7 @@ class _MathPlotState extends State<MathPlot> {
                 _trim(readout.y),
                 style: style?.copyWith(
                   fontFamily: 'Vazirmatn',
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -221,6 +317,13 @@ class _MathPlotState extends State<MathPlot> {
     );
   }
 
+  static bool _isLabelDashed(PlotSpec spec, String label) {
+    for (final series in spec.series) {
+      if (series.label == label) return series.dashed;
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final spec = widget.spec;
@@ -228,111 +331,315 @@ class _MathPlotState extends State<MathPlot> {
       return const SizedBox.shrink();
     }
     final c = context.colors;
+    final controller = _controller;
     final showLegend = widget.legend && spec.legend.isNotEmpty;
     final tickStyle = TextStyle(
       color: c.muted,
-      fontSize: 10,
+      fontSize: OdeType.micro,
       fontFamily: 'Vazirmatn',
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          height: widget.height,
-          decoration: BoxDecoration(
-            color: c.cardAlt,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: c.line),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final size = Size(constraints.maxWidth, constraints.maxHeight);
-                final frame = resolvePlotFrame(
-                  spec,
-                  size,
-                  tickStyle: tickStyle,
-                );
-                final readout = frame == null ? null : _nearest(frame, spec);
-                return MouseRegion(
-                  onHover: (event) => _move(event.localPosition),
-                  onExit: (_) => _clear(),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (details) => _move(details.localPosition),
-                    onTapUp: (_) => _clear(),
-                    onTapCancel: _clear,
-                    // A horizontal drag reads the curve without stealing the
-                    // vertical scroll gesture from the page.
-                    onHorizontalDragStart: (details) =>
-                        _move(details.localPosition),
-                    onHorizontalDragUpdate: (details) =>
-                        _move(details.localPosition),
-                    onHorizontalDragEnd: (_) => _clear(),
-                    onHorizontalDragCancel: _clear,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        CustomPaint(
-                          painter: _PlotPainter(
-                            spec: spec,
-                            colors: c,
-                            textDirection: Directionality.of(context),
-                            tickStyle: tickStyle,
-                            emptyMessage:
-                                spec.emptyMessage ??
-                                L10n(Localizations.localeOf(context))
-                                    .t('plot.no_finite_samples'),
+    final fill = _PlotFillScope.fillsOf(context);
+    final canvas = Container(
+      height: fill ? null : widget.height,
+              decoration: BoxDecoration(
+                color: c.cardAlt,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: c.line),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final size = Size(
+                      constraints.maxWidth,
+                      constraints.maxHeight,
+                    );
+                    final baseBounds = resolvePlotBounds(spec);
+                    final window = baseBounds == null
+                        ? null
+                        : controller.effectiveWindow(baseBounds);
+                    final frame = resolvePlotFrame(
+                      spec,
+                      size,
+                      tickStyle: tickStyle,
+                      window: window,
+                    );
+                    final readout = frame == null
+                        ? null
+                        : _nearest(frame, spec, controller);
+                    final gridVisible = controller.gridVisible(spec);
+                    return Listener(
+                      onPointerDown: (event) {
+                        _mouseInput =
+                            event.kind == PointerDeviceKind.mouse ||
+                            event.kind == PointerDeviceKind.trackpad;
+                        _pointers[event.pointer] = event.localPosition;
+                        if (_mouseInput) {
+                          _lastDragPosition = event.localPosition;
+                        }
+                        if (_pointers.length == 2) {
+                          _pinchDistance = _pointerDistance();
+                        }
+                      },
+                      onPointerMove: (event) {
+                        if (!_pointers.containsKey(event.pointer)) return;
+                        _pointers[event.pointer] = event.localPosition;
+                        if (_mouseInput &&
+                            _pointers.length == 1 &&
+                            baseBounds != null &&
+                            frame != null) {
+                          final last =
+                              _lastDragPosition ?? event.localPosition;
+                          final delta = event.localPosition - last;
+                          if (delta != Offset.zero) {
+                            controller.panBy(baseBounds, delta, size);
+                          }
+                          _lastDragPosition = event.localPosition;
+                          return;
+                        }
+                        if (_pointers.length >= 2 &&
+                            baseBounds != null &&
+                            frame != null &&
+                            _pinchDistance != null) {
+                          final distance = _pointerDistance();
+                          if (_pinchDistance! > 0 && distance > 0) {
+                            final factor = distance / _pinchDistance!;
+                            if ((factor - 1).abs() > 0.003) {
+                              final points = _pointers.values.take(2).toList();
+                              final focal = (points[0] + points[1]) / 2;
+                              controller.zoomAt(
+                                baseBounds,
+                                focal,
+                                frame.rect,
+                                factor,
+                              );
+                              _pinchDistance = distance;
+                            }
+                          }
+                        }
+                      },
+                      onPointerUp: (event) {
+                        _pointers.remove(event.pointer);
+                        _pinchDistance = null;
+                        _lastDragPosition = null;
+                      },
+                      onPointerCancel: (event) {
+                        _pointers.remove(event.pointer);
+                        _pinchDistance = null;
+                        _lastDragPosition = null;
+                      },
+                      onPointerSignal: (event) {
+                        if (event is! PointerScrollEvent) return;
+                        if (baseBounds == null || frame == null) return;
+                        final factor = event.scrollDelta.dy < 0
+                            ? 1.15
+                            : 1 / 1.15;
+                        controller.zoomAt(
+                          baseBounds,
+                          event.localPosition,
+                          frame.rect,
+                          factor,
+                        );
+                      },
+                      child: MouseRegion(
+                        onHover: (event) => _move(event.localPosition),
+                        onExit: (_) => _clear(),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapDown: (details) =>
+                              _move(details.localPosition),
+                          onTapUp: (_) => _clear(),
+                          onTapCancel: _clear,
+                          // Mouse drags are handled by the raw listener above
+                          // so they pan on both axes; a touch horizontal drag
+                          // only scrubs the curve and never claims the vertical
+                          // page scroll.
+                          onHorizontalDragStart: (details) {
+                            if (!_mouseInput) _move(details.localPosition);
+                          },
+                          onHorizontalDragUpdate: (details) {
+                            if (!_mouseInput && _pointers.length < 2) {
+                              _move(details.localPosition);
+                            }
+                          },
+                          onHorizontalDragEnd: (_) {
+                            if (!_mouseInput) _clear();
+                          },
+                          onHorizontalDragCancel: _clear,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              CustomPaint(
+                                painter: _PlotPainter(
+                                  spec: spec,
+                                  colors: c,
+                                  textDirection: Directionality.of(context),
+                                  tickStyle: tickStyle,
+                                  emptyMessage:
+                                      spec.emptyMessage ??
+                                      L10n(Localizations.localeOf(context))
+                                          .t('plot.no_finite_samples'),
+                                  window: window,
+                                  hiddenLabels: controller.hiddenLabels,
+                                  showGrid: gridVisible,
+                                  snap: readout,
+                                ),
+                                size: Size.infinite,
+                              ),
+                              if (readout != null)
+                                _readoutCard(context, readout, size),
+                            ],
                           ),
-                          size: Size.infinite,
                         ),
-                        if (readout != null)
-                          _readoutCard(context, readout, size),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-        if (showLegend) ...[
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 14,
-            runSpacing: 6,
-            children: [
-              for (final label in spec.legend)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: spec.colorOfLabel(label) ?? c.accent,
-                        shape: BoxShape.circle,
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(label, style: Theme.of(context).textTheme.bodySmall),
-                  ],
+                    );
+                  },
                 ),
+              ),
+            );
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (fill) Expanded(child: canvas) else canvas,
+            if (showLegend) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final label in spec.legend)
+                    _PlotLegendPill(
+                      label: label,
+                      color: spec.colorOfLabel(label) ?? c.accent,
+                      dashed: _isLabelDashed(spec, label),
+                      visible: !controller.isHidden(label),
+                      interactive: spec.legend.length > 1,
+                      onTap: () => controller.toggleLabel(label),
+                    ),
+                ],
+              ),
             ],
-          ),
-        ],
-        if (widget.caption != null) ...[
-          const SizedBox(height: 8),
-          MathText(
-            widget.caption!,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-      ],
+            if (widget.caption != null) ...[
+              const SizedBox(height: 8),
+              MathText(
+                widget.caption!,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
+}
+
+class _PlotLegendPill extends StatelessWidget {
+  const _PlotLegendPill({
+    required this.label,
+    required this.color,
+    required this.dashed,
+    required this.visible,
+    required this.interactive,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final bool dashed;
+  final bool visible;
+  final bool interactive;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(OdeRadius.pill);
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: visible ? c.card : Colors.transparent,
+        borderRadius: radius,
+        border: Border.all(
+          color: visible ? c.line : c.line.withValues(alpha: 0.55),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CustomPaint(
+            size: const Size(18, 8),
+            painter: _LegendLinePainter(
+              color: visible ? color : color.withValues(alpha: 0.4),
+              dashed: dashed,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontFamily: 'Vazirmatn',
+                color: visible ? c.text : c.muted,
+                decoration: visible ? null : TextDecoration.lineThrough,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!interactive) return pill;
+    return Semantics(
+      button: true,
+      selected: visible,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: ValueKey('plot-legend-$label'),
+          borderRadius: radius,
+          onTap: onTap,
+          child: pill,
+        ),
+      ),
+    );
+  }
+}
+
+class _LegendLinePainter extends CustomPainter {
+  const _LegendLinePainter({required this.color, required this.dashed});
+
+  final Color color;
+  final bool dashed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    final y = size.height / 2;
+    if (!dashed) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+      return;
+    }
+    for (var x = 0.0; x < size.width; x += 6) {
+      canvas.drawLine(
+        Offset(x, y),
+        Offset(math.min(x + 3.5, size.width), y),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LegendLinePainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.dashed != dashed;
 }
 
 /// The window a plot draws, in data coordinates.
@@ -566,6 +873,10 @@ class _PlotPainter extends CustomPainter {
     required this.textDirection,
     required this.tickStyle,
     required this.emptyMessage,
+    this.window,
+    this.hiddenLabels = const <String>{},
+    this.showGrid = true,
+    this.snap,
   });
 
   final PlotSpec spec;
@@ -573,12 +884,16 @@ class _PlotPainter extends CustomPainter {
   final TextDirection textDirection;
   final TextStyle tickStyle;
   final String emptyMessage;
+  final PlotWindow? window;
+  final Set<String> hiddenLabels;
+  final bool showGrid;
+  final _PlotReadout? snap;
 
   TextStyle get _tickStyle => tickStyle;
 
   TextStyle get _axisLabelStyle => TextStyle(
     color: colors.muted,
-    fontSize: 11,
+    fontSize: OdeType.micro,
     fontFamily: 'Vazirmatn',
     fontStyle: FontStyle.italic,
   );
@@ -588,7 +903,12 @@ class _PlotPainter extends CustomPainter {
     // Tick labels decide the left margin: a long label such as −100000 must
     // not be cut by the frame edge.  The frame helper is shared with the
     // pointer readout so both agree on where the plot lives.
-    final frame = resolvePlotFrame(spec, size, tickStyle: _tickStyle);
+    final frame = resolvePlotFrame(
+      spec,
+      size,
+      tickStyle: _tickStyle,
+      window: window,
+    );
     if (frame == null) {
       _drawEmpty(canvas, size);
       return;
@@ -608,12 +928,13 @@ class _PlotPainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(rect);
 
-    if (spec.showGrid) _drawGrid(canvas, rect, bounds, px, py);
+    if (showGrid) _drawGrid(canvas, rect, bounds, px, py);
 
     // A tint that reads as a gentle wash on a dark canvas turns the whole
     // light chart lavender, so scale it to the surface brightness.
     final bandAlpha = colors.background.computeLuminance() > 0.5 ? 0.05 : 0.09;
     for (final band in spec.bands) {
+      if (band.label != null && hiddenLabels.contains(band.label)) continue;
       if (band.horizontal) {
         // An infinite lower bound reaches the bottom of the plot, not the top:
         // py() grows downward, so lo/hi must be mapped to their own edges.
@@ -670,16 +991,24 @@ class _PlotPainter extends CustomPainter {
     }
 
     for (final series in spec.series) {
+      if (series.label != null && hiddenLabels.contains(series.label)) {
+        continue;
+      }
       _drawSeries(canvas, rect, bounds, series, px, py);
     }
 
     for (final marker in spec.markers) {
       if (!marker.x.isFinite || !marker.y.isFinite) continue;
+      if (marker.label != null && hiddenLabels.contains(marker.label)) {
+        continue;
+      }
       final p = Offset(px(marker.x), py(marker.y));
       if (!rect.inflate(8).contains(p)) continue;
       _drawMarker(canvas, p, marker);
     }
 
+    final snapPoint = snap;
+    if (snapPoint != null) _drawSnap(canvas, rect, snapPoint);
     canvas.restore();
     _drawTicks(canvas, rect, xTicks, yTicks, px, py, xLabels, yLabels);
     _drawAxisLabels(canvas, rect);
@@ -692,16 +1021,58 @@ class _PlotPainter extends CustomPainter {
     double Function(double) px,
     double Function(double) py,
   ) {
-    final paint = Paint()
-      ..color = colors.line.withValues(alpha: 0.45)
+    final major = Paint()
+      ..color = colors.line.withValues(alpha: 0.48)
       ..strokeWidth = 1;
-    for (final x in plotTicks(b.x0, b.x1)) {
-      final sx = px(x);
-      canvas.drawLine(Offset(sx, rect.top), Offset(sx, rect.bottom), paint);
+    final minor = Paint()
+      ..color = colors.line.withValues(alpha: 0.18)
+      ..strokeWidth = 0.8;
+    final xTicks = plotTicks(b.x0, b.x1);
+    final yTicks = plotTicks(b.y0, b.y1);
+    // Subtle half-step cues between the major grid lines.
+    if (xTicks.length >= 2) {
+      final step = xTicks[1] - xTicks[0];
+      final minors = <double>[
+        xTicks.first - step / 2,
+        for (var i = 0; i + 1 < xTicks.length; i++)
+          (xTicks[i] + xTicks[i + 1]) / 2,
+        xTicks.last + step / 2,
+      ];
+      for (final x in minors) {
+        if (x <= b.x0 || x >= b.x1) continue;
+        final sx = px(x);
+        canvas.drawLine(
+          Offset(sx, rect.top),
+          Offset(sx, rect.bottom),
+          minor,
+        );
+      }
     }
-    for (final y in plotTicks(b.y0, b.y1)) {
+    if (yTicks.length >= 2) {
+      final step = yTicks[1] - yTicks[0];
+      final minors = <double>[
+        yTicks.first - step / 2,
+        for (var i = 0; i + 1 < yTicks.length; i++)
+          (yTicks[i] + yTicks[i + 1]) / 2,
+        yTicks.last + step / 2,
+      ];
+      for (final y in minors) {
+        if (y <= b.y0 || y >= b.y1) continue;
+        final sy = py(y);
+        canvas.drawLine(
+          Offset(rect.left, sy),
+          Offset(rect.right, sy),
+          minor,
+        );
+      }
+    }
+    for (final x in xTicks) {
+      final sx = px(x);
+      canvas.drawLine(Offset(sx, rect.top), Offset(sx, rect.bottom), major);
+    }
+    for (final y in yTicks) {
       final sy = py(y);
-      canvas.drawLine(Offset(rect.left, sy), Offset(rect.right, sy), paint);
+      canvas.drawLine(Offset(rect.left, sy), Offset(rect.right, sy), major);
     }
   }
 
@@ -713,8 +1084,8 @@ class _PlotPainter extends CustomPainter {
     double Function(double) py,
   ) {
     final paint = Paint()
-      ..color = colors.muted.withValues(alpha: 0.75)
-      ..strokeWidth = 1.3;
+      ..color = colors.text.withValues(alpha: 0.54)
+      ..strokeWidth = 1.5;
     if (b.y0 <= 0 && b.y1 >= 0) {
       final y = py(0);
       canvas.drawLine(Offset(rect.left, y), Offset(rect.right, y), paint);
@@ -723,6 +1094,50 @@ class _PlotPainter extends CustomPainter {
       final x = px(0);
       canvas.drawLine(Offset(x, rect.top), Offset(x, rect.bottom), paint);
     }
+  }
+
+  void _drawSnap(Canvas canvas, Rect rect, _PlotReadout snap) {
+    final p = snap.pixel;
+    if (!rect.inflate(1).contains(p)) return;
+    final cross = colors.muted.withValues(alpha: 0.42);
+    _dashedLine(
+      canvas,
+      Offset(p.dx, rect.top),
+      Offset(p.dx, rect.bottom),
+      cross,
+      dash: 4,
+      gap: 4,
+      width: 1,
+    );
+    _dashedLine(
+      canvas,
+      Offset(rect.left, p.dy),
+      Offset(rect.right, p.dy),
+      cross,
+      dash: 4,
+      gap: 4,
+      width: 1,
+    );
+    final color = snap.color ?? colors.accent;
+    canvas.drawCircle(p, 10, Paint()..color = color.withValues(alpha: 0.14));
+    canvas.drawCircle(p, 6.5, Paint()..color = colors.cardAlt);
+    canvas.drawCircle(
+      p,
+      6.5,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    canvas.drawCircle(
+      p,
+      9.5,
+      Paint()
+        ..color = color.withValues(alpha: 0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+    canvas.drawCircle(p, 2.8, Paint()..color = color);
   }
 
   void _drawSeries(
@@ -940,7 +1355,9 @@ class _PlotPainter extends CustomPainter {
             parts.exponent! < 0
                 ? '−${parts.exponent!.abs()}'
                 : '${parts.exponent}',
-            _tickStyle.copyWith(fontSize: (_tickStyle.fontSize ?? 10) * 0.72),
+            _tickStyle.copyWith(
+              fontSize: (_tickStyle.fontSize ?? OdeType.micro) * 0.72,
+            ),
           );
     return _TickLabel(body, power);
   }
@@ -1012,7 +1429,7 @@ class _PlotPainter extends CustomPainter {
         style: TextStyle(
           fontFamily: 'Vazirmatn',
           color: colors.muted,
-          fontSize: 12.5,
+          fontSize: OdeType.caption,
         ),
       ),
       textDirection: textDirection,
@@ -1024,12 +1441,18 @@ class _PlotPainter extends CustomPainter {
     );
   }
 
-  static void _dashedLine(Canvas canvas, Offset a, Offset b, Color color) {
+  static void _dashedLine(
+    Canvas canvas,
+    Offset a,
+    Offset b,
+    Color color, {
+    double dash = 5.0,
+    double gap = 4.0,
+    double width = 1.3,
+  }) {
     final paint = Paint()
       ..color = color
-      ..strokeWidth = 1.3;
-    const dash = 5.0;
-    const gap = 4.0;
+      ..strokeWidth = width;
     final delta = b - a;
     final length = delta.distance;
     if (length <= 0) return;
@@ -1068,7 +1491,11 @@ class _PlotPainter extends CustomPainter {
       oldDelegate.spec != spec ||
       oldDelegate.colors != colors ||
       oldDelegate.textDirection != textDirection ||
-      oldDelegate.tickStyle != tickStyle;
+      oldDelegate.tickStyle != tickStyle ||
+      oldDelegate.window != window ||
+      !setEquals(oldDelegate.hiddenLabels, hiddenLabels) ||
+      oldDelegate.showGrid != showGrid ||
+      oldDelegate.snap != snap;
 }
 
 /// The sentence under a failed plot. A timeout names its own cause; every

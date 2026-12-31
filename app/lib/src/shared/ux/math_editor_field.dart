@@ -175,6 +175,7 @@ class _MathEditorFieldState extends State<MathEditorField> {
             controller: _editorController,
             focusNode: widget.focusNode,
             onSubmitted: widget.onSubmitted,
+            semanticsLabel: l.t('ui.editor_2d'),
           )
         else
           MathInputField(
@@ -185,8 +186,7 @@ class _MathEditorFieldState extends State<MathEditorField> {
             focusNode: widget.focusNode,
             compact: widget.compact,
             trailing:
-                widget.trailing ??
-                (widget.showScanner ? _scanButton() : null),
+                widget.trailing ?? (widget.showScanner ? _scanButton() : null),
             onSubmitted: (_) => widget.onSubmitted?.call(),
           ),
       ],

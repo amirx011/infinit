@@ -7,6 +7,7 @@ import '../models/models.dart';
 import '../../engine/native_engine.dart';
 import '../ui/theme.dart';
 import '../widgets/widgets.dart';
+import '../ui/design.dart';
 
 /// Rewrites Persian and Arabic-Indic digits (and the Arabic decimal
 /// separator) to the ASCII forms the kernel parser reads.
@@ -215,6 +216,7 @@ class MathInputField extends StatefulWidget {
     this.autofocus = false,
     this.compact = false,
     this.focusNode,
+    this.fontSize = OdeType.title,
   });
 
   final TextEditingController controller;
@@ -234,6 +236,9 @@ class MathInputField extends StatefulWidget {
 
   /// Optional external focus, used by the result's "Edit input" action.
   final FocusNode? focusNode;
+
+  /// Typing size; the Quick Solve hero enlarges it on wide desktops.
+  final double fontSize;
 
   @override
   State<MathInputField> createState() => _MathInputFieldState();
@@ -421,10 +426,10 @@ class _MathInputFieldState extends State<MathInputField> {
             autofocus: widget.autofocus,
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.left,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'DejaVu Sans Mono',
-              fontFamilyFallback: ['monospace', 'Vazirmatn'],
-              fontSize: 16,
+              fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+              fontSize: widget.fontSize,
               height: 1.5,
             ),
             decoration: InputDecoration(
@@ -434,7 +439,12 @@ class _MathInputFieldState extends State<MathInputField> {
               // the reader where focus is.
               filled: false,
               isDense: true,
-              contentPadding: const EdgeInsets.fromLTRB(8, 12, 4, 12),
+              contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                8,
+                12,
+                4,
+                12,
+              ),
               hintText: widget.hint,
               prefixIcon: Icon(Icons.edit_outlined, size: 20, color: c.muted),
               suffixIcon: Row(
@@ -507,7 +517,7 @@ class _MathInputFieldState extends State<MathInputField> {
               Text(
                 l.t('ui.preview'),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 11,
+                  fontSize: OdeType.micro,
                   letterSpacing: 0.2,
                   color: c.muted,
                 ),
@@ -517,13 +527,13 @@ class _MathInputFieldState extends State<MathInputField> {
                 Text(
                   l.t('ui.preview_unavailable'),
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(fontSize: 11, color: c.muted),
+                      ?.copyWith(fontSize: OdeType.micro, color: c.muted),
                 ),
             ],
           ),
           const SizedBox(height: 5),
           if (hasPreview)
-            MathBlock(math: _preview!, size: 17)
+            MathBlock(math: _preview!, size: OdeType.titleLarge)
           else
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
@@ -536,7 +546,7 @@ class _MathInputFieldState extends State<MathInputField> {
                   style: const TextStyle(
                     fontFamily: 'DejaVu Sans Mono',
                     fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                    fontSize: 14,
+                    fontSize: OdeType.body,
                   ),
                 ),
               ),
@@ -645,7 +655,7 @@ class _TabButton extends StatelessWidget {
           label,
           style: TextStyle(
             fontFamily: 'Vazirmatn',
-            fontSize: 12,
+            fontSize: OdeType.caption,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? c.accent : c.muted,
           ),
@@ -693,7 +703,7 @@ class _Key extends StatelessWidget {
             style: const TextStyle(
               fontFamily: 'DejaVu Sans Mono',
               fontFamilyFallback: ['monospace', 'Vazirmatn'],
-              fontSize: 14,
+              fontSize: OdeType.body,
             ),
           ),
         ),

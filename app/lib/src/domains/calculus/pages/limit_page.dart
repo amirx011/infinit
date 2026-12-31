@@ -7,7 +7,9 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/math_editor_field.dart';
 import '../../../shared/ux/two_pane.dart';
+import '../../../shared/widgets/calc_widgets.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 /// Limits: value at a point from both sides (or one side), with the limit laws,
 /// L'Hôpital and squeeze recorded as steps.
@@ -180,41 +182,35 @@ class _LimitPageState extends State<LimitPage> {
                 onSubmitted: () => _compute(),
               ),
               const SizedBox(height: 12),
-              Row(
+              ResponsiveFieldRow(
                 children: [
-                  SizedBox(
-                    width: 100,
-                    child: TextField(
-                      controller: _xv,
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.left,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 14,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: l.t('ui.variable'),
-                        isDense: true,
-                      ),
+                  TextField(
+                    controller: _xv,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: OdeType.body,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: l.t('ui.variable'),
+                      isDense: true,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: _point,
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.left,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 14,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: l.t('ui.approaches'),
-                        hintText: l.t('ui.0_pi_2_inf'),
-                        isDense: true,
-                      ),
-                      onSubmitted: (_) => _compute(),
+                  TextField(
+                    controller: _point,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.left,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: OdeType.body,
                     ),
+                    decoration: InputDecoration(
+                      labelText: l.t('ui.approaches'),
+                      hintText: l.t('ui.0_pi_2_inf'),
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _compute(),
                   ),
                 ],
               ),
@@ -245,26 +241,23 @@ class _LimitPageState extends State<LimitPage> {
                 label: l.t('ui.examples'),
                 entries: [
                   for (final ex in _examples)
-                    ExampleEntry(
-                      ex.$1,
-                      () {
-                        _input.text = ex.$1;
-                        _point.text = ex.$2;
-                        _compute();
-                      },
-                    ),
+                    ExampleEntry(ex.$1, () {
+                      _input.text = ex.$1;
+                      _point.text = ex.$2;
+                      _compute();
+                    }),
                 ],
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _busy ? null : _compute,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.linear_scale_rounded, size: 19),
@@ -298,6 +291,29 @@ class _LimitPageState extends State<LimitPage> {
         ],
       ],
     );
+    final plot = _result == null || _plottedExpr == null
+        ? null
+        : CurvePlot(
+            engine: widget.engine,
+            expression: _plottedExpr!,
+            variable: _plottedVar,
+            l10n: l,
+            xmin: _plotWindow.$1,
+            xmax: _plotWindow.$2,
+            height: 280,
+            color: c.accent,
+            title: l.t('ui.near_point', {
+              'var': _plottedVar,
+              'point': _plottedPoint,
+            }),
+            caption: l.t('ui.the_dashed_guide_marks_the_point_being_approache'),
+            guides: [
+              if (_guideX != null && !(_result!.limitInfinite)) _guideX!,
+            ],
+            asymptotes: [
+              if (_guideX != null && _result!.limitInfinite) _guideX!,
+            ],
+          );
     final result = _result == null
         ? EmptyState(
             icon: Icons.insights_outlined,
@@ -311,32 +327,7 @@ class _LimitPageState extends State<LimitPage> {
               l10n: l,
               problem: _input.text,
               onEditInput: () => _inputFocus.requestFocus(),
-              visual: _plottedExpr == null
-                  ? null
-                  : CurvePlot(
-                      engine: widget.engine,
-                      expression: _plottedExpr!,
-                      variable: _plottedVar,
-                      l10n: l,
-                      xmin: _plotWindow.$1,
-                      xmax: _plotWindow.$2,
-                      height: 280,
-                      color: c.accent,
-                      title: l.t('ui.near_point', {
-                        'var': _plottedVar,
-                        'point': _plottedPoint,
-                      }),
-                      caption: l.t(
-                        'ui.the_dashed_guide_marks_the_point_being_approache',
-                      ),
-                      guides: [
-                        if (_guideX != null && !(_result!.limitInfinite))
-                          _guideX!,
-                      ],
-                      asymptotes: [
-                        if (_guideX != null && _result!.limitInfinite) _guideX!,
-                      ],
-                    ),
+              visual: plot,
             ),
           );
     return TwoPaneWorkbench(
@@ -345,6 +336,7 @@ class _LimitPageState extends State<LimitPage> {
       onClear: _clear,
       input: input,
       result: result,
+      plot: plot,
     );
   }
 

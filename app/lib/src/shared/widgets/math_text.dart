@@ -5,7 +5,34 @@ import 'package:flutter_math_fork/flutter_math.dart';
 
 import '../i18n/l10n.dart';
 import '../models/models.dart';
+import '../ui/design.dart';
 import '../ui/theme.dart';
+
+/// Tells page headers what the shell header already displays.
+///
+/// The shell header names the active page on every breakpoint. Rendering the
+/// same heading again in a large [PageTitle] banner directly underneath it
+/// wastes vertical space (especially on phones), so matching titles are
+/// suppressed. On wider layouts the subtitle survives as a compact caption so
+/// context is not lost.
+class ShellPageTitleScope extends InheritedWidget {
+  const ShellPageTitleScope({
+    super.key,
+    required this.headerTitle,
+    required this.compact,
+    required super.child,
+  });
+
+  final String headerTitle;
+  final bool compact;
+
+  static ShellPageTitleScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ShellPageTitleScope>();
+
+  @override
+  bool updateShouldNotify(ShellPageTitleScope oldWidget) =>
+      headerTitle != oldWidget.headerTitle || compact != oldWidget.compact;
+}
 
 class PageTitle extends StatelessWidget {
   const PageTitle({
@@ -28,6 +55,13 @@ class PageTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final accent = tone ?? c.accent;
+    final shell = ShellPageTitleScope.maybeOf(context);
+    if (shell != null && shell.headerTitle.trim() == title.trim()) {
+      if (shell.compact || subtitle.trim().isEmpty) {
+        return const SizedBox.shrink();
+      }
+      return MathText(subtitle, style: Theme.of(context).textTheme.bodySmall);
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -72,7 +106,7 @@ class SoftCard extends StatelessWidget {
   const SoftCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(24),
+    this.padding = OdeSpace.card,
     this.color,
     this.borderColor,
     this.elevated = true,
@@ -91,17 +125,12 @@ class SoftCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: color ?? c.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor ?? c.line),
-        boxShadow: elevated && !dark
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ]
-            : null,
+        borderRadius: BorderRadius.circular(OdeRadius.xl),
+        border: Border.all(
+          color: borderColor ?? c.line,
+          width: OdeBorder.hairline,
+        ),
+        boxShadow: elevated ? OdeElevation.card(dark) : null,
       ),
       padding: padding,
       child: Material(type: MaterialType.transparency, child: child),
@@ -129,7 +158,7 @@ class SectionLabel extends StatelessWidget {
           child: MathText(
             text,
             style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontSize: 14.5),
+                ?.copyWith(fontSize: OdeType.title),
           ),
         ),
         ?trailing,
@@ -165,7 +194,7 @@ class MathBlock extends StatelessWidget {
   const MathBlock({
     super.key,
     required this.math,
-    this.size = 19,
+    this.size = OdeType.titleLarge,
     this.accent = false,
     this.onCopy,
     this.tooltip,
@@ -260,15 +289,31 @@ class MathBlock extends StatelessWidget {
   }
 }
 
+/// An empty matrix environment crashes flutter_math_fork 0.7.4 during layout:
+/// it indexes the last column of an empty list when `cols == 0`.  The format
+/// engine emits `\begin{bmatrix}\end{bmatrix}` while the reader is halfway
+/// through typing `det([[`, so give the matrix one invisible cell instead.
+final RegExp _emptyMatrix = RegExp(
+  r'\\begin\{((?:[pbvVB]?matrix|smallmatrix|array))\}(\{[^{}]*\})?\s*\\end\{\1\}',
+);
+
+/// LaTeX that is safe for flutter_math_fork in any style.
+String safeMath(String tex) => tex.replaceAllMapped(
+  _emptyMatrix,
+  (match) =>
+      '\\begin{${match[1]}}${match[2] ?? ''}\\phantom{0}\\end{${match[1]}}',
+);
+
 /// LaTeX for the small text style.
 ///
 /// flutter_math_fork 0.7.4 mis-sizes `\left`/`\right` delimiters when they sit
 /// in a script-style fraction child (text style), which trips a layout
 /// assertion.  Inline formulas are already set small, so plain delimiters look
 /// right and lay out reliably.
-String inlineSafeMath(String tex) => tex
-    .replaceAll(RegExp(r'\\(?:left|right|middle)\s*\.'), '')
-    .replaceAll(RegExp(r'\\(?:left|right|middle)(?![A-Za-z])\s*'), '');
+String inlineSafeMath(String tex) =>
+    safeMath(tex)
+        .replaceAll(RegExp(r'\\(?:left|right|middle)\s*\.'), '')
+        .replaceAll(RegExp(r'\\(?:left|right|middle)(?![A-Za-z])\s*'), '');
 
 /// A screen-reader sentence for a formula.
 ///
@@ -535,7 +580,12 @@ class MirrorIcon extends StatelessWidget {
 /// [MathBlock] would be too heavy.  Fractions and roots still use the real
 /// mathematical layout instead of the linear `.pretty` fallback.
 class MathInline extends StatelessWidget {
-  const MathInline({super.key, required this.math, this.size = 15, this.color});
+  const MathInline({
+    super.key,
+    required this.math,
+    this.size = OdeType.title,
+    this.color,
+  });
 
   final ExView math;
   final double size;
@@ -624,7 +674,7 @@ class MathText extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -656,12 +706,15 @@ class MathText extends StatelessWidget {
                         child: Directionality(
                           textDirection: TextDirection.ltr,
                           child: Math.tex(
-                            tex,
+                            safeMath(tex),
                             mathStyle: MathStyle.display,
                             // The dialog is scrollable in both axes, so it can
                             // follow the reader's text scale instead of being
                             // pinned; 22 px is the size at 100%.
-                            textStyle: TextStyle(fontSize: 22, color: color),
+                            textStyle: TextStyle(
+                              fontSize: OdeType.headline,
+                              color: color,
+                            ),
                             onErrorFallback: (error) => Text(
                               tex,
                               style: TextStyle(
@@ -670,7 +723,7 @@ class MathText extends StatelessWidget {
                                   'monospace',
                                   'Vazirmatn',
                                 ],
-                                fontSize: 16,
+                                fontSize: OdeType.title,
                                 color: color,
                               ),
                             ),
@@ -713,7 +766,7 @@ class MathText extends StatelessWidget {
       }
       final display = match.group(1) != null;
       final tex = (match.group(1) ?? match.group(2) ?? '').trim();
-      final size = base.fontSize ?? 14;
+      final size = base.fontSize ?? OdeType.body;
       if (tex.isNotEmpty) {
         // Isolate the formula from the surrounding sentence so the bidi
         // algorithm keeps Persian/Arabic punctuation on the correct side.
@@ -726,9 +779,9 @@ class MathText extends StatelessWidget {
         // a formula that is wider than the column inside it from overflowing.
         final formula = FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           child: Math.tex(
-            display ? tex : inlineSafeMath(tex),
+            display ? safeMath(tex) : inlineSafeMath(tex),
             mathStyle: display ? MathStyle.display : MathStyle.text,
             textStyle: base.copyWith(fontSize: display ? size + 2 : size),
             textScaleFactor: 1,
@@ -827,7 +880,7 @@ class TypeBadge extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: 'Vazirmatn',
-                fontSize: 12,
+                fontSize: OdeType.caption,
                 fontWeight: FontWeight.w600,
                 color: color,
               ),

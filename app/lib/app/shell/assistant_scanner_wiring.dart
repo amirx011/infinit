@@ -2,7 +2,9 @@ part of '../../main.dart';
 
 extension _MainAssistantScannerWiring on HomeScreenState {
   void _configureAssistantController() {
-    _assistantController.configure(
+    final controller = _assistantController;
+    if (controller == null) return;
+    controller.configure(
       activeModelId: widget.settings.activeModelId,
       storage: widget.assistantStorage,
       llmThreads: widget.settings.llmThreads,
@@ -104,6 +106,23 @@ extension _MainAssistantScannerWiring on HomeScreenState {
     if (outcome == null || !mounted) return;
     // Every reading goes to the notebook, which hands it to the exact kernel
     // and keeps the expression in an editable cell.
+    _open(kNotebookPage, seed: outcome.text);
+  }
+
+  Future<void> _scanIntoNotebook(ScanSource source) async {
+    final l10n = L10n(widget.settings.locale);
+    final outcome = await scanExpression(context, l10n: l10n, source: source);
+    if (outcome == null || !mounted) return;
+    // Every reading goes to the notebook, which hands it to the exact kernel
+    // and keeps the expression in an editable cell. When the reader is
+    // already looking at Home or Notebook it lands in place; from anywhere
+    // else it opens the notebook destination.
+    if (_index == 0 ||
+        _index == kNotebookPage ||
+        _index == kUniversalSolverPage) {
+      await _notebookWorkspace.appendSeed(outcome.text);
+      return;
+    }
     _open(kNotebookPage, seed: outcome.text);
   }
 

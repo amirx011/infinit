@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 // A zero-dependency 3D view for implicit surfaces F(x, y, z) = 0.
 //
 // The native engine meshes the surface; this file projects the triangles with
@@ -12,7 +14,9 @@ import '../../../shared/models/models.dart';
 import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import 'view3d.dart';
+import '../../../shared/charts/charts.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class ImplicitSurfacePlot extends StatefulWidget {
   const ImplicitSurfacePlot({
@@ -55,10 +59,17 @@ class ImplicitSurfacePlot extends StatefulWidget {
 }
 
 class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
+  final _camera = Mesh3DViewController();
   ImplicitMeshResult? _mesh;
   PlotError? _error;
   bool _busy = false;
   int _generation = 0;
+
+  @override
+  void dispose() {
+    _camera.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -157,30 +168,46 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.title != null) ...[
-            Row(
-              children: [
-                Container(
-                  width: 3,
-                  height: 17,
-                  decoration: BoxDecoration(
-                    color: c.accent,
-                    borderRadius: BorderRadius.circular(4),
+          Row(
+            children: [
+              Container(
+                width: 3,
+                height: 17,
+                decoration: BoxDecoration(
+                  color: c.accent,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: MathText(
+                  widget.title ?? widget.l10n.t('ui.graph'),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontSize: OdeType.body),
+                ),
+              ),
+              if (mesh != null)
+                PlotToolbar(
+                  onZoomIn: () => _camera.zoomBy(1.25),
+                  onZoomOut: () => _camera.zoomBy(1 / 1.25),
+                  onReset: _camera.reset,
+                  resetTooltip: widget.l10n.t('ui.reset_camera'),
+                  onFullscreen: () => showPlotFullscreen(
+                    context,
+                    title: widget.title ?? widget.l10n.t('ui.graph'),
+                    builder: (context, available) => Mesh3DView(
+                      mesh: Mesh3DData.fromImplicit(mesh),
+                      colors: context.colors,
+                      height: math.max(180, available),
+                      graphLabel: widget.l10n.t('ui.graph'),
+                      resetLabel: widget.l10n.t('ui.reset_view'),
+                      controller: _camera,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: MathText(
-                    widget.title!,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium?.copyWith(fontSize: 14),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
+            ],
+          ),
+          const SizedBox(height: 12),
           if (_busy)
             SizedBox(
               height: widget.height,
@@ -216,6 +243,7 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
               graphLabel: widget.l10n.t('ui.graph'),
               resetLabel: widget.l10n.t('ui.reset_view'),
               readyKey: const ValueKey('implicit-surface-ready'),
+              controller: _camera,
             ),
             const SizedBox(height: 10),
             Row(
@@ -234,9 +262,8 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
                   Flexible(
                     child: Text(
                       widget.l10n.t('ui.implicit_mesh_capped'),
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: c.warning),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: c.warning),
                     ),
                   ),
               ],
@@ -247,4 +274,3 @@ class _ImplicitSurfacePlotState extends State<ImplicitSurfacePlot> {
     );
   }
 }
-

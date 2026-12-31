@@ -45,6 +45,9 @@ void main() {
     await tester.tap(find.text(l10n.t('ui.compute_first_derivative')));
     await tester.pump();
     await _waitFor(tester, find.byType(ResultView));
+    // On desktop the derivative plot is docked beside the answer and starts
+    // sampling immediately; let it finish before clearing the expression.
+    await _waitFor(tester, find.byKey(const ValueKey('multi-curve-ready')));
 
     await tester.enterText(find.byType(TextField).first, '');
     await tester.pump();

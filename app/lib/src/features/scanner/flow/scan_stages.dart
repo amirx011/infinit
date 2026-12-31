@@ -241,7 +241,7 @@ class _ManualEntryState extends State<_ManualEntry> {
               textInputAction: TextInputAction.done,
               onChanged: (_) => _check(),
               onSubmitted: (text) => widget.onUse(text.trim()),
-              style: const TextStyle(fontSize: 18),
+              style: const TextStyle(fontSize: OdeType.titleLarge),
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
                 isDense: true,

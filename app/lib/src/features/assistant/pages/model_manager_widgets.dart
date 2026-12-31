@@ -55,7 +55,6 @@ mixin _ModelManagerWidgets on _ModelManagerStateBase {
     );
   }
 
-
   @override
   Widget _tabSelector(BuildContext context) {
     final tabs = <(String, String, IconData)>[
@@ -104,5 +103,69 @@ mixin _ModelManagerWidgets on _ModelManagerStateBase {
       ),
     );
   }
+}
 
+/// Shared progress panel used by catalogue, Hugging Face and installed cards.
+class _ModelProgressPanel extends StatelessWidget {
+  const _ModelProgressPanel({
+    super.key,
+    required this.fraction,
+    required this.label,
+  });
+
+  final double? fraction;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    final percent = fraction == null ? null : (fraction! * 100).round();
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: c.cardAlt,
+        borderRadius: BorderRadius.circular(OdeRadius.md),
+        border: Border.all(color: c.line, width: OdeBorder.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.downloading_rounded, size: 15, color: c.accent),
+              const SizedBox(width: OdeSpace.xs),
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.bodySmall?.copyWith(
+                    color: c.text,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (percent != null)
+                Text(
+                  '$percent%',
+                  style: theme.labelSmall?.copyWith(
+                    color: c.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(OdeRadius.pill),
+            child: LinearProgressIndicator(
+              value: fraction,
+              minHeight: 6,
+              backgroundColor: c.line.withValues(alpha: 0.55),
+              valueColor: AlwaysStoppedAnimation<Color>(c.accent),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

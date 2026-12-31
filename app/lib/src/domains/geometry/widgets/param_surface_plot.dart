@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 // A zero-dependency 3D view for a parametric surface P(u, v).
 //
 // The native engine triangulates the patch; this widget projects it with the
@@ -10,7 +12,9 @@ import '../../../shared/models/models.dart';
 import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import 'view3d.dart';
+import '../../../shared/charts/charts.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class ParamSurfacePlot extends StatefulWidget {
   const ParamSurfacePlot({
@@ -55,10 +59,17 @@ class ParamSurfacePlot extends StatefulWidget {
 }
 
 class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
+  final _camera = Mesh3DViewController();
   ImplicitMeshResult? _mesh;
   PlotError? _error;
   bool _busy = false;
   int _generation = 0;
+
+  @override
+  void dispose() {
+    _camera.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -174,9 +185,7 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
               height: 8,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(4),
-                gradient: LinearGradient(
-                  colors: [c.info, neutral, c.warning],
-                ),
+                gradient: LinearGradient(colors: [c.info, neutral, c.warning]),
               ),
             ),
           ),
@@ -208,30 +217,46 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.title != null) ...[
-            Row(
-              children: [
-                Container(
-                  width: 3,
-                  height: 17,
-                  decoration: BoxDecoration(
-                    color: c.creative,
-                    borderRadius: BorderRadius.circular(4),
+          Row(
+            children: [
+              Container(
+                width: 3,
+                height: 17,
+                decoration: BoxDecoration(
+                  color: c.accent,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: MathText(
+                  widget.title ?? widget.l10n.t('ui.graph'),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontSize: OdeType.body),
+                ),
+              ),
+              if (mesh != null)
+                PlotToolbar(
+                  onZoomIn: () => _camera.zoomBy(1.25),
+                  onZoomOut: () => _camera.zoomBy(1 / 1.25),
+                  onReset: _camera.reset,
+                  resetTooltip: widget.l10n.t('ui.reset_camera'),
+                  onFullscreen: () => showPlotFullscreen(
+                    context,
+                    title: widget.title ?? widget.l10n.t('ui.graph'),
+                    builder: (context, available) => Mesh3DView(
+                      mesh: Mesh3DData.fromImplicit(mesh),
+                      colors: context.colors,
+                      height: math.max(180, available),
+                      graphLabel: widget.l10n.t('ui.graph'),
+                      resetLabel: widget.l10n.t('ui.reset_view'),
+                      controller: _camera,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: MathText(
-                    widget.title!,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium?.copyWith(fontSize: 14),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
+            ],
+          ),
+          const SizedBox(height: 12),
           if (_busy)
             SizedBox(
               height: widget.height,
@@ -268,6 +293,7 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
               resetLabel: widget.l10n.t('ui.reset_view'),
               curvatureMode: widget.curvatureMode,
               readyKey: const ValueKey('param-surface-ready'),
+              controller: _camera,
             ),
             const SizedBox(height: 10),
             Row(

@@ -52,7 +52,7 @@ class _StepsCardState extends State<_StepsCard> {
 
   Widget _title(BuildContext context, StepView step) {
     final style = Theme.of(context).textTheme.titleMedium
-        ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700);
+        ?.copyWith(fontSize: OdeType.body, fontWeight: FontWeight.w700);
     if (step.titleKey.isNotEmpty) {
       return LocalizedSentence(
         l10n: widget.l10n,
@@ -66,6 +66,7 @@ class _StepsCardState extends State<_StepsCard> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final steps = widget.result.steps;
     return SoftCard(
       child: Column(
@@ -97,19 +98,38 @@ class _StepsCardState extends State<_StepsCard> {
             typeName: widget.typeName,
           ),
           const SizedBox(height: 18),
-          for (var i = 0; i < steps.length; i++)
-            StepCard(
-              key: ValueKey('step-$i'),
-              index: i + 1,
-              title: _title(context, steps[i]),
-              expanded: _open.contains(i),
-              onToggle: () => _toggle(i),
-              child: _StepBody(
-                step: steps[i],
-                l10n: widget.l10n,
-                onCopy: widget.onCopy,
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              PositionedDirectional(
+                start: 28,
+                top: 10,
+                bottom: 8,
+                child: Container(
+                  width: 1,
+                  color: c.line.withValues(alpha: 0.55),
+                ),
               ),
-            ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < steps.length; i++)
+                    StepCard(
+                      key: ValueKey('step-$i'),
+                      index: i + 1,
+                      title: _title(context, steps[i]),
+                      expanded: _open.contains(i),
+                      onToggle: () => _toggle(i),
+                      child: _StepBody(
+                        step: steps[i],
+                        l10n: widget.l10n,
+                        onCopy: widget.onCopy,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -130,7 +150,7 @@ class _StepBody extends StatelessWidget {
   List<Widget> _note(BuildContext context) {
     final c = context.colors;
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(
-      fontSize: 13.5,
+      fontSize: OdeType.body,
       height: 1.7,
       color: c.text.withValues(alpha: 0.88),
     );
@@ -189,7 +209,7 @@ class _StepBody extends StatelessWidget {
         if (step.math != null)
           MathBlock(
             math: step.math!,
-            size: 16,
+            size: OdeType.title,
             tooltip: l10n.t('ui.copy'),
             onCopy: onCopy == null ? null : () => onCopy!(step.math),
           ),
@@ -209,7 +229,7 @@ class _NoteBlock extends StatelessWidget {
     final c = context.colors;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 11),
       decoration: BoxDecoration(
         color: c.accentSoft.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(11),
@@ -241,7 +261,7 @@ class _NoteRow extends StatelessWidget {
             child: MathText(
               text,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 13.2,
+                fontSize: OdeType.body,
                 height: 1.6,
                 color: c.text.withValues(alpha: 0.86),
               ),
@@ -286,13 +306,14 @@ class StepCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(OdeRadius.md);
+    final duration = OdeMotion.of(context, OdeMotion.base);
     return Container(
       margin: const EdgeInsets.only(bottom: OdeSpace.md),
       decoration: BoxDecoration(
         color: expanded ? c.cardAlt : Colors.transparent,
         borderRadius: radius,
         border: Border.all(
-          color: expanded ? c.accent.withValues(alpha: 0.22) : c.line,
+          color: expanded ? c.accent.withValues(alpha: 0.28) : c.line,
         ),
       ),
       child: Material(
@@ -315,24 +336,33 @@ class StepCard extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          width: 27,
-                          height: 27,
+                        AnimatedContainer(
+                          duration: duration,
+                          curve: Curves.easeOutCubic,
+                          width: 30,
+                          height: 30,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: expanded ? c.accentSoft : c.card,
+                            color: expanded ? c.accent : c.accentSoft,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: c.accent.withValues(alpha: 0.35),
+                              color: expanded
+                                  ? c.accent
+                                  : c.accent.withValues(alpha: 0.35),
                             ),
                           ),
                           child: Text(
                             '$index',
                             style: TextStyle(
                               fontFamily: 'Vazirmatn',
-                              fontSize: 12,
+                              fontSize: OdeType.caption,
                               fontWeight: FontWeight.w700,
-                              color: c.accent,
+                              color: expanded
+                                  ? Theme.of(context).colorScheme.onPrimary
+                                  : c.accent,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ),
@@ -358,7 +388,7 @@ class StepCard extends StatelessWidget {
                             child: Icon(
                               Icons.expand_more_rounded,
                               size: 20,
-                              color: c.muted,
+                              color: expanded ? c.accent : c.muted,
                             ),
                           ),
                       ],
@@ -367,16 +397,37 @@ class StepCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (expanded)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  OdeSpace.md,
-                  0,
-                  OdeSpace.md,
-                  OdeSpace.md,
-                ),
-                child: child,
+            ClipRect(
+              child: AnimatedSize(
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                alignment: AlignmentDirectional.topStart,
+                child: expanded
+                    ? Stack(
+                        children: [
+                          PositionedDirectional(
+                            start: OdeSpace.md + 14.5,
+                            top: 0,
+                            bottom: OdeSpace.md,
+                            child: Container(
+                              width: 1,
+                              color: c.accent.withValues(alpha: 0.18),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              OdeSpace.md,
+                              0,
+                              OdeSpace.md,
+                              OdeSpace.md,
+                            ),
+                            child: child,
+                          ),
+                        ],
+                      )
+                    : const SizedBox(width: double.infinity),
               ),
+            ),
           ],
         ),
       ),

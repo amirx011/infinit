@@ -42,6 +42,13 @@ Future<void> _openFromPalette(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _openSideDestination(WidgetTester tester, String label) async {
+  final side = find.byKey(const ValueKey('nav-side'));
+  expect(side, findsOneWidget);
+  await tester.tap(find.descendant(of: side, matching: find.text(label)).first);
+  await tester.pumpAndSettle();
+}
+
 Future<AppSettings> _settings() async {
   final settings = AppSettings(persistence: MemorySettingsPersistence());
   await settings.load();
@@ -81,6 +88,14 @@ Future<AppSettings> _solveUndetermined(WidgetTester tester) async {
   await _awaitEngine(tester, find.text('Undetermined coefficients'));
   await tester.pumpAndSettle();
   return settings;
+}
+
+Future<void> _openResultMenu(WidgetTester tester) async {
+  final menu = find.byKey(const ValueKey('result-more-actions'));
+  await tester.ensureVisible(menu);
+  await tester.pumpAndSettle();
+  await tester.tap(menu);
+  await tester.pumpAndSettle();
 }
 
 class _Clip {
@@ -172,13 +187,14 @@ void main() {
     final clip = _mockClipboard(tester);
     await _solveUndetermined(tester);
 
-    await tester.ensureVisible(find.text('Copy answer'));
+    await _openResultMenu(tester);
     await tester.tap(find.text('Copy answer'));
     await tester.pumpAndSettle();
     expect(clip.text, isNotNull);
     expect(clip.text, isNotEmpty);
     expect(clip.text!.contains(r'\'), isFalse, reason: 'plain text, not LaTeX');
 
+    await _openResultMenu(tester);
     await tester.tap(find.text('Copy LaTeX'));
     await tester.pumpAndSettle();
     expect(clip.text, contains(r'\'));
@@ -188,18 +204,19 @@ void main() {
     final settings = await _solveUndetermined(tester);
     expect(settings.favorites, isEmpty);
 
-    await tester.ensureVisible(find.text('Save'));
-    await tester.tap(find.text('Save'));
+    final bookmark = find.byKey(const ValueKey('result-bookmark'));
+    await tester.ensureVisible(bookmark);
+    await tester.tap(bookmark);
     await tester.pumpAndSettle();
 
     expect(settings.favorites, hasLength(1));
     expect(settings.favorites.single.input, "y'' - 3y' + 2y = exp(x)");
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.byTooltip('Saved'), findsOneWidget);
 
-    await tester.tap(find.text('Saved'));
+    await tester.tap(bookmark);
     await tester.pumpAndSettle();
     expect(settings.favorites, isEmpty);
-    expect(find.text('Save'), findsOneWidget);
+    expect(find.byTooltip('Save'), findsOneWidget);
   });
 
   testWidgets('edit input returns focus to the expression field', (
@@ -207,7 +224,7 @@ void main() {
   ) async {
     await _solveUndetermined(tester);
 
-    await tester.ensureVisible(find.text('Edit input'));
+    await _openResultMenu(tester);
     await tester.tap(find.text('Edit input'));
     await tester.pumpAndSettle();
 
@@ -249,6 +266,38 @@ void main() {
     );
     await tester.tap(find.text('Edit input'));
     expect(edited, isTrue);
+  });
+
+  testWidgets('kernel diagnostic codes resolve through the catalogue', (
+    tester,
+  ) async {
+    final result = SolveResult.fromJson({
+      'ok': false,
+      'mode': 'solve',
+      'error_code': 'calc.unsupported_form',
+      'error': 'unsupported form',
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ResultView(result: result, l10n: const L10n(Locale('en'))),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.text('This form is not in the supported tables yet.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('calc.unsupported_form'), findsNothing);
+    expect(
+      find.textContaining('This family has no exact solver yet'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a numeric-only calculator answer reads as an approximation', (
@@ -318,12 +367,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: find.byType(Drawer), matching: find.text('Notebook')),
-    );
-    await tester.pumpAndSettle();
+    await _openSideDestination(tester, 'Notebook');
     await tester.enterText(find.byType(TextField).first, '(x + 1)^2');
     await tester.tap(find.byTooltip('Evaluate this cell'));
     await _awaitEngine(tester, find.text('Expand'));
@@ -352,12 +396,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: find.byType(Drawer), matching: find.text('Notebook')),
-    );
-    await tester.pumpAndSettle();
+    await _openSideDestination(tester, 'Notebook');
     await tester.enterText(find.byType(TextField).first, "sqrt(x) + y' = 0");
     await tester.tap(find.byTooltip('Evaluate this cell'));
     await _awaitEngine(tester, find.text('First-order linear'));
@@ -376,12 +415,7 @@ void main() {
     await tester.pumpWidget(InfinitApp(settings: settings));
     await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byTooltip('Open menu'));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(of: find.byType(Drawer), matching: find.text('Notebook')),
-    );
-    await tester.pumpAndSettle();
+    await _openSideDestination(tester, 'Notebook');
     await tester.enterText(find.byType(TextField).first, 'lim(sin(x)/x, x->0)');
     await tester.tap(find.byTooltip('Evaluate this cell'));
     await _awaitEngine(tester, find.text('Out [1]'));

@@ -775,10 +775,10 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Math.tex(
-            latex,
+            safeMath(latex),
             textStyle: TextStyle(
               fontFamily: 'Vazirmatn',
-              fontSize: 20,
+              fontSize: OdeType.titleLarge,
               color: c.text,
             ),
             onErrorFallback: (_) => Text(
@@ -786,7 +786,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                   ? _result!.expression
                   : l.t('scan.board_unreadable'),
               textDirection: TextDirection.ltr,
-              style: TextStyle(fontSize: 16, color: c.text),
+              style: TextStyle(fontSize: OdeType.title, color: c.text),
             ),
           ),
         ),
@@ -1064,7 +1064,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                                     label: symbol.ink,
                                     excludeSemantics: true,
                                     child: Math.tex(
-                                      symbol.latex,
+                                      safeMath(symbol.latex),
                                       onErrorFallback: (_) => Text(symbol.ink),
                                     ),
                                   ),

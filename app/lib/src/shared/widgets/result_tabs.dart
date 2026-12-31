@@ -41,44 +41,101 @@ class _ResultTabsState extends State<_ResultTabs> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final selected = _index < widget.tabs.length ? _index : 0;
+    final duration = OdeMotion.of(context, OdeMotion.fast);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: SegmentedButton<int>(
-            showSelectedIcon: false,
-            segments: [
-              for (var i = 0; i < widget.tabs.length; i++)
-                ButtonSegment<int>(
-                  value: i,
-                  icon: Icon(widget.tabs[i].icon, size: 17),
-                  label: Text(widget.tabs[i].label),
-                ),
-            ],
-            selected: {selected},
-            onSelectionChanged: (values) =>
-                setState(() => _index = values.first),
-            style: ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              textStyle: WidgetStatePropertyAll(
-                const TextStyle(
-                  fontFamily: 'Vazirmatn',
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              foregroundColor: WidgetStateProperty.resolveWith(
-                (states) =>
-                    states.contains(WidgetState.selected) ? c.accent : c.muted,
-              ),
-              side: WidgetStatePropertyAll(BorderSide(color: c.line)),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: c.surfaceLow,
+              borderRadius: BorderRadius.circular(OdeRadius.pill),
+              border: Border.all(color: c.line),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < widget.tabs.length; i++)
+                  _ResultTabSegment(
+                    icon: widget.tabs[i].icon,
+                    label: widget.tabs[i].label,
+                    selected: i == selected,
+                    duration: duration,
+                    onTap: () => setState(() => _index = i),
+                  ),
+              ],
             ),
           ),
         ),
         const SizedBox(height: OdeSpace.lg),
         widget.tabs[selected].child,
       ],
+    );
+  }
+}
+
+class _ResultTabSegment extends StatelessWidget {
+  const _ResultTabSegment({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.duration,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final Duration duration;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(OdeRadius.pill);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: selected ? c.accentSoft : Colors.transparent,
+              borderRadius: radius,
+              border: Border.all(
+                color: selected
+                    ? c.accent.withValues(alpha: 0.30)
+                    : Colors.transparent,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 17, color: selected ? c.accent : c.muted),
+                const SizedBox(width: 7),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: 'Vazirmatn',
+                    fontSize: OdeType.caption,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? c.accent : c.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

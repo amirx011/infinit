@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../shared/i18n/l10n.dart';
+import '../../../shared/ui/breakpoints.dart';
 import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../catalog/model_catalog.dart';
@@ -13,6 +14,32 @@ import '../data/model_downloader.dart';
 import '../data/model_memory_lifecycle.dart';
 import '../knowledge/knowledge_retriever.dart';
 import '../pages/assistant_page.dart';
+
+/// Publishes the assistant panel state to the shell header.
+///
+/// On desktop the shell header owns the docked assistant trigger instead of a
+/// floating button, so it needs to know whether the panel is available and
+/// open, and how to toggle it.
+class AssistantHostScope extends InheritedWidget {
+  const AssistantHostScope({
+    super.key,
+    required this.enabled,
+    required this.open,
+    required this.onToggle,
+    required super.child,
+  });
+
+  final bool enabled;
+  final bool open;
+  final VoidCallback onToggle;
+
+  static AssistantHostScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AssistantHostScope>();
+
+  @override
+  bool updateShouldNotify(AssistantHostScope oldWidget) =>
+      enabled != oldWidget.enabled || open != oldWidget.open;
+}
 
 /// Shell-level host that makes the assistant reachable from every page.
 ///
@@ -75,7 +102,12 @@ class GlobalAssistantHost extends StatefulWidget {
 
 class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
   bool _open = false;
+  bool _expanded = false;
   bool _instantiated = false;
+
+  /// Keeps the shell subtree alive when the host crosses the dock threshold
+  /// and moves between the overlay and docked layouts.
+  final _hostChildKey = GlobalKey();
   AssistantEngineController? _controller;
   ModelMemoryLifecycle? _lifecycle;
   bool _ownsController = false;
@@ -83,7 +115,7 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
   @override
   void initState() {
     super.initState();
-    _bindController();
+    if (widget.enabled) _bindController();
   }
 
   void _bindController() {
@@ -109,6 +141,15 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
     unawaited(controller.resolveSelection());
   }
 
+  void _unbindController() {
+    final old = _controller;
+    _lifecycle?.dispose();
+    _lifecycle = null;
+    if (_ownsController) old?.dispose();
+    _controller = null;
+    _ownsController = false;
+  }
+
   void _configureController() {
     _controller?.configure(
       activeModelId: widget.activeModelId,
@@ -123,21 +164,23 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
   @override
   void didUpdateWidget(covariant GlobalAssistantHost oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      final old = _controller;
-      _lifecycle?.dispose();
-      _lifecycle = null;
-      if (_ownsController) old?.dispose();
+    if (!widget.enabled) {
+      // Tear the binding down without touching the runtime while disabled.
+      if (_controller != null || _lifecycle != null) _unbindController();
+    } else if (oldWidget.controller != widget.controller ||
+        _controller == null) {
+      _unbindController();
       _bindController();
     } else {
       _configureController();
       if (oldWidget.activeModelId != widget.activeModelId) {
-        final wasLoaded = _controller?.isLoaded ?? false;
+        final controller = _controller!;
+        final wasLoaded = controller.isLoaded;
         unawaited(
-          _controller!.resolveSelection().then((_) async {
-            if (!mounted || _controller == null) return;
-            if (wasLoaded && _controller!.isLoaded) {
-              await _controller!.loadActiveModel();
+          controller.resolveSelection().then((_) async {
+            if (!mounted || _controller != controller) return;
+            if (wasLoaded && controller.isLoaded) {
+              await controller.loadActiveModel();
             }
           }),
         );
@@ -145,19 +188,15 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
     }
     if (!widget.enabled || !widget.floatingButton) {
       // The disabled host must not keep a hidden panel tree or model loaded.
-      if (_open) {
-        _open = false;
-        _instantiated = false;
-      }
+      _open = false;
+      _expanded = false;
+      _instantiated = false;
     }
   }
 
   @override
   void dispose() {
-    _lifecycle?.dispose();
-    _lifecycle = null;
-    if (_ownsController) _controller?.dispose();
-    _controller = null;
+    _unbindController();
     super.dispose();
   }
 
@@ -170,10 +209,26 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
     });
   }
 
+  void _toggle() {
+    if (_open) {
+      _close();
+    } else {
+      _show();
+    }
+  }
+
   void _close() {
     if (!_open) return;
-    setState(() => _open = false);
+    setState(() {
+      _open = false;
+      _expanded = false;
+    });
     _controller?.scheduleIdleUnload();
+  }
+
+  void _toggleExpanded() {
+    if (!_open) return;
+    setState(() => _expanded = !_expanded);
   }
 
   String _contextTitle() {
@@ -190,64 +245,132 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
       return widget.child;
     }
     final c = context.colors;
-    return Stack(
-      children: [
-        Positioned.fill(child: widget.child),
-        if (_open)
-          Positioned.fill(
-            child: ModalBarrier(
-              dismissible: true,
-              onDismiss: _close,
-              color: Colors.black38,
-            ),
-          ),
-        if (!_open && !widget.hideOnAssistantPage && widget.floatingButton)
-          PositionedDirectional(
-            end: 16,
-            bottom: 72,
-            child: FloatingActionButton(
-              key: const ValueKey('global-assistant-fab'),
-              heroTag: 'global-assistant-fab',
-              tooltip: widget.l10n.t('assistant.open_global'),
-              onPressed: _show,
-              child: const Icon(Icons.psychology_alt_rounded),
-            ),
-          ),
-        if (_instantiated)
-          Positioned.fill(
-            child: Offstage(
-              offstage: !_open,
-              child: IgnorePointer(
-                ignoring: !_open,
-                child: SafeArea(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final compact = constraints.maxWidth < 720;
-                      final panel = _panel(
-                        context,
-                        compact: compact,
-                        pageTitle: _contextTitle(),
-                      );
-                      if (compact) {
-                        return Material(color: c.card, child: panel);
-                      }
-                      return Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 480),
-                            child: panel,
+    final scopedChild = KeyedSubtree(
+      key: _hostChildKey,
+      child: AssistantHostScope(
+        enabled: widget.floatingButton,
+        open: _open,
+        onToggle: _toggle,
+        child: widget.child,
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final dockable = constraints.maxWidth >= OdeBreakpoints.assistantDock;
+        if (dockable) {
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: scopedChild),
+                    if (_instantiated) ...[
+                      if (_open) Container(width: 1, color: c.line),
+                      Offstage(
+                        offstage: !_open,
+                        child: IgnorePointer(
+                          ignoring: !_open,
+                          child: AnimatedContainer(
+                            duration: OdeMotion.of(context, OdeMotion.base),
+                            curve: Curves.easeOutCubic,
+                            width: _expanded
+                                ? (constraints.maxWidth * 0.52).clamp(
+                                    400.0,
+                                    720.0,
+                                  )
+                                : 400,
+                            child: _panel(
+                              context,
+                              compact: false,
+                              docked: true,
+                              pageTitle: _contextTitle(),
+                            ),
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+        return Stack(
+          children: [
+            Positioned.fill(child: scopedChild),
+            if (_open)
+              Positioned.fill(
+                child: ModalBarrier(
+                  key: const ValueKey('global-assistant-barrier'),
+                  dismissible: true,
+                  onDismiss: _close,
+                  color: Theme.of(context).colorScheme.scrim
+                      .withValues(alpha: 0.38),
+                ),
+              ),
+            // From the desktop sidebar breakpoint up the shell header owns the
+            // assistant trigger, so no floating button duplicates it. Between
+            // the sidebar and the dock threshold the panel opens as an overlay
+            // sheet instead of squeezing the workspace.
+            if (!_open &&
+                !widget.hideOnAssistantPage &&
+                widget.floatingButton &&
+                constraints.maxWidth < OdeBreakpoints.medium)
+              PositionedDirectional(
+                end: 16,
+                bottom: 72,
+                child: FloatingActionButton(
+                  key: const ValueKey('global-assistant-fab'),
+                  heroTag: 'global-assistant-fab',
+                  tooltip: widget.l10n.t('assistant.open_global'),
+                  onPressed: _show,
+                  child: const Icon(Icons.psychology_alt_rounded),
+                ),
+              ),
+            if (_instantiated)
+              Positioned.fill(
+                child: Offstage(
+                  offstage: !_open,
+                  child: IgnorePointer(
+                    ignoring: !_open,
+                    child: SafeArea(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final compact = constraints.maxWidth < 720;
+                          final panel = _panel(
+                            context,
+                            compact: compact,
+                            pageTitle: _contextTitle(),
+                          );
+                          if (compact) {
+                            return Material(color: c.card, child: panel);
+                          }
+                          final expanded = _expanded && !compact;
+                          final width = expanded
+                              ? (constraints.maxWidth - 32).clamp(480.0, 760.0)
+                              : (constraints.maxWidth - 32).clamp(280.0, 480.0);
+                          return Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: AnimatedContainer(
+                                duration: OdeMotion.of(context, OdeMotion.base),
+                                curve: Curves.easeOutCubic,
+                                width: width,
+                                child: panel,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 
@@ -255,82 +378,52 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
     BuildContext context, {
     required bool compact,
     required String pageTitle,
+    bool docked = false,
   }) {
     final c = context.colors;
-    final l10n = widget.l10n;
+    final radius = compact || docked
+        ? BorderRadius.zero
+        : BorderRadius.circular(OdeRadius.xxl);
     return Material(
       key: const ValueKey('global-assistant-panel'),
       color: c.card,
-      elevation: compact ? 0 : 12,
-      borderRadius: compact ? BorderRadius.zero : BorderRadius.circular(24),
+      elevation: compact || docked ? 0 : 12,
+      borderRadius: radius,
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 8, 10),
-            child: Row(
-              children: [
-                Icon(Icons.psychology_alt_rounded, color: c.accent),
-                const SizedBox(width: OdeSpace.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.t('assistant.title'),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      if (pageTitle.isNotEmpty)
-                        Text(
-                          l10n.t('assistant.asking_from', {'page': pageTitle}),
-                          style: Theme.of(context).textTheme.bodySmall,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  key: const ValueKey('global-assistant-close'),
-                  tooltip: l10n.t('assistant.close'),
-                  onPressed: _close,
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: c.line),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: AssistantPage(
-                key: const ValueKey('global-assistant-page'),
-                l10n: l10n,
-                embedded: true,
-                controller: _controller,
-                engine: widget.engine,
-                coreBridge: widget.coreBridge,
-                storage: widget.storage,
-                catalog: widget.catalog,
-                activeModelId: widget.activeModelId,
-                ggufInspector: widget.ggufInspector,
-                llmThreads: widget.llmThreads,
-                llmMaxCtx: widget.llmMaxCtx,
-                hfHost: widget.hfHost,
-                hfToken: widget.hfToken,
-                notebookEnvProvider: widget.notebookEnvProvider,
-                knowledgeRetrieverLoader: widget.knowledgeRetrieverLoader,
-                contextProvider: widget.contextProvider,
-                onActiveModelChanged: widget.onActiveModelChanged,
-                onHfHostChanged: widget.onHfHostChanged,
-                onHfTokenChanged: widget.onHfTokenChanged,
-                autoIdleUnload: true,
-              ),
-            ),
-          ),
-        ],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          border: compact
+              ? null
+              : Border.all(color: c.line, width: OdeBorder.hairline),
+        ),
+        child: AssistantPage(
+          key: const ValueKey('global-assistant-page'),
+          l10n: widget.l10n,
+          embedded: true,
+          controller: _controller,
+          engine: widget.engine,
+          coreBridge: widget.coreBridge,
+          storage: widget.storage,
+          catalog: widget.catalog,
+          activeModelId: widget.activeModelId,
+          ggufInspector: widget.ggufInspector,
+          llmThreads: widget.llmThreads,
+          llmMaxCtx: widget.llmMaxCtx,
+          hfHost: widget.hfHost,
+          hfToken: widget.hfToken,
+          notebookEnvProvider: widget.notebookEnvProvider,
+          knowledgeRetrieverLoader: widget.knowledgeRetrieverLoader,
+          contextProvider: widget.contextProvider,
+          onActiveModelChanged: widget.onActiveModelChanged,
+          onHfHostChanged: widget.onHfHostChanged,
+          onHfTokenChanged: widget.onHfTokenChanged,
+          autoIdleUnload: true,
+          onPanelClose: _close,
+          onPanelExpand: compact ? null : _toggleExpanded,
+          panelExpanded: _expanded,
+          panelDocked: docked,
+        ),
       ),
     );
   }

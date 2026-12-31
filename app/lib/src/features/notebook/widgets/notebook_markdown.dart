@@ -11,6 +11,7 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class NotebookMarkdown extends StatelessWidget {
   const NotebookMarkdown(this.source, {super.key});
@@ -210,10 +211,10 @@ class _BlockView extends StatelessWidget {
     switch (block) {
       case _Heading(:final level, :final text):
         final size = switch (level) {
-          1 => 24.0,
-          2 => 21.0,
-          3 => 19.0,
-          _ => 16.0,
+          1 => OdeType.headline,
+          2 => OdeType.titleLarge,
+          3 => OdeType.title,
+          _ => OdeType.body,
         };
         return Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -273,7 +274,7 @@ class _BlockView extends StatelessWidget {
             style: base.copyWith(
               fontFamily: 'DejaVu Sans Mono',
               fontFamilyFallback: const ['monospace', 'Vazirmatn'],
-              fontSize: 13,
+              fontSize: OdeType.label,
               height: 1.5,
             ),
           ),
@@ -295,7 +296,7 @@ class _BlockView extends StatelessWidget {
       case _MathBlock(:final tex):
         return MathBlock(
           math: ExView(plain: tex, pretty: tex, latex: tex),
-          size: 19,
+          size: OdeType.titleLarge,
         );
       case _Rule():
         return Divider(height: 16, color: c.line);
@@ -333,7 +334,7 @@ class _InlineText extends StatelessWidget {
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: Math.tex(
-                math,
+                safeMath(math),
                 mathStyle: MathStyle.text,
                 textStyle: base,
                 onErrorFallback: (_) => Text(math, style: style),
@@ -355,7 +356,7 @@ class _InlineText extends StatelessWidget {
             style: base.copyWith(
               fontFamily: 'DejaVu Sans Mono',
               fontFamilyFallback: const ['monospace', 'Vazirmatn'],
-              fontSize: (base.fontSize ?? 14) * 0.94,
+              fontSize: (base.fontSize ?? OdeType.body) * 0.94,
             ),
           ),
         );

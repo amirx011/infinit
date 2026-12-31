@@ -6,12 +6,15 @@ import 'system_icon.dart';
 
 /// Sends the active app palette to the desktop runner so the native window
 /// chrome (the GTK header bar on Linux and the DWM caption on Windows) is
-/// painted in the app's own colours instead of the desktop theme's.
+/// painted in the app's own colours instead of the desktop theme's. Callers
+/// pass the sidebar/gutter tone as [background] so the title bar and the
+/// desktop sidebar visually join.
 Future<void> syncDesktopChrome({
   required bool dark,
   required Color background,
   required Color foreground,
   required Color muted,
+  required Color line,
 }) async {
   if (kIsWeb) return;
   final platform = defaultTargetPlatform;
@@ -24,6 +27,7 @@ Future<void> syncDesktopChrome({
       'background': background.toARGB32(),
       'foreground': foreground.toARGB32(),
       'muted': muted.toARGB32(),
+      'line': line.toARGB32(),
     });
   } on MissingPluginException {
     // Runners without the channel keep their own window theme.
@@ -43,6 +47,7 @@ class DesktopChromeSync extends StatefulWidget {
     required this.background,
     required this.foreground,
     required this.muted,
+    required this.line,
     required this.child,
   });
 
@@ -50,6 +55,7 @@ class DesktopChromeSync extends StatefulWidget {
   final Color background;
   final Color foreground;
   final Color muted;
+  final Color line;
   final Widget child;
 
   @override
@@ -57,7 +63,7 @@ class DesktopChromeSync extends StatefulWidget {
 }
 
 class _DesktopChromeSyncState extends State<DesktopChromeSync> {
-  (bool, int, int, int)? _sent;
+  (bool, int, int, int, int)? _sent;
 
   void _sync() {
     final key = (
@@ -65,6 +71,7 @@ class _DesktopChromeSyncState extends State<DesktopChromeSync> {
       widget.background.toARGB32(),
       widget.foreground.toARGB32(),
       widget.muted.toARGB32(),
+      widget.line.toARGB32(),
     );
     if (key == _sent) return;
     _sent = key;
@@ -73,6 +80,7 @@ class _DesktopChromeSyncState extends State<DesktopChromeSync> {
       background: widget.background,
       foreground: widget.foreground,
       muted: widget.muted,
+      line: widget.line,
     );
   }
 

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/theme.dart';
+import '../../../shared/ui/design.dart';
 
 const int kMatrixMaxSize = 8;
 
@@ -70,14 +71,15 @@ class MatrixInput extends StatefulWidget {
     super.key,
     required this.controller,
     required this.l10n,
-    this.width = 380,
+    this.width,
     this.focusNode,
   });
 
   /// The field value, kept in the core's compact text form.
   final TextEditingController controller;
   final L10n l10n;
-  final double width;
+  /// Explicit width for legacy callers; null fills the parent's width.
+  final double? width;
 
   /// Focus for the first cell, so the workbench's keyboard shortcut can put
   /// the caret in the grid. The widget does not dispose a node it did not
@@ -362,9 +364,7 @@ class _MatrixInputState extends State<MatrixInput> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return SizedBox(
-      width: widget.width,
-      child: Column(
+    final child = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
@@ -500,7 +500,7 @@ class _MatrixInputState extends State<MatrixInput> {
                                         style: const TextStyle(
                                           fontFamily: 'DejaVu Sans Mono',
                                           fontFamilyFallback: ['monospace'],
-                                          fontSize: 14,
+                                          fontSize: OdeType.body,
                                         ),
                                         decoration: InputDecoration(
                                           isDense: true,
@@ -531,8 +531,10 @@ class _MatrixInputState extends State<MatrixInput> {
                 ?.copyWith(color: c.muted),
           ),
         ],
-      ),
-    );
+      );
+    return widget.width == null
+        ? child
+        : SizedBox(width: widget.width, child: child);
   }
 }
 

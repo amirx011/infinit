@@ -1198,10 +1198,16 @@ void main() {
       expect(engine.loadedParams!.nCtx, 8192);
       expect(find.text('No math model installed'), findsNothing);
 
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('assistant-input')),
+      );
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('assistant-input')),
         'explain 2+2',
       );
+      await tester.ensureVisible(find.byKey(const ValueKey('assistant-send')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('assistant-send')));
       for (var i = 0; i < 100 && engine.generateCalls.isEmpty; i++) {
         await tester.runAsync(

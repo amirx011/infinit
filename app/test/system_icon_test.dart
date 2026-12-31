@@ -28,7 +28,7 @@ void main() {
     I18n.instance = await I18n.load();
   });
 
-  testWidgets('Linux asks the GTK icon theme for the open and close glyphs', (
+  testWidgets('Linux asks the GTK icon theme for the close glyph', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
@@ -47,40 +47,26 @@ void main() {
         MaterialApp(
           theme: buildOdeTheme(dark: true),
           home: const Scaffold(
-            body: Row(
-              children: [
-                SystemIcon(
-                  kind: SystemIconKind.menu,
-                  fallback: Icons.menu_rounded,
-                  color: Colors.white,
-                ),
-                SystemIcon(
-                  kind: SystemIconKind.close,
-                  fallback: Icons.close_rounded,
-                  color: Colors.white,
-                ),
-              ],
+            body: SystemIcon(
+              kind: SystemIconKind.close,
+              fallback: Icons.close_rounded,
+              color: Colors.white,
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(calls, hasLength(2));
-      expect(calls[0].method, 'icon');
+      expect(calls, hasLength(1));
+      expect(calls.single.method, 'icon');
       expect(
-        (calls[0].arguments as Map)['names'],
-        contains('open-menu-symbolic'),
-      );
-      expect(
-        (calls[1].arguments as Map)['names'],
+        (calls.single.arguments as Map)['names'],
         contains('window-close-symbolic'),
       );
-      expect(find.byType(Image), findsNWidgets(2));
-      final image = tester.widget<Image>(find.byType(Image).first);
+      expect(find.byType(Image), findsOneWidget);
+      final image = tester.widget<Image>(find.byType(Image));
       expect(image.color, Colors.white);
       expect(image.colorBlendMode, BlendMode.srcIn);
-      expect(find.byIcon(Icons.menu_rounded), findsNothing);
       expect(find.byIcon(Icons.close_rounded), findsNothing);
     } finally {
       debugDefaultTargetPlatformOverride = null;
@@ -101,83 +87,9 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: Row(
-              children: [
-                SystemIcon(
-                  kind: SystemIconKind.menu,
-                  fallback: Icons.menu_rounded,
-                  color: Colors.white,
-                ),
-                SystemIcon(
-                  kind: SystemIconKind.close,
-                  fallback: Icons.close_rounded,
-                  color: Colors.white,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byIcon(Icons.menu_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
-      expect(find.byType(Image), findsNothing);
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
-
-  testWidgets('Windows draws the system Segoe icon-font glyphs', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    try {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: Row(
-              children: [
-                SystemIcon(
-                  kind: SystemIconKind.menu,
-                  fallback: Icons.menu_rounded,
-                  color: Colors.white,
-                ),
-                SystemIcon(
-                  kind: SystemIconKind.close,
-                  fallback: Icons.close_rounded,
-                  color: Colors.white,
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final menu = find.text(String.fromCharCode(0xE700));
-      final close = find.text(String.fromCharCode(0xE711));
-      expect(menu, findsOneWidget);
-      expect(close, findsOneWidget);
-      final style = tester.widget<Text>(menu).style;
-      expect(style?.fontFamily, 'Segoe Fluent Icons');
-      expect(style?.fontFamilyFallback, contains('Segoe MDL2 Assets'));
-      expect(find.byIcon(Icons.menu_rounded), findsNothing);
-      expect(find.byIcon(Icons.close_rounded), findsNothing);
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
-
-  testWidgets('mobile keeps the Material menu icon', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    try {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
             body: SystemIcon(
-              kind: SystemIconKind.menu,
-              fallback: Icons.menu_rounded,
+              kind: SystemIconKind.close,
+              fallback: Icons.close_rounded,
               color: Colors.white,
             ),
           ),
@@ -185,19 +97,71 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.menu_rounded), findsOneWidget);
-      expect(find.text(String.fromCharCode(0xE700)), findsNothing);
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+      expect(find.byType(Image), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('Windows draws the system Segoe icon-font glyph', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SystemIcon(
+              kind: SystemIconKind.close,
+              fallback: Icons.close_rounded,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final close = find.text(String.fromCharCode(0xE711));
+      expect(close, findsOneWidget);
+      final style = tester.widget<Text>(close).style;
+      expect(style?.fontFamily, 'Segoe Fluent Icons');
+      expect(style?.fontFamilyFallback, contains('Segoe MDL2 Assets'));
+      expect(find.byIcon(Icons.close_rounded), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('mobile keeps the Material fallback', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SystemIcon(
+              kind: SystemIconKind.close,
+              fallback: Icons.close_rounded,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+      expect(find.text(String.fromCharCode(0xE711)), findsNothing);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
   });
 
   testWidgets(
-    'the app bar blends into the page and uses system icons on Linux',
+    'the sidebar toggle uses the panel icon on Linux, not an OS menu glyph',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemIcon.channel, (call) async {
+            calls.add(call);
             if (call.method == 'icon') return _png;
             return null;
           });
@@ -221,23 +185,36 @@ void main() {
           find.ancestor(of: header, matching: find.byType(DecoratedBox)),
           findsOneWidget,
         );
+        final side = find.byKey(const ValueKey('nav-side'));
+        expect(side, findsOneWidget);
+        final expandedWidth = tester.getSize(side).width;
+        final toggle = find.byTooltip('Show or hide the sidebar');
+        expect(toggle, findsOneWidget);
         expect(
           find.descendant(
-            of: find.byTooltip('Open menu'),
-            matching: find.byType(Image),
+            of: toggle,
+            matching: find.byIcon(Icons.view_sidebar_outlined),
           ),
           findsOneWidget,
         );
+        expect(
+          find.descendant(of: toggle, matching: find.byType(Image)),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: toggle,
+            matching: find.byIcon(Icons.menu_rounded),
+          ),
+          findsNothing,
+        );
+        expect(calls.where((call) => call.method == 'icon'), isEmpty);
+        expect(find.byTooltip('Open menu'), findsNothing);
+        expect(find.byTooltip('Close menu'), findsNothing);
 
-        await tester.tap(find.byTooltip('Open menu'));
+        await tester.tap(toggle);
         await tester.pumpAndSettle();
-        expect(
-          find.descendant(
-            of: find.byTooltip('Close menu'),
-            matching: find.byType(Image),
-          ),
-          findsOneWidget,
-        );
+        expect(tester.getSize(side).width, lessThan(expandedWidth));
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

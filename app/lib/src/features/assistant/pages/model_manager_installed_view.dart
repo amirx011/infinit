@@ -24,7 +24,6 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
     return out;
   }
 
-
   @override
   Widget _installedTab(BuildContext context) {
     final c = context.colors;
@@ -145,13 +144,7 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
         progress?.total ?? (entry.sizeBytes > 0 ? entry.sizeBytes : 0);
     final received = progress?.received ?? 0;
     final fraction = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
-    final meta = <String>[
-      if (entry.quantization.isNotEmpty) entry.quantization,
-      '${entry.overrides.nCtx} ctx',
-      if (entry.sizeBytes > 0) _formatSize(entry.sizeBytes),
-      if (entry.license.isNotEmpty) entry.license,
-      if (entry.filename.isNotEmpty) entry.filename,
-    ];
+    final lowRam = _ramInsufficient(entry.minRamMb);
     return SoftCard(
       color: missing ? c.cardAlt : null,
       child: Column(
@@ -160,6 +153,30 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: (missing ? c.warning : c.accent).withValues(
+                    alpha: 0.12,
+                  ),
+                  borderRadius: BorderRadius.circular(OdeRadius.sm),
+                  border: Border.all(
+                    color: (missing ? c.warning : c.accent).withValues(
+                      alpha: 0.22,
+                    ),
+                    width: OdeBorder.hairline,
+                  ),
+                ),
+                child: Icon(
+                  missing
+                      ? Icons.broken_image_outlined
+                      : Icons.sd_storage_outlined,
+                  size: 20,
+                  color: missing ? c.warning : c.accent,
+                ),
+              ),
+              const SizedBox(width: OdeSpace.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,41 +187,83 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: OdeSpace.sm),
-                    Wrap(
-                      spacing: OdeSpace.sm,
-                      runSpacing: OdeSpace.xs,
-                      children: [
-                        TypeBadge(_l.t(_sourceKey(entry)), tone: c.accent),
-                        for (final item in meta) TypeBadge(item, tone: c.muted),
-                        if (missing)
-                          TypeBadge(
-                            _l.t('assistant.models.missing_file'),
-                            tone: c.warning,
-                            icon: Icons.broken_image_outlined,
-                          ),
-                      ],
-                    ),
+                    if (entry.filename.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        entry.filename,
+                        style: theme.bodySmall?.copyWith(color: c.muted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(width: OdeSpace.md),
+              const SizedBox(width: OdeSpace.sm),
               if (active)
                 Chip(
-                  avatar: Icon(Icons.check_circle_rounded, color: c.success),
+                  avatar: Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: c.success,
+                  ),
                   label: Text(_l.t('assistant.models.active')),
+                ),
+            ],
+          ),
+          const SizedBox(height: OdeSpace.sm),
+          Wrap(
+            spacing: OdeSpace.sm,
+            runSpacing: OdeSpace.xs,
+            children: [
+              TypeBadge(
+                _l.t(_sourceKey(entry)),
+                icon: Icons.source_outlined,
+                tone: c.accent,
+              ),
+              if (entry.quantization.isNotEmpty)
+                TypeBadge(
+                  entry.quantization,
+                  icon: Icons.tune_rounded,
+                  tone: c.muted,
+                ),
+              TypeBadge(
+                '${entry.overrides.nCtx} ctx',
+                icon: Icons.visibility_outlined,
+                tone: c.muted,
+              ),
+              if (entry.minRamMb > 0)
+                TypeBadge(
+                  '${entry.minRamMb} MB RAM',
+                  icon: Icons.memory_rounded,
+                  tone: lowRam ? c.warning : c.success,
+                ),
+              if (entry.sizeBytes > 0)
+                TypeBadge(
+                  _formatSize(entry.sizeBytes),
+                  icon: Icons.sd_storage_outlined,
+                  tone: c.muted,
+                ),
+              if (entry.license.isNotEmpty)
+                TypeBadge(
+                  entry.license,
+                  icon: Icons.gavel_rounded,
+                  tone: c.muted,
+                ),
+              if (missing)
+                TypeBadge(
+                  _l.t('assistant.models.missing_file'),
+                  tone: c.warning,
+                  icon: Icons.broken_image_outlined,
                 ),
             ],
           ),
           if (progress != null) ...[
             const SizedBox(height: OdeSpace.md),
-            LinearProgressIndicator(
-              value: fraction,
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(4),
+            _ModelProgressPanel(
+              fraction: fraction,
+              label: _l.t('assistant.import.copying'),
             ),
-            const SizedBox(height: OdeSpace.xs),
-            Text(_l.t('assistant.import.copying'), style: theme.bodySmall),
           ],
           if (error != null) _errorRow(context, error),
           if (_ramInsufficient(entry.minRamMb))

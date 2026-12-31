@@ -1,5 +1,37 @@
 part of '../../main.dart';
 
+/// Direct workbench routes whose body is a [TwoPaneWorkbench] (topic pages
+/// are detected through `kTopicPages` separately).
+const Set<int> _twoPaneDirectPages = <int>{
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  20,
+  21,
+  23,
+  24,
+  25,
+  26,
+};
+
+/// Whether the page for [index] is a workbench that owns its pane scrolling
+/// when the shell gives it a bounded height at wide desktop widths.
+bool _usesTwoPaneWorkbench(int index) =>
+    kTopicPages.containsKey(index) || _twoPaneDirectPages.contains(index);
+
 /// Stable value hash for a field map, used in page keys.
 ///
 /// `Object.hashAll(fields.entries)` hashes the `MapEntry` objects themselves,
@@ -74,27 +106,56 @@ extension _MainPageFactory on HomeScreenState {
       kGeometryHomePage => _geometryGroup(l10n),
       kDiscreteHomePage => _discreteGroup(l10n),
       kProbabilityHomePage => _probabilityGroup(l10n),
+      kVisual3dHomePage => _DrawerEntry.group(
+        icon: Icons.view_in_ar_rounded,
+        label: l10n.t('ui.home.visual3d'),
+        hint: l10n.t('ui.home.visual3d.blurb'),
+        children: _toolsBranches(l10n)
+            .firstWhere((branch) => branch.id == 'visual3d')
+            .children,
+      ),
       _ => null,
     };
     if (group == null) {
-      return _HomePage(
-        l10n: l10n,
-        engine: _engine,
-        engineError: _engineError,
-        store: widget.notebookStore,
-        workspace: _notebookWorkspace,
-        scrollController: _scroll,
-        onOpen: _open,
-        onScan: _scanFromHome,
-        onSaved: () => _open(kSavedPage),
-        onStudySite: _openStudySite,
-      );
+      return _solveHome(l10n);
     }
     return _SectionHomePage(
       key: ValueKey('section-home-$index'),
       l10n: l10n,
       group: group,
       onOpen: (page) => _open(page),
+    );
+  }
+
+  /// The Quick Solve entry page (`_index == 0`) with inline solving wired to
+  /// the native engine, a conditional continuity strip and the seven domain
+  /// cards generated from the Tools branches.
+  Widget _solveHome(L10n l10n) => SolveHomePage(
+    l10n: l10n,
+    scrollController: _scroll,
+    engine: _engine,
+    engineError: _engineError,
+    onOpen: _open,
+    onOpenNotebook: (source) => unawaited(_sendToNotebook(source)),
+    onScan: _scanFromHome,
+    onSaved: () => _open(kSavedPage),
+  );
+
+  /// Notebook workspace shared by the Notebook destination and the Universal
+  /// Solver route.
+  Widget _homeNotebook(L10n l10n) {
+    return NotebookPage(
+      key: const ValueKey('notebook'),
+      engine: _engine,
+      engineError: _engineError,
+      l10n: l10n,
+      initial: _odeSeed,
+      store: widget.notebookStore,
+      workspace: _notebookWorkspace,
+      scrollController: _scroll,
+      scrollKey: const ValueKey('home-scroll'),
+      onScan: () => _scanIntoNotebook(ScanSource.camera),
+      onHandwrite: () => _scanIntoNotebook(ScanSource.ink),
     );
   }
 
@@ -121,6 +182,19 @@ extension _MainPageFactory on HomeScreenState {
   }
 
   Widget _page(L10n l10n) {
+    if (_index == 0) {
+      return _solveHome(l10n);
+    }
+    if (_index == kToolsPage) {
+      return _ToolsPage(
+        key: const ValueKey('tools-page'),
+        l10n: l10n,
+        initialBranchId: _toolsBranchId,
+        onBranchChanged: (id) => _toolsBranchId = id,
+        onOpen: (page, {seed, fields}) =>
+            _open(page, seed: seed, fields: fields),
+      );
+    }
     final topicId = kTopicPages[_index];
     if (topicId != null) {
       return TopicWorkbenchPage(
@@ -186,6 +260,8 @@ extension _MainPageFactory on HomeScreenState {
           return (label: entry.label, icon: entry.icon);
         },
         areaFor: _areaFor,
+        onOpenAssistant: () => _open(kAssistantPage),
+        onStudySite: _openStudySite,
       );
     }
     if (_index == kAboutPage) {
@@ -216,19 +292,10 @@ extension _MainPageFactory on HomeScreenState {
       );
     }
     if (_index == kUniversalSolverPage || _index == kNotebookPage) {
-      return NotebookPage(
-        key: const ValueKey('notebook'),
-        engine: _engine,
-        engineError: _engineError,
-        l10n: l10n,
-        initial: _odeSeed,
-        store: widget.notebookStore,
-        workspace: _notebookWorkspace,
-        scrollController: _scroll,
-        scrollKey: const ValueKey('home-scroll'),
-      );
+      return _homeNotebook(l10n);
     }
-    if (_index >= kDeHomePage && _index <= kProbabilityHomePage) {
+    if (_index == kVisual3dHomePage ||
+        (_index >= kDeHomePage && _index <= kProbabilityHomePage)) {
       return _sectionHome(_index, l10n);
     }
     switch (_index) {
@@ -455,18 +522,7 @@ extension _MainPageFactory on HomeScreenState {
           );
         }
       default:
-        return _HomePage(
-          l10n: l10n,
-          engine: _engine,
-          engineError: _engineError,
-          store: widget.notebookStore,
-          workspace: _notebookWorkspace,
-          scrollController: _scroll,
-          onOpen: _open,
-          onScan: _scanFromHome,
-          onSaved: () => _open(kSavedPage),
-          onStudySite: _openStudySite,
-        );
+        return _homeNotebook(l10n);
     }
   }
 }

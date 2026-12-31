@@ -12,6 +12,8 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../engine/scanner_engine.dart';
 import '../../../shared/ui/theme.dart';
+import '../../../shared/widgets/math_text.dart';
+import '../../../shared/ui/design.dart';
 
 enum ScanConfirmAction { insert, review, again }
 
@@ -165,13 +167,18 @@ class ScanConfirmSheet extends StatelessWidget {
                           child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Math.tex(
-                              result.latex.isEmpty ? text : result.latex,
+                              safeMath(
+                                result.latex.isEmpty ? text : result.latex,
+                              ),
                               mathStyle: MathStyle.text,
-                              textStyle: TextStyle(fontSize: 18, color: c.text),
+                              textStyle: TextStyle(
+                                fontSize: OdeType.titleLarge,
+                                color: c.text,
+                              ),
                               onErrorFallback: (error) => Text(
                                 text,
                                 style: TextStyle(
-                                  fontSize: 16,
+                                  fontSize: OdeType.title,
                                   color: c.text,
                                   fontFamily: 'DejaVu Sans Mono',
                                   fontFamilyFallback: const ['monospace'],
@@ -216,11 +223,7 @@ class ScanConfirmSheet extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(
-                    Icons.grid_on_rounded,
-                    size: 14,
-                    color: c.muted,
-                  ),
+                  Icon(Icons.grid_on_rounded, size: 14, color: c.muted),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -239,7 +242,7 @@ class ScanConfirmSheet extends StatelessWidget {
                   text,
                   maxLines: 3,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: OdeType.label,
                     color: c.muted,
                     fontFamily: 'DejaVu Sans Mono',
                     fontFamilyFallback: const ['monospace'],

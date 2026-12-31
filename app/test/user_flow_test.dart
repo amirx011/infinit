@@ -9,7 +9,7 @@ import 'package:infinit/src/shared/widgets/widgets.dart';
 
 /// One reader's round trip, through the real shell and the real engine:
 /// find the module, type a problem, solve it, read the steps, copy the answer,
-/// keep it, and come back to it from the home screen.
+/// keep it, and come back to it from the Library.
 Future<AppSettings> _open(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1200, 3200);
   tester.view.devicePixelRatio = 1;
@@ -63,6 +63,27 @@ Future<void> _home(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _openLibrary(WidgetTester tester) async {
+  for (final key in const ['nav-side', 'nav-rail', 'nav-bottom']) {
+    final shell = find.byKey(ValueKey(key));
+    if (shell.evaluate().isEmpty) continue;
+    final text = find.descendant(of: shell, matching: find.text('Library'));
+    if (text.evaluate().isEmpty) continue;
+    Finder target = text.first;
+    if (key == 'nav-rail') {
+      final ink = find.ancestor(
+        of: text.first,
+        matching: find.byWidgetPredicate((widget) => widget is InkResponse),
+      );
+      if (ink.evaluate().isNotEmpty) target = ink.first;
+    }
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+    return;
+  }
+  fail('Library destination missing from shell nav');
+}
+
 Future<void> _awaitResult(WidgetTester tester, Finder done) async {
   for (var attempt = 0; attempt < 80; attempt++) {
     await tester.runAsync(
@@ -112,20 +133,31 @@ void main() {
     expect(cards.length, greaterThan(2));
     expect(cards.every((card) => card.expanded), isTrue);
 
-    await tester.ensureVisible(find.text('Copy answer'));
+    final more = find.byKey(const ValueKey('result-more-actions'));
+    await tester.ensureVisible(more);
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Copy answer'));
     await tester.pumpAndSettle();
     expect(copied, isNotNull);
     expect(copied!.trim(), isNotEmpty);
 
-    await tester.ensureVisible(find.text('Save'));
-    await tester.tap(find.text('Save'));
+    final bookmark = find.byKey(const ValueKey('result-bookmark'));
+    await tester.ensureVisible(bookmark);
+    await tester.pumpAndSettle();
+    await tester.tap(bookmark);
     await tester.pumpAndSettle();
     expect(settings.favorites.single.input, problem);
 
-    // Home shows what was just solved, and the card reopens it.
+    // Home is the Solve centerpiece with a conditional resume strip; the full
+    // saved-problem list lives in Library and reopens the workbench.
     await _home(tester);
-    expect(find.text('Favorites'), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-continuity')), findsOneWidget);
+    expect(find.text('Saved problems'), findsNothing);
+    await _openLibrary(tester);
+    expect(find.text('Saved problems'), findsOneWidget);
     final card = find.text(problem).first;
     await tester.ensureVisible(card);
     await tester.pumpAndSettle();
@@ -144,12 +176,17 @@ void main() {
 
     await tester.enterText(find.byType(TextField).first, 'x*exp(x)');
     await tester.tap(find.text('Compute integral'));
-    await _awaitResult(tester, find.text('Copy answer'));
+    await _awaitResult(
+      tester,
+      find.byKey(const ValueKey('result-more-actions')),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.text('Copy answer'), findsOneWidget);
-    await tester.ensureVisible(find.text('Save'));
-    await tester.tap(find.text('Save'));
+    expect(find.byKey(const ValueKey('result-more-actions')), findsOneWidget);
+    final bookmark = find.byKey(const ValueKey('result-bookmark'));
+    await tester.ensureVisible(bookmark);
+    await tester.pumpAndSettle();
+    await tester.tap(bookmark);
     await tester.pumpAndSettle();
 
     expect(settings.favorites, isNotEmpty);

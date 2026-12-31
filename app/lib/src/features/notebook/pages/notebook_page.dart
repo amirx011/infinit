@@ -6,6 +6,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../../shared/i18n/l10n.dart';
+import '../../../shared/ui/breakpoints.dart';
 import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -40,7 +41,8 @@ class NotebookPage extends StatefulWidget {
     this.workspace,
     this.scrollController,
     this.scrollKey,
-    this.footer = const [],
+    this.onScan,
+    this.onHandwrite,
   });
 
   final NativeEngine? engine;
@@ -72,9 +74,11 @@ class NotebookPage extends StatefulWidget {
   /// Optional key for the page's scroll view (the shell's tests target it).
   final Key? scrollKey;
 
-  /// Extra content below the cells, such as Home's scan actions and areas.
-  /// It scrolls inside the same viewport so the notebook toolbar can pin.
-  final List<Widget> footer;
+  /// Opens the camera scanner and appends the confirmed reading as a cell.
+  final VoidCallback? onScan;
+
+  /// Opens the handwriting board and appends the confirmed reading as a cell.
+  final VoidCallback? onHandwrite;
 
   @override
   State<NotebookPage> createState() => _NotebookPageState();
@@ -91,6 +95,13 @@ enum _NotebookAction {
   exportMarkdown,
   exportLatex,
   exportHtml,
+  scan,
+  handwrite,
+  markdown,
+  restart,
+  undo,
+  clearOutputs,
+  history,
 }
 
 class _NotebookPageState extends State<NotebookPage> {
@@ -263,31 +274,33 @@ class _NotebookPageState extends State<NotebookPage> {
     final selected = await showDialog<NotebookTemplate>(
       context: context,
       builder: (context) {
-        final theme = Theme.of(context);
         return AlertDialog(
           title: Text(l.t('ui.notebook_templates')),
           content: SizedBox(
             width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final template in NotebookTemplate.values)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(switch (template) {
-                      NotebookTemplate.blank => Icons.note_add_outlined,
-                      NotebookTemplate.calculus => Icons.functions_rounded,
-                      NotebookTemplate.ode => Icons.timeline_rounded,
-                      NotebookTemplate.linalg => Icons.grid_on_rounded,
-                      NotebookTemplate.probability => Icons.percent_rounded,
-                    }, size: 20),
-                    title: Text(
-                      l.t(notebookTemplateTitleKey(template)),
-                      style: theme.textTheme.bodyMedium,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final template in NotebookTemplate.values)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _pickRow(
+                        context,
+                        key: ValueKey('notebook-template-${template.name}'),
+                        icon: switch (template) {
+                          NotebookTemplate.blank => Icons.note_add_outlined,
+                          NotebookTemplate.calculus => Icons.functions_rounded,
+                          NotebookTemplate.ode => Icons.timeline_rounded,
+                          NotebookTemplate.linalg => Icons.grid_on_rounded,
+                          NotebookTemplate.probability => Icons.percent_rounded,
+                        },
+                        title: l.t(notebookTemplateTitleKey(template)),
+                        onTap: () => Navigator.of(context).pop(template),
+                      ),
                     ),
-                    onTap: () => Navigator.of(context).pop(template),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           actions: [
@@ -393,28 +406,34 @@ class _NotebookPageState extends State<NotebookPage> {
                         itemCount: saved.length,
                         itemBuilder: (context, index) {
                           final entry = saved[index];
-                          return ListTile(
-                            title: Text(
-                              l.localizedPlaceholder(
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _pickRow(
+                              context,
+                              key: ValueKey('notebook-saved-${entry.id}'),
+                              icon: Icons.menu_book_outlined,
+                              title: l.localizedPlaceholder(
                                 entry.name,
                                 'ui.notebook_untitled',
                               ),
+                              subtitle:
+                                  '${_dateLabel(entry.updatedAt)} · '
+                                  '${l.t('ui.notebook_cells', {'n': '${entry.document.cells.length}'})}',
+                              onTap: () => Navigator.of(context).pop(entry),
+                              trailing: IconButton(
+                                tooltip: l.t('ui.delete'),
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 19,
+                                ),
+                                onPressed: () async {
+                                  _workspace.clearSavedReference(entry.id);
+                                  await store.delete(entry.id);
+                                  if (!mounted || !context.mounted) return;
+                                  setDialogState(() {});
+                                },
+                              ),
                             ),
-                            subtitle: Text(
-                              '${_dateLabel(entry.updatedAt)} · '
-                              '${l.t('ui.notebook_cells', {'n': '${entry.document.cells.length}'})}',
-                            ),
-                            trailing: IconButton(
-                              tooltip: l.t('ui.delete'),
-                              icon: const Icon(Icons.delete_outline_rounded),
-                              onPressed: () async {
-                                _workspace.clearSavedReference(entry.id);
-                                await store.delete(entry.id);
-                                if (!mounted || !context.mounted) return;
-                                setDialogState(() {});
-                              },
-                            ),
-                            onTap: () => Navigator.of(context).pop(entry),
                           );
                         },
                       ),
@@ -636,29 +655,30 @@ class _NotebookPageState extends State<NotebookPage> {
                       final definition = definitions[index];
                       final cell = _controller.byId(definition.cellId);
                       final count = cell?.executionCount;
-                      return ListTile(
-                        leading: Icon(
-                          definition.kind == DefinitionKind.function
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _pickRow(
+                          context,
+                          key: ValueKey('notebook-variable-$index'),
+                          icon: definition.kind == DefinitionKind.function
                               ? Icons.functions_rounded
                               : Icons.data_object_rounded,
-                          size: 20,
-                        ),
-                        title: MathText(
-                          definition.display,
-                          interactive: false,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        subtitle: Text(
-                          count == null
+                          titleWidget: MathText(
+                            definition.display,
+                            interactive: false,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: count == null
                               ? l.t('ui.notebook_defined', {
                                   'definition': definition.display,
                                 })
                               : l.t('ui.notebook_defined_in', {'n': '$count'}),
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            _controller.requestFocus(definition.cellId);
+                          },
                         ),
-                        onTap: () {
-                          Navigator.of(context).pop();
-                          _controller.requestFocus(definition.cellId);
-                        },
                       );
                     },
                   ),
@@ -679,84 +699,116 @@ class _NotebookPageState extends State<NotebookPage> {
     final history = _controller.session.history.reversed.toList();
     final number = await showDialog<int>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.t('ui.notebook_history')),
-        content: SizedBox(
-          width: 500,
-          child: history.isEmpty
-              ? Text(l.t('ui.notebook_history_empty'))
-              : ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 420),
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: history.length,
-                    itemBuilder: (context, index) {
-                      final entry = history[index];
-                      final result = entry.result;
-                      final answer = result == null
-                          ? l.t('ui.notebook_defined', {
-                              'definition': entry.source,
-                            })
-                          : (result.resultExpr.isNotEmpty
-                                ? result.resultExpr
-                                : result.finiteSolutions.join(', '));
-                      final insertable =
-                          result != null && result.actionExpression.isNotEmpty;
-                      return ListTile(
-                        dense: true,
-                        leading: Text(
-                          'Out[${entry.executionCount}]',
-                          textDirection: TextDirection.ltr,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                fontFamily: 'DejaVu Sans Mono',
-                                fontFamilyFallback: const [
-                                  'monospace',
-                                  'Vazirmatn',
+      builder: (context) {
+        final c = context.colors;
+        return AlertDialog(
+          title: Text(l.t('ui.notebook_history')),
+          content: SizedBox(
+            width: 500,
+            child: history.isEmpty
+                ? Text(l.t('ui.notebook_history_empty'))
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 420),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: history.length,
+                      itemBuilder: (context, index) {
+                        final entry = history[index];
+                        final result = entry.result;
+                        final answer = result == null
+                            ? l.t('ui.notebook_defined', {
+                                'definition': entry.source,
+                              })
+                            : (result.resultExpr.isNotEmpty
+                                  ? result.resultExpr
+                                  : result.finiteSolutions.join(', '));
+                        final insertable =
+                            result != null &&
+                            result.actionExpression.isNotEmpty;
+                        final mono = Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(
+                              fontFamily: 'DejaVu Sans Mono',
+                              fontFamilyFallback: const [
+                                'monospace',
+                                'Vazirmatn',
+                              ],
+                            );
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _pickRow(
+                            context,
+                            key: ValueKey(
+                              'notebook-history-${entry.executionCount}',
+                            ),
+                            icon: Icons.history_rounded,
+                            titleWidget: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    _outputBadge(
+                                      context,
+                                      'Out[${entry.executionCount}]',
+                                    ),
+                                    const Spacer(),
+                                    if (insertable)
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(context)
+                                                .pop(entry.executionCount),
+                                        style: TextButton.styleFrom(
+                                          minimumSize: const Size(0, 32),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                          ),
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        child: Text(
+                                          l.t('ui.notebook_insert_out'),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  entry.source,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textDirection: TextDirection.ltr,
+                                  style: mono,
+                                ),
+                                if (answer.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    answer,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(color: c.muted),
+                                  ),
                                 ],
-                              ),
-                        ),
-                        title: Text(
-                          entry.source,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textDirection: TextDirection.ltr,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                fontFamily: 'DejaVu Sans Mono',
-                                fontFamilyFallback: const [
-                                  'monospace',
-                                  'Vazirmatn',
-                                ],
-                              ),
-                        ),
-                        subtitle: answer.isEmpty
-                            ? null
-                            : Text(
-                                answer,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                        trailing: insertable
-                            ? TextButton(
-                                onPressed: () =>
-                                    Navigator.of(context)
-                                        .pop(entry.executionCount),
-                                child: Text(l.t('ui.notebook_insert_out')),
-                              )
-                            : null,
-                      );
-                    },
+                              ],
+                            ),
+                            onTap: insertable
+                                ? () =>
+                                      Navigator.of(context)
+                                          .pop(entry.executionCount)
+                                : null,
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l.t('ui.close')),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l.t('ui.close')),
+            ),
+          ],
+        );
+      },
     );
     if (number == null || !mounted) return;
     _controller.addCell(source: 'Out[$number]');
@@ -784,6 +836,20 @@ class _NotebookPageState extends State<NotebookPage> {
         unawaited(_exportLatex());
       case _NotebookAction.exportHtml:
         unawaited(_exportHtml());
+      case _NotebookAction.scan:
+        widget.onScan?.call();
+      case _NotebookAction.handwrite:
+        widget.onHandwrite?.call();
+      case _NotebookAction.markdown:
+        _controller.addCell(kind: NotebookCellKind.markdown);
+      case _NotebookAction.restart:
+        if (!_controller.busy) unawaited(_restart());
+      case _NotebookAction.undo:
+        if (_controller.hasUndo) _controller.undo();
+      case _NotebookAction.clearOutputs:
+        _controller.clearOutputs();
+      case _NotebookAction.history:
+        unawaited(_showHistory());
     }
   }
 
@@ -794,6 +860,7 @@ class _NotebookPageState extends State<NotebookPage> {
       animation: _workspace,
       builder: (context, _) {
         final width = MediaQuery.sizeOf(context).width;
+        final gutter = OdeBreakpoints.horizontalGutter(width);
         final narrow = width < 560;
         final wide = width >= 1040;
         final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -805,7 +872,7 @@ class _NotebookPageState extends State<NotebookPage> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverPadding(
-              padding: const EdgeInsetsDirectional.fromSTEB(24, 20, 24, 0),
+              padding: EdgeInsetsDirectional.fromSTEB(gutter, 20, gutter, 0),
               sliver: SliverToBoxAdapter(
                 child: PageTitle(
                   icon: Icons.menu_book_outlined,
@@ -821,12 +888,13 @@ class _NotebookPageState extends State<NotebookPage> {
               pinned: true,
               delegate: _NotebookToolbarHeader(
                 height: toolbarHeight,
+                horizontalPadding: gutter,
                 child: _toolbar(l, narrow),
               ),
             ),
             if (_controller.definitions.isNotEmpty)
               SliverPadding(
-                padding: const EdgeInsetsDirectional.fromSTEB(24, 4, 24, 0),
+                padding: EdgeInsetsDirectional.fromSTEB(gutter, 4, gutter, 0),
                 sliver: SliverToBoxAdapter(
                   child: _SessionStrip(
                     l10n: l,
@@ -838,7 +906,7 @@ class _NotebookPageState extends State<NotebookPage> {
             const SliverToBoxAdapter(child: SizedBox(height: 2)),
             if (wide && _railOpen)
               SliverPadding(
-                padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 0),
+                padding: EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, 0),
                 sliver: SliverToBoxAdapter(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -846,7 +914,7 @@ class _NotebookPageState extends State<NotebookPage> {
                       Expanded(child: _cellsColumn(l)),
                       const SizedBox(width: 16),
                       SizedBox(
-                        width: 288,
+                        width: OdeBreakpoints.inspectorWidth(width),
                         child: _InspectorRail(
                           l10n: l,
                           controller: _controller,
@@ -859,7 +927,7 @@ class _NotebookPageState extends State<NotebookPage> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 0),
+                padding: EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, 0),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
@@ -898,18 +966,7 @@ class _NotebookPageState extends State<NotebookPage> {
                   ),
                 ),
               ),
-            if (widget.footer.isNotEmpty)
-              SliverPadding(
-                padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 48),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: widget.footer,
-                  ),
-                ),
-              )
-            else
-              const SliverToBoxAdapter(child: SizedBox(height: 48)),
+            const SliverToBoxAdapter(child: SizedBox(height: 48)),
           ],
         );
       },
@@ -917,10 +974,13 @@ class _NotebookPageState extends State<NotebookPage> {
   }
 
   Widget _toolbar(L10n l, bool narrow) {
+    final count = _controller.definitions.length;
+    final c = context.colors;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        FilledButton.tonalIcon(
+        FilledButton.icon(
+          key: const ValueKey('notebook-run-all'),
           onPressed: _controller.canRun ? _controller.runAll : null,
           style: _compactFilled,
           icon: const Icon(Icons.play_arrow_rounded, size: 17),
@@ -944,48 +1004,48 @@ class _NotebookPageState extends State<NotebookPage> {
               icon: const Icon(Icons.update_rounded, size: 17),
               label: Text(l.t('ui.notebook_run_stale_cells')),
             ),
-        OutlinedButton.icon(
-          onPressed: () => _controller.addCell(),
-          style: _compactOutlined,
-          icon: const Icon(Icons.add_rounded, size: 17),
-          label: Text(l.t('ui.notebook_add_cell')),
-        ),
-        // On a phone the action bar is a single horizontal strip; variables
-        // are the one inspection tool the audit wants always at hand, so it
-        // stays beside the two primary actions instead of scrolling away.
-        if (narrow)
+        const SizedBox(width: 4),
+        if (narrow) ...[
           _toolIcon(
-            Icons.data_object_rounded,
-            l.t('ui.notebook_variables'),
-            _toggleInspector,
+            Icons.add_rounded,
+            l.t('ui.notebook_add_cell'),
+            () => _controller.addCell(),
           ),
-        IconButton(
-          tooltip: l.t('ui.notebook_add_markdown'),
-          onPressed: () => _controller.addCell(kind: NotebookCellKind.markdown),
-          icon: const Icon(Icons.notes_rounded, size: 19),
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-          padding: EdgeInsets.zero,
-        ),
-        IconButton(
-          tooltip: l.t('ui.notebook_restart'),
-          onPressed: _controller.busy ? null : _restart,
-          icon: const Icon(Icons.restart_alt_rounded, size: 19),
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-          padding: EdgeInsets.zero,
-        ),
-        if (narrow)
           _toolIcon(
-            Icons.undo_rounded,
-            l.t('ui.notebook_undo'),
-            _controller.hasUndo ? _controller.undo : null,
-          )
-        else
-          TextButton.icon(
-            onPressed: _controller.hasUndo ? _controller.undo : null,
-            style: _compactText,
-            icon: const Icon(Icons.undo_rounded, size: 17),
-            label: Text(l.t('ui.notebook_undo')),
+            Icons.notes_rounded,
+            l.t('ui.notebook_add_markdown'),
+            () => _controller.addCell(kind: NotebookCellKind.markdown),
           ),
+        ] else
+          Container(
+            decoration: BoxDecoration(
+              color: c.cardAlt,
+              borderRadius: BorderRadius.circular(OdeRadius.md),
+              border: Border.all(color: c.line, width: OdeBorder.hairline),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _toolbarAddButton(
+                  key: const ValueKey('notebook-add-math'),
+                  icon: Icons.add_rounded,
+                  label: l.t('ui.notebook_math'),
+                  onTap: () => _controller.addCell(),
+                ),
+                Container(width: 1, height: 22, color: c.line),
+                _toolbarAddButton(
+                  key: const ValueKey('notebook-add-note'),
+                  icon: Icons.notes_rounded,
+                  label: l.t('ui.notebook_note'),
+                  onTap: () =>
+                      _controller.addCell(kind: NotebookCellKind.markdown),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(width: 6),
+        _variablesPill(context, l, narrow: narrow, count: count),
         PopupMenuButton<_NotebookAction>(
           tooltip: l.t('ui.notebook_file'),
           onSelected: _onAction,
@@ -1064,38 +1124,192 @@ class _NotebookPageState extends State<NotebookPage> {
             ),
           ],
         ),
-        if (narrow) ...[
-          _toolIcon(
-            Icons.layers_clear_outlined,
-            l.t('ui.notebook_clear_outputs'),
-            _controller.clearOutputs,
-          ),
-          _toolIcon(
-            Icons.history_rounded,
-            l.t('ui.notebook_history'),
-            _showHistory,
-          ),
-        ] else ...[
-          TextButton.icon(
-            onPressed: _controller.clearOutputs,
-            style: _compactText,
-            icon: const Icon(Icons.layers_clear_outlined, size: 17),
-            label: Text(l.t('ui.notebook_clear_outputs')),
-          ),
-          TextButton.icon(
-            onPressed: _toggleInspector,
-            style: _compactText,
-            icon: const Icon(Icons.data_object_rounded, size: 17),
-            label: Text(l.t('ui.notebook_variables')),
-          ),
-          TextButton.icon(
-            onPressed: _showHistory,
-            style: _compactText,
-            icon: const Icon(Icons.history_rounded, size: 17),
-            label: Text(l.t('ui.notebook_history')),
-          ),
-        ],
+        PopupMenuButton<_NotebookAction>(
+          key: const ValueKey('notebook-overflow'),
+          tooltip: l.t('ui.notebook_more'),
+          onSelected: _onAction,
+          icon: const Icon(Icons.more_horiz_rounded, size: 21),
+          padding: const EdgeInsets.all(12),
+          itemBuilder: (context) => [
+            if (widget.onScan != null)
+              PopupMenuItem(
+                value: _NotebookAction.scan,
+                child: _menuRow(
+                  Icons.document_scanner_outlined,
+                  l.t('ui.action_scan'),
+                ),
+              ),
+            if (widget.onHandwrite != null)
+              PopupMenuItem(
+                value: _NotebookAction.handwrite,
+                child: _menuRow(
+                  Icons.draw_outlined,
+                  l.t('ui.action_handwrite'),
+                ),
+              ),
+            if (widget.onScan != null || widget.onHandwrite != null)
+              const PopupMenuDivider(),
+            PopupMenuItem(
+              value: _NotebookAction.markdown,
+              child: _menuRow(
+                Icons.notes_rounded,
+                l.t('ui.notebook_add_markdown'),
+              ),
+            ),
+            PopupMenuItem(
+              value: _NotebookAction.restart,
+              enabled: !_controller.busy,
+              child: _menuRow(
+                Icons.restart_alt_rounded,
+                l.t('ui.notebook_restart'),
+              ),
+            ),
+            PopupMenuItem(
+              value: _NotebookAction.undo,
+              enabled: _controller.hasUndo,
+              child: _menuRow(Icons.undo_rounded, l.t('ui.notebook_undo')),
+            ),
+            const PopupMenuDivider(),
+            PopupMenuItem(
+              value: _NotebookAction.clearOutputs,
+              child: _menuRow(
+                Icons.layers_clear_outlined,
+                l.t('ui.notebook_clear_outputs'),
+              ),
+            ),
+            PopupMenuItem(
+              value: _NotebookAction.history,
+              child: _menuRow(
+                Icons.history_rounded,
+                l.t('ui.notebook_history'),
+              ),
+            ),
+          ],
+        ),
       ],
+    );
+  }
+
+  Widget _toolbarAddButton({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return OdeTapSurface(
+      tapKey: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(OdeRadius.sm),
+      hoverColor: context.colors.accent.withValues(alpha: 0.08),
+      childBuilder: (context, hovered, focused) {
+        final c = context.colors;
+        final active = hovered || focused;
+        return Container(
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 17, color: active ? c.accent : c.muted),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Vazirmatn',
+                  fontSize: OdeType.label,
+                  fontWeight: FontWeight.w600,
+                  color: active ? c.accent : c.text,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _variablesPill(
+    BuildContext context,
+    L10n l, {
+    required bool narrow,
+    required int count,
+  }) {
+    final c = context.colors;
+    return Tooltip(
+      message: l.t('ui.notebook_variables'),
+      child: OdeTapSurface(
+        tapKey: const ValueKey('notebook-variables'),
+        onTap: _toggleInspector,
+        borderRadius: BorderRadius.circular(OdeRadius.pill),
+        hoverColor: c.accent.withValues(alpha: 0.08),
+        color: c.cardAlt,
+        childBuilder: (context, hovered, focused) {
+          final active = hovered || focused;
+          return Container(
+            constraints: BoxConstraints(
+              minHeight: narrow ? 40 : 36,
+              minWidth: narrow ? 40 : 0,
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: narrow ? 8 : 11,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(OdeRadius.pill),
+              border: Border.all(
+                color: active ? c.accent.withValues(alpha: 0.5) : c.line,
+                width: OdeBorder.hairline,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.data_object_rounded,
+                  size: 17,
+                  color: active ? c.accent : c.muted,
+                ),
+                if (!narrow) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    l.t('ui.notebook_variables'),
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: OdeType.label,
+                      fontWeight: FontWeight.w600,
+                      color: active ? c.accent : c.text,
+                    ),
+                  ),
+                ],
+                if (count > 0) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 18),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: active ? c.accent : c.accentSoft,
+                      borderRadius: BorderRadius.circular(OdeRadius.pill),
+                    ),
+                    child: Text(
+                      l.n(count),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Vazirmatn',
+                        fontSize: OdeType.micro,
+                        fontWeight: FontWeight.w700,
+                        color: active ? c.background : c.accent,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -1134,7 +1348,7 @@ class _NotebookPageState extends State<NotebookPage> {
     tapTargetSize: MaterialTapTargetSize.padded,
     textStyle: const TextStyle(
       fontFamily: 'Vazirmatn',
-      fontSize: 13,
+      fontSize: OdeType.label,
       fontWeight: FontWeight.w700,
     ),
   );
@@ -1145,7 +1359,7 @@ class _NotebookPageState extends State<NotebookPage> {
     tapTargetSize: MaterialTapTargetSize.padded,
     textStyle: const TextStyle(
       fontFamily: 'Vazirmatn',
-      fontSize: 13,
+      fontSize: OdeType.label,
       fontWeight: FontWeight.w600,
     ),
   );
@@ -1156,7 +1370,7 @@ class _NotebookPageState extends State<NotebookPage> {
     tapTargetSize: MaterialTapTargetSize.padded,
     textStyle: const TextStyle(
       fontFamily: 'Vazirmatn',
-      fontSize: 12.5,
+      fontSize: OdeType.caption,
       fontWeight: FontWeight.w600,
     ),
   );
@@ -1181,12 +1395,124 @@ class _NotebookPageState extends State<NotebookPage> {
       ],
     );
   }
+
+  /// A polished dialog row: tonal surface, tinted icon badge and optional
+  /// trailing control. The whole row is one keyboard/touch target.
+  static Widget _pickRow(
+    BuildContext context, {
+    Key? key,
+    required IconData icon,
+    String? title,
+    Widget? titleWidget,
+    String? subtitle,
+    VoidCallback? onTap,
+    Widget? trailing,
+  }) {
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    return OdeTapSurface(
+      key: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(OdeRadius.md),
+      color: c.cardAlt,
+      hoverColor: c.accent.withValues(alpha: 0.06),
+      childBuilder: (context, hovered, focused) {
+        final active = hovered || focused;
+        return Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 8, 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(OdeRadius.md),
+            border: Border.all(
+              color: active ? c.accent.withValues(alpha: 0.45) : c.line,
+              width: OdeBorder.hairline,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: active ? c.accentSoft : c.card,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.line),
+                ),
+                child: Icon(icon, size: 18, color: c.accent),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (titleWidget != null)
+                      titleWidget
+                    else
+                      Text(
+                        title ?? '',
+                        style: theme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    if (subtitle != null && subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.bodySmall?.copyWith(color: c.muted),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (trailing != null)
+                trailing
+              else
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: active ? c.accent : c.muted,
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  static Widget _outputBadge(BuildContext context, String text) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: c.line),
+      ),
+      child: Text(
+        text,
+        textDirection: TextDirection.ltr,
+        style: const TextStyle(
+          fontFamily: 'DejaVu Sans Mono',
+          fontFamilyFallback: ['monospace', 'Vazirmatn'],
+          fontSize: OdeType.caption,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
 }
 
 class _NotebookToolbarHeader extends SliverPersistentHeaderDelegate {
-  const _NotebookToolbarHeader({required this.height, required this.child});
+  const _NotebookToolbarHeader({
+    required this.height,
+    required this.horizontalPadding,
+    required this.child,
+  });
 
   final double height;
+  final double horizontalPadding;
   final Widget child;
 
   @override
@@ -1204,10 +1530,10 @@ class _NotebookToolbarHeader extends SliverPersistentHeaderDelegate {
     final c = context.colors;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: c.background,
-        border: overlapsContent
-            ? Border(bottom: BorderSide(color: c.line, width: 1))
-            : null,
+        color: c.backgroundAlt,
+        border: Border(
+          bottom: BorderSide(color: c.line, width: OdeBorder.hairline),
+        ),
       ),
       child: SizedBox(
         height: height,
@@ -1215,7 +1541,7 @@ class _NotebookToolbarHeader extends SliverPersistentHeaderDelegate {
           alignment: AlignmentDirectional.centerStart,
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
             child: Center(child: child),
           ),
         ),
@@ -1244,97 +1570,169 @@ class _InspectorRail extends StatelessWidget {
     final theme = Theme.of(context);
     final definitions = controller.definitions;
     final history = controller.session.history.reversed.toList();
+    final mono = theme.textTheme.bodySmall?.copyWith(
+      fontFamily: 'DejaVu Sans Mono',
+      fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+    );
     return Container(
-      padding: const EdgeInsets.all(OdeSpace.md),
       decoration: BoxDecoration(
         color: c.cardAlt,
         borderRadius: BorderRadius.circular(OdeRadius.md),
-        border: Border.all(color: c.line),
+        border: Border.all(color: c.line, width: OdeBorder.hairline),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.t('ui.notebook_variables'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 4, 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: c.accentSoft,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(
+                    Icons.data_object_rounded,
+                    size: 16,
+                    color: c.accent,
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: l10n.t('ui.close'),
-                onPressed: onClose,
-                icon: const Icon(Icons.close_rounded, size: 18),
-                constraints: const BoxConstraints.tightFor(
-                  width: 48,
-                  height: 48,
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    l10n.t('ui.notebook_variables'),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-                padding: EdgeInsets.zero,
-              ),
-            ],
+                if (definitions.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.accentSoft,
+                      borderRadius: BorderRadius.circular(OdeRadius.pill),
+                    ),
+                    child: Text(
+                      l10n.n(definitions.length),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: OdeType.micro,
+                        fontWeight: FontWeight.w700,
+                        color: c.accent,
+                      ),
+                    ),
+                  ),
+                IconButton(
+                  tooltip: l10n.t('ui.close'),
+                  onPressed: onClose,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
+                  padding: EdgeInsets.zero,
+                ),
+              ],
+            ),
           ),
+          Divider(height: 1, color: c.line),
           if (definitions.isEmpty)
-            Text(
-              l10n.t('ui.notebook_no_variables'),
-              style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                l10n.t('ui.notebook_no_variables'),
+                style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+              ),
             )
           else
             for (final definition in definitions)
-              InkWell(
-                borderRadius: BorderRadius.circular(OdeRadius.xs),
+              OdeTapSurface(
                 onTap: () => controller.requestFocus(definition.cellId),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      Icon(
-                        definition.kind == DefinitionKind.function
-                            ? Icons.functions_rounded
-                            : Icons.data_object_rounded,
-                        size: 17,
-                        color: c.muted,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: MathText(
-                          definition.display,
-                          interactive: false,
-                          style: theme.textTheme.bodySmall,
+                borderRadius: BorderRadius.circular(OdeRadius.sm),
+                hoverColor: c.accent.withValues(alpha: 0.06),
+                childBuilder: (context, hovered, focused) {
+                  final active = hovered || focused;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          definition.kind == DefinitionKind.function
+                              ? Icons.functions_rounded
+                              : Icons.data_object_rounded,
+                          size: 17,
+                          color: active ? c.accent : c.muted,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: MathText(
+                            definition.display,
+                            interactive: false,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: active ? c.accent : c.text,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 16,
+                          color: c.muted,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+          Divider(height: 1, color: c.line),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: Row(
+              children: [
+                Icon(Icons.history_rounded, size: 16, color: c.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.t('ui.notebook_history'),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-          const Divider(height: 24),
-          Text(
-            l10n.t('ui.notebook_history'),
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+              ],
             ),
           ),
-          const SizedBox(height: 4),
           if (history.isEmpty)
-            Text(
-              l10n.t('ui.notebook_history_empty'),
-              style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Text(
+                l10n.t('ui.notebook_history_empty'),
+                style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
+              ),
             )
           else
             for (final entry in history.take(20))
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
                 child: Row(
                   children: [
                     Text(
                       'Out[${entry.executionCount}]',
                       textDirection: TextDirection.ltr,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontFamily: 'DejaVu Sans Mono',
-                        fontFamilyFallback: const ['monospace', 'Vazirmatn'],
-                      ),
+                      style: mono,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -1343,10 +1741,7 @@ class _InspectorRail extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textDirection: TextDirection.ltr,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontFamily: 'DejaVu Sans Mono',
-                          fontFamilyFallback: const ['monospace', 'Vazirmatn'],
-                        ),
+                        style: mono,
                       ),
                     ),
                     if (entry.result != null &&
@@ -1356,7 +1751,7 @@ class _InspectorRail extends StatelessWidget {
                           source: 'Out[${entry.executionCount}]',
                         ),
                         style: TextButton.styleFrom(
-                          minimumSize: const Size(0, 36),
+                          minimumSize: const Size(0, 32),
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           tapTargetSize: MaterialTapTargetSize.padded,
                         ),
@@ -1365,6 +1760,7 @@ class _InspectorRail extends StatelessWidget {
                   ],
                 ),
               ),
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -1387,31 +1783,50 @@ class _SessionStrip extends StatelessWidget {
     final c = context.colors;
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(OdeSpace.md),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 9),
       decoration: BoxDecoration(
         color: c.cardAlt,
         borderRadius: BorderRadius.circular(OdeRadius.md),
-        border: Border.all(color: c.line),
+        border: Border.all(color: c.line, width: OdeBorder.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(
+              Icon(Icons.memory_rounded, size: 15, color: c.accent),
+              const SizedBox(width: 7),
+              Text(
+                l10n.t('ui.notebook_session'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: c.muted,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(OdeRadius.pill),
+                ),
                 child: Text(
-                  l10n.t('ui.notebook_session'),
+                  l10n.n(definitions.length),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.muted,
+                    fontSize: OdeType.micro,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 0.2,
+                    color: c.accent,
                   ),
                 ),
               ),
+              const Spacer(),
               TextButton(
                 onPressed: onInspect,
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
                 child: Text(l10n.t('ui.notebook_inspect')),
               ),

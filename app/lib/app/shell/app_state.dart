@@ -69,6 +69,8 @@ class AppSettings extends ChangeNotifier {
   static const _copyLatexKey = 'copy_latex';
   static const _desktopModeKey = 'desktop_mode';
   static const _persianDigitsKey = 'persian_digits';
+  static const _inputModeKey = 'input_mode';
+  static const _angleUnitKey = 'angle_unit';
   static const _favoritesKey = 'library_favorites';
   static const _moduleFavoritesKey = 'module_favorites';
   static const _activeModelIdKey = 'active_model_id';
@@ -99,6 +101,8 @@ class AppSettings extends ChangeNotifier {
   bool _copyLatex = false;
   bool _desktopMode = false;
   bool _persianDigits = false;
+  String? _inputMode;
+  String _angleUnit = 'deg';
   final List<LibraryEntry> _favorites = [];
   final List<int> _moduleFavorites = [];
   String? _activeModelId;
@@ -106,8 +110,8 @@ class AppSettings extends ChangeNotifier {
   int _llmMaxCtx = 4096;
   String _hfHost = 'huggingface.co';
   String _hfToken = '';
-  bool _assistantEnabled = false;
-  bool _assistantFloatingButton = false;
+  bool _assistantEnabled = true;
+  bool _assistantFloatingButton = true;
   bool _loaded = false;
 
   Locale get locale => _locale;
@@ -130,6 +134,17 @@ class AppSettings extends ChangeNotifier {
 
   /// Persian numerals for counts and labels (never for formulas).
   bool get persianDigits => _persianDigits;
+
+  /// Persisted Quick Solve input mode: '2d', 'text' or null when the reader
+  /// has not chosen yet (2D is the default everywhere; text stays opt-in).
+  String? get inputMode => _inputMode;
+
+  /// Resolves the input mode for the current layout tier. The 2D editor is
+  /// the default on every screen size; readers can switch to text explicitly.
+  String inputModeFor({required bool compact}) => _inputMode ?? '2d';
+
+  /// Unit used to present angles: 'deg' (default) or 'rad'.
+  String get angleUnit => _angleUnit;
 
   /// Problems the reader bookmarked, newest first.
   List<LibraryEntry> get favorites => List.unmodifiable(_favorites);
@@ -154,8 +169,9 @@ class AppSettings extends ChangeNotifier {
   /// logs and URL query strings; it is only sent as a Bearer header.
   String get hfToken => _hfToken;
 
-  /// Whether the local math assistant is enabled at all. Off by default so
-  /// the app never touches the native LLM runtime without consent.
+  /// Whether the local math assistant is enabled at all. On by default for
+  /// always-reachable access; model weights still load only on request so
+  /// launch pays no startup RAM penalty.
   bool get assistantEnabled => _assistantEnabled;
 
   /// Whether the shell shows the floating assistant button. Effective only
@@ -202,6 +218,8 @@ class AppSettings extends ChangeNotifier {
       _copyLatex = values[_copyLatexKey] == 'true';
       _desktopMode = values[_desktopModeKey] == 'true';
       _persianDigits = values[_persianDigitsKey] == 'true';
+      _inputMode = _readInputMode(values[_inputModeKey]);
+      _angleUnit = _readAngleUnit(values[_angleUnitKey]);
       _readLibrary(values[_favoritesKey], _favorites);
       _readModuleFavorites(values[_moduleFavoritesKey]);
       final model = values[_activeModelIdKey];
@@ -210,8 +228,9 @@ class AppSettings extends ChangeNotifier {
       _llmMaxCtx = _readLlmMaxCtx(values[_llmMaxCtxKey]);
       _hfHost = _readHfHost(values[_hfHostKey]);
       _hfToken = (values[_hfTokenKey] ?? '').trim();
-      _assistantEnabled = values[_assistantEnabledKey] == 'true';
-      _assistantFloatingButton = values[_assistantFloatingButtonKey] == 'true';
+      _assistantEnabled = values[_assistantEnabledKey] != 'false';
+      _assistantFloatingButton =
+          values[_assistantFloatingButtonKey] != 'false';
     } catch (_) {
       _resetFields();
     }
@@ -252,6 +271,12 @@ class AppSettings extends ChangeNotifier {
     if (kRetiredStudyPages.contains(page)) return 0;
     return page;
   }
+
+  static String? _readInputMode(String? raw) =>
+      raw == '2d' || raw == 'text' ? raw : null;
+
+  static String _readAngleUnit(String? raw) =>
+      raw == 'rad' || raw == 'deg' ? raw! : 'deg';
 
   static int _readDecimalPlaces(String? raw) {
     final value = int.tryParse(raw ?? '') ?? 0;
@@ -387,6 +412,22 @@ class AppSettings extends ChangeNotifier {
   Future<void> setPersianDigits(bool value) async {
     if (_persianDigits == value) return;
     _persianDigits = value;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setInputMode(String mode) async {
+    final next = _readInputMode(mode);
+    if (next == null || _inputMode == next) return;
+    _inputMode = next;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setAngleUnit(String value) async {
+    final next = _readAngleUnit(value);
+    if (_angleUnit == next) return;
+    _angleUnit = next;
     notifyListeners();
     await _persist();
   }
@@ -598,6 +639,8 @@ class AppSettings extends ChangeNotifier {
     _copyLatex = false;
     _desktopMode = false;
     _persianDigits = false;
+    _inputMode = null;
+    _angleUnit = 'deg';
     _favorites.clear();
     _moduleFavorites.clear();
     _activeModelId = null;
@@ -605,8 +648,8 @@ class AppSettings extends ChangeNotifier {
     _llmMaxCtx = 4096;
     _hfHost = 'huggingface.co';
     _hfToken = '';
-    _assistantEnabled = false;
-    _assistantFloatingButton = false;
+    _assistantEnabled = true;
+    _assistantFloatingButton = true;
   }
 
   /// Serializes preference writes.
@@ -615,38 +658,131 @@ class AppSettings extends ChangeNotifier {
   /// completion order is not guaranteed and an older map can land last.
   Future<void> _persistChain = Future<void>.value();
 
-  Future<void> _persist() {
-    final snapshot = <String, String>{
-      _localeKey: _locale.languageCode,
-      _textScaleKey: _textScale.toStringAsFixed(2),
-      _reduceMotionKey: _reduceMotion ? 'true' : 'false',
-      _paletteKey: _palette,
-      _highContrastKey: _highContrast ? 'true' : 'false',
-      _compactKey: _compact ? 'true' : 'false',
-      _startPageKey: '$_startPage',
-      _showStepsKey: _showSteps ? 'true' : 'false',
-      _showChecksKey: _showChecks ? 'true' : 'false',
-      _showGraphsKey: _showGraphs ? 'true' : 'false',
-      _decimalPlacesKey: '$_decimalPlaces',
-      _restoreSessionKey: _restoreSession ? 'true' : 'false',
-      _lastPageKey: '$_lastPage',
-      _hapticsKey: _haptics ? 'true' : 'false',
-      _showTheoryKey: _showTheory ? 'true' : 'false',
-      _copyLatexKey: _copyLatex ? 'true' : 'false',
-      _desktopModeKey: _desktopMode ? 'true' : 'false',
-      _persianDigitsKey: _persianDigits ? 'true' : 'false',
-      _favoritesKey: jsonEncode([
-        for (final entry in _favorites) entry.toJson(),
-      ]),
-      _moduleFavoritesKey: jsonEncode(_moduleFavorites),
-      _activeModelIdKey: _activeModelId ?? '',
-      _llmThreadsKey: '$_llmThreads',
-      _llmMaxCtxKey: '$_llmMaxCtx',
-      _hfHostKey: _hfHost,
-      _hfTokenKey: _hfToken,
-      _assistantEnabledKey: _assistantEnabled ? 'true' : 'false',
-      _assistantFloatingButtonKey: _assistantFloatingButton ? 'true' : 'false',
+  Map<String, String> _snapshot() => <String, String>{
+    _localeKey: _locale.languageCode,
+    _textScaleKey: _textScale.toStringAsFixed(2),
+    _reduceMotionKey: _reduceMotion ? 'true' : 'false',
+    _paletteKey: _palette,
+    _highContrastKey: _highContrast ? 'true' : 'false',
+    _compactKey: _compact ? 'true' : 'false',
+    _startPageKey: '$_startPage',
+    _showStepsKey: _showSteps ? 'true' : 'false',
+    _showChecksKey: _showChecks ? 'true' : 'false',
+    _showGraphsKey: _showGraphs ? 'true' : 'false',
+    _decimalPlacesKey: '$_decimalPlaces',
+    _restoreSessionKey: _restoreSession ? 'true' : 'false',
+    _lastPageKey: '$_lastPage',
+    _hapticsKey: _haptics ? 'true' : 'false',
+    _showTheoryKey: _showTheory ? 'true' : 'false',
+    _copyLatexKey: _copyLatex ? 'true' : 'false',
+    _desktopModeKey: _desktopMode ? 'true' : 'false',
+    _persianDigitsKey: _persianDigits ? 'true' : 'false',
+    _inputModeKey: _inputMode ?? '',
+    _angleUnitKey: _angleUnit,
+    _favoritesKey: jsonEncode([for (final entry in _favorites) entry.toJson()]),
+    _moduleFavoritesKey: jsonEncode(_moduleFavorites),
+    _activeModelIdKey: _activeModelId ?? '',
+    _llmThreadsKey: '$_llmThreads',
+    _llmMaxCtxKey: '$_llmMaxCtx',
+    _hfHostKey: _hfHost,
+    _hfTokenKey: _hfToken,
+    _assistantEnabledKey: _assistantEnabled ? 'true' : 'false',
+    _assistantFloatingButtonKey: _assistantFloatingButton ? 'true' : 'false',
+  };
+
+  /// Preferences as a JSON document for the Settings export button.
+  String exportPreferences() =>
+      const JsonEncoder.withIndent('  ').convert(_snapshot());
+
+  /// Restores a JSON document written by [exportPreferences].
+  ///
+  /// Unknown keys are ignored and malformed fields keep their current value,
+  /// so an old backup never breaks the app.
+  Future<bool> importPreferences(String raw) async {
+    Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      return false;
+    }
+    if (decoded is! Map) return false;
+    final values = <String, String>{
+      for (final entry in decoded.entries)
+        if (entry.value != null) '${entry.key}': '${entry.value}',
     };
+    try {
+      final locale = values[_localeKey];
+      if (locale != null && isSupportedLanguage(locale)) {
+        _locale = Locale(locale);
+      }
+      if (values[_paletteKey] != null) {
+        _palette = _knownPalette(values[_paletteKey]);
+      }
+      if (values[_textScaleKey] != null) {
+        _textScale = _readTextScale(values[_textScaleKey]);
+      }
+      _reduceMotion = values[_reduceMotionKey] == 'true';
+      _highContrast = values[_highContrastKey] == 'true';
+      _compact = values[_compactKey] == 'true';
+      if (values[_startPageKey] != null) {
+        _startPage = _readPage(values[_startPageKey]);
+      }
+      _showSteps = values[_showStepsKey] != 'false';
+      _showChecks = values[_showChecksKey] != 'false';
+      _showGraphs = values[_showGraphsKey] != 'false';
+      if (values[_decimalPlacesKey] != null) {
+        _decimalPlaces = _readDecimalPlaces(values[_decimalPlacesKey]);
+      }
+      _restoreSession = values[_restoreSessionKey] == 'true';
+      if (values[_lastPageKey] != null) {
+        _lastPage = _readPage(values[_lastPageKey]);
+      }
+      _haptics = values[_hapticsKey] != 'false';
+      _showTheory = values[_showTheoryKey] != 'false';
+      _copyLatex = values[_copyLatexKey] == 'true';
+      _desktopMode = values[_desktopModeKey] == 'true';
+      _persianDigits = values[_persianDigitsKey] == 'true';
+      if (values.containsKey(_inputModeKey)) {
+        _inputMode = _readInputMode(values[_inputModeKey]);
+      }
+      if (values[_angleUnitKey] != null) {
+        _angleUnit = _readAngleUnit(values[_angleUnitKey]);
+      }
+      if (values[_favoritesKey] != null) {
+        _readLibrary(values[_favoritesKey], _favorites);
+      }
+      if (values[_moduleFavoritesKey] != null) {
+        _readModuleFavorites(values[_moduleFavoritesKey]);
+      }
+      if (values[_activeModelIdKey] != null) {
+        final model = values[_activeModelIdKey]!.trim();
+        _activeModelId = model.isEmpty ? null : model;
+      }
+      if (values[_llmThreadsKey] != null) {
+        _llmThreads = _readLlmThreads(values[_llmThreadsKey]);
+      }
+      if (values[_llmMaxCtxKey] != null) {
+        _llmMaxCtx = _readLlmMaxCtx(values[_llmMaxCtxKey]);
+      }
+      if (values[_hfHostKey] != null) {
+        _hfHost = _readHfHost(values[_hfHostKey]);
+      }
+      if (values[_hfTokenKey] != null) {
+        _hfToken = values[_hfTokenKey]!.trim();
+      }
+      _assistantEnabled = values[_assistantEnabledKey] != 'false';
+      _assistantFloatingButton =
+          values[_assistantFloatingButtonKey] != 'false';
+    } catch (_) {
+      return false;
+    }
+    notifyListeners();
+    await _persist();
+    return true;
+  }
+
+  Future<void> _persist() {
+    final snapshot = _snapshot();
     _persistChain = _persistChain.then((_) async {
       try {
         await _persistence.save(snapshot);

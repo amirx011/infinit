@@ -27,3 +27,4 @@ part 'result_solution_plan.dart';
 part 'result_specialized_answers.dart';
 part 'steps.dart';
 part 'feedback.dart';
+part 'interaction.dart';

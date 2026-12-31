@@ -8,7 +8,9 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/math_editor_field.dart';
 import '../../../shared/ux/two_pane.dart';
+import '../../../shared/widgets/calc_widgets.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 /// Integral workspace: single / double / triple, each in indefinite or
 /// definite form (definite mode asks for the two bounds of every variable).
@@ -282,9 +284,8 @@ class _IntegralPageState extends State<IntegralPage> {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    for (final v in (_dimension == 1
-                        ? <String>[singleLabel]
-                        : _vars))
+                    for (final v
+                        in (_dimension == 1 ? <String>[singleLabel] : _vars))
                       _BoundPair(
                         variable: v,
                         lower: _lo[_dimension == 1 ? 'x' : v]!,
@@ -307,21 +308,22 @@ class _IntegralPageState extends State<IntegralPage> {
               ),
               if (_dimension == 1) ...[
                 const SizedBox(height: 12),
-                SizedBox(
-                  width: 110,
-                  child: TextField(
-                    controller: _xv,
-                    textDirection: TextDirection.ltr,
-                    textAlign: TextAlign.left,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 14,
+                ResponsiveFieldRow(
+                  children: [
+                    TextField(
+                      controller: _xv,
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.left,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: OdeType.body,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: l.t('ui.variable'),
+                        isDense: true,
+                      ),
                     ),
-                    decoration: InputDecoration(
-                      labelText: l.t('ui.variable'),
-                      isDense: true,
-                    ),
-                  ),
+                  ],
                 ),
               ] else ...[
                 const SizedBox(height: 10),
@@ -346,7 +348,7 @@ class _IntegralPageState extends State<IntegralPage> {
                           'd$v',
                           style: TextStyle(
                             fontFamily: 'Vazirmatn',
-                            fontSize: 12,
+                            fontSize: OdeType.caption,
                             fontWeight: FontWeight.w600,
                             color: c.accent,
                           ),
@@ -360,25 +362,22 @@ class _IntegralPageState extends State<IntegralPage> {
                 label: l.t('ui.examples'),
                 entries: [
                   for (final ex in _examples[_dimension]!)
-                    ExampleEntry(
-                      ex,
-                      () {
-                        _input.text = ex;
-                        _solve();
-                      },
-                    ),
+                    ExampleEntry(ex, () {
+                      _input.text = ex;
+                      _solve();
+                    }),
                 ],
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _busy ? null : _solve,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(
@@ -415,6 +414,47 @@ class _IntegralPageState extends State<IntegralPage> {
         ],
       ],
     );
+    final plot =
+        showGraphs &&
+            _result != null &&
+            _result!.ok &&
+            _result!.normalized != null &&
+            _dimension == 1
+        ? (!_result!.definite && _result!.solution != null
+              ? MultiCurvePlot(
+                  engine: widget.engine,
+                  l10n: l,
+                  variable: _result!.variable.isEmpty ? 'x' : _result!.variable,
+                  curves: [
+                    PlotCurveSpec(
+                      expression: _result!.normalized!.plain,
+                      color: c.accent,
+                      label: l.t('ui.integrand_f_x'),
+                    ),
+                    PlotCurveSpec(
+                      expression: _result!.solution!.plain,
+                      color: c.accentAlt,
+                      label: l.t('ui.antiderivative_f_x'),
+                    ),
+                  ],
+                  xmin: -8,
+                  xmax: 8,
+                  title: l.t('ui.integrand_and_antiderivative'),
+                  caption: l.t(
+                    'ui.f_is_one_antiderivative_of_f_its_slope_at_every',
+                  ),
+                )
+              : CurvePlot(
+                  engine: widget.engine,
+                  l10n: l,
+                  expression: _result!.normalized!.plain,
+                  variable: _result!.variable.isEmpty ? 'x' : _result!.variable,
+                  title: l.t('ui.integrand_over_the_bounds'),
+                  caption: l.t(
+                    'ui.the_definite_integral_is_the_signed_area_between',
+                  ),
+                ))
+        : null;
     final result = _result == null
         ? EmptyState(
             icon: Icons.insights_outlined,
@@ -428,50 +468,7 @@ class _IntegralPageState extends State<IntegralPage> {
               l10n: l,
               problem: _input.text,
               onEditInput: () => _inputFocus.requestFocus(),
-              visual:
-                  showGraphs &&
-                      _result!.ok &&
-                      _result!.normalized != null &&
-                      _dimension == 1
-                  ? (!_result!.definite && _result!.solution != null
-                        ? MultiCurvePlot(
-                            engine: widget.engine,
-                            l10n: l,
-                            variable: _result!.variable.isEmpty
-                                ? 'x'
-                                : _result!.variable,
-                            curves: [
-                              PlotCurveSpec(
-                                expression: _result!.normalized!.plain,
-                                color: c.accent,
-                                label: l.t('ui.integrand_f_x'),
-                              ),
-                              PlotCurveSpec(
-                                expression: _result!.solution!.plain,
-                                color: c.accentAlt,
-                                label: l.t('ui.antiderivative_f_x'),
-                              ),
-                            ],
-                            xmin: -8,
-                            xmax: 8,
-                            title: l.t('ui.integrand_and_antiderivative'),
-                            caption: l.t(
-                              'ui.f_is_one_antiderivative_of_f_its_slope_at_every',
-                            ),
-                          )
-                        : CurvePlot(
-                            engine: widget.engine,
-                            l10n: l,
-                            expression: _result!.normalized!.plain,
-                            variable: _result!.variable.isEmpty
-                                ? 'x'
-                                : _result!.variable,
-                            title: l.t('ui.integrand_over_the_bounds'),
-                            caption: l.t(
-                              'ui.the_definite_integral_is_the_signed_area_between',
-                            ),
-                          ))
-                  : null,
+              visual: plot,
             ),
           );
     return TwoPaneWorkbench(
@@ -480,6 +477,7 @@ class _IntegralPageState extends State<IntegralPage> {
       onClear: _clear,
       input: input,
       result: result,
+      plot: plot,
     );
   }
 
@@ -517,7 +515,7 @@ class _BoundPair extends StatelessWidget {
         controller: controller,
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.center,
-        style: const TextStyle(fontFamily: 'monospace', fontSize: 13.5),
+        style: const TextStyle(fontFamily: 'monospace', fontSize: OdeType.body),
         decoration: InputDecoration(
           labelText: label,
           isDense: true,
@@ -540,7 +538,10 @@ class _BoundPair extends StatelessWidget {
         children: [
           Text(
             variable,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontSize: OdeType.body,
+            ),
           ),
           const SizedBox(width: 8),
           field(lower, l10n.t('ui.from')),

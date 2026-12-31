@@ -8,13 +8,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/charts/charts.dart';
 import '../../../shared/widgets/calc_widgets.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../../app/shell/app_state.dart';
 import '../../../shared/ui/theme.dart';
 import 'view3d.dart';
 
-class SolidPreview extends StatelessWidget {
+class SolidPreview extends StatefulWidget {
   const SolidPreview({
     super.key,
     required this.params,
@@ -27,20 +28,54 @@ class SolidPreview extends StatelessWidget {
   final double height;
 
   @override
+  State<SolidPreview> createState() => _SolidPreviewState();
+}
+
+class _SolidPreviewState extends State<SolidPreview> {
+  final _camera = Mesh3DViewController();
+
+  @override
+  void dispose() {
+    _camera.dispose();
+    super.dispose();
+  }
+
+  Widget _view(BuildContext context, Mesh3DData mesh, double height) {
+    return Mesh3DView(
+      mesh: mesh,
+      colors: context.colors,
+      height: height,
+      graphLabel: widget.l10n.t('ui.solid_preview'),
+      resetLabel: widget.l10n.t('ui.reset_view'),
+      readyKey: const ValueKey('solid-preview-ready'),
+      controller: _camera,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     if (SettingsScope.maybeOf(context)?.showGraphs == false) {
       return const SizedBox.shrink();
     }
-    final c = context.colors;
-    final mesh = SolidMesh.build(params);
+    final mesh = SolidMesh.build(widget.params);
     if (mesh == null) return const SizedBox.shrink();
-    return Mesh3DView(
-      mesh: mesh,
-      colors: c,
-      height: height,
-      graphLabel: l10n.t('ui.solid_preview'),
-      resetLabel: l10n.t('ui.reset_view'),
-      readyKey: const ValueKey('solid-preview-ready'),
+    final height = responsivePlotHeight(context, widget.height);
+    return PlotCard(
+      title: widget.l10n.t('ui.solid_preview'),
+      actions: [
+        PlotToolbar(
+          onZoomIn: () => _camera.zoomBy(1.25),
+          onZoomOut: () => _camera.zoomBy(1 / 1.25),
+          onReset: _camera.reset,
+          resetTooltip: widget.l10n.t('ui.reset_camera'),
+        ),
+      ],
+      fullscreen: (context, available) => _view(
+        context,
+        mesh,
+        math.max(180, available),
+      ),
+      child: _view(context, mesh, height),
     );
   }
 }

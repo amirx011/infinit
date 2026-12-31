@@ -12,6 +12,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../widgets/curriculum_tools.dart';
+import '../../../shared/ui/design.dart';
 
 class CurriculumArticlePage extends StatelessWidget {
   const CurriculumArticlePage({
@@ -249,7 +250,7 @@ class _AlgorithmStep extends StatelessWidget {
             style: TextStyle(
               color: c.accent,
               fontWeight: FontWeight.w700,
-              fontSize: 13,
+              fontSize: OdeType.label,
             ),
           ),
         ),

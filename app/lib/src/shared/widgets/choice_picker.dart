@@ -52,7 +52,7 @@ class ChoicePicker<T> extends StatelessWidget {
     // accent colour alone.
     final style = TextStyle(
       fontFamily: 'Vazirmatn',
-      fontSize: 13,
+      fontSize: OdeType.label,
       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
       color: isSelected ? colors.accent : colors.muted,
     );
@@ -63,11 +63,7 @@ class ChoicePicker<T> extends StatelessWidget {
       // colour reach the typeset text too. No maxLines cap: a chip keeps its
       // intrinsic width, and only a label wider than the whole row is allowed
       // to wrap, at word boundaries, never one letter per line.
-      label: MathText(
-        label,
-        interactive: false,
-        style: style,
-      ),
+      label: MathText(label, interactive: false, style: style),
       selected: isSelected,
       showCheckmark: false,
       selectedColor: colors.accentSoft,

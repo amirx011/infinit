@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'breakpoints.dart';
+import 'design.dart';
+
 /// Surface and semantic tokens for a palette's native light or dark mode.
 ///
 /// Accent roles come from [OdePalette], so one palette record plus these
@@ -77,29 +80,14 @@ class OdePalette {
     labelKey: 'ui.palette.indigo',
     brightness: Brightness.dark,
     nativeSurfaces: _charcoalSurfaces,
-    darkAccent: Color(0xFF4F8DF7),
-    lightAccent: Color(0xFF2563EB),
+    darkAccent: Color(0xFF5993F7),
+    lightAccent: Color(0xFF235CDB),
     darkAlt: Color(0xFF8B8CF9),
     lightAlt: Color(0xFF4338CA),
     darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
+    lightInfo: Color(0xFF03679E),
     darkCreative: Color(0xFFF0ABFC),
     lightCreative: Color(0xFFA21CAF),
-  );
-
-  static const rose = OdePalette(
-    id: 'rose',
-    labelKey: 'ui.palette.rose',
-    brightness: Brightness.dark,
-    nativeSurfaces: _darkRoseSurfaces,
-    darkAccent: Color(0xFFFB7185),
-    lightAccent: Color(0xFFBE123C),
-    darkAlt: Color(0xFFF0ABFC),
-    lightAlt: Color(0xFFA21CAF),
-    darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
-    darkCreative: Color(0xFFFBBF24),
-    lightCreative: Color(0xFFB45309),
   );
 
   static const catppuccin = OdePalette(
@@ -112,24 +100,69 @@ class OdePalette {
     darkAlt: Color(0xFFCBA6F7),
     lightAlt: Color(0xFF6D28D9),
     darkInfo: Color(0xFF89DCEB),
-    lightInfo: Color(0xFF0369A1),
+    lightInfo: Color(0xFF03679E),
     darkCreative: Color(0xFFF5C2E7),
     lightCreative: Color(0xFFA21CAF),
   );
 
-  static const emerald = OdePalette(
-    id: 'emerald',
-    labelKey: 'ui.palette.emerald',
+  static const dracula = OdePalette(
+    id: 'dracula',
+    labelKey: 'ui.palette.dracula',
     brightness: Brightness.dark,
-    nativeSurfaces: _emeraldSurfaces,
-    darkAccent: Color(0xFF34D399),
-    lightAccent: Color(0xFF046C4E),
-    darkAlt: Color(0xFF2DD4BF),
-    lightAlt: Color(0xFF115E59),
-    darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
-    darkCreative: Color(0xFFFBBF24),
-    lightCreative: Color(0xFFB45309),
+    nativeSurfaces: _draculaSurfaces,
+    darkAccent: Color(0xFFCAA7FA),
+    lightAccent: Color(0xFF6D28D9),
+    darkAlt: Color(0xFFFF94D2),
+    lightAlt: Color(0xFFA21CAF),
+    darkInfo: Color(0xFF8BE9FD),
+    lightInfo: Color(0xFF03679E),
+    darkCreative: Color(0xFFFFB86C),
+    lightCreative: Color(0xFFA74C08),
+  );
+
+  static const nord = OdePalette(
+    id: 'nord',
+    labelKey: 'ui.palette.nord',
+    brightness: Brightness.dark,
+    nativeSurfaces: _nordSurfaces,
+    darkAccent: Color(0xFF90C5D3),
+    lightAccent: Color(0xFF2E5F7A),
+    darkAlt: Color(0xFFD0B4CC),
+    lightAlt: Color(0xFF7B3F76),
+    darkInfo: Color(0xFF9BC4C3),
+    lightInfo: Color(0xFF2B6A7F),
+    darkCreative: Color(0xFFE5B09F),
+    lightCreative: Color(0xFF9C4A2F),
+  );
+
+  static const gruvbox = OdePalette(
+    id: 'gruvbox',
+    labelKey: 'ui.palette.gruvbox',
+    brightness: Brightness.dark,
+    nativeSurfaces: _gruvboxSurfaces,
+    darkAccent: Color(0xFFFEA65E),
+    lightAccent: Color(0xFFAF3A03),
+    darkAlt: Color(0xFFA7C0B6),
+    lightAlt: Color(0xFF076678),
+    darkInfo: Color(0xFF9AC689),
+    lightInfo: Color(0xFF0E6B6B),
+    darkCreative: Color(0xFFE0ACBB),
+    lightCreative: Color(0xFF8F3F71),
+  );
+
+  static const tokyoNight = OdePalette(
+    id: 'tokyo_night',
+    labelKey: 'ui.palette.tokyo_night',
+    brightness: Brightness.dark,
+    nativeSurfaces: _tokyoNightSurfaces,
+    darkAccent: Color(0xFF7FA6F7),
+    lightAccent: Color(0xFF2E5FCC),
+    darkAlt: Color(0xFFBB9AF7),
+    lightAlt: Color(0xFF6D28D9),
+    darkInfo: Color(0xFF7DCFFF),
+    lightInfo: Color(0xFF03679E),
+    darkCreative: Color(0xFFF88399),
+    lightCreative: Color(0xFFB4234A),
   );
 
   static const paper = OdePalette(
@@ -142,9 +175,9 @@ class OdePalette {
     darkAlt: Color(0xFFFB923C),
     lightAlt: Color(0xFF9A3412),
     darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
+    lightInfo: Color(0xFF03669D),
     darkCreative: Color(0xFFF472B6),
-    lightCreative: Color(0xFFBE185D),
+    lightCreative: Color(0xFFBB185B),
   );
 
   static const frost = OdePalette(
@@ -157,29 +190,35 @@ class OdePalette {
     darkAlt: Color(0xFF5EEAD4),
     lightAlt: Color(0xFF115E59),
     darkInfo: Color(0xFF38BDF8),
-    lightInfo: Color(0xFF0369A1),
+    lightInfo: Color(0xFF03679E),
     darkCreative: Color(0xFFFBBF24),
     lightCreative: Color(0xFFA21CAF),
   );
 
   static const all = <OdePalette>[
     indigo,
-    rose,
     catppuccin,
-    emerald,
+    dracula,
+    nord,
+    gruvbox,
+    tokyoNight,
     paper,
     frost,
   ];
 
-  /// Maps stored ids from the retired accent-only palettes to their successors.
+  /// Maps stored ids from retired palettes to their successors.
   static String normalizeId(String? raw) => switch (raw) {
     'ocean' => 'frost',
     'amber' => 'paper',
     'graphite' => 'indigo',
+    'rose' => 'dracula',
+    'emerald' => 'gruvbox',
     'indigo' ||
-    'rose' ||
     'catppuccin' ||
-    'emerald' ||
+    'dracula' ||
+    'nord' ||
+    'gruvbox' ||
+    'tokyo_night' ||
     'paper' ||
     'frost' => raw!,
     _ => 'indigo',
@@ -207,22 +246,6 @@ const _charcoalSurfaces = OdePaletteSurfaces(
   successSoft: Color(0xFF102A22),
 );
 
-const _darkRoseSurfaces = OdePaletteSurfaces(
-  background: Color(0xFF1A1115),
-  backgroundAlt: Color(0xFF130C10),
-  surfaceLow: Color(0xFF1D1317),
-  card: Color(0xFF21161B),
-  cardAlt: Color(0xFF2A1B22),
-  surfaceHighest: Color(0xFF2F2027),
-  line: Color(0xFF3B2730),
-  text: Color(0xFFF5E8EC),
-  muted: Color(0xFFB39AA5),
-  warning: Color(0xFFF2B45C),
-  warningSoft: Color(0xFF3B2A18),
-  success: Color(0xFF34D399),
-  successSoft: Color(0xFF123027),
-);
-
 const _catppuccinSurfaces = OdePaletteSurfaces(
   background: Color(0xFF181825),
   backgroundAlt: Color(0xFF11111B),
@@ -239,20 +262,68 @@ const _catppuccinSurfaces = OdePaletteSurfaces(
   successSoft: Color(0xFF1D3B2C),
 );
 
-const _emeraldSurfaces = OdePaletteSurfaces(
-  background: Color(0xFF0E1916),
-  backgroundAlt: Color(0xFF0A1311),
-  surfaceLow: Color(0xFF101C18),
-  card: Color(0xFF12201C),
-  cardAlt: Color(0xFF182B25),
-  surfaceHighest: Color(0xFF1F352D),
-  line: Color(0xFF264037),
-  text: Color(0xFFE4F2EC),
-  muted: Color(0xFF9AB5A8),
-  warning: Color(0xFFF2B45C),
-  warningSoft: Color(0xFF352A16),
-  success: Color(0xFF34D399),
-  successSoft: Color(0xFF123A2D),
+const _draculaSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF282A36),
+  backgroundAlt: Color(0xFF21222C),
+  surfaceLow: Color(0xFF242632),
+  card: Color(0xFF2B2E3B),
+  cardAlt: Color(0xFF343746),
+  surfaceHighest: Color(0xFF44475A),
+  line: Color(0xFF4D5068),
+  text: Color(0xFFF8F8F2),
+  muted: Color(0xFFB8BFD8),
+  warning: Color(0xFFF1FA8C),
+  warningSoft: Color(0xFF3B3C2B),
+  success: Color(0xFF50FA7B),
+  successSoft: Color(0xFF1E3A2A),
+);
+
+const _nordSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF2E3440),
+  backgroundAlt: Color(0xFF272C36),
+  surfaceLow: Color(0xFF2A303B),
+  card: Color(0xFF333B48),
+  cardAlt: Color(0xFF3B4252),
+  surfaceHighest: Color(0xFF434C5E),
+  line: Color(0xFF4C566A),
+  text: Color(0xFFECEFF4),
+  muted: Color(0xFFC0C8D6),
+  warning: Color(0xFFEBCB8B),
+  warningSoft: Color(0xFF3D382A),
+  success: Color(0xFFAAC395),
+  successSoft: Color(0xFF263529),
+);
+
+const _gruvboxSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF282828),
+  backgroundAlt: Color(0xFF1D2021),
+  surfaceLow: Color(0xFF232323),
+  card: Color(0xFF2F2E2C),
+  cardAlt: Color(0xFF3C3836),
+  surfaceHighest: Color(0xFF504945),
+  line: Color(0xFF5A5149),
+  text: Color(0xFFEBDBB2),
+  muted: Color(0xFFC6B9A2),
+  warning: Color(0xFFFABD2F),
+  warningSoft: Color(0xFF3A321A),
+  success: Color(0xFFC0C23A),
+  successSoft: Color(0xFF2A3219),
+);
+
+const _tokyoNightSurfaces = OdePaletteSurfaces(
+  background: Color(0xFF1A1B26),
+  backgroundAlt: Color(0xFF16161E),
+  surfaceLow: Color(0xFF1C1E2A),
+  card: Color(0xFF1F2335),
+  cardAlt: Color(0xFF292E42),
+  surfaceHighest: Color(0xFF343B58),
+  line: Color(0xFF3D4663),
+  text: Color(0xFFC0CAF5),
+  muted: Color(0xFF9AA5CE),
+  warning: Color(0xFFE0AF68),
+  warningSoft: Color(0xFF3B3222),
+  success: Color(0xFF9ECE6A),
+  successSoft: Color(0xFF21351F),
 );
 
 const _paperSurfaces = OdePaletteSurfaces(
@@ -265,7 +336,7 @@ const _paperSurfaces = OdePaletteSurfaces(
   line: Color(0xFFE3D7C3),
   text: Color(0xFF241B10),
   muted: Color(0xFF675A48),
-  warning: Color(0xFF9A5C0A),
+  warning: Color(0xFF8B5207),
   warningSoft: Color(0xFFF7E8CD),
   success: Color(0xFF166534),
   successSoft: Color(0xFFE1F1E5),
@@ -281,7 +352,7 @@ const _frostSurfaces = OdePaletteSurfaces(
   line: Color(0xFFD2E0EE),
   text: Color(0xFF0A1929),
   muted: Color(0xFF4E6175),
-  warning: Color(0xFF9A5C0A),
+  warning: Color(0xFF8B5207),
   warningSoft: Color(0xFFF5EBD8),
   success: Color(0xFF166534),
   successSoft: Color(0xFFE1F2E8),
@@ -370,8 +441,8 @@ class OdeColors extends ThemeExtension<OdeColors> {
     line: darkLine,
     text: darkInk,
     muted: darkMuted,
-    accent: Color(0xFF4F8DF7),
-    accentSoft: Color(0xFF202A3C),
+    accent: Color(0xFF5993F7),
+    accentSoft: Color(0xFF232D3E),
     accentAlt: Color(0xFF8B8CF9),
     accentAltSoft: Color(0xFF262840),
     warning: Color(0xFFF2B45C),
@@ -395,11 +466,11 @@ class OdeColors extends ThemeExtension<OdeColors> {
     line: Color(0xFFE0E6EF),
     text: Color(0xFF0B1220),
     muted: Color(0xFF58657A),
-    accent: Color(0xFF2563EB),
+    accent: Color(0xFF235CDB),
     accentSoft: Color(0xFFE7EEFF),
     accentAlt: Color(0xFF4338CA),
     accentAltSoft: Color(0xFFECEBFF),
-    warning: Color(0xFF9A5C0A),
+    warning: Color(0xFF8B5207),
     warningSoft: Color(0xFFFCF0DC),
     success: Color(0xFF166534),
     successSoft: Color(0xFFE4F5EA),
@@ -431,6 +502,9 @@ class OdeColors extends ThemeExtension<OdeColors> {
     Color tint(Color color, double amount) =>
         Color.alphaBlend(accent.withValues(alpha: amount), color);
 
+    // High-contrast surfaces move away from the ink colour on every palette:
+    // darker than any dark native surface, lighter than any light one, so the
+    // ratio can only rise.
     final background = highContrast
         ? (dark ? const Color(0xFF101010) : const Color(0xFFF8FAFE))
         : (native?.background ??
@@ -438,24 +512,36 @@ class OdeColors extends ThemeExtension<OdeColors> {
                   ? tint(base.background, 0.020)
                   : tint(base.background, 0.010)));
     final backgroundAlt = highContrast
-        ? (dark ? const Color(0xFF0C0C0C) : const Color(0xFFEEF3FB))
+        ? (dark ? const Color(0xFF0C0C0C) : const Color(0xFFEFF4FC))
         : (native?.backgroundAlt ??
               (dark
                   ? tint(base.backgroundAlt, 0.015)
                   : tint(base.backgroundAlt, 0.008)));
     final surfaceLow = highContrast
-        ? (dark ? const Color(0xFF151515) : const Color(0xFFF2F6FC))
+        ? (dark ? const Color(0xFF151515) : const Color(0xFFF7FAFE))
         : (native?.surfaceLow ?? tint(base.surfaceLow, dark ? 0.018 : 0.008));
     final card = highContrast
         ? (dark ? const Color(0xFF191919) : Colors.white)
         : (native?.card ?? tint(base.card, dark ? 0.020 : 0.004));
     final cardAlt = highContrast
-        ? (dark ? const Color(0xFF222223) : const Color(0xFFF7FAFF))
+        ? (dark ? const Color(0xFF222223) : const Color(0xFFFAFCFF))
         : (native?.cardAlt ?? tint(base.cardAlt, dark ? 0.025 : 0.006));
     final surfaceHighest = highContrast
-        ? (dark ? const Color(0xFF2A2A2C) : const Color(0xFFE2E9F4))
+        ? (dark ? const Color(0xFF2A2A2C) : const Color(0xFFEEF3FA))
         : (native?.surfaceHighest ??
               tint(base.surfaceHighest, dark ? 0.030 : 0.012));
+
+    // Dark palettes keep borders subtle: blend the native line toward the page
+    // background so cards, dividers and the desktop title-bar hairline stay
+    // visible without glowing. High contrast keeps its stronger line above.
+    final rawLine =
+        native?.line ??
+        (dark ? tint(base.line, 0.04) : tint(base.line, 0.02));
+    final line = highContrast
+        ? (dark ? const Color(0xFF454545) : const Color(0xFFB7C5DC))
+        : (dark
+              ? Color.alphaBlend(rawLine.withValues(alpha: 0.55), background)
+              : rawLine);
 
     return base.copyWith(
       background: background,
@@ -464,10 +550,7 @@ class OdeColors extends ThemeExtension<OdeColors> {
       card: card,
       cardAlt: cardAlt,
       surfaceHighest: surfaceHighest,
-      line: highContrast
-          ? (dark ? const Color(0xFF454545) : const Color(0xFFB7C5DC))
-          : (native?.line ??
-                (dark ? tint(base.line, 0.04) : tint(base.line, 0.02))),
+      line: line,
       text: highContrast
           ? (dark ? const Color(0xFFF5F5F5) : const Color(0xFF050A14))
           : (native?.text ?? base.text),
@@ -475,13 +558,15 @@ class OdeColors extends ThemeExtension<OdeColors> {
           ? (dark ? const Color(0xFFC8C8C8) : const Color(0xFF3B4964))
           : (native?.muted ?? base.muted),
       accent: accent,
+      // Keep the soft tint subtle in high contrast too: a stronger alpha
+      // would brighten the dark surface and lower the accent-on-soft ratio.
       accentSoft: Color.alphaBlend(
-        accent.withValues(alpha: dark ? (highContrast ? 0.22 : 0.17) : 0.11),
+        accent.withValues(alpha: dark ? 0.17 : 0.11),
         background,
       ),
       accentAlt: alt,
       accentAltSoft: Color.alphaBlend(
-        alt.withValues(alpha: dark ? (highContrast ? 0.22 : 0.16) : 0.10),
+        alt.withValues(alpha: dark ? 0.16 : 0.10),
         background,
       ),
       warning: native?.warning ?? base.warning,
@@ -592,12 +677,19 @@ ThemeData buildOdeTheme({
   OdePalette palette = OdePalette.indigo,
   bool highContrast = false,
   bool compact = false,
+  double? viewportWidth,
 }) {
   final c = OdeColors.themed(
     palette: palette,
     dark: dark,
     highContrast: highContrast,
   );
+  // Smoothly scale type with the viewport width instead of switching on a
+  // binary compact flag. Callers without a viewport keep the 1.0x baseline.
+  final fluid = viewportWidth == null
+      ? 1.0
+      : OdeBreakpoints.fluidScale(viewportWidth);
+  double type(double base) => base * fluid;
   final scheme =
       ColorScheme.fromSeed(
         brightness: dark ? Brightness.dark : Brightness.light,
@@ -617,7 +709,7 @@ ThemeData buildOdeTheme({
         surfaceContainerHighest: dark ? c.surfaceHighest : null,
         outline: c.line,
         outlineVariant: dark ? c.line : c.line.withValues(alpha: 0.65),
-        error: dark ? const Color(0xFFF08A80) : const Color(0xFFB3261E),
+        error: dark ? const Color(0xFFF4A8A0) : const Color(0xFFB3261E),
       );
 
   final base = ThemeData(
@@ -627,6 +719,7 @@ ThemeData buildOdeTheme({
     fontFamily: 'Vazirmatn',
     scaffoldBackgroundColor: c.background,
     focusColor: c.accent.withValues(alpha: 0.22),
+    hoverColor: c.accent.withValues(alpha: 0.06),
     visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
     materialTapTargetSize: compact
         ? MaterialTapTargetSize.shrinkWrap
@@ -674,7 +767,7 @@ ThemeData buildOdeTheme({
     textTheme: textTheme.copyWith(
       headlineSmall: role(
         textTheme.headlineSmall,
-        fontSize: 25,
+        fontSize: type(OdeType.headline),
         fontWeight: FontWeight.w700,
         letterSpacing: -0.4,
         height: 1.35,
@@ -682,33 +775,33 @@ ThemeData buildOdeTheme({
       ),
       titleLarge: role(
         textTheme.titleLarge,
-        fontSize: 19,
+        fontSize: type(OdeType.titleLarge),
         fontWeight: FontWeight.w700,
         height: 1.4,
         color: c.text,
       ),
       titleMedium: role(
         textTheme.titleMedium,
-        fontSize: 15.5,
+        fontSize: type(OdeType.title),
         fontWeight: FontWeight.w600,
         height: 1.5,
         color: c.text,
       ),
       bodyMedium: role(
         textTheme.bodyMedium,
-        fontSize: 14,
+        fontSize: type(OdeType.body),
         height: 1.7,
         color: c.text,
       ),
       bodySmall: role(
         textTheme.bodySmall,
-        fontSize: 12.5,
+        fontSize: type(OdeType.caption),
         height: 1.6,
         color: c.muted,
       ),
       labelLarge: role(
         textTheme.labelLarge,
-        fontSize: 14,
+        fontSize: type(OdeType.body),
         fontWeight: FontWeight.w600,
         color: c.text,
       ),
@@ -734,20 +827,23 @@ ThemeData buildOdeTheme({
       prefixIconColor: c.muted,
       suffixIconColor: c.muted,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(compact ? 13 : 16),
-        borderSide: BorderSide(color: c.line),
+        borderRadius: BorderRadius.circular(compact ? 13 : OdeRadius.field),
+        borderSide: BorderSide(color: c.line, width: OdeBorder.hairline),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(compact ? 13 : 16),
-        borderSide: BorderSide(color: c.line),
+        borderRadius: BorderRadius.circular(compact ? 13 : OdeRadius.field),
+        borderSide: BorderSide(color: c.line, width: OdeBorder.hairline),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(compact ? 13 : 16),
-        borderSide: BorderSide(color: c.accent, width: 1.6),
+        borderRadius: BorderRadius.circular(compact ? 13 : OdeRadius.field),
+        borderSide: BorderSide(color: c.accent, width: OdeBorder.focusRing),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(compact ? 13 : 16),
-        borderSide: BorderSide(color: scheme.error.withValues(alpha: 0.7)),
+        borderRadius: BorderRadius.circular(compact ? 13 : OdeRadius.field),
+        borderSide: BorderSide(
+          color: scheme.error.withValues(alpha: 0.7),
+          width: OdeBorder.hairline,
+        ),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -759,7 +855,11 @@ ThemeData buildOdeTheme({
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
-    dividerTheme: DividerThemeData(color: c.line, thickness: 1, space: 1),
+    dividerTheme: DividerThemeData(
+      color: c.line,
+      thickness: OdeBorder.hairline,
+      space: OdeBorder.hairline,
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: c.accent,
@@ -770,7 +870,7 @@ ThemeData buildOdeTheme({
         ),
         textStyle: const TextStyle(
           fontFamily: 'Vazirmatn',
-          fontSize: 15,
+          fontSize: OdeType.body,
           fontWeight: FontWeight.w700,
         ),
         shape: RoundedRectangleBorder(
@@ -781,14 +881,14 @@ ThemeData buildOdeTheme({
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: c.text,
-        side: BorderSide(color: c.line),
+        side: BorderSide(color: c.line, width: OdeBorder.hairline),
         padding: EdgeInsets.symmetric(
           horizontal: 20,
           vertical: compact ? 13 : 16,
         ),
         textStyle: const TextStyle(
           fontFamily: 'Vazirmatn',
-          fontSize: 14,
+          fontSize: OdeType.body,
           fontWeight: FontWeight.w600,
         ),
         shape: RoundedRectangleBorder(borderRadius: controlRadius),
@@ -799,7 +899,7 @@ ThemeData buildOdeTheme({
         foregroundColor: c.accent,
         textStyle: const TextStyle(
           fontFamily: 'Vazirmatn',
-          fontSize: 13,
+          fontSize: OdeType.label,
           fontWeight: FontWeight.w600,
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -820,7 +920,7 @@ ThemeData buildOdeTheme({
         textStyle: const WidgetStatePropertyAll(
           TextStyle(
             fontFamily: 'Vazirmatn',
-            fontSize: 13,
+            fontSize: OdeType.label,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -831,7 +931,8 @@ ThemeData buildOdeTheme({
     ),
     // A filled accent track reads as a solid coloured pill, which is too loud
     // for a settings row.  Keep the track a soft tint and let the thumb and
-    // outline carry the accent.
+    // outline carry the accent.  The off outline is lifted towards the ink
+    // colour so it stays visible on the dark card surfaces.
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected) ? c.accent : c.muted,
@@ -839,12 +940,18 @@ ThemeData buildOdeTheme({
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? c.accentSoft
-            : c.line.withValues(alpha: 0.45),
+            : Color.alphaBlend(
+                c.text.withValues(alpha: dark ? 0.12 : 0.05),
+                c.cardAlt,
+              ),
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? c.accent.withValues(alpha: 0.5)
-            : c.line,
+            : Color.alphaBlend(
+                c.text.withValues(alpha: dark ? 0.55 : 0.45),
+                c.line,
+              ),
       ),
     ),
     sliderTheme: base.sliderTheme.copyWith(
@@ -861,11 +968,11 @@ ThemeData buildOdeTheme({
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: dark ? c.cardAlt : Colors.white,
-      side: BorderSide(color: c.line),
+      side: BorderSide(color: c.line, width: OdeBorder.hairline),
       labelStyle: TextStyle(
         fontFamily: 'Vazirmatn',
         color: c.muted,
-        fontSize: 12.5,
+        fontSize: OdeType.caption,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -875,11 +982,14 @@ ThemeData buildOdeTheme({
       decoration: BoxDecoration(
         color: dark ? c.cardAlt : const Color(0xFF10203A),
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: c.line.withValues(alpha: 0.7)),
+        border: Border.all(
+          color: c.line.withValues(alpha: 0.7),
+          width: OdeBorder.hairline,
+        ),
       ),
       textStyle: const TextStyle(
         fontFamily: 'Vazirmatn',
-        fontSize: 12,
+        fontSize: OdeType.caption,
         color: Colors.white,
       ),
       waitDuration: const Duration(milliseconds: 500),
@@ -904,7 +1014,10 @@ ThemeData buildOdeTheme({
     dialogTheme: DialogThemeData(
       backgroundColor: dark ? c.cardAlt : c.card,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: c.line, width: OdeBorder.hairline),
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: dark ? c.cardAlt : c.card,
@@ -948,14 +1061,11 @@ ThemeData buildOdeTheme({
   );
 }
 
-BoxDecoration pageBackground(OdeColors c) =>
-    c.background.computeLuminance() < 0.2
-    ? BoxDecoration(color: c.background)
-    : BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [c.backgroundAlt, c.background, c.background],
-          stops: const [0, 0.5, 1],
-        ),
-      );
+BoxDecoration pageBackground(OdeColors c) => BoxDecoration(
+  gradient: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [c.backgroundAlt, c.background, c.background],
+    stops: const [0, 0.5, 1],
+  ),
+);

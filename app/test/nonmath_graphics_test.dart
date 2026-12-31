@@ -195,8 +195,21 @@ void main() {
             locale: locale,
             dark: dark,
           );
-          expect(find.byKey(const ValueKey('home-notebook')), findsWidgets);
-          expect(find.text(l10n.t('ui.notebook')), findsWidgets);
+          expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+          expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
+          expect(find.byKey(const ValueKey('notebook')), findsNothing);
+          expect(
+            find
+                    .byKey(const ValueKey('solve-2d-input'))
+                    .evaluate()
+                    .isNotEmpty ||
+                find
+                    .byKey(const ValueKey('solve-text-input'))
+                    .evaluate()
+                    .isNotEmpty,
+            isTrue,
+          );
+          expect(find.text(l10n.t('ui.home')), findsWidgets);
           final direction = Directionality.of(
             tester.element(find.byType(Scaffold).first),
           );
@@ -241,7 +254,7 @@ void main() {
         await _pumpScreen(tester, size: size, dark: dark, startPage: 22);
         expect(find.byKey(const ValueKey('settings')), findsOneWidget);
         expect(
-          find.text(L10n(const Locale('en')).t('ui.appearance')),
+          find.text(L10n(const Locale('en')).t('ui.appearance_language')),
           findsWidgets,
         );
         await _dispose(tester);
@@ -283,36 +296,40 @@ void main() {
     }
   });
 
-  testWidgets('drawer follows the reading direction and carries destinations', (
+  testWidgets('bottom navigation follows the reading direction', (
     tester,
   ) async {
     for (final language in const ['en', 'fa']) {
       final locale = Locale(language);
       final l10n = L10n(locale);
       await _pumpScreen(tester, size: phoneSize, locale: locale, dark: true);
-      await tester.tap(find.byTooltip(l10n.t('ui.open_menu')));
-      await tester.pumpAndSettle();
-      final drawer = find.byType(Drawer);
-      expect(drawer, findsOneWidget);
-      for (final key in const [
-        'ui.home',
-        'ui.notebook',
-        'ui.assistant',
-        'ui.search_modules',
-        'ui.all_modules',
-        'ui.settings',
-      ]) {
-        expect(
-          find.descendant(of: drawer, matching: find.text(l10n.t(key))),
-          findsWidgets,
-          reason: '$language/$key',
+      expect(find.byType(Drawer), findsNothing);
+      final bar = find.byKey(const ValueKey('nav-bottom'));
+      expect(bar, findsOneWidget);
+      final keys = const ['ui.home', 'ui.tools', 'ui.notebook', 'ui.library'];
+      final xs = <double>[];
+      for (final key in keys) {
+        final label = find.descendant(
+          of: bar,
+          matching: find.text(l10n.t(key)),
         );
+        expect(label, findsOneWidget, reason: '$language/$key');
+        xs.add(tester.getTopLeft(label).dx);
       }
-      final rect = tester.getRect(drawer);
-      if (language == 'fa') {
-        expect(rect.left, greaterThan(0), reason: 'RTL drawer opens at right');
-      } else {
-        expect(rect.left, 0, reason: 'LTR drawer opens at left');
+      for (var i = 1; i < xs.length; i++) {
+        if (language == 'fa') {
+          expect(
+            xs[i],
+            lessThan(xs[i - 1]),
+            reason: 'RTL destinations run right to left',
+          );
+        } else {
+          expect(
+            xs[i],
+            greaterThan(xs[i - 1]),
+            reason: 'LTR destinations run left to right',
+          );
+        }
       }
       await _dispose(tester);
     }
@@ -433,11 +450,9 @@ void main() {
         dark: dark,
         textScale: 1.25,
       );
-      expect(find.byKey(const ValueKey('home-notebook')), findsWidgets);
-      expect(
-        find.text(L10n(const Locale('fa')).t('ui.notebook')),
-        findsWidgets,
-      );
+      expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+      expect(find.text(L10n(const Locale('fa')).t('ui.home')), findsWidgets);
       await _dispose(tester);
     }
   });

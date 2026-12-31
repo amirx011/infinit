@@ -15,6 +15,7 @@ import '../engine/scanner_engine.dart';
 import 'desktop_camera.dart';
 import '../flow/scan_confirm.dart';
 import '../flow/scan_flow.dart';
+import '../../../shared/ui/design.dart';
 
 class CameraScanPage extends StatefulWidget {
   const CameraScanPage({super.key, required this.l10n, this.useDesktopFeed});
@@ -481,7 +482,7 @@ class _CameraScanPageState extends State<CameraScanPage>
                                           '${_zoom.toStringAsFixed(1)}×',
                                           style: const TextStyle(
                                             color: Colors.white,
-                                            fontSize: 12,
+                                            fontSize: OdeType.caption,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -634,7 +635,7 @@ class _CameraHint extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 14,
+            fontSize: OdeType.body,
             shadows: [Shadow(color: Colors.black54, blurRadius: 6)],
           ),
         ),
@@ -658,7 +659,7 @@ class _DetectingOverlay extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             L10n(Localizations.localeOf(context)).t('scan.confirm.detecting'),
-            style: const TextStyle(color: Colors.white, fontSize: 14),
+            style: const TextStyle(color: Colors.white, fontSize: OdeType.body),
           ),
         ],
       ),

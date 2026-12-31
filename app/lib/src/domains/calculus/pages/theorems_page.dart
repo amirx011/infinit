@@ -14,6 +14,7 @@ import '../../../shared/ui/theme.dart';
 import '../data/theorems.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 /// Which theorem the page presents.
 enum TheoremMode { mvt, rolle, cauchy, lhopital, catalogue }
@@ -295,31 +296,25 @@ class _TheoremsPageState extends State<TheoremsPage> {
                   ],
                 ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _xv,
                     label: l.t('ui.variable'),
-                    width: 100,
                   ),
                   if (isLhopital)
                     LabelledField(
                       controller: _point,
                       label: l.isRtl ? 'x ←' : 'x →',
-                      width: 100,
                     )
                   else ...[
                     LabelledField(
                       controller: _a,
                       label: l.t('ui.from_a'),
-                      width: 110,
                     ),
                     LabelledField(
                       controller: _b,
                       label: l.t('ui.to_b'),
-                      width: 110,
                     ),
                   ],
                 ],
@@ -336,12 +331,12 @@ class _TheoremsPageState extends State<TheoremsPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _run,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.verified_outlined, size: 19),
@@ -368,6 +363,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
         ),
       ],
     );
+    final plot = result == null || _fieldF == null ? null : _plot(result);
     final resultPane = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -389,11 +385,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(
-              result: result,
-              l10n: l,
-              visual: _fieldF == null ? null : _plot(result),
-            ),
+            child: ResultView(result: result, l10n: l, visual: plot),
           ),
         ],
       ],
@@ -403,6 +395,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: resultPane,
+      plot: plot,
     );
   }
 
@@ -431,7 +424,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
               pretty: entry.latex,
               latex: entry.latex,
             ),
-            size: 17,
+            size: OdeType.titleLarge,
           ),
         ],
       ),
@@ -578,7 +571,9 @@ class _TheoremsPageState extends State<TheoremsPage> {
             width: 150,
             child: Text(label, style: Theme.of(context).textTheme.bodySmall),
           ),
-          Expanded(child: MathInline(math: math, size: 15)),
+          Expanded(
+            child: MathInline(math: math, size: OdeType.title),
+          ),
         ],
       ),
     );
@@ -601,7 +596,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
               style: TextStyle(
                 fontFamily: 'DejaVu Sans Mono',
                 fontFamilyFallback: const ['monospace', 'Vazirmatn'],
-                fontSize: 13.5,
+                fontSize: OdeType.body,
                 color: c.text,
               ),
             ),
@@ -843,7 +838,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                   '$index',
                   style: TextStyle(
                     fontFamily: 'Vazirmatn',
-                    fontSize: 12,
+                    fontSize: OdeType.caption,
                     fontWeight: FontWeight.w700,
                     color: c.accent,
                   ),
@@ -854,7 +849,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                 child: Text(
                   entry.title(l),
                   style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontSize: 15),
+                      ?.copyWith(fontSize: OdeType.title),
                 ),
               ),
             ],
@@ -872,7 +867,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
               pretty: entry.latex,
               latex: entry.latex,
             ),
-            size: 15.5,
+            size: OdeType.title,
           ),
           const SizedBox(height: 12),
           MathText(

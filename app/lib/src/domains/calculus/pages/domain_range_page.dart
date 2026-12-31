@@ -8,6 +8,7 @@ import '../../../engine/native_engine.dart';
 import '../../../features/scanner/flow/scan_button.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 /// Domain and range of a real function, estimated by the native scan and
 /// illustrated with a curve, domain bands and range bands on the same axes.
@@ -185,7 +186,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
                 style: const TextStyle(
                   fontFamily: 'DejaVu Sans Mono',
                   fontFamilyFallback: ['monospace', 'Vazirmatn'],
-                  fontSize: 16,
+                  fontSize: OdeType.title,
                   height: 1.5,
                 ),
                 decoration: InputDecoration(
@@ -210,7 +211,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
                       textAlign: TextAlign.left,
                       style: const TextStyle(
                         fontFamily: 'monospace',
-                        fontSize: 14,
+                        fontSize: OdeType.body,
                       ),
                       decoration: InputDecoration(
                         labelText: l.t('ui.variable'),
@@ -226,7 +227,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
                       textAlign: TextAlign.left,
                       style: const TextStyle(
                         fontFamily: 'monospace',
-                        fontSize: 14,
+                        fontSize: OdeType.body,
                       ),
                       decoration: InputDecoration(
                         labelText: l.t('ui.window_from'),
@@ -242,7 +243,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
                       textAlign: TextAlign.left,
                       style: const TextStyle(
                         fontFamily: 'monospace',
-                        fontSize: 14,
+                        fontSize: OdeType.body,
                       ),
                       decoration: InputDecoration(
                         labelText: l.t('ui.window_to'),
@@ -258,27 +259,24 @@ class _DomainRangePageState extends State<DomainRangePage> {
                 label: l.t('ui.examples'),
                 entries: [
                   for (final ex in _examples)
-                    ExampleEntry(
-                      ex.$1,
-                      () {
-                        _input.text = ex.$1;
-                        _xmin.text = ex.$2;
-                        _xmax.text = ex.$3;
-                        _compute();
-                      },
-                    ),
+                    ExampleEntry(ex.$1, () {
+                      _input.text = ex.$1;
+                      _xmin.text = ex.$2;
+                      _xmax.text = ex.$3;
+                      _compute();
+                    }),
                 ],
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _busy ? null : _compute,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.explore_rounded, size: 19),
@@ -576,7 +574,7 @@ class _SetCard extends StatelessWidget {
               style: TextStyle(
                 fontFamily: 'DejaVu Sans Mono',
                 fontFamilyFallback: const ['monospace', 'Vazirmatn'],
-                fontSize: 17,
+                fontSize: OdeType.titleLarge,
                 height: 1.5,
                 fontWeight: FontWeight.w600,
                 color: tone,

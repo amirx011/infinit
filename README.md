@@ -71,7 +71,7 @@ A standalone English library of 65 articles (key ideas, explanation, two worked 
 
 ### Interface
 
-Six colour palettes (four dark, two light) that set the app's light or dark appearance, plus high-contrast mode, reduced motion and four text sizes. On desktop the header has a command palette (`Ctrl K`) and a resizable side-by-side workbench; on phones the workbench stacks into one column. Navigation is the header and hamburger drawer (Lab, Search, All modules, Study library, Favorites, Notebook, Settings, About), with no bottom dock, permanent sidebar or first-run tour. Preferences stay on the device; the math engine, notebook and scanner need no network, while the study library opens from GitHub Pages on demand.
+Eight colour palettes (six dark, two light) that set the app's light or dark appearance, plus high-contrast mode, reduced motion and four text sizes. On desktop the header has a command palette (`Ctrl K`) and a resizable side-by-side workbench; on phones the workbench stacks into one column. Navigation is the header and hamburger drawer (Lab, Search, All modules, Study library, Favorites, Notebook, Settings, About), with no bottom dock, permanent sidebar or first-run tour. Preferences stay on the device; the math engine, notebook and scanner need no network, while the study library opens from GitHub Pages on demand.
 
 ## Limitations
 

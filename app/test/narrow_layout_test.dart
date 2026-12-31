@@ -137,6 +137,36 @@ void main() {
     expect(problems, isEmpty, reason: problems.join('\n'));
   });
 
+  testWidgets('solve home and notebook fit the responsive width matrix', (
+    tester,
+  ) async {
+    final problems = <String>[];
+    for (final width in const [
+      320.0,
+      360.0,
+      390.0,
+      768.0,
+      1280.0,
+      1920.0,
+      2560.0,
+    ]) {
+      final size = Size(width, width < 600 ? 568 : 900);
+      for (final page in const [0, 263]) {
+        final messages = await _overflowOn(
+          tester,
+          size,
+          'en',
+          page,
+          textScale: 1.0,
+        );
+        if (messages.isNotEmpty) {
+          problems.add('${width.toInt()}dp/$page: ${messages.first}');
+        }
+      }
+    }
+    expect(problems, isEmpty, reason: problems.join('\n'));
+  });
+
   testWidgets('a wide monotone interval wraps at 200% text', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 568);

@@ -158,24 +158,19 @@ class _PartialPageState extends State<PartialPage> {
                 onSubmitted: _run,
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
+              ResponsiveFieldRow(
                 children: [
                   LabelledField(
                     controller: _vars,
                     label: l.t('ui.variables'),
-                    width: 140,
                   ),
                   LabelledField(
                     controller: _point,
                     label: l.t('ui.point_a_b'),
-                    width: 180,
                   ),
                   LabelledField(
                     controller: _direction,
                     label: l.t('ui.direction_optional'),
-                    width: 190,
                   ),
                 ],
               ),
@@ -192,12 +187,12 @@ class _PartialPageState extends State<PartialPage> {
               FilledButton.icon(
                 onPressed: _busy ? null : _run,
                 icon: _busy
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 17,
                         height: 17,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Icon(Icons.grid_4x4_rounded, size: 19),
@@ -212,6 +207,17 @@ class _PartialPageState extends State<PartialPage> {
         ),
       ],
     );
+    final plot = showGraphs && r != null && r.ok && _plotVars.length >= 2
+        ? SurfacePlot(
+            engine: widget.engine,
+            expression: _plotText,
+            l10n: l,
+            xVariable: _plotVars[0],
+            yVariable: _plotVars[1],
+            title: l.t('ui.contour_map_of_the_surface'),
+            caption: l.t('ui.colour_shows_the_value_of_f_x_y_warm_regions_are'),
+          )
+        : null;
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -229,23 +235,7 @@ class _PartialPageState extends State<PartialPage> {
           const SizedBox(height: 18),
           Container(
             key: _resultKey,
-            child: ResultView(
-              result: r,
-              l10n: l,
-              visual: showGraphs && r.ok && _plotVars.length >= 2
-                  ? SurfacePlot(
-                      engine: widget.engine,
-                      expression: _plotText,
-                      l10n: l,
-                      xVariable: _plotVars[0],
-                      yVariable: _plotVars[1],
-                      title: l.t('ui.contour_map_of_the_surface'),
-                      caption: l.t(
-                        'ui.colour_shows_the_value_of_f_x_y_warm_regions_are',
-                      ),
-                    )
-                  : null,
-            ),
+            child: ResultView(result: r, l10n: l, visual: plot),
           ),
         ],
       ],
@@ -255,6 +245,7 @@ class _PartialPageState extends State<PartialPage> {
       onFocusInput: () => _inputFocus.requestFocus(),
       input: input,
       result: result,
+      plot: plot,
     );
   }
 }

@@ -22,11 +22,13 @@ import '../../../engine/native_engine.dart';
 import '../recognition/scan_router.dart';
 import '../engine/scanner_engine.dart';
 import '../../../shared/ui/theme.dart';
+import '../../../shared/widgets/math_text.dart';
 import '../board/board.dart';
 import '../camera/camera_page.dart';
 import '../capture/capture_store.dart';
 import '../capture/desktop_import.dart';
 import '../processing/perspective.dart';
+import '../../../shared/ui/design.dart';
 
 part 'scan_crop.dart';
 part 'scan_entry.dart';

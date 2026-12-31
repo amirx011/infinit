@@ -10,9 +10,9 @@ import 'package:infinit/src/shared/i18n/l10n.dart';
 const _locales = ['en', 'fa', 'de', 'es', 'fr', 'ru'];
 
 const _confirmText = {
-  'en': ['Insert', 'Review', 'Retake', 'Read by the neural recognizer', ', '],
+  'en': ['Insert', 'Review', 'Retake', 'Read by the neural recogniser', ', '],
   'fa': [
-    'وارد کن',
+    'وارد کنید',
     'بررسی دقیق',
     'دوباره',
     'خوانده\u200cشده با بازشناس عصبی',
@@ -197,7 +197,7 @@ void main() {
     test('the English and Persian catalogues carry the full key set', () {
       final english = I18n.instance.value;
       expect(english('en', 'scan.confirm.insert'), 'Insert');
-      expect(english('fa', 'scan.confirm.insert'), 'وارد کن');
+      expect(english('fa', 'scan.confirm.insert'), 'وارد کنید');
     });
 
     test('keys that only English ships fall back to English in German', () {

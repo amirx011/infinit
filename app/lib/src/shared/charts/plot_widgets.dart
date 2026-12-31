@@ -49,6 +49,7 @@ class CurvePlot extends StatefulWidget {
 }
 
 class _CurvePlotState extends State<CurvePlot> {
+  final _controller = MathPlotController();
   SampleResult? _sample;
   String? _error;
   bool _busy = false;
@@ -57,11 +58,23 @@ class _CurvePlotState extends State<CurvePlot> {
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_onPlotChanged);
     // Inherited settings are not readable in initState; wait one frame, then
     // skip the isolate entirely when graphs are switched off.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _load();
     });
+  }
+
+  void _onPlotChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onPlotChanged);
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -154,69 +167,50 @@ class _CurvePlotState extends State<CurvePlot> {
       xMin: widget.xmin,
       xMax: widget.xmax,
     );
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: c.line),
+    final height = responsivePlotHeight(context, widget.height);
+    final baseBounds = resolvePlotBounds(spec);
+    return PlotCard(
+      accent: accent,
+      title: widget.title,
+      actions: [
+        PlotToolbar(
+          onZoomIn: baseBounds == null
+              ? null
+              : () => _controller.zoomBy(baseBounds, 1.35),
+          onZoomOut: baseBounds == null
+              ? null
+              : () => _controller.zoomBy(baseBounds, 1 / 1.35),
+          onReset: _controller.resetView,
+          onToggleGrid: () => _controller.toggleGrid(spec),
+          gridVisible: _controller.gridVisible(spec),
+        ),
+      ],
+      fullscreen: (context, available) => MathPlot(
+        spec: spec,
+        height: fullscreenPlotHeight(
+          available,
+          spec,
+          caption: widget.caption,
+        ),
+        caption: widget.caption,
+        controller: _controller,
       ),
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.title != null) ...[
-            Row(
-              children: [
-                Container(
-                  width: 3,
-                  height: 17,
-                  decoration: BoxDecoration(
-                    color: accent,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: MathText(
-                    widget.title!,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (_busy)
-            SizedBox(
-              height: widget.height,
-              child: Center(
-                child: SizedBox(
-                  width: 26,
-                  height: 26,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.4,
-                    color: accent,
-                  ),
-                ),
-              ),
-            )
-          else if (_error != null)
-            _PlotFailure(
+      child: _busy
+          ? PlotLoading(height: height, color: accent)
+          : _error != null
+          ? _PlotFailure(
               message: _error!,
-              height: widget.height,
+              height: height,
               l10n: widget.l10n,
               onRetry: _load,
             )
-          else
-            MathPlot(
+          : MathPlot(
               key: const ValueKey('curve-ready'),
               spec: spec,
-              height: widget.height,
+              height: height,
               caption: widget.caption,
+              controller: _controller,
             ),
-        ],
-      ),
     );
   }
 }
@@ -268,6 +262,7 @@ class FieldPlot extends StatefulWidget {
 }
 
 class _FieldPlotState extends State<FieldPlot> {
+  final _controller = MathPlotController();
   FieldResult? _field;
   List<SampleResult?> _extraSamples = const [];
   String? _error;
@@ -277,11 +272,23 @@ class _FieldPlotState extends State<FieldPlot> {
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_onPlotChanged);
     // Inherited settings are not readable in initState; wait one frame, then
     // skip the isolate entirely when graphs are switched off.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _load();
     });
+  }
+
+  void _onPlotChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onPlotChanged);
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -484,41 +491,13 @@ class _FieldPlotState extends State<FieldPlot> {
     }
     final c = context.colors;
     final field = _field;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: c.line),
-      ),
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.title != null) ...[
-            Row(
-              children: [
-                Container(
-                  width: 3,
-                  height: 17,
-                  decoration: BoxDecoration(
-                    color: c.accent,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: MathText(
-                    widget.title!,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (field != null && field.rhs.isNotEmpty) ...[
-            Directionality(
+    final spec = field == null ? null : _spec(field, c, widget.l10n);
+    final base = spec == null ? null : resolvePlotBounds(spec);
+    final height = responsivePlotHeight(context, widget.height);
+    final formula = field != null && field.rhs.isNotEmpty
+        ? Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Directionality(
               textDirection: TextDirection.ltr,
               child: MathInline(
                 math: ExView(
@@ -528,41 +507,75 @@ class _FieldPlotState extends State<FieldPlot> {
                       ? '${widget.yVariable}\' = ${field.rhs}'
                       : '${widget.yVariable}\' = ${field.rhsLatex}',
                 ),
-                size: 13.5,
+                size: OdeType.body,
                 color: c.muted,
               ),
             ),
-            const SizedBox(height: 10),
-          ],
-          if (_busy)
-            SizedBox(
-              height: widget.height,
-              child: Center(
-                child: SizedBox(
-                  width: 26,
-                  height: 26,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.4,
-                    color: c.accent,
+          )
+        : null;
+    return PlotCard(
+      title: widget.title,
+      actions: [
+        if (spec != null)
+          PlotToolbar(
+            onZoomIn: base == null
+                ? null
+                : () => _controller.zoomBy(base, 1.35),
+            onZoomOut: base == null
+                ? null
+                : () => _controller.zoomBy(base, 1 / 1.35),
+            onReset: _controller.resetView,
+            onToggleGrid: () => _controller.toggleGrid(spec),
+            gridVisible: _controller.gridVisible(spec),
+          ),
+      ],
+      fullscreen: spec == null
+          ? null
+          : (context, available) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (formula != null) formula,
+                MathPlot(
+                  spec: spec,
+                  height: fullscreenPlotHeight(
+                    available - (formula == null ? 0 : 30),
+                    spec,
+                    caption: widget.caption,
                   ),
+                  caption: widget.caption,
+                  controller: _controller,
                 ),
-              ),
-            )
-          else if (_error != null)
-            _PlotFailure(
-              message: _error!,
-              height: widget.height,
-              l10n: widget.l10n,
-              onRetry: _load,
-            )
-          else if (field != null)
-            MathPlot(
-              key: const ValueKey('field-ready'),
-              spec: _spec(field, c, widget.l10n),
-              height: widget.height,
-              caption: widget.caption,
+              ],
             ),
-        ],
+      child: Builder(
+        builder: (context) {
+          final fill = _PlotFillScope.fillsOf(context);
+          final plot = _busy
+              ? PlotLoading(height: height)
+              : _error != null
+              ? _PlotFailure(
+                  message: _error!,
+                  height: height,
+                  l10n: widget.l10n,
+                  onRetry: _load,
+                )
+              : spec != null
+              ? MathPlot(
+                  key: const ValueKey('field-ready'),
+                  spec: spec,
+                  height: height,
+                  caption: widget.caption,
+                  controller: _controller,
+                )
+              : const SizedBox.shrink();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (formula != null) formula,
+              if (fill) Expanded(child: plot) else plot,
+            ],
+          );
+        },
       ),
     );
   }
@@ -635,6 +648,7 @@ class MultiCurvePlot extends StatefulWidget {
 }
 
 class _MultiCurvePlotState extends State<MultiCurvePlot> {
+  final _controller = MathPlotController();
   List<SampleResult?> _samples = const [];
   String? _error;
   bool _busy = false;
@@ -643,11 +657,23 @@ class _MultiCurvePlotState extends State<MultiCurvePlot> {
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_onPlotChanged);
     // Inherited settings are not readable in initState; wait one frame, then
     // skip the isolate entirely when graphs are switched off.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _load();
     });
+  }
+
+  void _onPlotChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onPlotChanged);
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -742,89 +768,69 @@ class _MultiCurvePlotState extends State<MultiCurvePlot> {
     if (SettingsScope.maybeOf(context)?.showGraphs == false) {
       return const SizedBox.shrink();
     }
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: c.line),
-      ),
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.title != null) ...[
-            Row(
-              children: [
-                Container(
-                  width: 3,
-                  height: 17,
-                  decoration: BoxDecoration(
-                    color: c.accent,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: MathText(
-                    widget.title!,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
-                  ),
-                ),
-              ],
+    final spec = PlotSpec(
+      series: [
+        for (var i = 0; i < widget.curves.length; i++)
+          if (i < _samples.length && _samples[i] != null)
+            PlotSeries(
+              xs: _samples[i]!.xs,
+              ys: _samples[i]!.ys,
+              color: widget.curves[i].color,
+              label: widget.curves[i].label,
+              dashed: widget.curves[i].dashed,
+              width: widget.curves[i].width,
             ),
-            const SizedBox(height: 12),
-          ],
-          if (_busy)
-            SizedBox(
-              height: widget.height,
-              child: Center(
-                child: SizedBox(
-                  width: 26,
-                  height: 26,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.4,
-                    color: c.accent,
-                  ),
-                ),
-              ),
-            )
-          else if (_error != null)
-            _PlotFailure(
+        ...widget.extraSeries,
+      ],
+      markers: widget.markers,
+      guides: widget.guides,
+      asymptotes: widget.asymptotes,
+      xMin: widget.xmin,
+      xMax: widget.xmax,
+    );
+    final base = resolvePlotBounds(spec);
+    final height = responsivePlotHeight(context, widget.height);
+    return PlotCard(
+      title: widget.title,
+      actions: [
+        PlotToolbar(
+          onZoomIn: base == null
+              ? null
+              : () => _controller.zoomBy(base, 1.35),
+          onZoomOut: base == null
+              ? null
+              : () => _controller.zoomBy(base, 1 / 1.35),
+          onReset: _controller.resetView,
+          onToggleGrid: () => _controller.toggleGrid(spec),
+          gridVisible: _controller.gridVisible(spec),
+        ),
+      ],
+      fullscreen: (context, available) => MathPlot(
+        spec: spec,
+        height: fullscreenPlotHeight(
+          available,
+          spec,
+          caption: widget.caption,
+        ),
+        caption: widget.caption,
+        controller: _controller,
+      ),
+      child: _busy
+          ? PlotLoading(height: height)
+          : _error != null
+          ? _PlotFailure(
               message: _error!,
-              height: widget.height,
+              height: height,
               l10n: widget.l10n,
               onRetry: _load,
             )
-          else
-            MathPlot(
+          : MathPlot(
               key: const ValueKey('multi-curve-ready'),
-              height: widget.height,
-              spec: PlotSpec(
-                series: [
-                  for (var i = 0; i < widget.curves.length; i++)
-                    if (i < _samples.length && _samples[i] != null)
-                      PlotSeries(
-                        xs: _samples[i]!.xs,
-                        ys: _samples[i]!.ys,
-                        color: widget.curves[i].color,
-                        label: widget.curves[i].label,
-                        dashed: widget.curves[i].dashed,
-                        width: widget.curves[i].width,
-                      ),
-                  ...widget.extraSeries,
-                ],
-                markers: widget.markers,
-                guides: widget.guides,
-                asymptotes: widget.asymptotes,
-                xMin: widget.xmin,
-                xMax: widget.xmax,
-              ),
+              height: height,
+              spec: spec,
               caption: widget.caption,
+              controller: _controller,
             ),
-        ],
-      ),
     );
   }
 }
@@ -868,6 +874,7 @@ class OdeSolutionPlot extends StatefulWidget {
 }
 
 class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
+  final _controller = MathPlotController();
   TrajectoryResult? _result;
   String? _error;
   bool _busy = false;
@@ -876,11 +883,23 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_onPlotChanged);
     // Inherited settings are not readable in initState; wait one frame, then
     // skip the isolate entirely when graphs are switched off.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _load();
     });
+  }
+
+  void _onPlotChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onPlotChanged);
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -1008,41 +1027,13 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
     }
     final c = context.colors;
     final result = _result;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: c.line),
-      ),
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.title != null) ...[
-            Row(
-              children: [
-                Container(
-                  width: 3,
-                  height: 17,
-                  decoration: BoxDecoration(
-                    color: c.accent,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: MathText(
-                    widget.title!,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (result != null && result.rhs.isNotEmpty) ...[
-            Directionality(
+    final spec = result == null ? null : _spec(result, c, widget.l10n);
+    final base = spec == null ? null : resolvePlotBounds(spec);
+    final height = responsivePlotHeight(context, widget.height);
+    final formula = result != null && result.rhs.isNotEmpty
+        ? Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Directionality(
               textDirection: TextDirection.ltr,
               child: MathInline(
                 math: ExView(
@@ -1054,41 +1045,75 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
                       ? '${widget.yVariable}${_primeLatex(result.order)} = ${result.rhs}'
                       : '${widget.yVariable}${_primeLatex(result.order)} = ${result.rhsLatex}',
                 ),
-                size: 13.5,
+                size: OdeType.body,
                 color: c.muted,
               ),
             ),
-            const SizedBox(height: 10),
-          ],
-          if (_busy)
-            SizedBox(
-              height: widget.height,
-              child: Center(
-                child: SizedBox(
-                  width: 26,
-                  height: 26,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.4,
-                    color: c.accent,
+          )
+        : null;
+    return PlotCard(
+      title: widget.title,
+      actions: [
+        if (spec != null)
+          PlotToolbar(
+            onZoomIn: base == null
+                ? null
+                : () => _controller.zoomBy(base, 1.35),
+            onZoomOut: base == null
+                ? null
+                : () => _controller.zoomBy(base, 1 / 1.35),
+            onReset: _controller.resetView,
+            onToggleGrid: () => _controller.toggleGrid(spec),
+            gridVisible: _controller.gridVisible(spec),
+          ),
+      ],
+      fullscreen: spec == null
+          ? null
+          : (context, available) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (formula != null) formula,
+                MathPlot(
+                  spec: spec,
+                  height: fullscreenPlotHeight(
+                    available - (formula == null ? 0 : 30),
+                    spec,
+                    caption: widget.caption,
                   ),
+                  caption: widget.caption,
+                  controller: _controller,
                 ),
-              ),
-            )
-          else if (_error != null)
-            _PlotFailure(
-              message: _error!,
-              height: widget.height,
-              l10n: widget.l10n,
-              onRetry: _load,
-            )
-          else if (result != null)
-            MathPlot(
-              key: const ValueKey('ode-solution-ready'),
-              spec: _spec(result, c, widget.l10n),
-              height: widget.height,
-              caption: widget.caption,
+              ],
             ),
-        ],
+      child: Builder(
+        builder: (context) {
+          final fill = _PlotFillScope.fillsOf(context);
+          final plot = _busy
+              ? PlotLoading(height: height)
+              : _error != null
+              ? _PlotFailure(
+                  message: _error!,
+                  height: height,
+                  l10n: widget.l10n,
+                  onRetry: _load,
+                )
+              : spec != null
+              ? MathPlot(
+                  key: const ValueKey('ode-solution-ready'),
+                  spec: spec,
+                  height: height,
+                  caption: widget.caption,
+                  controller: _controller,
+                )
+              : const SizedBox.shrink();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (formula != null) formula,
+              if (fill) Expanded(child: plot) else plot,
+            ],
+          );
+        },
       ),
     );
   }

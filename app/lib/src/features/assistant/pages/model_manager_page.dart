@@ -325,7 +325,6 @@ class _ModelManagerPageState extends _ModelManagerStateBase
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -358,7 +357,6 @@ class _ModelManagerPageState extends _ModelManagerStateBase
       ],
     );
   }
-
 }
 
 /// Opens the model hub as a routed page; used by Settings and by the

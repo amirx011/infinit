@@ -121,7 +121,7 @@ void main() {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        MathBlock(math: math, size: 17),
+                        MathBlock(math: math, size: OdeType.titleLarge),
                         const SizedBox(height: OdeSpace.sm),
                         const Text(
                           'Equating the coefficients of x gives the particular '

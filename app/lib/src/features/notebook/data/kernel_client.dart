@@ -49,7 +49,9 @@ class NativeKernelClient implements KernelClient {
   /// sends these to the ODE entry of the same exact engine.  Document calls
   /// such as `dsolve(...)` never match this pattern.
   static final _differential = RegExp(
-    r"\by\s*['′’″‴⁗]|"
+    // `2y'` is implicit multiplication, not a word boundary before y.  ASCII
+    // quotes are common alternative syntax for y'' (e.g. `y"`).
+    r"(?<![A-Za-z_])y\s*['′’‘‛\x22″”‟‴⁗]|"
     r"\bdy\s*/\s*d[xyt]\b|"
     r"\bd\s*\^?\s*\d+\s*y\s*/\s*d[xyt]\s*\^?\s*\d+|"
     r"\bd[²³]\s*y\s*/\s*d[xyt][²³]",
@@ -154,6 +156,32 @@ class NativeKernelClient implements KernelClient {
     );
   }
 
+  /// The differential-equation route shared by the notebook and Quick Solve.
+  /// Returns the mode (`ode` or `pde`) and the expression with any wrapper
+  /// removed, or null when the expression belongs to the universal kernel.
+  static ({String mode, String input})? differentialRoute(String expression) {
+    final text = expression.trim();
+    final wrapper = _wrapperCall.firstMatch(text);
+    final wrapperName = wrapper?.group(1)?.toLowerCase();
+    final unwrapped = wrapper == null ? null : _unwrapCall(text);
+    if (wrapperName == 'pde' && unwrapped != null) {
+      return (mode: 'pde', input: unwrapped);
+    }
+    if (wrapperName == 'ode' || wrapperName == 'dsolve') {
+      if (unwrapped != null) return (mode: 'ode', input: unwrapped);
+      // A malformed wrapper goes to the kernel so it reports its own parse
+      // error instead of being mistaken for a bare differential equation.
+      return null;
+    }
+    if (wrapperName == null && _looksLikePde(text)) {
+      return (mode: 'pde', input: text);
+    }
+    if (wrapperName == null && _looksLikeOde(text)) {
+      return (mode: 'ode', input: text);
+    }
+    return null;
+  }
+
   @override
   Future<KernelResult> evaluate(
     String expression, {
@@ -162,28 +190,19 @@ class NativeKernelClient implements KernelClient {
     SessionEnvironment env = SessionEnvironment.empty,
   }) async {
     final text = expression.trim();
-    final wrapper = _wrapperCall.firstMatch(text);
-    final wrapperName = wrapper?.group(1)?.toLowerCase();
-    final unwrapped = wrapper == null ? null : _unwrapCall(text);
-    if (wrapperName == 'pde' && unwrapped != null) {
-      return _evaluatePde(unwrapped, lang: lang, env: env);
-    }
-    if (wrapperName == 'ode' || wrapperName == 'dsolve') {
-      if (unwrapped != null) {
-        return _evaluateOde(unwrapped, lang: lang, env: env);
+    final differential = differentialRoute(text);
+    if (differential != null) {
+      if (differential.mode == 'pde') {
+        return _evaluatePde(differential.input, lang: lang, env: env);
       }
-      // A malformed wrapper goes to the kernel so it reports its own parse
-      // error instead of being mistaken for a bare differential equation.
-    } else if (wrapperName == null && _looksLikePde(text)) {
-      return _evaluatePde(text, lang: lang, env: env);
-    } else if (wrapperName == null && _looksLikeOde(text)) {
-      return _evaluateOde(text, lang: lang, env: env);
+      return _evaluateOde(differential.input, lang: lang, env: env);
     }
-    if (_looksLikeMatrix(text)) {
+    final literalMatrix = matrixLiteralPayload(text);
+    if (literalMatrix != null) {
       return _detOrMatrix(
         await engine.topicAsync(
           'linalg_det',
-          params: {'matrix': _matrixText(text)},
+          params: {'matrix': literalMatrix},
           lang: lang,
         ),
       );
@@ -222,6 +241,12 @@ class NativeKernelClient implements KernelClient {
   /// column count (at least two) are the signal the scanner emits.  A named
   /// call such as `det([[1,2]])` keeps its brackets but is a document call,
   /// so it stays on the kernel path.
+  /// The matrix payload when [text] is a bare matrix literal, else null.
+  /// Quick Solve and the notebook share this routing so both answer a matrix
+  /// value the same way.
+  static String? matrixLiteralPayload(String text) =>
+      _looksLikeMatrix(text) ? _matrixText(text) : null;
+
   static bool _looksLikeMatrix(String text) {
     if (text.contains('=')) return false;
     if (RegExp(r'^\s*[A-Za-z_]\w*\s*\(').hasMatch(text)) return false;
@@ -290,11 +315,8 @@ class NativeKernelClient implements KernelClient {
     return null;
   }
 
-  static KernelResult _detOrMatrix(SolveResult result) => _fromSolveResult(
-    result,
-    action: 'matrix',
-    kind: 'matrix',
-  );
+  static KernelResult _detOrMatrix(SolveResult result) =>
+      _fromSolveResult(result, action: 'matrix', kind: 'matrix');
 
   static String _matrixText(String text) {
     var value = text;

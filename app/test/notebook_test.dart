@@ -54,15 +54,17 @@ Widget _page({
   NativeEngine? engine,
   Locale locale = const Locale('en'),
   bool accessibleNavigation = false,
+  double textScale = 1,
 }) {
   return MaterialApp(
     theme: buildOdeTheme(dark: false),
     locale: locale,
     home: Builder(
       builder: (context) => MediaQuery(
-        data: accessibleNavigation
-            ? MediaQuery.of(context).copyWith(accessibleNavigation: true)
-            : MediaQuery.of(context),
+        data: MediaQuery.of(context).copyWith(
+          accessibleNavigation: accessibleNavigation,
+          textScaler: TextScaler.linear(textScale),
+        ),
         child: Directionality(
           textDirection: locale.languageCode == 'fa'
               ? TextDirection.rtl
@@ -97,8 +99,16 @@ void main() {
     expect(fields.single, isEmpty);
     expect(find.textContaining('Type one math expression'), findsNothing);
     expect(find.text('Run all'), findsOneWidget);
-    expect(find.text('Clear outputs'), findsOneWidget);
     expect(find.text('In [ ]'), findsOneWidget);
+    // Secondary actions live in the overflow menu and stay one tap away.
+    await tester.tap(find.byKey(const ValueKey('notebook-overflow')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a markdown cell'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+    expect(find.text('Clear outputs'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    await tester.tap(find.text('Clear outputs'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Add a cell').first);
     await tester.pump();
@@ -290,7 +300,9 @@ void main() {
 
     await tester.pumpWidget(_page());
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add a markdown cell'));
+    await tester.tap(find.byKey(const ValueKey('notebook-overflow')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a markdown cell'));
     await tester.pumpAndSettle();
 
     final fields = find.byType(TextField);
@@ -434,6 +446,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(texts(), ['b', 'a']);
 
+    await tester.tap(find.byKey(const ValueKey('notebook-overflow')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(texts(), ['a', 'b']);
@@ -477,7 +491,9 @@ void main() {
     await tester.pumpWidget(_page());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Add a markdown cell'));
+    await tester.tap(find.byKey(const ValueKey('notebook-overflow')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a markdown cell'));
     await tester.pump();
 
     expect(find.text('MD'), findsOneWidget);
@@ -506,7 +522,9 @@ void main() {
     expect(codeField.textDirection, TextDirection.ltr);
     expect(codeField.textAlign, TextAlign.left);
 
-    await tester.tap(find.byTooltip('افزودن سلول مارک‌داون'));
+    await tester.tap(find.byKey(const ValueKey('notebook-overflow')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('افزودن سلول مارک‌داون'));
     await tester.pump();
 
     final markdownField = tester.widget<TextField>(find.byType(TextField).last);
@@ -1048,6 +1066,66 @@ void main() {
     expect(find.text('Untitled notebook'), findsOneWidget);
     expect(find.text(faName), findsNothing);
   });
+  testWidgets('narrow Persian notebook menus and dialogs fit at 200%', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final l10n = const L10n(Locale('fa'));
+    final errors = <String>[];
+    final previous = FlutterError.onError;
+    FlutterError.onError = (details) => errors.add(details.exceptionAsString());
+    try {
+      await tester.pumpWidget(
+        _page(locale: const Locale('fa'), textScale: 2),
+      );
+      await tester.pumpAndSettle();
+
+      final overflow = find.byKey(const ValueKey('notebook-overflow'));
+      await tester.ensureVisible(overflow);
+      await tester.pumpAndSettle();
+      await tester.tap(overflow);
+      await tester.pumpAndSettle();
+      final history = find.text(l10n.t('ui.notebook_history'));
+      await tester.ensureVisible(history);
+      await tester.pumpAndSettle();
+      await tester.tap(history);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text(l10n.t('ui.close')));
+      await tester.pumpAndSettle();
+
+      final fileMenu = find.byTooltip(l10n.t('ui.notebook_file'));
+      await tester.ensureVisible(fileMenu);
+      await tester.pumpAndSettle();
+      await tester.tap(fileMenu);
+      await tester.pumpAndSettle();
+      final templates = find.text(l10n.t('ui.notebook_templates'));
+      await tester.ensureVisible(templates);
+      await tester.pumpAndSettle();
+      await tester.tap(templates);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text(l10n.t('ui.cancel')));
+      await tester.pumpAndSettle();
+
+      final variables = find.byTooltip(l10n.t('ui.notebook_variables'));
+      await tester.ensureVisible(variables);
+      await tester.pumpAndSettle();
+      await tester.tap(variables);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text(l10n.t('ui.close')));
+      await tester.pumpAndSettle();
+    } finally {
+      FlutterError.onError = previous;
+    }
+    expect(errors, isEmpty, reason: errors.join('\n'));
+  });
+
   testWidgets('deleting a saved notebook after closing the dialog is safe', (
     tester,
   ) async {

@@ -9,6 +9,7 @@ class ResultView extends StatelessWidget {
     this.problem,
     this.problemFields = const {},
     this.onEditInput,
+    this.showScopeActions = true,
   });
 
   final SolveResult result;
@@ -29,6 +30,10 @@ class ResultView extends StatelessWidget {
 
   /// Focuses the input field again. Null on a result the reader cannot edit.
   final VoidCallback? onEditInput;
+
+  /// When false, the surrounding page already renders its own Notebook and
+  /// Assistant actions, so this widget keeps only its overflow actions.
+  final bool showScopeActions;
 
   /// The one formula the copy actions should read, whatever the workbench
   /// stored it in. Roots are a set, so they stay a special case.
@@ -66,6 +71,45 @@ class ResultView extends StatelessWidget {
       return result.roots.map((root) => root.latex).join(r',\;');
     }
     return _primaryMath?.latex ?? '';
+  }
+
+  /// The library key for this result, when the workbench and input are known.
+  LibraryEntry? _libraryEntry(BuildContext context) {
+    final trimmed = problem?.trim() ?? '';
+    final journal = SolveJournal.maybeOf(context);
+    if (trimmed.isEmpty || journal == null) return null;
+    return LibraryEntry(
+      page: journal.page,
+      input: trimmed,
+      answer: _answerText,
+      at: DateTime.now().millisecondsSinceEpoch,
+      fields: problemFields,
+    );
+  }
+
+  /// Presents a trajectory angle in the reader's preferred unit. The engine
+  /// always computes degrees; radians are a presentation choice only.
+  String _formatAngle(BuildContext context, double degrees) {
+    final unit = SettingsScope.maybeOf(context)?.angleUnit ?? 'deg';
+    if (unit == 'rad') {
+      final radians = degrees * 3.141592653589793 / 180;
+      final fixed = radians.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), '');
+      final text = fixed.endsWith('.')
+          ? fixed.substring(0, fixed.length - 1)
+          : fixed;
+      return '$text rad';
+    }
+    return degrees == degrees.roundToDouble()
+        ? '${degrees.toStringAsFixed(0)}°'
+        : '${degrees.toStringAsFixed(1)}°';
+  }
+
+  Future<void> _copyText(BuildContext context, String text) async {
+    if (text.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
   }
 
   Future<void> _copyMath(BuildContext context, ExView? math) async {
@@ -125,44 +169,41 @@ class ResultView extends StatelessWidget {
     final typeLabel = _typeName();
     final c = context.colors;
 
-    final stepsBody = Column(
+    final hasSteps = showSteps && result.steps.isNotEmpty;
+    final hasNotes =
+        result.warnings.isNotEmpty || result.assumptions.isNotEmpty;
+    final hasChecks = showChecks && result.checks.isNotEmpty;
+    final hasNotesVisible = showChecks && hasNotes;
+    final stepsBody = _stepsCard(context);
+    final verificationBody = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showSteps && result.steps.isNotEmpty) _stepsCard(context),
-        if (showChecks && result.checks.isNotEmpty) ...[
-          if (showSteps && result.steps.isNotEmpty) const SizedBox(height: 18),
-          _verificationNode(context),
-        ],
-        if (showChecks &&
-            (result.warnings.isNotEmpty || result.assumptions.isNotEmpty)) ...[
-          const SizedBox(height: 18),
-          _checksCard(context, includeChecks: false),
-        ],
+        if (hasChecks) _verificationNode(context),
+        if (hasChecks && hasNotesVisible) const SizedBox(height: 18),
+        if (hasNotesVisible) _checksCard(context, includeChecks: false),
       ],
     );
     final familiesBody = _familiesCard(context);
+    final plotDocked = ResultPlotPaneScope.dockedOf(context);
 
     // The picture used to sit above the answer on every page. On a phone that
     // pushed the answer below the fold; the tabs keep the answer first and
-    // still make the graph one tap away.
+    // still make the plot one tap away. On a wide monitor the workbench docks
+    // the plot in the right pane, so the tab is not repeated here.
     // A tab only exists when it has something to show: switching Steps off in
-    // settings must not leave an empty first tab in front of the graph.
-    final hasPath =
-        (showSteps && result.steps.isNotEmpty) ||
-        (showChecks && result.checks.isNotEmpty) ||
-        (showChecks &&
-            (result.warnings.isNotEmpty || result.assumptions.isNotEmpty));
+    // settings must not leave an empty first tab in front of the plot.
+    final hasVerification = hasChecks || hasNotesVisible;
     final tabs = <_ResultTab>[
-      if (hasPath)
+      if (hasSteps)
         _ResultTab(
           icon: Icons.route_outlined,
           label: l10n.t('ui.steps'),
           child: stepsBody,
         ),
-      if (visual != null)
+      if (visual != null && !plotDocked)
         _ResultTab(
           icon: Icons.show_chart_rounded,
-          label: l10n.t('ui.graph'),
+          label: l10n.t('ui.plot'),
           child: result.numericOnly && result.mode != 'topic'
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -177,6 +218,12 @@ class ResultView extends StatelessWidget {
                   ],
                 )
               : visual!,
+        ),
+      if (hasVerification)
+        _ResultTab(
+          icon: Icons.fact_check_outlined,
+          label: l10n.t('ui.verification'),
+          child: verificationBody,
         ),
       if (familiesBody != null)
         _ResultTab(
@@ -248,7 +295,7 @@ class ResultView extends StatelessWidget {
       items.add(
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: MathBlock(math: branch, size: 16),
+          child: MathBlock(math: branch, size: OdeType.title),
         ),
       );
     }
@@ -263,7 +310,7 @@ class ResultView extends StatelessWidget {
         items.add(
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: MathBlock(math: single, size: 16),
+            child: MathBlock(math: single, size: OdeType.title),
           ),
         );
       }
@@ -290,7 +337,6 @@ class ResultView extends StatelessWidget {
       ),
     );
   }
-
 
   /// The forms the engine checked before it gave up.
   ///
@@ -336,7 +382,7 @@ class ResultView extends StatelessWidget {
             horizontal: OdeSpace.lg,
             vertical: OdeSpace.xs,
           ),
-          childrenPadding: const EdgeInsets.fromLTRB(
+          childrenPadding: const EdgeInsetsDirectional.fromSTEB(
             OdeSpace.lg,
             0,
             OdeSpace.lg,
@@ -376,12 +422,28 @@ class ResultView extends StatelessWidget {
     );
   }
 
+  /// Maps kernel diagnostic codes such as `calc.unsupported_form` onto the
+  /// catalogue's `error.*` vocabulary.  The kernel namespaces its codes, but
+  /// the catalogue keeps one shared sentence per failure.
+  String _catalogErrorCode(String code) {
+    if (!code.startsWith('calc.')) return code;
+    final suffix = code.substring(5);
+    const aliases = {
+      'bad_ir': 'bad_expression',
+      'human_parse_failed': 'bad_expression',
+      'action_list_failed': 'unavailable',
+      'internal_limit': 'max_steps_exceeded',
+      'protocol': 'unavailable',
+    };
+    return aliases[suffix] ?? suffix;
+  }
+
   /// The next action for a failure, chosen by what kind of failure it is.
   ///
   /// The engine's message says what went wrong; this line says what to change,
   /// which is the part a reader cannot infer from "integration failed".
   String? _errorHint() {
-    final code = result.errorCode;
+    final code = _catalogErrorCode(result.errorCode);
     const simplify = {
       'not_integrable',
       'integration_failed',
@@ -421,14 +483,12 @@ class ResultView extends StatelessWidget {
       if (result.hasErrorPoint && result.errorPoint != null) {
         params['point'] = _formatNumber(result.errorPoint!);
       }
-      final key = 'error.$code';
-      final text = l10n.t(key, params);
-      if (text != key) return text;
+      final key = 'error.${_catalogErrorCode(code)}';
+      if (l10n.has(key)) return l10n.t(key, params);
     }
     if (result.error.isNotEmpty) return result.error;
     return l10n.t('error.unavailable');
   }
-
 
   String _typeName() {
     if (result.mode == 'derivative') {
@@ -477,7 +537,6 @@ class ResultView extends StatelessWidget {
     return l10n.isFa ? result.typeFa : result.typeEn;
   }
 
-
   int _decimals(BuildContext context) =>
       SettingsScope.maybeOf(context)?.decimalPlaces ?? 0;
 
@@ -500,7 +559,6 @@ class ResultView extends StatelessWidget {
     return s;
   }
 
-
   String _seedStep(StepView step) {
     String resolve(String raw, String key) {
       if (raw.trim().isNotEmpty) return raw.trim();
@@ -521,28 +579,21 @@ class ResultView extends StatelessWidget {
     return parts.join(' — ');
   }
 
-  /// Copy, save and edit, the three things a reader wants next.
+  /// The two things a reader usually wants next stay on the surface; the rest
+  /// (copy, bookmark, edit) live in a compact overflow menu.
   ///
   /// Save needs the workbench index, which only the surrounding journal knows,
-  /// and an input string. Without either, the button is omitted rather than
+  /// and an input string. Without either, the item is omitted rather than
   /// saving an entry that cannot be reopened.
   Widget _actions(BuildContext context) {
     final trimmed = problem?.trim() ?? '';
-    final journal = SolveJournal.maybeOf(context);
     final settings = SettingsScope.maybeOf(context);
     final notebook = NotebookActionsScope.maybeOf(context);
-    final entry = (trimmed.isNotEmpty && journal != null)
-        ? LibraryEntry(
-            page: journal.page,
-            input: trimmed,
-            answer: _answerText,
-            at: DateTime.now().millisecondsSinceEpoch,
-            fields: problemFields,
-          )
-        : null;
+    final entry = _libraryEntry(context);
     final saved = entry != null && settings?.isFavorite(entry) == true;
+    final answer = _answerText;
 
-    Widget button(IconData icon, String label, VoidCallback onPressed) {
+    Widget primary(IconData icon, String label, VoidCallback onPressed) {
       return OutlinedButton.icon(
         onPressed: onPressed,
         icon: Icon(icon, size: 17),
@@ -552,87 +603,115 @@ class ResultView extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: OdeSpace.md),
           textStyle: const TextStyle(
             fontFamily: 'Vazirmatn',
-            fontSize: 12.5,
+            fontSize: OdeType.caption,
             fontWeight: FontWeight.w600,
           ),
         ),
       );
     }
 
-    final answer = _answerText;
     final actions = <Widget>[
-      if (answer.isNotEmpty)
-        button(Icons.copy_rounded, l10n.t('ui.copy_answer'), () async {
-          await Clipboard.setData(ClipboardData(text: answer));
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
-        }),
-      if (_answerLatex.isNotEmpty)
-        button(Icons.code_rounded, l10n.t('ui.copy_latex'), () async {
-          await Clipboard.setData(ClipboardData(text: _answerLatex));
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
-        }),
-      if (entry != null && settings != null)
-        button(
-          saved ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
-          l10n.t(saved ? 'ui.saved_problem' : 'ui.save_problem'),
-          () => settings.toggleFavorite(entry),
-        ),
-      if (onEditInput != null)
-        button(Icons.edit_outlined, l10n.t('ui.edit_input'), onEditInput!),
-      if (notebook != null && trimmed.isNotEmpty)
-        button(
+      if (showScopeActions && trimmed.isNotEmpty)
+        if (AssistantActionsScope.maybeOf(context) case final assistant?)
+          primary(
+            Icons.psychology_alt_rounded,
+            l10n.t('assistant.explain_with'),
+            () => assistant.onExplain(
+              AssistantExplainRequest(
+                problem: trimmed,
+                steps: [for (final step in result.steps) _seedStep(step)],
+                result: _answerText,
+                fields: problemFields,
+                workbench: result.mode,
+                typeLabel: _typeName(),
+              ),
+            ),
+          ),
+      if (showScopeActions && notebook != null && trimmed.isNotEmpty)
+        primary(
           Icons.menu_book_outlined,
           l10n.t('ui.notebook_send_to_notebook'),
           () => notebook.onSend(trimmed),
         ),
-      if (AssistantActionsScope.maybeOf(context) case final assistant?
-          when trimmed.isNotEmpty)
-        button(
-          Icons.psychology_alt_rounded,
-          l10n.t('assistant.explain_with'),
-          () => assistant.onExplain(
-            AssistantExplainRequest(
-              problem: trimmed,
-              steps: [for (final step in result.steps) _seedStep(step)],
-              result: _answerText,
-              fields: problemFields,
-              workbench: result.mode,
-              typeLabel: _typeName(),
+    ];
+
+    final overflow = <PopupMenuEntry<String>>[
+      if (answer.isNotEmpty)
+        PopupMenuItem<String>(
+          value: 'copy',
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.copy_rounded, size: 18),
+            title: Text(l10n.t('ui.copy_answer')),
+          ),
+        ),
+      if (_answerLatex.isNotEmpty)
+        PopupMenuItem<String>(
+          value: 'latex',
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.code_rounded, size: 18),
+            title: Text(l10n.t('ui.copy_latex')),
+          ),
+        ),
+      if (entry != null && settings != null)
+        PopupMenuItem<String>(
+          value: 'save',
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              saved ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
+              size: 18,
             ),
+            title: Text(l10n.t(saved ? 'ui.saved_problem' : 'ui.save_problem')),
+          ),
+        ),
+      if (onEditInput != null)
+        PopupMenuItem<String>(
+          value: 'edit',
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.edit_outlined, size: 18),
+            title: Text(l10n.t('ui.edit_input')),
           ),
         ),
     ];
-    // On a phone the four actions used to break into a row of three and a
-    // lonely fourth. Equal halves keep the block square; the narrowest phones
-    // and very large text keep the free-flowing wrap so a label never has to
-    // squeeze into a half-width button.
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final canPair =
-            constraints.maxWidth >= 330 &&
-            constraints.maxWidth < 560 &&
-            MediaQuery.textScalerOf(context).scale(1) <= 1.3 &&
-            actions.length.isEven;
-        if (!canPair) {
-          return Wrap(
-            spacing: OdeSpace.sm,
-            runSpacing: OdeSpace.sm,
-            children: actions,
-          );
-        }
-        final half = (constraints.maxWidth - OdeSpace.sm) / 2;
-        return Wrap(
-          spacing: OdeSpace.sm,
-          runSpacing: OdeSpace.sm,
-          children: [
-            for (final action in actions) SizedBox(width: half, child: action),
-          ],
-        );
-      },
+
+    if (overflow.isNotEmpty) {
+      actions.add(
+        PopupMenuButton<String>(
+          key: const ValueKey('result-more-actions'),
+          tooltip: l10n.t('ui.more_actions'),
+          icon: const Icon(Icons.more_horiz_rounded, size: 20),
+          onSelected: (value) async {
+            switch (value) {
+              case 'copy':
+                await _copyText(context, answer);
+              case 'latex':
+                await _copyText(context, _answerLatex);
+              case 'save':
+                if (entry != null && settings != null) {
+                  await settings.toggleFavorite(entry);
+                }
+              case 'edit':
+                onEditInput?.call();
+            }
+          },
+          itemBuilder: (_) => overflow,
+        ),
+      );
+    }
+
+    if (actions.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+      spacing: OdeSpace.sm,
+      runSpacing: OdeSpace.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: actions,
     );
   }
 }

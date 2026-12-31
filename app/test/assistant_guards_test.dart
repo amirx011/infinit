@@ -454,7 +454,7 @@ void main() {
       expect(provider.streamCalls, isEmpty);
     });
 
-    test('all injectable phase-4/5 interfaces receive the request', () async {
+    test('all injectable interfaces receive the request', () async {
       final input = _RecordingInputGuard();
       final ethical = _RecordingEthicalGuard();
       final scope = _RecordingScopeGuard();

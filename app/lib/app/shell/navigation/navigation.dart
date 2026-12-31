@@ -3,12 +3,16 @@ part of '../../../main.dart';
 // ---------------------------------------------------------------- navigation
 
 /// One row of the drawer: either a link to a page or a collapsible group.
+/// Grouping used by the command palette sections.
+enum _PaletteCategory { pages, tools, pinned }
+
 class _DrawerEntry {
   const _DrawerEntry.link({
     required this.index,
     required this.icon,
     required this.label,
     this.hint,
+    this.category = _PaletteCategory.tools,
   }) : children = const [];
 
   const _DrawerEntry.group({
@@ -16,7 +20,8 @@ class _DrawerEntry {
     required this.label,
     required this.children,
     this.hint,
-  }) : index = null;
+  }) : index = null,
+       category = _PaletteCategory.tools;
 
   /// Destination page, null for a group.
   final int? index;
@@ -24,6 +29,7 @@ class _DrawerEntry {
   final String label;
   final String? hint;
   final List<_DrawerEntry> children;
+  final _PaletteCategory category;
 
   bool get isGroup => index == null;
 }
@@ -42,84 +48,148 @@ class _SectionHomePage extends StatelessWidget {
   final _DrawerEntry group;
   final void Function(int page) onOpen;
 
-  Widget _row(BuildContext context, _DrawerEntry entry, int depth) {
+  Widget _link(BuildContext context, _DrawerEntry entry, int depth) {
     final c = context.colors;
     final settings = SettingsScope.of(context);
-    if (entry.isGroup) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final saved = settings.isModuleFavorite(entry.index!);
+    return OdeTapSurface(
+      onTap: () => onOpen(entry.index!),
+      borderRadius: BorderRadius.circular(OdeRadius.sm),
+      hoverColor: c.accent.withValues(alpha: 0.06),
+      childBuilder: (context, hovered, focused) {
+        final active = hovered || focused;
+        return Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(12 + depth * 10.0, 10, 8, 10),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: active ? c.accentSoft : c.cardAlt,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(
+                    color: active ? c.accent.withValues(alpha: 0.35) : c.line,
+                    width: OdeBorder.hairline,
+                  ),
+                ),
+                child: Icon(
+                  entry.icon,
+                  size: 17,
+                  color: active ? c.accent : c.muted,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      entry.label,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: active ? c.accent : c.text,
+                      ),
+                    ),
+                    if (entry.hint != null && entry.hint!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        entry.hint!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: c.muted),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: saved
+                    ? l10n.t('ui.remove_from_favorites')
+                    : l10n.t('ui.add_to_favorites'),
+                onPressed: () => settings.toggleModuleFavorite(entry.index!),
+                icon: Icon(
+                  saved
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  size: 18,
+                  color: saved ? c.accent : c.muted,
+                ),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 36,
+                  height: 36,
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: active ? c.accent : c.muted,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _rows(BuildContext context, List<_DrawerEntry> entries, int depth) {
+    final c = context.colors;
+    final out = <Widget>[];
+    for (final entry in entries) {
+      if (out.isNotEmpty) {
+        out.add(
+          Divider(
+            height: 1,
+            indent: 54 + depth * 10.0,
+            endIndent: 12,
+            color: c.line,
+          ),
+        );
+      }
+      if (entry.isGroup) {
+        out.add(
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(
               12 + depth * 10.0,
-              depth == 0 ? 4 : 14,
+              depth == 0 ? 8 : 14,
               12,
-              6,
+              4,
             ),
-            child: Text(
-              entry.label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: c.muted,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.2,
-              ),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: c.accent,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    entry.label,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: c.muted,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          for (final child in entry.children) _row(context, child, depth + 1),
-        ],
-      );
+        );
+        out.addAll(_rows(context, entry.children, depth + 1));
+      } else {
+        out.add(_link(context, entry, depth));
+      }
     }
-    return InkWell(
-      onTap: () => onOpen(entry.index!),
-      borderRadius: BorderRadius.circular(OdeRadius.sm),
-      child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(12 + depth * 10.0, 11, 12, 11),
-        child: Row(
-          children: [
-            Icon(entry.icon, size: 19, color: c.accent),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Text(
-                entry.label,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-              ),
-            ),
-            if (entry.hint != null && entry.hint!.isNotEmpty)
-              Flexible(
-                child: Text(
-                  entry.hint!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: c.muted),
-                ),
-              ),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: settings.isModuleFavorite(entry.index!)
-                  ? l10n.t('ui.remove_from_favorites')
-                  : l10n.t('ui.add_to_favorites'),
-              onPressed: () => settings.toggleModuleFavorite(entry.index!),
-              icon: Icon(
-                settings.isModuleFavorite(entry.index!)
-                    ? Icons.bookmark_rounded
-                    : Icons.bookmark_border_rounded,
-                size: 18,
-                color: settings.isModuleFavorite(entry.index!)
-                    ? c.accent
-                    : c.muted,
-              ),
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-            ),
-            Icon(Icons.chevron_right_rounded, size: 18, color: c.muted),
-          ],
-        ),
-      ),
-    );
+    return out;
   }
 
   @override
@@ -130,28 +200,87 @@ class _SectionHomePage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SoftCard(
+        Container(
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: OdeRadius.card,
+            border: Border.all(color: c.line, width: OdeBorder.hairline),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PageTitle(
-                tone: c.accent,
-                icon: group.icon,
-                title: group.label,
-                subtitle: group.hint ?? '',
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: c.accentSoft,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: c.accent.withValues(alpha: 0.28),
+                          width: OdeBorder.hairline,
+                        ),
+                      ),
+                      child: Icon(group.icon, size: 21, color: c.accent),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            group.label,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: OdeType.titleLarge,
+                                ),
+                          ),
+                          if ((group.hint ?? '').trim().isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              group.hint!,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: c.muted, height: 1.45),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
               if (directLinks.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                for (final entry in directLinks) _row(context, entry, 0),
+                Divider(height: 1, color: c.line),
+                const SizedBox(height: 4),
+                ..._rows(context, directLinks, 0),
+                const SizedBox(height: 4),
               ],
             ],
           ),
         ),
         for (final entry in groups) ...[
-          const SizedBox(height: 16),
-          SoftCard(
-            padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
-            child: _row(context, entry, 0),
+          const SizedBox(height: 14),
+          Container(
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: OdeRadius.card,
+              border: Border.all(color: c.line, width: OdeBorder.hairline),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _rows(context, [entry], 0),
+              ),
+            ),
           ),
         ],
       ],
@@ -159,414 +288,562 @@ class _SectionHomePage extends StatelessWidget {
   }
 }
 
-class _AppDrawer extends StatelessWidget {
-  const _AppDrawer({
-    required this.l10n,
-    required this.selected,
-    required this.onSelected,
-    required this.onBrowse,
-    required this.onSearch,
-    required this.onStudySite,
+/// One top-level branch of the Tools hub.
+class _ToolsBranch {
+  const _ToolsBranch({
+    required this.id,
+    required this.icon,
+    required this.title,
+    required this.children,
+    this.blurb,
   });
 
-  final L10n l10n;
-  final int selected;
-  final ValueChanged<int> onSelected;
-  final VoidCallback onBrowse;
-  final VoidCallback onSearch;
-  final VoidCallback onStudySite;
+  final String id;
+  final IconData icon;
+  final String title;
+  final String? blurb;
+  final List<_DrawerEntry> children;
+}
 
-  bool _at(int page) => selected == page;
+_DrawerEntry? _sectionByLabel(List<_DrawerEntry> sections, String label) {
+  for (final section in sections) {
+    if (section.isGroup && section.label == label) return section;
+  }
+  return null;
+}
+
+/// The seven Tools branches. They split the existing navigation tree into the
+/// textbook areas and pull the three 3D workbenches out of Geometry so 3D
+/// visualisation has its own destination. Every reachable module appears in
+/// exactly one branch.
+List<_ToolsBranch> _toolsBranches(L10n l10n) {
+  final sections = _navSections(l10n);
+  List<_DrawerEntry> childrenOf(String label) =>
+      _sectionByLabel(sections, label)?.children ?? const [];
+
+  final geometryChildren = childrenOf(l10n.t('ui.area.geometry'));
+  const threeDIds = {kImplicitSurfacePage, kCurve3DPage, kParamSurfacePage};
+  final threeD = [
+    for (final entry in geometryChildren)
+      if (entry.index != null && threeDIds.contains(entry.index)) entry,
+  ];
+  final geometry2d = [
+    for (final entry in geometryChildren)
+      if (entry.index == null || !threeDIds.contains(entry.index)) entry,
+  ];
+
+  return [
+    _ToolsBranch(
+      id: 'calculus',
+      icon: Icons.architecture_rounded,
+      title: l10n.t('ui.area.calculus'),
+      blurb: l10n.t('ui.area.calculus.blurb'),
+      children: childrenOf(l10n.t('ui.differential_integral')),
+    ),
+    _ToolsBranch(
+      id: 'de',
+      icon: Icons.functions_rounded,
+      title: l10n.t('ui.area.de'),
+      blurb: l10n.t('ui.area.de.blurb'),
+      children: childrenOf(l10n.t('ui.differential_equations')),
+    ),
+    _ToolsBranch(
+      id: 'linalg',
+      icon: Icons.grid_on_rounded,
+      title: l10n.t('ui.area.linalg'),
+      blurb: l10n.t('ui.area.linalg.blurb'),
+      children: childrenOf(l10n.t('nav.group.linalg')),
+    ),
+    _ToolsBranch(
+      id: 'geometry',
+      icon: Icons.join_inner_rounded,
+      title: l10n.t('ui.area.geometry'),
+      blurb: l10n.t('ui.area.geometry.blurb'),
+      children: geometry2d,
+    ),
+    _ToolsBranch(
+      id: 'discrete',
+      icon: Icons.calculate_rounded,
+      title: l10n.t('ui.area.discrete'),
+      blurb: l10n.t('ui.area.discrete.blurb'),
+      children: childrenOf(l10n.t('ui.area.discrete')),
+    ),
+    _ToolsBranch(
+      id: 'probability',
+      icon: Icons.insights_rounded,
+      title: l10n.t('ui.area.probability'),
+      blurb: l10n.t('ui.area.probability.blurb'),
+      children: childrenOf(l10n.t('ui.area.probability')),
+    ),
+    _ToolsBranch(
+      id: 'visual3d',
+      icon: Icons.view_in_ar_rounded,
+      title: l10n.t('ui.home.visual3d'),
+      blurb: l10n.t('ui.home.visual3d.blurb'),
+      children: threeD,
+    ),
+  ];
+}
+
+/// Every page index the Tools hub offers, in display order. It must cover the
+/// navigation tree exactly once; the navigation test compares the two sets.
+@visibleForTesting
+List<int> moduleDirectoryIndices(L10n l10n) {
+  final seen = <int>{};
+  final result = <int>[];
+  for (final branch in _toolsBranches(l10n)) {
+    for (final entry in _flattenNav(branch.children)) {
+      final index = entry.index;
+      if (index == null || index == 0 || index == 22) continue;
+      if (seen.add(index)) result.add(index);
+    }
+  }
+  return result;
+}
+
+bool _fuzzyToken(String token, String haystack) {
+  if (haystack.contains(token)) return true;
+  // Subsequence match so "dl" finds "differential" and "int" finds "integral".
+  var at = 0;
+  for (var i = 0; i < haystack.length && at < token.length; i++) {
+    if (haystack[i] == token[at]) at++;
+  }
+  return at == token.length;
+}
+
+bool _fuzzyMatches(_DrawerEntry entry, List<String> tokens) {
+  if (tokens.isEmpty) return true;
+  final haystack = '${entry.label} ${entry.hint ?? ''}'.toLowerCase();
+  return tokens.every((token) => _fuzzyToken(token, haystack));
+}
+
+class _ToolsBranchChip extends StatelessWidget {
+  const _ToolsBranchChip({
+    required this.branch,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _ToolsBranch branch;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final settings = SettingsScope.of(context);
-    // 340 dp is comfortable on a normal phone; a 320 dp screen would have the
-    // panel run past its edge, so the drawer yields to the screen width.
-    final drawerWidth = (MediaQuery.sizeOf(context).width - 48).clamp(
-      280.0,
-      340.0,
-    );
-    return Drawer(
-      width: drawerWidth,
-      backgroundColor: Theme.of(context).brightness == Brightness.dark
-          ? c.backgroundAlt
-          : c.card,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(18, 12, 8, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const InfinitMark(size: 32),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                'infinit',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(
-                                      fontFamily: 'SpaceGrotesk',
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.3,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.t('ui.close_menu'),
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: SystemIcon(
-                      kind: SystemIconKind.close,
-                      fallback: Icons.close_rounded,
-                      size: 18,
-                      color: c.muted,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-            ),
-            Divider(color: c.line, height: 1),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _DrawerTile(
-                      icon: Icons.home_outlined,
-                      label: l10n.t('ui.home'),
-                      selected: _at(0),
-                      onTap: () => onSelected(0),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.menu_book_outlined,
-                      label: l10n.t('ui.notebook'),
-                      selected: _at(kNotebookPage),
-                      onTap: () => onSelected(kNotebookPage),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.psychology_alt_rounded,
-                      label: l10n.t('ui.assistant'),
-                      selected: _at(kAssistantPage),
-                      onTap: () => onSelected(kAssistantPage),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.search_rounded,
-                      label: l10n.t('ui.search_modules'),
-                      hint: _isMobilePlatform ? null : 'Ctrl K',
-                      selected: false,
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onSearch();
-                      },
-                    ),
-                    _DrawerTile(
-                      icon: Icons.widgets_outlined,
-                      label: l10n.t('ui.all_modules'),
-                      selected: false,
-                      onTap: onBrowse,
-                    ),
-                    _DrawerTile(
-                      icon: Icons.auto_stories_outlined,
-                      label: l10n.t('ui.study_library'),
-                      hint: l10n.t('ui.study_notes'),
-                      selected: false,
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        onStudySite();
-                      },
-                    ),
-                    _DrawerTile(
-                      icon: Icons.bookmark_border_rounded,
-                      label: l10n.t('ui.favorite_problems'),
-                      selected: _at(kSavedPage),
-                      onTap: () => onSelected(kSavedPage),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                      child: Divider(color: c.line, height: 1),
-                    ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        13,
-                        6,
-                        13,
-                        6,
-                      ),
-                      child: Text(
-                        l10n.t('ui.quick_areas'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: c.muted,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ),
-                    _quick(
-                      context,
-                      kDeHomePage,
-                      Icons.functions_rounded,
-                      'ui.area.de',
-                    ),
-                    _quick(
-                      context,
-                      kCalculusHomePage,
-                      Icons.architecture_rounded,
-                      'ui.area.calculus',
-                    ),
-                    _quick(context, 1, Icons.grid_on_rounded, 'ui.area.linalg'),
-                    _quick(
-                      context,
-                      kGeometryHomePage,
-                      Icons.join_inner_rounded,
-                      'ui.area.geometry',
-                    ),
-                    _quick(
-                      context,
-                      kDiscreteHomePage,
-                      Icons.calculate_rounded,
-                      'ui.area.discrete',
-                    ),
-                    _quick(
-                      context,
-                      kProbabilityHomePage,
-                      Icons.insights_rounded,
-                      'ui.area.probability',
-                    ),
-                    if (_isMobilePlatform) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                        child: Divider(color: c.line, height: 1),
-                      ),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(
-                          13,
-                          6,
-                          13,
-                          6,
-                        ),
-                        child: Text(
-                          l10n.t('ui.home.tools'),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: c.muted,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.2,
-                              ),
-                        ),
-                      ),
-                      for (final tool in _mathTools)
-                        _DrawerTile(
-                          icon: tool.icon,
-                          label: l10n.t(tool.titleKey),
-                          selected: _at(tool.page),
-                          onTap: () => onSelected(tool.page),
-                        ),
-                    ],
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                      child: Divider(color: c.line, height: 1),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.settings_outlined,
-                      label: l10n.t('ui.settings'),
-                      selected: _at(22),
-                      onTap: () => onSelected(22),
-                    ),
-                    _DrawerTile(
-                      icon: Icons.info_outline_rounded,
-                      label: l10n.t('ui.about'),
-                      selected: _at(kAboutPage),
-                      onTap: () => onSelected(kAboutPage),
-                    ),
-                  ],
+    final radius = BorderRadius.circular(OdeRadius.pill);
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: OdeTapSurface(
+          tapKey: ValueKey('tools-branch-${branch.id}'),
+          onTap: onTap,
+          borderRadius: radius,
+          color: selected ? c.accentSoft : c.cardAlt,
+          hoverColor: c.accent.withValues(alpha: 0.08),
+          childBuilder: (context, hovered, focused) {
+            final active = selected || hovered || focused;
+            return Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: active
+                      ? (selected
+                            ? c.accent.withValues(alpha: 0.75)
+                            : c.accent.withValues(alpha: 0.45))
+                      : c.line,
+                  width: selected ? OdeBorder.focusRing : OdeBorder.hairline,
                 ),
               ),
-            ),
-            Divider(color: c.line, height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-              child: Column(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _showLanguageDialog(context, l10n),
-                      icon: const Icon(Icons.translate_rounded, size: 18),
-                      label: Text(
-                        '${languageFor(settings.locale.languageCode).nativeName}'
-                        '  ·  ${languageFor(settings.locale.languageCode).englishName}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: c.text,
-                        alignment: AlignmentDirectional.centerStart,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 11,
-                        ),
-                        side: BorderSide(color: c.line),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
+                  Icon(
+                    branch.icon,
+                    size: 17,
+                    color: active ? c.accent : c.muted,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    branch.title,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: OdeType.label,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: active ? c.accent : c.text,
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
+}
 
-  Widget _quick(
-    BuildContext context,
-    int page,
-    IconData icon,
-    String labelKey,
-  ) {
-    return _DrawerTile(
-      icon: icon,
-      label: l10n.t(labelKey),
-      selected: _at(page),
-      onTap: () => onSelected(page),
+class _ToolsLinkGrid extends StatelessWidget {
+  const _ToolsLinkGrid({
+    required this.l10n,
+    required this.entries,
+    required this.onOpen,
+  });
+
+  final L10n l10n;
+  final List<_DrawerEntry> entries;
+  final ValueChanged<int> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        const gap = 16.0;
+        final columns = (width / (340 + gap)).ceil().clamp(1, 6);
+        final itemWidth = (width - gap * (columns - 1)) / columns;
+        return Wrap(
+          key: const ValueKey('tools-link-grid'),
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final entry in entries)
+              SizedBox(
+                key: ValueKey('tools-link-${entry.index}'),
+                width: itemWidth,
+                child: _WideCard(
+                  page: entry.index!,
+                  l10n: l10n,
+                  icon: entry.icon,
+                  title: entry.label,
+                  subtitle: entry.hint ?? '',
+                  onTap: () => onOpen(entry.index!),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
-Future<void> _showLanguageDialog(BuildContext context, L10n l10n) async {
-  final settings = SettingsScope.of(context);
-  final current = settings.locale.languageCode;
-  final chosen = await showDialog<String>(
-    context: context,
-    builder: (context) => SimpleDialog(
-      title: Text(l10n.t('ui.language')),
-      children: [
-        for (final language in appLanguages)
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(context).pop(language.code),
+/// Renders a branch recursively inside the Tools page, so the reader drills
+/// down without leaving the shell. Subgroups are collapsible accordions and
+/// the first subgroup starts expanded; a search query renders the flat grid
+/// instead and therefore surfaces matches from every collapsed subgroup.
+class _ToolsBranchBody extends StatefulWidget {
+  const _ToolsBranchBody({
+    super.key,
+    required this.l10n,
+    required this.entries,
+    required this.onOpen,
+    this.autoExpandAll = false,
+  });
+
+  final L10n l10n;
+  final List<_DrawerEntry> entries;
+  final ValueChanged<int> onOpen;
+  final bool autoExpandAll;
+
+  @override
+  State<_ToolsBranchBody> createState() => _ToolsBranchBodyState();
+}
+
+class _ToolsBranchBodyState extends State<_ToolsBranchBody> {
+  final Set<String> _expanded = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _initExpanded();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ToolsBranchBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.autoExpandAll != widget.autoExpandAll ||
+        oldWidget.l10n.locale != widget.l10n.locale) {
+      _initExpanded();
+    }
+  }
+
+  void _initExpanded() {
+    _expanded.clear();
+    if (widget.autoExpandAll) {
+      void collect(List<_DrawerEntry> entries, String prefix) {
+        for (var i = 0; i < entries.length; i++) {
+          final entry = entries[i];
+          if (!entry.isGroup) continue;
+          final path = prefix.isEmpty ? '$i' : '$prefix-$i';
+          _expanded.add(path);
+          collect(entry.children, path);
+        }
+      }
+
+      collect(widget.entries, '');
+      return;
+    }
+    final firstGroup = widget.entries.indexWhere((entry) => entry.isGroup);
+    if (firstGroup >= 0) _expanded.add('$firstGroup');
+  }
+
+  void _toggle(String path) {
+    setState(() {
+      if (!_expanded.remove(path)) _expanded.add(path);
+    });
+  }
+
+  Widget _group(
+    BuildContext context,
+    _DrawerEntry entry,
+    String path,
+    int depth,
+  ) {
+    final c = context.colors;
+    final theme = Theme.of(context).textTheme;
+    final expanded = _expanded.contains(path);
+    final direct = entry.children.where((child) => !child.isGroup).toList();
+    final nested = <Widget>[];
+    for (var i = 0; i < entry.children.length; i++) {
+      final child = entry.children[i];
+      if (!child.isGroup) continue;
+      nested.add(
+        Padding(
+          padding: EdgeInsetsDirectional.only(
+            top: 12,
+            start: depth == 0 ? 0 : 8,
+          ),
+          child: _group(context, child, '$path-$i', depth + 1),
+        ),
+      );
+    }
+    final radius = depth == 0 ? 16.0 : 12.0;
+    final header = Semantics(
+      button: true,
+      expanded: expanded,
+      child: OdeTapSurface(
+        tapKey: ValueKey('tools-group-$path'),
+        onTap: () => _toggle(path),
+        borderRadius: BorderRadius.circular(radius),
+        hoverColor: c.accent.withValues(alpha: 0.05),
+        childBuilder: (context, hovered, focused) {
+          final active = expanded || hovered || focused;
+          return Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
             child: Row(
               children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: active ? c.accentSoft : c.cardAlt,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: expanded
+                          ? c.accent.withValues(alpha: 0.32)
+                          : active
+                          ? c.accent.withValues(alpha: 0.32)
+                          : c.line,
+                      width: OdeBorder.hairline,
+                    ),
+                  ),
+                  child: Icon(
+                    entry.icon,
+                    size: 17,
+                    color: expanded ? c.accent : c.muted,
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        language.nativeName,
-                        style: TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontWeight: language.code == current
-                              ? FontWeight.w700
-                              : FontWeight.w500,
+                        entry.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      Text(
-                        language.englishName,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      if (entry.hint != null && entry.hint!.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          entry.hint!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.bodySmall?.copyWith(color: c.muted),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-                if (language.code == current)
-                  Icon(
-                    Icons.check_rounded,
-                    size: 18,
-                    color: context.colors.accent,
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
                   ),
+                  decoration: BoxDecoration(
+                    color: active ? c.accentSoft : c.cardAlt,
+                    borderRadius: BorderRadius.circular(OdeRadius.pill),
+                    border: Border.all(color: c.line),
+                  ),
+                  child: Text(
+                    '${_flattenNav(entry.children).length}',
+                    style: theme.bodySmall?.copyWith(
+                      fontSize: OdeType.micro,
+                      fontWeight: FontWeight.w700,
+                      color: active ? c.accent : c.muted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                AnimatedRotation(
+                  turns: expanded ? 0.5 : 0,
+                  duration: OdeMotion.of(
+                    context,
+                    const Duration(milliseconds: 180),
+                  ),
+                  curve: Curves.easeOutCubic,
+                  child: Icon(
+                    Icons.expand_more_rounded,
+                    size: 20,
+                    color: expanded ? c.accent : c.muted,
+                  ),
+                ),
               ],
             ),
-          ),
-      ],
-    ),
-  );
-  if (chosen != null) await settings.setLocale(Locale(chosen));
-}
+          );
+        },
+      ),
+    );
+    final body = expanded
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Divider(height: 1, color: c.line),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (direct.isNotEmpty)
+                      _ToolsLinkGrid(
+                        l10n: widget.l10n,
+                        entries: direct,
+                        onOpen: widget.onOpen,
+                      ),
+                    ...nested,
+                  ],
+                ),
+              ),
+            ],
+          )
+        : const SizedBox.shrink();
+    return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: c.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          if (direct.isNotEmpty || nested.isNotEmpty)
+            AnimatedSize(
+              duration: OdeMotion.of(
+                context,
+                const Duration(milliseconds: 180),
+              ),
+              curve: Curves.easeOutCubic,
+              alignment: AlignmentDirectional.topStart,
+              child: body,
+            ),
+        ],
+      ),
+    );
+  }
 
-/// One top-level section of the module directory.
-class _ModuleGroup {
-  const _ModuleGroup({this.title, required this.icon, required this.entries});
-
-  final String? title;
-  final IconData icon;
-  final List<_DrawerEntry> entries;
-}
-
-/// Every reachable workbench, grouped the same way as the navigation tree and
-/// deduplicated by page index, so the directory and the drawer cannot disagree.
-List<_ModuleGroup> _moduleGroups(L10n l10n) {
-  final seen = <int>{};
-  final groups = <_ModuleGroup>[];
-  for (final section in _navSections(l10n)) {
-    final entries = <_DrawerEntry>[];
-    for (final entry in _flattenNav([section])) {
-      final index = entry.index;
-      if (index == null || index == 0 || index == 22) continue;
-      if (!seen.add(index)) continue;
-      entries.add(entry);
-    }
-    if (entries.isNotEmpty) {
+  @override
+  Widget build(BuildContext context) {
+    final direct = widget.entries.where((entry) => !entry.isGroup).toList();
+    final groups = <Widget>[];
+    for (var i = 0; i < widget.entries.length; i++) {
+      final entry = widget.entries[i];
+      if (!entry.isGroup) continue;
       groups.add(
-        _ModuleGroup(
-          title: section.isGroup ? section.label : null,
-          icon: section.icon,
-          entries: entries,
+        Padding(
+          padding: EdgeInsetsDirectional.only(top: groups.isEmpty ? 0 : 10),
+          child: _group(context, entry, '$i', 0),
         ),
       );
     }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (direct.isNotEmpty) ...[
+          _ToolsLinkGrid(
+            l10n: widget.l10n,
+            entries: direct,
+            onOpen: widget.onOpen,
+          ),
+          if (groups.isNotEmpty) const SizedBox(height: 18),
+        ],
+        ...groups,
+      ],
+    );
   }
-  return groups;
 }
 
-/// Every page index the directory offers, in display order. It must cover the
-/// navigation tree exactly once; the navigation test compares the two sets.
-@visibleForTesting
-List<int> moduleDirectoryIndices(L10n l10n) => [
-  for (final group in _moduleGroups(l10n))
-    for (final entry in group.entries) entry.index!,
-];
-
-/// A searchable, grouped list of every module. It returns the chosen page index
-/// to the shell, which owns navigation and the scroll position.
-class _ModuleDirectoryPage extends StatefulWidget {
-  const _ModuleDirectoryPage({required this.l10n});
+/// The Tools hub: seven branch chips, instant fuzzy search across every
+/// module, a Frequently Used strip and the selected branch's drill-down.
+class _ToolsPage extends StatefulWidget {
+  const _ToolsPage({
+    super.key,
+    required this.l10n,
+    required this.onOpen,
+    this.initialBranchId = 'calculus',
+    this.onBranchChanged,
+  });
 
   final L10n l10n;
+  final void Function(int page, {String? seed, Map<String, String>? fields})
+  onOpen;
+  final String initialBranchId;
+  final ValueChanged<String>? onBranchChanged;
 
   @override
-  State<_ModuleDirectoryPage> createState() => _ModuleDirectoryPageState();
+  State<_ToolsPage> createState() => _ToolsPageState();
 }
 
-class _ModuleDirectoryPageState extends State<_ModuleDirectoryPage> {
+class _ToolsPageState extends State<_ToolsPage> {
   final _search = TextEditingController();
   String _query = '';
+  late String _branchId;
+
+  @override
+  void initState() {
+    super.initState();
+    _branchId = widget.initialBranchId;
+  }
+
+  @override
+  void didUpdateWidget(covariant _ToolsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialBranchId != widget.initialBranchId &&
+        widget.initialBranchId != _branchId) {
+      _branchId = widget.initialBranchId;
+    }
+  }
 
   @override
   void dispose() {
@@ -578,124 +855,213 @@ class _ModuleDirectoryPageState extends State<_ModuleDirectoryPage> {
   Widget build(BuildContext context) {
     final l = widget.l10n;
     final c = context.colors;
-    final query = _query.trim().toLowerCase();
-    final groups = <_ModuleGroup>[];
-    for (final group in _moduleGroups(l)) {
-      final matches = group.entries
-          .where(
-            (entry) =>
-                query.isEmpty ||
-                entry.label.toLowerCase().contains(query) ||
-                (entry.hint ?? '').toLowerCase().contains(query),
-          )
-          .toList();
-      if (matches.isNotEmpty) {
-        groups.add(
-          _ModuleGroup(title: group.title, icon: group.icon, entries: matches),
-        );
+    final settings = SettingsScope.of(context);
+    final branches = _toolsBranches(l);
+    final activeBranch = branches.firstWhere(
+      (branch) => branch.id == _branchId,
+      orElse: () => branches.first,
+    );
+    final tokens = _query
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((token) => token.isNotEmpty)
+        .toList();
+    final allEntries = <_DrawerEntry>[
+      for (final branch in branches)
+        for (final entry in _flattenNav(branch.children))
+          if (entry.index != null) entry,
+    ];
+    final matches = tokens.isEmpty
+        ? const <_DrawerEntry>[]
+        : allEntries.where((entry) => _fuzzyMatches(entry, tokens)).toList();
+
+    final byPage = <int, _DrawerEntry>{
+      for (final entry in allEntries) entry.index!: entry,
+    };
+    final frequent =
+        <({String label, IconData icon, int page, LibraryEntry? favorite})>[];
+    for (final page in settings.moduleFavorites.take(5)) {
+      final entry = byPage[page];
+      if (entry == null) continue;
+      frequent.add((
+        label: entry.label,
+        icon: entry.icon,
+        page: page,
+        favorite: null,
+      ));
+    }
+    final remaining = 5 - frequent.length;
+    if (remaining > 0) {
+      for (final entry in settings.favorites.take(remaining)) {
+        final destination = byPage[entry.page];
+        frequent.add((
+          label: entry.input.trim().isEmpty
+              ? (destination?.label ?? l.t('ui.unknown_workbench'))
+              : entry.input,
+          icon: destination?.icon ?? Icons.functions_rounded,
+          page: entry.page,
+          favorite: entry,
+        ));
       }
     }
 
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        title: Text(l.t('ui.modules')),
-        backgroundColor: c.background,
-        surfaceTintColor: Colors.transparent,
-      ),
-      body: Container(
-        decoration: pageBackground(c),
-        child: SafeArea(
-          top: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1120),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-                children: [
-                  TextField(
-                    controller: _search,
-                    autofocus: false,
-                    decoration: InputDecoration(
-                      hintText: l.t('ui.search_modules'),
-                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                      suffixIcon: _query.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: l.t('ui.clear'),
-                              icon: const Icon(Icons.close_rounded, size: 18),
-                              onPressed: () {
-                                _search.clear();
-                                setState(() => _query = '');
-                              },
-                            ),
-                    ),
-                    onChanged: (value) => setState(() => _query = value),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const ValueKey('tools-search'),
+          controller: _search,
+          autofocus: false,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: l.t('ui.search_modules'),
+            prefixIcon: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 10, end: 4),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: c.accentSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.search_rounded, size: 18, color: c.accent),
+              ),
+            ),
+            suffixIcon: _query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: l.t('ui.clear'),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: () {
+                      _search.clear();
+                      setState(() => _query = '');
+                    },
                   ),
-                  const SizedBox(height: 18),
-                  if (groups.isEmpty)
-                    SoftCard(
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.search_off_rounded,
-                            size: 20,
-                            color: c.muted,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              l.t('ui.no_module_matches_that_search'),
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    for (final group in groups) ...[
-                      if (group.title != null) ...[
-                        SectionLabel(group.title!, icon: group.icon),
-                        const SizedBox(height: 10),
-                      ],
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final width = constraints.maxWidth;
-                          final columns = width >= 900
-                              ? 3
-                              : (width >= 580 ? 2 : 1);
-                          const gap = 10.0;
-                          final itemWidth =
-                              (width - gap * (columns - 1)) / columns;
-                          return Wrap(
-                            spacing: gap,
-                            runSpacing: gap,
-                            children: [
-                              for (final entry in group.entries)
-                                SizedBox(
-                                  width: itemWidth,
-                                  child: _WideCard(
-                                    page: entry.index!,
-                                    l10n: l,
-                                    icon: entry.icon,
-                                    title: entry.label,
-                                    subtitle: entry.hint ?? '',
-                                    onTap: () =>
-                                        Navigator.of(context).pop(entry.index),
-                                  ),
-                                ),
-                            ],
-                          );
+          ),
+          onChanged: (value) => setState(() => _query = value),
+        ),
+        const SizedBox(height: 16),
+        if (frequent.isNotEmpty) ...[
+          Column(
+            key: const ValueKey('tools-frequently-used'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionLabel(
+                l.t('ui.frequently_used'),
+                icon: Icons.history_rounded,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final item in frequent)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 240),
+                      child: ActionChip(
+                        avatar: Icon(item.icon, size: 16, color: c.accent),
+                        label: Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onPressed: () {
+                          if (item.favorite != null) {
+                            widget.onOpen(
+                              item.page,
+                              seed: item.favorite!.input,
+                              fields: item.favorite!.fields,
+                            );
+                          } else {
+                            widget.onOpen(item.page);
+                          }
                         },
                       ),
-                      const SizedBox(height: 24),
-                    ],
+                    ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        SingleChildScrollView(
+          key: const ValueKey('tools-branches'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              for (final branch in branches)
+                _ToolsBranchChip(
+                  branch: branch,
+                  selected: tokens.isEmpty && activeBranch.id == branch.id,
+                  onTap: () {
+                    setState(() {
+                      _branchId = branch.id;
+                      _query = '';
+                      _search.clear();
+                    });
+                    widget.onBranchChanged?.call(branch.id);
+                  },
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (tokens.isNotEmpty) ...[
+          if (matches.isEmpty)
+            SoftCard(
+              child: Row(
+                children: [
+                  Icon(Icons.search_off_rounded, size: 20, color: c.muted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l.t('ui.no_module_matches_that_search'),
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            _ToolsLinkGrid(l10n: l, entries: matches, onOpen: widget.onOpen),
+        ] else ...[
+          if (activeBranch.blurb != null) ...[
+            Container(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 12, 10),
+              decoration: BoxDecoration(
+                color: c.cardAlt,
+                borderRadius: BorderRadius.circular(OdeRadius.md),
+                border: Border.all(color: c.line, width: OdeBorder.hairline),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(activeBranch.icon, size: 17, color: c.accent),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      activeBranch.blurb!,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: c.muted, height: 1.45),
+                    ),
+                  ),
                 ],
               ),
             ),
+            const SizedBox(height: 14),
+          ],
+          _ToolsBranchBody(
+            key: ValueKey('tools-body-${activeBranch.id}'),
+            l10n: l,
+            entries: activeBranch.children,
+            onOpen: widget.onOpen,
+            autoExpandAll: tokens.isNotEmpty,
           ),
-        ),
-      ),
+        ],
+        const SizedBox(height: 32),
+      ],
     );
   }
 }
@@ -855,12 +1221,6 @@ _DrawerEntry _probabilityGroup(L10n l10n) {
         Icons.multiline_chart_rounded,
         'topic.prob_regression_multiple.title',
       ),
-      link(
-        273,
-        Icons.architecture_rounded,
-        'topic.geom_conic_properties.title',
-      ),
-      link(274, Icons.public_rounded, 'topic.geom_riemann_metric.title'),
     ],
   );
 }
@@ -975,6 +1335,11 @@ _DrawerEntry _geometryGroup(L10n l10n, {bool includeTrajectoryLinks = true}) {
         'topic.geom_conic_classify.title',
       ),
       link(
+        273,
+        Icons.architecture_rounded,
+        'topic.geom_conic_properties.title',
+      ),
+      link(
         kGeomQuadricClassifyPage,
         Icons.blur_circular_rounded,
         'topic.geom_quadric_classify.title',
@@ -1009,6 +1374,7 @@ _DrawerEntry _geometryGroup(L10n l10n, {bool includeTrajectoryLinks = true}) {
         Icons.blur_on_rounded,
         'topic.geom_surface_curvature.title',
       ),
+      link(274, Icons.public_rounded, 'topic.geom_riemann_metric.title'),
       link(
         kGeomSurfaceCurvesPage,
         Icons.gesture_rounded,
@@ -1755,88 +2121,836 @@ List<_DrawerEntry> _navSections(L10n l10n) {
   ]);
 }
 
-/// One destination row in the drawer. Icon plus label, never icon alone: the
-/// subject does not depend on colour memory.
-class _DrawerTile extends StatelessWidget {
-  const _DrawerTile({
-    required this.icon,
-    required this.label,
+/// The four top-level shell destinations. Every tier maps the same pages; only
+/// the presentation changes (bottom bar, rail or sidebar).
+typedef _ShellDestination = ({
+  int page,
+  IconData icon,
+  IconData activeIcon,
+  String label,
+});
+
+List<_ShellDestination> _shellDestinations(L10n l10n) => [
+  (
+    page: 0,
+    icon: Icons.edit_note_outlined,
+    activeIcon: Icons.edit_note_rounded,
+    label: l10n.t('ui.home'),
+  ),
+  (
+    page: kToolsPage,
+    icon: Icons.widgets_outlined,
+    activeIcon: Icons.widgets_rounded,
+    label: l10n.t('ui.tools'),
+  ),
+  (
+    page: kNotebookPage,
+    icon: Icons.menu_book_outlined,
+    activeIcon: Icons.menu_book_rounded,
+    label: l10n.t('ui.notebook'),
+  ),
+  (
+    page: kSavedPage,
+    icon: Icons.collections_bookmark_outlined,
+    activeIcon: Icons.collections_bookmark_rounded,
+    label: l10n.t('ui.library'),
+  ),
+];
+
+class _ShellNavigationBar extends StatelessWidget {
+  const _ShellNavigationBar({
+    required this.l10n,
     required this.selected,
-    required this.onTap,
-    this.hint,
+    required this.onSelect,
   });
 
-  final IconData icon;
-  final String label;
-  final String? hint;
-  final bool selected;
-  final VoidCallback onTap;
+  final L10n l10n;
+  final int selected;
+  final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Material(
-        color: selected ? c.accentSoft : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-            child: Row(
-              children: [
-                Icon(icon, size: 19, color: selected ? c.accent : c.muted),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 13,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: selected ? c.accent : c.text,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (selected)
-                  Container(
-                    width: 5,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: c.accent,
-                      shape: BoxShape.circle,
+    final destinations = _shellDestinations(l10n);
+    final labelStyle = WidgetStateProperty.resolveWith<TextStyle>((states) {
+      final active = states.contains(WidgetState.selected);
+      return TextStyle(
+        fontFamily: 'Vazirmatn',
+        fontSize: 10.5,
+        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+        color: active ? c.accent : c.muted,
+      );
+    });
+    final iconTheme = WidgetStateProperty.resolveWith<IconThemeData>((states) {
+      final active = states.contains(WidgetState.selected);
+      return IconThemeData(color: active ? c.accent : c.muted, size: 22);
+    });
+    return Container(
+      key: const ValueKey('nav-bottom'),
+      decoration: BoxDecoration(
+        color: c.backgroundAlt,
+        border: Border(
+          top: BorderSide(color: c.line, width: OdeBorder.hairline),
+        ),
+      ),
+      child: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: c.accentSoft,
+          elevation: 0,
+          height: 68,
+          labelTextStyle: labelStyle,
+          iconTheme: iconTheme,
+        ),
+        child: NavigationBar(
+          height: 68,
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: c.accentSoft,
+          elevation: 0,
+          selectedIndex: selected.clamp(0, destinations.length - 1),
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          onDestinationSelected: (i) => onSelect(destinations[i].page),
+          destinations: [
+            for (final destination in destinations)
+              NavigationDestination(
+                icon: Icon(destination.icon),
+                selectedIcon: Icon(destination.activeIcon),
+                label: destination.label,
+                tooltip: destination.label,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShellNavigationRail extends StatelessWidget {
+  const _ShellNavigationRail({
+    required this.l10n,
+    required this.selected,
+    required this.onSelect,
+    required this.onSearch,
+    required this.onSettings,
+    required this.onCycleTheme,
+  });
+
+  final L10n l10n;
+  final int? selected;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onSearch;
+  final VoidCallback onSettings;
+  final VoidCallback onCycleTheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final destinations = _shellDestinations(l10n);
+    return Container(
+      key: const ValueKey('nav-rail'),
+      width: OdeBreakpoints.railWidth,
+      decoration: BoxDecoration(
+        color: c.backgroundAlt,
+        border: BorderDirectional(
+          end: BorderSide(color: c.line, width: OdeBorder.hairline),
+        ),
+      ),
+      child: Column(
+        children: [
+          const SizedBox(height: 10),
+          const InfinitMark(size: 26),
+          const SizedBox(height: 6),
+          IconButton(
+            key: const ValueKey('rail-search'),
+            tooltip: l10n.t('ui.search_modules_ctrl_k'),
+            onPressed: onSearch,
+            icon: Icon(Icons.search_rounded, size: 20, color: c.muted),
+            style: IconButton.styleFrom(
+              foregroundColor: c.muted,
+              hoverColor: c.accent.withValues(alpha: 0.10),
+              shape: const CircleBorder(),
+              minimumSize: const Size(38, 38),
+              padding: const EdgeInsets.all(8),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: NavigationRail(
+              backgroundColor: Colors.transparent,
+              minWidth: OdeBreakpoints.railWidth,
+              selectedIndex: selected,
+              labelType: NavigationRailLabelType.selected,
+              indicatorColor: c.accentSoft,
+              indicatorShape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(OdeRadius.pill),
+              ),
+              onDestinationSelected: (i) => onSelect(destinations[i].page),
+              selectedIconTheme: IconThemeData(color: c.accent, size: 22),
+              unselectedIconTheme: IconThemeData(color: c.muted, size: 21),
+              selectedLabelTextStyle: TextStyle(
+                fontFamily: 'Vazirmatn',
+                fontSize: OdeType.micro,
+                fontWeight: FontWeight.w700,
+                color: c.accent,
+              ),
+              unselectedLabelTextStyle: TextStyle(
+                fontFamily: 'Vazirmatn',
+                fontSize: OdeType.micro,
+                fontWeight: FontWeight.w500,
+                color: c.muted,
+              ),
+              destinations: [
+                for (final destination in destinations)
+                  NavigationRailDestination(
+                    icon: Tooltip(
+                      message: destination.label,
+                      child: Icon(destination.icon),
                     ),
-                  )
-                else if (hint != null && hint!.isNotEmpty)
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 6),
-                      child: Text(
-                        hint!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 12,
-                          color: c.muted,
-                        ),
-                      ),
+                    selectedIcon: Tooltip(
+                      message: destination.label,
+                      child: Icon(destination.activeIcon, color: c.accent),
+                    ),
+                    label: Text(
+                      destination.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
               ],
             ),
           ),
+          Divider(color: c.line, height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              children: [
+                IconButton(
+                  key: const ValueKey('rail-settings'),
+                  tooltip: l10n.t('ui.settings'),
+                  onPressed: onSettings,
+                  icon: Icon(Icons.settings_outlined, size: 20, color: c.muted),
+                  style: IconButton.styleFrom(
+                    foregroundColor: c.muted,
+                    hoverColor: c.accent.withValues(alpha: 0.10),
+                    shape: const CircleBorder(),
+                    minimumSize: const Size(38, 38),
+                    padding: const EdgeInsets.all(8),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('rail-theme'),
+                  tooltip: l10n.t('ui.theme_quick_toggle'),
+                  onPressed: onCycleTheme,
+                  icon: const _PaletteSwatchDot(size: 18),
+                  style: IconButton.styleFrom(
+                    foregroundColor: c.muted,
+                    hoverColor: c.accent.withValues(alpha: 0.10),
+                    shape: const CircleBorder(),
+                    minimumSize: const Size(38, 38),
+                    padding: const EdgeInsets.all(8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The live dual-colour swatch used by the palette quick switchers.
+class _PaletteSwatchDot extends StatelessWidget {
+  const _PaletteSwatchDot({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: c.card,
+        border: Border.all(color: c.line, width: OdeBorder.hairline),
+      ),
+      child: Center(
+        child: Container(
+          width: size * 0.56,
+          height: size * 0.56,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [c.accent, c.accentAlt],
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.activeIcon,
+    this.collapsed = false,
+  });
+
+  final IconData icon;
+  final IconData? activeIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool collapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(OdeRadius.sm);
+    final content = OdeTapSurface(
+      onTap: onTap,
+      borderRadius: radius,
+      color: selected ? c.accentSoft : Colors.transparent,
+      hoverColor: selected
+          ? c.accent.withValues(alpha: 0.10)
+          : c.accent.withValues(alpha: 0.08),
+      childBuilder: (context, hovered, focused) {
+        final active = selected || hovered || focused;
+        final glyph = Icon(
+          selected ? (activeIcon ?? icon) : icon,
+          size: 19,
+          color: active ? c.accent : c.muted,
+        );
+        final row = ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              collapsed ? 0 : 11,
+              9,
+              collapsed ? 0 : 10,
+              9,
+            ),
+            child: Row(
+              mainAxisAlignment: collapsed
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
+              children: [
+                glyph,
+                if (!collapsed) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Vazirmatn',
+                        fontSize: OdeType.label,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: active ? c.accent : c.text,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+        if (collapsed || !selected) return row;
+        return Stack(
+          children: [
+            row,
+            PositionedDirectional(
+              start: 0,
+              top: 7,
+              bottom: 7,
+              child: Container(
+                width: 3,
+                decoration: BoxDecoration(
+                  color: c.accent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    final tip = collapsed ? label : null;
+    final semantics = Semantics(
+      button: true,
+      selected: selected,
+      label: collapsed ? label : null,
+      child: content,
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: collapsed ? 8 : 10,
+        vertical: 2,
+      ),
+      child: tip == null ? semantics : Tooltip(message: tip, child: semantics),
+    );
+  }
+}
+
+/// The compact palette quick switcher in the sidebar footer. The swatch dot
+/// updates live from the active theme's accent and accent-alt colours.
+class _SidebarPaletteSwitch extends StatelessWidget {
+  const _SidebarPaletteSwitch({
+    required this.label,
+    required this.collapsed,
+    required this.settings,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool collapsed;
+  final AppSettings settings;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(OdeRadius.sm);
+    final content = OdeTapSurface(
+      onTap: onTap,
+      borderRadius: radius,
+      hoverColor: c.accent.withValues(alpha: 0.08),
+      childBuilder: (context, hovered, focused) {
+        final active = hovered || focused;
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              collapsed ? 0 : 11,
+              9,
+              collapsed ? 0 : 10,
+              9,
+            ),
+            child: Row(
+              mainAxisAlignment: collapsed
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
+              children: [
+                const _PaletteSwatchDot(size: 19),
+                if (!collapsed) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Vazirmatn',
+                        fontSize: OdeType.label,
+                        fontWeight: FontWeight.w500,
+                        color: active ? c.accent : c.text,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    final tip = collapsed ? label : label;
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: collapsed ? 8 : 10,
+        vertical: 2,
+      ),
+      child: Tooltip(
+        message: tip,
+        child: Semantics(button: true, label: label, child: content),
+      ),
+    );
+  }
+}
+
+/// The desktop sidebar: brand row with collapse, hairline search, four
+/// destinations with filled/outlined icons and a start-edge indicator, a
+/// collapsible Pinned section, Settings and the live palette quick switcher.
+class _DesktopSidebar extends StatefulWidget {
+  const _DesktopSidebar({
+    required this.l10n,
+    required this.width,
+    required this.collapsed,
+    required this.selected,
+    required this.settingsSelected,
+    required this.onSelect,
+    required this.onOpenFavorite,
+    required this.onSearch,
+    required this.onSettings,
+    required this.onCycleTheme,
+    required this.onToggleCollapsed,
+  });
+
+  final L10n l10n;
+  final double width;
+  final bool collapsed;
+  final int? selected;
+  final bool settingsSelected;
+  final ValueChanged<int> onSelect;
+  final void Function(int page, {String? seed, Map<String, String>? fields})
+  onOpenFavorite;
+  final VoidCallback onSearch;
+  final VoidCallback onSettings;
+  final VoidCallback onCycleTheme;
+  final VoidCallback onToggleCollapsed;
+
+  @override
+  State<_DesktopSidebar> createState() => _DesktopSidebarState();
+}
+
+class _DesktopSidebarState extends State<_DesktopSidebar> {
+  bool _pinnedOpen = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final l = widget.l10n;
+    final settings = SettingsScope.of(context);
+    final destinations = _shellDestinations(l);
+    final nav = _flattenNav(_navSections(l));
+    final byPage = <int, _DrawerEntry>{
+      for (final entry in nav)
+        if (entry.index != null) entry.index!: entry,
+    };
+
+    final pinned =
+        <({String label, IconData icon, int page, LibraryEntry? favorite})>[];
+    for (final page in settings.moduleFavorites.take(5)) {
+      final entry = byPage[page];
+      if (entry == null) continue;
+      pinned.add((
+        label: entry.label,
+        icon: entry.icon,
+        page: page,
+        favorite: null,
+      ));
+    }
+    final remaining = 5 - pinned.length;
+    if (remaining > 0) {
+      for (final entry in settings.favorites.take(remaining)) {
+        final destination = byPage[entry.page];
+        pinned.add((
+          label: entry.input.trim().isEmpty
+              ? (destination?.label ?? l.t('ui.unknown_workbench'))
+              : entry.input,
+          icon: destination?.icon ?? Icons.functions_rounded,
+          page: entry.page,
+          favorite: entry,
+        ));
+      }
+    }
+
+    final hasPinned = pinned.isNotEmpty;
+    final width = widget.collapsed
+        ? OdeBreakpoints.collapsedSidebarWidth
+        : widget.width;
+
+    return AnimatedContainer(
+      key: const ValueKey('nav-side'),
+      duration: MediaQuery.maybeOf(context)?.disableAnimations ?? false
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      width: width,
+      decoration: BoxDecoration(
+        color: c.backgroundAlt,
+        border: BorderDirectional(
+          end: BorderSide(color: c.line, width: OdeBorder.hairline),
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // The animated width passes through the narrow range before the
+          // expanded chrome has room for its labels and shortcut badge.
+          final compact = widget.collapsed || constraints.maxWidth < 160;
+          final collapseButton = IconButton(
+            key: const ValueKey('sidebar-collapse'),
+            tooltip: l.t('ui.toggle_sidebar_shortcut'),
+            onPressed: widget.onToggleCollapsed,
+            icon: Icon(Icons.view_sidebar_outlined, size: 18, color: c.muted),
+            style: IconButton.styleFrom(
+              foregroundColor: c.muted,
+              hoverColor: c.accent.withValues(alpha: 0.10),
+              shape: const CircleBorder(),
+              minimumSize: const Size(32, 32),
+              padding: const EdgeInsets.all(7),
+              visualDensity: VisualDensity.compact,
+            ),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (compact)
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 10, 8, 2),
+                  child: Column(
+                    children: [
+                      const InfinitMark(size: 26),
+                      const SizedBox(height: 4),
+                      collapseButton,
+                    ],
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 6, 4),
+                  child: Row(
+                    children: [
+                      const InfinitMark(size: 25),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            'infinit',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontFamily: 'SpaceGrotesk',
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                ),
+                          ),
+                        ),
+                      ),
+                      collapseButton,
+                    ],
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 6),
+                child: compact
+                    ? _SidebarItem(
+                        icon: Icons.search_rounded,
+                        label: l.t('ui.search_modules_ctrl_k'),
+                        selected: false,
+                        collapsed: true,
+                        onTap: widget.onSearch,
+                      )
+                    : _SidebarSearchButton(l10n: l, onTap: widget.onSearch),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                child: Column(
+                  children: [
+                    for (final destination in destinations)
+                      _SidebarItem(
+                        icon: destination.icon,
+                        activeIcon: destination.activeIcon,
+                        label: destination.label,
+                        selected:
+                            widget.selected ==
+                            destinations.indexOf(destination),
+                        collapsed: compact,
+                        onTap: () => widget.onSelect(destination.page),
+                      ),
+                  ],
+                ),
+              ),
+              if (hasPinned && !compact) ...[
+                Divider(color: c.line, height: 20),
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 8, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l.t('ui.pinned'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: c.muted,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: l.t(
+                          _pinnedOpen ? 'ui.close_menu' : 'ui.open_menu',
+                        ),
+                        onPressed: () =>
+                            setState(() => _pinnedOpen = !_pinnedOpen),
+                        icon: Icon(
+                          _pinnedOpen
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: 18,
+                          color: c.muted,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 32,
+                          height: 32,
+                        ),
+                        padding: EdgeInsets.zero,
+                      ),
+                    ],
+                  ),
+                ),
+                if (_pinnedOpen)
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      children: [
+                        for (final item in pinned)
+                          _SidebarItem(
+                            icon: item.icon,
+                            label: item.label,
+                            selected: false,
+                            onTap: () {
+                              if (item.favorite != null) {
+                                widget.onOpenFavorite(
+                                  item.page,
+                                  seed: item.favorite!.input,
+                                  fields: item.favorite!.fields,
+                                );
+                              } else {
+                                widget.onSelect(item.page);
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                  )
+                else
+                  const Spacer(),
+              ] else
+                const Spacer(),
+              Divider(color: c.line, height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                child: Column(
+                  children: [
+                    _SidebarItem(
+                      icon: Icons.settings_outlined,
+                      activeIcon: Icons.settings_rounded,
+                      label: l.t('ui.settings'),
+                      selected: widget.settingsSelected,
+                      collapsed: compact,
+                      onTap: widget.onSettings,
+                    ),
+                    _SidebarPaletteSwitch(
+                      label: l.t('ui.theme_quick_toggle'),
+                      collapsed: compact,
+                      settings: settings,
+                      onTap: widget.onCycleTheme,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SidebarSearchButton extends StatelessWidget {
+  const _SidebarSearchButton({required this.l10n, required this.onTap});
+
+  final L10n l10n;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(OdeRadius.sm);
+    return Semantics(
+      button: true,
+      label: l10n.t('ui.search_modules_ctrl_k'),
+      child: OdeTapSurface(
+        tapKey: const ValueKey('sidebar-search'),
+        onTap: onTap,
+        borderRadius: radius,
+        color: c.cardAlt,
+        hoverColor: c.accent.withValues(alpha: 0.08),
+        childBuilder: (context, hovered, focused) {
+          final active = hovered || focused;
+          return Container(
+            constraints: const BoxConstraints(minHeight: 38),
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 8, 7),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                color: active ? c.accent.withValues(alpha: 0.42) : c.line,
+                width: OdeBorder.hairline,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.search_rounded,
+                  size: 16,
+                  color: active ? c.accent : c.muted,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.t('ui.search_modules_2'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: OdeType.caption,
+                      color: active ? c.text : c.muted,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.card,
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(
+                      color: active ? c.accent.withValues(alpha: 0.42) : c.line,
+                      width: OdeBorder.hairline,
+                    ),
+                  ),
+                  child: Text(
+                    'Ctrl+K',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontFamily: 'SpaceGrotesk',
+                      fontSize: OdeType.micro,
+                      fontWeight: FontWeight.w600,
+                      color: active ? c.accent : c.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

@@ -36,10 +36,17 @@ class SurfacePlot extends StatefulWidget {
 }
 
 class _SurfacePlotState extends State<SurfacePlot> {
+  final _view = PlotCanvasController(minZoom: 0.5, maxZoom: 16);
   SurfaceResult? _result;
   String? _error;
   bool _busy = false;
   int _generation = 0;
+
+  @override
+  void dispose() {
+    _view.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -62,6 +69,7 @@ class _SurfacePlotState extends State<SurfacePlot> {
         oldWidget.ymin != widget.ymin ||
         oldWidget.ymax != widget.ymax ||
         oldWidget.engine != widget.engine) {
+      _view.reset();
       _load();
     }
   }
@@ -122,99 +130,106 @@ class _SurfacePlotState extends State<SurfacePlot> {
     }
     final c = context.colors;
     final result = _result;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: c.line),
-      ),
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.title != null) ...[
-            Row(
-              children: [
-                Container(
-                  width: 3,
-                  height: 17,
-                  decoration: BoxDecoration(
-                    color: c.accent,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: MathText(
-                    widget.title!,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (_busy)
-            SizedBox(
-              height: widget.height,
-              child: Center(
-                child: SizedBox(
-                  width: 26,
-                  height: 26,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.4,
-                    color: c.accent,
-                  ),
-                ),
+    final height = responsivePlotHeight(context, widget.height);
+    final rangeText = result == null
+        ? ''
+        : '${widget.xVariable}: ${_short(result.xmin)} … ${_short(result.xmax)}'
+              '   ·   ${widget.yVariable}: ${_short(result.ymin)} … ${_short(result.ymax)}';
+    final canvas = result == null
+        ? null
+        : _PanZoomArea(
+            controller: _view,
+            minZoom: 0.5,
+            maxZoom: 16,
+            height: height,
+            builder: (context, zoom, pan) => CustomPaint(
+              painter: _SurfacePainter(
+                result: result,
+                colors: c,
+                zoom: zoom,
+                pan: pan,
               ),
-            )
-          else if (_error != null)
-            _PlotFailure(
-              message: _error!,
-              height: widget.height,
-              l10n: widget.l10n,
-              onRetry: _load,
-            )
-          else if (result != null)
-            Column(
+              size: Size.infinite,
+            ),
+          );
+    return PlotCard(
+      title: widget.title,
+      actions: [
+        if (result != null)
+          PlotToolbar(
+            onZoomIn: () => _view.zoomBy(1.3),
+            onZoomOut: () => _view.zoomBy(1 / 1.3),
+            onReset: _view.reset,
+          ),
+      ],
+      fullscreen: result == null
+          ? null
+          : (context, available) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  height: widget.height,
-                  decoration: BoxDecoration(
-                    color: c.cardAlt,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: c.line),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: CustomPaint(
-                      painter: _SurfacePainter(result: result, colors: c),
-                      size: Size.infinite,
+                _PanZoomArea(
+                  controller: _view,
+                  minZoom: 0.5,
+                  maxZoom: 16,
+                  height: math.max(160, available - 52),
+                  builder: (context, zoom, pan) => CustomPaint(
+                    painter: _SurfacePainter(
+                      result: result,
+                      colors: c,
+                      zoom: zoom,
+                      pan: pan,
                     ),
+                    size: Size.infinite,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Directionality(
                   textDirection: TextDirection.ltr,
                   child: Text(
-                    '${widget.xVariable}: ${_short(result.xmin)} … ${_short(result.xmax)}'
-                    '   ·   ${widget.yVariable}: ${_short(result.ymin)} … ${_short(result.ymax)}',
+                    rangeText,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
-                if (widget.caption != null) ...[
-                  const SizedBox(height: 6),
-                  MathText(
-                    widget.caption!,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
               ],
             ),
-        ],
+      child: Builder(
+        builder: (context) {
+          if (_busy) return PlotLoading(height: height);
+          if (_error != null) {
+            return _PlotFailure(
+              message: _error!,
+              height: height,
+              l10n: widget.l10n,
+              onRetry: _load,
+            );
+          }
+          if (result == null) return const SizedBox.shrink();
+          final fill = _PlotFillScope.fillsOf(context);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (fill)
+                Expanded(child: canvas!)
+              else
+                canvas!,
+              const SizedBox(height: 8),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  rangeText,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              if (widget.caption != null) ...[
+                const SizedBox(height: 6),
+                MathText(
+                  widget.caption!,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -228,10 +243,17 @@ class _SurfacePlotState extends State<SurfacePlot> {
 }
 
 class _SurfacePainter extends CustomPainter {
-  _SurfacePainter({required this.result, required this.colors});
+  _SurfacePainter({
+    required this.result,
+    required this.colors,
+    this.zoom = 1.0,
+    this.pan = Offset.zero,
+  });
 
   final SurfaceResult result;
   final OdeColors colors;
+  final double zoom;
+  final Offset pan;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -249,6 +271,11 @@ class _SurfacePainter extends CustomPainter {
     }
     final cellW = size.width / nx;
     final cellH = size.height / ny;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    canvas.translate(size.width / 2 + pan.dx, size.height / 2 + pan.dy);
+    canvas.scale(zoom);
+    canvas.translate(-size.width / 2, -size.height / 2);
     for (var r = 0; r < ny; r++) {
       final row = result.zs[r];
       for (var col = 0; col < nx && col < row.length; col++) {
@@ -267,6 +294,7 @@ class _SurfacePainter extends CustomPainter {
         );
       }
     }
+    canvas.restore();
     // A thin frame keeps the heat map from bleeding into the card.
     canvas.drawRect(
       Offset.zero & size,
@@ -289,7 +317,10 @@ class _SurfacePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SurfacePainter oldDelegate) =>
-      oldDelegate.result != result || oldDelegate.colors != colors;
+      oldDelegate.result != result ||
+      oldDelegate.colors != colors ||
+      oldDelegate.zoom != zoom ||
+      oldDelegate.pan != pan;
 }
 
 /// Draws the two-line geometry scene: the lines, the query point, its foot,
@@ -315,17 +346,17 @@ class GeomScenePlot extends StatefulWidget {
 }
 
 class _GeomScenePlotState extends State<GeomScenePlot> {
+  final _view = PlotCanvasController(minZoom: 1.0, maxZoom: 12.0);
   GeomScene2D? _scene;
   String? _error;
   bool _busy = false;
   int _generation = 0;
-  double _zoom = 1.0;
-  Offset _pan = Offset.zero;
-  double _startZoom = 1.0;
-  Offset _startPan = Offset.zero;
-  Offset _startFocal = Offset.zero;
 
-  static const double _maxZoom = 12.0;
+  @override
+  void dispose() {
+    _view.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -344,8 +375,7 @@ class _GeomScenePlotState extends State<GeomScenePlot> {
         !mapEquals(oldWidget.params, widget.params)) {
       // A new figure starts at the default view; keeping the old pan/zoom
       // would show a different region of the new scene.
-      _zoom = 1.0;
-      _pan = Offset.zero;
+      _view.reset();
       _load();
     }
   }
@@ -397,120 +427,132 @@ class _GeomScenePlotState extends State<GeomScenePlot> {
     }
     final c = context.colors;
     final scene = _scene;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: c.line),
+    final height = responsivePlotHeight(context, widget.height);
+    Widget sceneCanvas(double chartHeight) => _PanZoomArea(
+      controller: _view,
+      minZoom: 1.0,
+      maxZoom: 12.0,
+      height: chartHeight,
+      builder: (context, zoom, pan) => Semantics(
+        label: widget.l10n.t('ui.graph'),
+        child: CustomPaint(
+          key: const ValueKey('geom-scene-ready'),
+          painter: _GeomScenePainter(
+            scene: scene!,
+            colors: c,
+            zoom: zoom,
+            pan: pan,
+          ),
+          size: Size.infinite,
+        ),
       ),
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.title != null) ...[
-            Row(
-              children: [
-                Container(
-                  width: 3,
-                  height: 17,
-                  decoration: BoxDecoration(
-                    color: c.accent,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: MathText(
-                    widget.title!,
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontSize: 14),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (_busy)
-            SizedBox(
-              height: widget.height,
-              child: Center(
-                child: SizedBox(
-                  width: 26,
-                  height: 26,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.4,
-                    color: c.accent,
-                  ),
-                ),
-              ),
-            )
-          else if (_error != null)
-            _PlotFailure(
+    );
+    return PlotCard(
+      title: widget.title,
+      actions: [
+        if (scene != null)
+          PlotToolbar(
+            onZoomIn: () => _view.zoomBy(1.3),
+            onZoomOut: () => _view.zoomBy(1 / 1.3),
+            onReset: _view.reset,
+          ),
+      ],
+      fullscreen: scene == null
+          ? null
+          : (context, available) => sceneCanvas(math.max(180, available)),
+      child: _busy
+          ? PlotLoading(height: height)
+          : _error != null
+          ? _PlotFailure(
               message: _error!,
-              height: widget.height,
+              height: height,
               l10n: widget.l10n,
               onRetry: _load,
             )
-          else if (scene != null)
-            GestureDetector(
+          : scene != null
+          ? sceneCanvas(height)
+          : const SizedBox.shrink(),
+    );
+  }
+}
+
+/// A canvas area that supports pinch zoom, one-finger pan and mouse drag while
+/// sharing its zoom/pan with a [PlotCanvasController].  Vertical page scroll is
+/// left to the surrounding scrollable because the area only claims drags that
+/// start on the canvas and double-tap resets the view.
+class _PanZoomArea extends StatefulWidget {
+  const _PanZoomArea({
+    required this.controller,
+    required this.minZoom,
+    required this.maxZoom,
+    required this.height,
+    required this.builder,
+  });
+
+  final PlotCanvasController controller;
+  final double minZoom;
+  final double maxZoom;
+  final double height;
+  final Widget Function(BuildContext context, double zoom, Offset pan) builder;
+
+  @override
+  State<_PanZoomArea> createState() => _PanZoomAreaState();
+}
+
+class _PanZoomAreaState extends State<_PanZoomArea> {
+  double _startZoom = 1;
+  Offset _startPan = Offset.zero;
+  Offset _startFocal = Offset.zero;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SizedBox(
+      height: widget.height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.cardAlt,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: c.line),
+          ),
+          child: Listener(
+            onPointerSignal: (event) {
+              if (event is! PointerScrollEvent) return;
+              widget.controller.zoomBy(
+                event.scrollDelta.dy < 0 ? 1.15 : 1 / 1.15,
+              );
+            },
+            child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onScaleStart: (details) {
-                _startZoom = _zoom;
-                _startPan = _pan;
+                _startZoom = widget.controller.zoom;
+                _startPan = widget.controller.pan;
                 _startFocal = details.localFocalPoint;
               },
               onScaleUpdate: (details) {
-                setState(() {
-                  _zoom = (_startZoom * details.scale).clamp(1.0, _maxZoom);
-                  _pan = _startPan + (details.localFocalPoint - _startFocal);
-                });
+                final zoom = (_startZoom * details.scale).clamp(
+                  widget.minZoom,
+                  widget.maxZoom,
+                );
+                widget.controller.setView(
+                  zoom,
+                  _startPan + (details.localFocalPoint - _startFocal),
+                );
               },
-              onDoubleTap: () => setState(() {
-                _zoom = 1.0;
-                _pan = Offset.zero;
-              }),
-              child: SizedBox(
-                height: widget.height,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: Semantics(
-                        label: widget.l10n.t('ui.graph'),
-                        child: CustomPaint(
-                          key: const ValueKey('geom-scene-ready'),
-                          painter: _GeomScenePainter(
-                            scene: scene,
-                            colors: c,
-                            zoom: _zoom,
-                            pan: _pan,
-                          ),
-                          size: Size.infinite,
-                        ),
-                      ),
-                    ),
-                    if (_zoom > 1.0 || _pan != Offset.zero)
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: Material(
-                          color: c.card.withValues(alpha: 0.88),
-                          shape: const CircleBorder(),
-                          child: IconButton(
-                            tooltip: widget.l10n.t('ui.reset_view'),
-                            iconSize: 18,
-                            onPressed: () => setState(() {
-                              _zoom = 1.0;
-                              _pan = Offset.zero;
-                            }),
-                            icon: const Icon(Icons.restart_alt_rounded),
-                          ),
-                        ),
-                      ),
-                  ],
+              onDoubleTap: widget.controller.reset,
+              child: ListenableBuilder(
+                listenable: widget.controller,
+                builder: (context, _) => widget.builder(
+                  context,
+                  widget.controller.zoom,
+                  widget.controller.pan,
                 ),
               ),
             ),
-        ],
+          ),
+        ),
       ),
     );
   }

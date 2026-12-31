@@ -1,18 +1,24 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/shell/app_state.dart';
 import '../../../app_version.dart';
-import '../../../shared/ui/design.dart';
 import '../../../shared/i18n/l10n.dart';
-import '../../../../app/shell/navigation/page_ids.dart';
-import '../../scanner/capture/capture_tile.dart';
+import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../about/pages/about_page.dart';
 import '../../about/pages/licenses_page.dart';
 import '../../assistant/pages/model_manager_page.dart';
+import '../../assistant/widgets/assistant_model_settings_sheet.dart';
+import '../../notebook/data/notebook_export_saver.dart';
+import '../../scanner/capture/capture_tile.dart';
+import '../../../engine/native_engine.dart';
 
-/// One destination in the settings index. The keys point at the section
-/// wrappers so the index can scroll the page without a second ScrollView.
+/// One destination in the settings index.
 class _SettingsDestination {
   const _SettingsDestination({
     required this.key,
@@ -24,27 +30,6 @@ class _SettingsDestination {
   final IconData icon;
   final String label;
 }
-
-const _startPages = <(int, String)>[
-  (0, 'ui.home'),
-  (1, 'linalg.home.overview'),
-  (2, 'nav.2.label'),
-  (3, 'ui.wronskian'),
-  (5, 'nav.5.label'),
-  (6, 'nav.6.label'),
-  (7, 'ui.limit'),
-  (8, 'ui.continuity'),
-  (9, 'ui.domain_range'),
-  (23, 'ui.taylor_maclaurin'),
-  (24, 'ui.integral_applications'),
-  (25, 'ui.partial_derivatives'),
-  (26, 'ui.series_convergence'),
-  (kNotebookPage, 'ui.notebook'),
-  (kAssistantPage, 'ui.assistant'),
-  (kGeometryHomePage, 'ui.area.geometry'),
-  (kDiscreteHomePage, 'ui.area.discrete'),
-  (kProbabilityHomePage, 'ui.area.probability'),
-];
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.settings, required this.l10n});
@@ -58,15 +43,11 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   final _appearanceKey = GlobalKey();
-  final _typographyKey = GlobalKey();
-  final _languageKey = GlobalKey();
-  final _readingKey = GlobalKey();
-  final _solutionsKey = GlobalKey();
-  final _modelsKey = GlobalKey();
-  final _workspaceKey = GlobalKey();
+  final _mathKey = GlobalKey();
+  final _assistantKey = GlobalKey();
   final _dataKey = GlobalKey();
-  final _deviceKey = GlobalKey();
   int _active = 0;
+  bool _busy = false;
 
   List<_SettingsDestination> get _destinations {
     final l = L10n(widget.settings.locale);
@@ -74,47 +55,22 @@ class _SettingsPageState extends State<SettingsPage> {
       _SettingsDestination(
         key: _appearanceKey,
         icon: Icons.palette_outlined,
-        label: l.t('ui.appearance'),
+        label: l.t('ui.appearance_language'),
       ),
       _SettingsDestination(
-        key: _languageKey,
-        icon: Icons.translate_rounded,
-        label: l.t('ui.locale'),
+        key: _mathKey,
+        icon: Icons.calculate_outlined,
+        label: l.t('ui.math_preferences'),
       ),
       _SettingsDestination(
-        key: _typographyKey,
-        icon: Icons.text_fields_rounded,
-        label: l.t('ui.text_size'),
-      ),
-      _SettingsDestination(
-        key: _readingKey,
-        icon: Icons.auto_stories_outlined,
-        label: l.t('ui.reading'),
-      ),
-      _SettingsDestination(
-        key: _solutionsKey,
-        icon: Icons.insights_rounded,
-        label: l.t('ui.solutions_graphs'),
-      ),
-      _SettingsDestination(
-        key: _modelsKey,
-        icon: Icons.psychology_alt_rounded,
-        label: l.t('ui.math_reasoning_models'),
-      ),
-      _SettingsDestination(
-        key: _workspaceKey,
-        icon: Icons.space_dashboard_outlined,
-        label: l.t('ui.start_page'),
+        key: _assistantKey,
+        icon: Icons.psychology_alt_outlined,
+        label: l.t('ui.assistant'),
       ),
       _SettingsDestination(
         key: _dataKey,
         icon: Icons.cleaning_services_outlined,
-        label: l.t('ui.data'),
-      ),
-      _SettingsDestination(
-        key: _deviceKey,
-        icon: Icons.devices_other_rounded,
-        label: l.t('ui.device'),
+        label: l.t('ui.data_about'),
       ),
     ];
   }
@@ -150,7 +106,7 @@ class _SettingsPageState extends State<SettingsPage> {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: c.warning,
-              foregroundColor: Colors.black,
+              foregroundColor: c.card,
             ),
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(l.t('ui.restore')),
@@ -167,6 +123,103 @@ class _SettingsPageState extends State<SettingsPage> {
         SnackBar(content: Text(active.t('ui.default_preferences_restored'))),
       );
     }
+  }
+
+  Future<void> _confirmClear(
+    L10n l, {
+    required String title,
+    required Future<void> Function() clear,
+    required String done,
+  }) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(l.t('ui.data_subtitle')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l.t('ui.cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(title),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await clear();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+  }
+
+  Future<void> _exportData(AppSettings s, L10n l) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final bytes = Uint8List.fromList(utf8.encode(s.exportPreferences()));
+      final path = await saveNotebookExportFile(
+        fileName: 'infinit-preferences.json',
+        mimeType: 'application/json',
+        bytes: bytes,
+        typeGroup: kJsonExportType,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            path == null
+                ? l.t('ui.preferences_export_cancelled')
+                : l.t('ui.preferences_exported', {'path': path}),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l.t('ui.preferences_export_failed'))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _importData(AppSettings s, L10n l) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final file = await openFile(acceptedTypeGroups: [kJsonExportType]);
+      if (file == null) return;
+      final raw = await file.readAsString();
+      final ok = await s.importPreferences(raw);
+      if (!mounted) return;
+      final active = L10n(s.locale);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? active.t('ui.preferences_imported')
+                : active.t('ui.preferences_import_failed'),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l.t('ui.preferences_import_failed'))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _clearCache(L10n l) {
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l.t('ui.cache_cleared'))));
   }
 
   @override
@@ -217,101 +270,43 @@ class _SettingsPageState extends State<SettingsPage> {
                     _section(
                       key: _appearanceKey,
                       icon: Icons.palette_outlined,
-                      title: l.t('ui.appearance'),
-                      subtitle: l.t(
-                        'ui.theme_accent_colour_contrast_and_motion_in_one_p',
-                      ),
+                      title: l.t('ui.appearance_language'),
+                      subtitle: l.t('ui.appearance_language_subtitle'),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _accent(context, s, l),
-                          const SizedBox(height: 14),
-                          _SwitchRow(
-                            icon: Icons.animation_rounded,
-                            title: l.t('ui.reduce_motion'),
-                            subtitle: l.t(
-                              'ui.turn_off_page_and_result_transitions',
-                            ),
-                            value: s.reduceMotion,
-                            onChanged: s.setReduceMotion,
-                          ),
+                          _paletteSwatches(context, s, l),
+                          const SizedBox(height: 20),
+                          _language(context, s, l),
+                          const SizedBox(height: 20),
+                          _typography(context, s, l),
                         ],
                       ),
                     ),
                     const SizedBox(height: 16),
                     _section(
-                      key: _languageKey,
-                      icon: Icons.translate_rounded,
-                      title: l.t('ui.language'),
-                      subtitle: l.t(
-                        'ui.the_interface_language_including_labels_and_work',
-                      ),
-                      child: _language(context, s, l),
+                      key: _mathKey,
+                      icon: Icons.calculate_outlined,
+                      title: l.t('ui.math_preferences'),
+                      subtitle: l.t('ui.math_preferences_subtitle'),
+                      child: _mathPreferences(context, s, l),
                     ),
                     const SizedBox(height: 16),
                     _section(
-                      key: _typographyKey,
-                      icon: Icons.text_fields_rounded,
-                      title: l.t('ui.typography'),
-                      subtitle: l.t(
-                        'ui.scale_the_interface_for_your_screen_and_reading',
-                      ),
-                      child: _typography(context, s, l),
-                    ),
-                    const SizedBox(height: 16),
-                    _section(
-                      key: _readingKey,
-                      icon: Icons.auto_stories_outlined,
-                      title: l.t('ui.reading'),
-                      subtitle: l.t('ui.reading_subtitle'),
-                      child: _reading(context, s, l),
-                    ),
-                    const SizedBox(height: 16),
-                    _section(
-                      key: _solutionsKey,
-                      icon: Icons.insights_rounded,
-                      title: l.t('ui.solutions_graphs'),
-                      subtitle: l.t(
-                        'ui.choose_how_much_of_the_reasoning_is_shown_and_ho',
-                      ),
-                      child: _solutions(context, s, l),
-                    ),
-                    const SizedBox(height: 16),
-                    _section(
-                      key: _modelsKey,
-                      icon: Icons.psychology_alt_rounded,
-                      title: l.t('ui.math_reasoning_models'),
-                      subtitle: l.t('ui.math_reasoning_models_subtitle'),
-                      child: _models(context, s, l),
-                    ),
-                    const SizedBox(height: 16),
-                    _section(
-                      key: _workspaceKey,
-                      icon: Icons.space_dashboard_outlined,
-                      title: l.t('ui.workspace'),
-                      subtitle: l.t(
-                        'ui.pick_the_page_that_opens_when_infinit_starts',
-                      ),
-                      child: _workspace(context, s, l),
+                      key: _assistantKey,
+                      icon: Icons.psychology_alt_outlined,
+                      title: l.t('ui.assistant'),
+                      subtitle: l.t('ui.assistant_settings_subtitle'),
+                      child: _assistant(context, s, l),
                     ),
                     const SizedBox(height: 16),
                     _section(
                       key: _dataKey,
                       icon: Icons.cleaning_services_outlined,
-                      title: l.t('ui.data'),
-                      subtitle: l.t('ui.data_subtitle'),
+                      title: l.t('ui.data_about'),
+                      subtitle: l.t('ui.data_about_subtitle'),
                       child: _data(context, s, l),
                     ),
-                    const SizedBox(height: 16),
-                    _section(
-                      key: _deviceKey,
-                      icon: Icons.devices_other_rounded,
-                      title: l.t('ui.device'),
-                      subtitle: l.t('ui.device_subtitle'),
-                      child: _device(context, s, l),
-                    ),
-                    const SizedBox(height: 16),
-                    _footer(context, l),
                   ],
                 );
                 if (!wide) {
@@ -376,89 +371,69 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _accent(BuildContext context, AppSettings s, L10n l) {
+  Widget _fieldLabel(BuildContext context, String text) {
     final c = context.colors;
-    final selected = OdePalette.byId(s.palette);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l.t('ui.accent_palette'),
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(fontWeight: FontWeight.w600, color: c.text),
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          key: ValueKey('palette-${selected.id}'),
-          initialValue: selected.id,
-          isExpanded: true,
-          decoration: const InputDecoration(),
-          items: [
-            for (final palette in OdePalette.all)
-              DropdownMenuItem(
-                key: ValueKey('palette-option-${palette.id}'),
-                value: palette.id,
-                child: _PaletteOption(
-                  palette: palette,
-                  label: l.t(palette.labelKey),
-                  modeLabel: l.t(palette.isDark ? 'ui.dark' : 'ui.light'),
-                ),
-              ),
-          ],
-          onChanged: (value) {
-            if (value != null) s.setPalette(value);
-          },
-        ),
-        const SizedBox(height: 18),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          decoration: BoxDecoration(
-            color: c.cardAlt,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.line),
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: SwitchListTile(
-              value: s.highContrast,
-              onChanged: s.setHighContrast,
-              contentPadding: EdgeInsets.zero,
-              activeThumbColor: c.accent,
-              title: Text(
-                l.t('ui.high_contrast'),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              subtitle: Text(
-                l.t('ui.stronger_borders_and_brighter_text_for_bright_ro'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ),
-        ),
-      ],
+    return Text(
+      text,
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(fontWeight: FontWeight.w600, color: c.text),
     );
   }
 
-  Widget _typography(BuildContext context, AppSettings s, L10n l) {
-    // Names are aligned with kTextScaleOptions by position; an option added
-    // without a name still gets a percentage label instead of a RangeError.
-    String labelFor(int index) => switch (index) {
-      0 => l.t('ui.small'),
-      1 => l.t('ui.normal'),
-      2 => l.t('ui.large'),
-      3 => l.t('ui.extra_large'),
-      _ => l.n('${(kTextScaleOptions[index] * 100).round()}%'),
-    };
-    return _OptionGrid(
+  Widget _paletteSwatches(BuildContext context, AppSettings s, L10n l) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (var i = 0; i < kTextScaleOptions.length; i++)
-          _OptionTile(
-            icon: Icons.format_size_rounded,
-            label: labelFor(i),
-            subtitle: l.n('${(kTextScaleOptions[i] * 100).round()}%'),
-            selected: (s.textScale - kTextScaleOptions[i]).abs() < 0.005,
-            onTap: () => s.setTextScale(kTextScaleOptions[i]),
-          ),
+        _fieldLabel(context, l.t('ui.accent_palette')),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // A full-screen desktop shows all eight themes in one row.  On
+            // smaller windows the same eight form two complete rows of four,
+            // and narrow panes step down to two columns.
+            final columns = constraints.maxWidth >= 1200
+                ? 8
+                : constraints.maxWidth >= 640
+                ? 4
+                : 2;
+            const gap = 10.0;
+            final palettes = OdePalette.all;
+            final rows = <Widget>[];
+            for (var start = 0; start < palettes.length; start += columns) {
+              if (rows.isNotEmpty) rows.add(const SizedBox(height: gap));
+              rows.add(
+                Row(
+                  children: [
+                    for (var column = 0; column < columns; column++) ...[
+                      if (column > 0) const SizedBox(width: gap),
+                      Expanded(
+                        child: start + column < palettes.length
+                            ? _PaletteSwatch(
+                                key: ValueKey(
+                                  'palette-option-${palettes[start + column].id}',
+                                ),
+                                palette: palettes[start + column],
+                                label: l.t(palettes[start + column].labelKey),
+                                modeLabel: l.t(
+                                  palettes[start + column].isDark
+                                      ? 'ui.dark'
+                                      : 'ui.light',
+                                ),
+                                selected:
+                                    s.palette == palettes[start + column].id,
+                                onTap: () =>
+                                    s.setPalette(palettes[start + column].id),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }
+            return Column(children: rows);
+          },
+        ),
       ],
     );
   }
@@ -469,6 +444,8 @@ class _SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _fieldLabel(context, l.t('ui.language')),
+        const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           key: ValueKey('locale-${current.code}'),
           initialValue: current.code,
@@ -509,11 +486,6 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        Text(
-          l.t('ui.changing_the_language_updates_labels_immediately'),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
         if (s.isPersian) ...[
           const SizedBox(height: 14),
           _SwitchRow(
@@ -528,59 +500,246 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  Widget _reading(BuildContext context, AppSettings s, L10n l) {
+  Widget _typography(BuildContext context, AppSettings s, L10n l) {
+    String labelFor(int index) => switch (index) {
+      0 => l.t('ui.small'),
+      1 => l.t('ui.normal'),
+      2 => l.t('ui.large'),
+      3 => l.t('ui.extra_large'),
+      _ => l.n('${(kTextScaleOptions[index] * 100).round()}%'),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _fieldLabel(context, l.t('ui.text_formula_scale')),
+        const SizedBox(height: 8),
+        _OptionGrid(
+          children: [
+            for (var i = 0; i < kTextScaleOptions.length; i++)
+              _OptionTile(
+                icon: Icons.format_size_rounded,
+                label: labelFor(i),
+                subtitle: l.n('${(kTextScaleOptions[i] * 100).round()}%'),
+                selected: (s.textScale - kTextScaleOptions[i]).abs() < 0.005,
+                onTap: () => s.setTextScale(kTextScaleOptions[i]),
+              ),
+          ],
+        ),
+        const SizedBox(height: 18),
         _SwitchRow(
-          icon: Icons.account_tree_outlined,
-          title: l.t('ui.show_long_explanations'),
-          subtitle: l.t('ui.show_long_explanations_subtitle'),
-          value: s.showTheory,
-          onChanged: s.setShowTheory,
+          key: const ValueKey('settings-high-contrast'),
+          icon: Icons.contrast_rounded,
+          title: l.t('ui.high_contrast'),
+          subtitle: l.t('ui.high_contrast_subtitle'),
+          value: s.highContrast,
+          onChanged: s.setHighContrast,
         ),
         const SizedBox(height: 10),
         _SwitchRow(
-          icon: Icons.content_copy_rounded,
-          title: l.t('ui.copy_as_latex'),
-          subtitle: l.t('ui.copy_as_latex_subtitle'),
-          value: s.copyLatex,
-          onChanged: s.setCopyLatex,
+          key: const ValueKey('settings-reduce-motion'),
+          icon: Icons.motion_photos_off_rounded,
+          title: l.t('ui.reduce_motion'),
+          subtitle: l.t('ui.reduce_motion_subtitle'),
+          value: s.reduceMotion,
+          onChanged: s.setReduceMotion,
         ),
       ],
     );
   }
 
-  Future<void> _confirmClear(
-    L10n l, {
-    required String title,
-    required Future<void> Function() clear,
-    required String done,
-  }) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(l.t('ui.data_subtitle')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l.t('ui.cancel')),
+  Widget _mathPreferences(BuildContext context, AppSettings s, L10n l) {
+    final c = context.colors;
+    final currentMode = s.inputModeFor(compact: false);
+    final decimals = [
+      (0, l.t('ui.automatic')),
+      (2, l.t('ui.2_decimals')),
+      (4, l.t('ui.4_decimals')),
+      (6, l.t('ui.6_decimals')),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _fieldLabel(context, l.t('ui.input_mode')),
+        const SizedBox(height: 8),
+        _OptionGrid(
+          children: [
+            _OptionTile(
+              key: const ValueKey('input-mode-2d'),
+              icon: Icons.draw_outlined,
+              label: l.t('ui.editor_2d'),
+              selected: currentMode == '2d',
+              onTap: () => s.setInputMode('2d'),
+            ),
+            _OptionTile(
+              key: const ValueKey('input-mode-text'),
+              icon: Icons.keyboard_outlined,
+              label: l.t('ui.editor_text'),
+              selected: currentMode == 'text',
+              onTap: () => s.setInputMode('text'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        _fieldLabel(context, l.t('ui.angle_unit')),
+        const SizedBox(height: 8),
+        _OptionGrid(
+          children: [
+            _OptionTile(
+              key: const ValueKey('angle-unit-deg'),
+              icon: Icons.straighten_rounded,
+              label: l.t('ui.angle_degrees'),
+              selected: s.angleUnit == 'deg',
+              onTap: () => s.setAngleUnit('deg'),
+            ),
+            _OptionTile(
+              key: const ValueKey('angle-unit-rad'),
+              icon: Icons.rotate_right_rounded,
+              label: l.t('ui.angle_radians'),
+              selected: s.angleUnit == 'rad',
+              onTap: () => s.setAngleUnit('rad'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        _fieldLabel(context, l.t('ui.decimal_places')),
+        const SizedBox(height: 8),
+        _OptionGrid(
+          children: [
+            for (final (value, label) in decimals)
+              _OptionTile(
+                icon: Icons.straighten_rounded,
+                label: label,
+                subtitle: value == 0
+                    ? l.t('ui.keeps_full_precision')
+                    : l.n(value.toStringAsFixed(value)),
+                selected: s.decimalPlaces == value,
+                onTap: () => s.setDecimalPlaces(value),
+              ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        _SwitchRow(
+          key: const ValueKey('settings-copy-latex'),
+          icon: Icons.functions_rounded,
+          title: l.t('ui.copy_as_latex'),
+          subtitle: l.t('ui.copy_as_latex_subtitle'),
+          value: s.copyLatex,
+          onChanged: s.setCopyLatex,
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Icon(Icons.info_outline_rounded, size: 15, color: c.muted),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                l.t('ui.symbolic_answers_are_always_exact_this_only_chan'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _assistant(BuildContext context, AppSettings s, L10n l) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SwitchRow(
+          key: const ValueKey('settings-assistant-enabled'),
+          icon: Icons.psychology_alt_rounded,
+          title: l.t('ui.assistant_enable'),
+          subtitle: l.t('ui.assistant_enable_subtitle'),
+          value: s.assistantEnabled,
+          onChanged: s.setAssistantEnabled,
+        ),
+        const SizedBox(height: 10),
+        _SwitchRow(
+          key: const ValueKey('settings-assistant-floating'),
+          icon: Icons.chat_bubble_outline_rounded,
+          title: l.t('ui.assistant_quick_access'),
+          subtitle: l.t('ui.assistant_quick_access_subtitle'),
+          value: s.showAssistantFloatingButton,
+          onChanged: s.assistantEnabled ? s.setAssistantFloatingButton : null,
+        ),
+        const SizedBox(height: 16),
+        _fieldLabel(context, l.t('ui.model_settings')),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            OutlinedButton.icon(
+              key: const ValueKey('settings-assistant-model-settings'),
+              onPressed: () => showAssistantModelSettingsSheet(
+                context,
+                settings: s,
+                l10n: l,
+              ),
+              icon: const Icon(Icons.tune_rounded, size: 17),
+              label: Text(l.t('ui.model_settings')),
+            ),
+            OutlinedButton.icon(
+              key: const ValueKey('settings-assistant-manage-models'),
+              onPressed: () => showModelManagerPage(
+                context,
+                l10n: l,
+                activeModelId: s.activeModelId,
+                onActiveModelChanged: s.setActiveModelId,
+                hfHost: s.hfHost,
+                hfToken: s.hfToken,
+                onHfHostChanged: s.setHfHost,
+                onHfTokenChanged: s.setHfToken,
+              ),
+              icon: const Icon(Icons.settings_suggest_rounded, size: 17),
+              label: Text(l.t('assistant.models.manage')),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _openAbout(L10n l) {
+    var engineVersion = '';
+    try {
+      engineVersion = NativeEngine.instance.version;
+    } catch (_) {
+      // The About page explains a missing native engine instead of hiding it.
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: Text(l.t('ui.about'))),
+          body: Container(
+            decoration: pageBackground(context.colors),
+            child: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+                    children: [
+                      AboutPage(
+                        key: const ValueKey('about'),
+                        l10n: l,
+                        engineVersion: engineVersion,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(title),
-          ),
-        ],
+        ),
       ),
     );
-    if (ok != true) return;
-    await clear();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
   }
 
   Widget _data(BuildContext context, AppSettings s, L10n l) {
+    final c = context.colors;
     final favorites = s.favorites.length + s.moduleFavorites.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -617,400 +776,101 @@ class _SettingsPageState extends State<SettingsPage> {
               icon: const Icon(Icons.bookmark_remove_outlined, size: 17),
               label: Text(l.t('ui.clear_favorites')),
             ),
+            OutlinedButton.icon(
+              onPressed: () => _clearCache(l),
+              icon: const Icon(Icons.cleaning_services_outlined, size: 17),
+              label: Text(l.t('ui.clear_cache')),
+            ),
           ],
-        ),
-        const SizedBox(height: 14),
-        CaptureTile(l10n: l),
-      ],
-    );
-  }
-
-  Widget _device(BuildContext context, AppSettings s, L10n l) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (s.isMobile) ...[
-          _SwitchRow(
-            icon: Icons.vibration_rounded,
-            title: l.t('ui.haptics'),
-            subtitle: l.t('ui.haptics_subtitle'),
-            value: s.haptics,
-            onChanged: s.setHaptics,
-          ),
-          const SizedBox(height: 10),
-          _SwitchRow(
-            icon: Icons.desktop_windows_outlined,
-            title: l.t('ui.desktop_mode'),
-            subtitle: l.t('ui.desktop_mode_subtitle'),
-            value: s.desktopMode,
-            onChanged: s.setDesktopMode,
-          ),
-          const SizedBox(height: 10),
-        ] else ...[
-          _SwitchRow(
-            icon: Icons.density_small_rounded,
-            title: l.t('ui.compact_density'),
-            subtitle: l.t('ui.compact_density_subtitle'),
-            value: s.compact,
-            onChanged: s.setCompact,
-          ),
-          const SizedBox(height: 10),
-        ],
-        _SwitchRow(
-          icon: Icons.restore_rounded,
-          title: l.t('ui.resume_where_you_left_off'),
-          subtitle: l.t('ui.resume_where_you_left_off_subtitle'),
-          value: s.restoreSession,
-          onChanged: s.setRestoreSession,
-        ),
-      ],
-    );
-  }
-
-  Widget _solutions(BuildContext context, AppSettings s, L10n l) {
-    final c = context.colors;
-    final decimals = [
-      (0, l.t('ui.automatic')),
-      (2, l.t('ui.2_decimals')),
-      (4, l.t('ui.4_decimals')),
-      (6, l.t('ui.6_decimals')),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SwitchRow(
-          icon: Icons.route_outlined,
-          title: l.t('ui.step_by_step_solution'),
-          subtitle: l.t('ui.show_the_full_reasoning_path_under_every_answer'),
-          value: s.showSteps,
-          onChanged: s.setShowSteps,
-        ),
-        const SizedBox(height: 10),
-        _SwitchRow(
-          icon: Icons.verified_outlined,
-          title: l.t('ui.validation_checks'),
-          subtitle: l.t('ui.show_the_substitution_checks_warnings_and_assump'),
-          value: s.showChecks,
-          onChanged: s.setShowChecks,
-        ),
-        const SizedBox(height: 10),
-        _SwitchRow(
-          icon: Icons.insights_rounded,
-          title: l.t('ui.graphs'),
-          subtitle: l.t('ui.draw_direction_fields_solution_curves_partial_su'),
-          value: s.showGraphs,
-          onChanged: s.setShowGraphs,
         ),
         const SizedBox(height: 18),
-        Text(
-          l.t('ui.decimal_places'),
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(fontWeight: FontWeight.w600, color: c.text),
-        ),
+        _fieldLabel(context, l.t('ui.data')),
         const SizedBox(height: 8),
-        _OptionGrid(
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
           children: [
-            for (final (value, label) in decimals)
-              _OptionTile(
-                icon: Icons.straighten_rounded,
-                label: label,
-                subtitle: value == 0
-                    ? l.t('ui.keeps_full_precision')
-                    : l.n(value.toStringAsFixed(value)),
-                selected: s.decimalPlaces == value,
-                onTap: () => s.setDecimalPlaces(value),
-              ),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _exportData(s, l),
+              icon: const Icon(Icons.file_download_outlined, size: 17),
+              label: Text(l.t('ui.export_data')),
+            ),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _importData(s, l),
+              icon: const Icon(Icons.file_upload_outlined, size: 17),
+              label: Text(l.t('ui.import_data')),
+            ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 18),
+        CaptureTile(l10n: l),
+        const SizedBox(height: 22),
+        Divider(height: 1, color: c.line),
+        const SizedBox(height: 16),
+        _about(context, l),
+      ],
+    );
+  }
+
+  Widget _about(BuildContext context, L10n l) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Row(
           children: [
-            Icon(Icons.info_outline_rounded, size: 15, color: c.muted),
-            const SizedBox(width: 7),
+            Icon(Icons.info_outline_rounded, size: 19, color: c.muted),
+            const SizedBox(width: 11),
             Expanded(
-              child: Text(
-                l.t('ui.symbolic_answers_are_always_exact_this_only_chan'),
-                style: Theme.of(context).textTheme.bodySmall,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'infinit',
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    l.t('ui.version_value', {'version': kAppVersion}),
+                    textDirection: TextDirection.ltr,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ),
             ),
           ],
         ),
-      ],
-    );
-  }
-
-  Widget _models(BuildContext context, AppSettings s, L10n l) {
-    final c = context.colors;
-    final threads = s.llmThreads;
-    final ctx = s.llmMaxCtx;
-    final threadOptions = <(int, String)>[
-      (0, l.t('ui.llm_threads_auto')),
-      (2, '2'),
-      (4, '4'),
-      (8, '8'),
-    ];
-    final ctxOptions = <int>[2048, 4096, 8192, 16384];
-    final activeThread = threadOptions.any((option) => option.$1 == threads)
-        ? threads
-        : 0;
-    final activeCtx = ctxOptions.contains(ctx) ? ctx : 4096;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SwitchRow(
-          key: const ValueKey('settings-assistant-enabled'),
-          icon: Icons.psychology_alt_rounded,
-          title: l.t('assistant.enable.title'),
-          subtitle: l.t('assistant.enable.subtitle'),
-          value: s.assistantEnabled,
-          onChanged: (value) => s.setAssistantEnabled(value),
-        ),
-        const SizedBox(height: 10),
-        _SwitchRow(
-          key: const ValueKey('settings-assistant-floating'),
-          icon: Icons.chat_bubble_outline_rounded,
-          title: l.t('assistant.floating.title'),
-          subtitle: l.t('assistant.floating.subtitle'),
-          value: s.showAssistantFloatingButton,
-          onChanged: s.assistantEnabled
-              ? (value) => s.setAssistantFloatingButton(value)
-              : null,
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            TypeBadge(
-              s.activeModelId ?? l.t('assistant.models.none_active'),
-              icon: Icons.memory_rounded,
+            OutlinedButton.icon(
+              key: const ValueKey('settings-about'),
+              onPressed: () => _openAbout(l),
+              icon: const Icon(Icons.info_outline_rounded, size: 17),
+              label: Text(l.t('ui.about')),
             ),
             OutlinedButton.icon(
-              onPressed: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                showModelManagerPage(
-                  context,
-                  l10n: l,
-                  activeModelId: s.activeModelId,
-                  onActiveModelChanged: s.setActiveModelId,
-                  hfHost: s.hfHost,
-                  hfToken: s.hfToken,
-                  onHfHostChanged: s.setHfHost,
-                  onHfTokenChanged: s.setHfToken,
-                );
-              },
-              icon: const Icon(Icons.settings_suggest_rounded, size: 17),
-              label: Text(l.t('assistant.models.manage')),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => LicencesPage(l10n: l)),
+              ),
+              icon: const Icon(Icons.gavel_rounded, size: 17),
+              label: Text(l.t('ui.licences')),
             ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 520;
-            final threadField = DropdownButtonFormField<int>(
-              key: ValueKey('llm-threads-$activeThread'),
-              initialValue: activeThread,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: l.t('ui.llm_threads'),
-                prefixIcon: Icon(Icons.memory_rounded, color: c.muted),
+            OutlinedButton.icon(
+              onPressed: () => _confirmReset(l),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: c.warning,
+                side: BorderSide(color: c.warning.withValues(alpha: 0.5)),
               ),
-              items: [
-                for (final option in threadOptions)
-                  DropdownMenuItem(value: option.$1, child: Text(option.$2)),
-              ],
-              onChanged: (value) {
-                if (value != null) s.setLlmThreads(value);
-              },
-            );
-            final ctxField = DropdownButtonFormField<int>(
-              key: ValueKey('llm-ctx-$activeCtx'),
-              initialValue: activeCtx,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: l.t('ui.llm_max_ctx'),
-                prefixIcon: Icon(Icons.zoom_in_rounded, color: c.muted),
-              ),
-              items: [
-                for (final option in ctxOptions)
-                  DropdownMenuItem(value: option, child: Text(l.n('$option'))),
-              ],
-              onChanged: (value) {
-                if (value != null) s.setLlmMaxCtx(value);
-              },
-            );
-            if (!wide) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [threadField, const SizedBox(height: 12), ctxField],
-              );
-            }
-            return Row(
-              children: [
-                Expanded(child: threadField),
-                const SizedBox(width: 12),
-                Expanded(child: ctxField),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 14),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 520;
-            return _HfFields(settings: s, l10n: l, wide: wide);
-          },
-        ),
-        const SizedBox(height: 10),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.info_outline_rounded, size: 15, color: c.muted),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                l.t('ui.llm_settings_note'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              icon: const Icon(Icons.restart_alt_rounded, size: 17),
+              label: Text(l.t('ui.restore_defaults_2')),
             ),
           ],
         ),
       ],
-    );
-  }
-
-  Widget _workspace(BuildContext context, AppSettings s, L10n l) {
-    final c = context.colors;
-    final valid = _startPages.any((page) => page.$1 == s.startPage);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l.t('ui.start_page'),
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(fontWeight: FontWeight.w600, color: c.text),
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<int>(
-          key: ValueKey('start-page-${s.startPage}'),
-          initialValue: valid ? s.startPage : 0,
-          isExpanded: true,
-          decoration: InputDecoration(
-            prefixIcon: Icon(Icons.rocket_launch_outlined, color: c.muted),
-          ),
-          items: [
-            for (final page in _startPages)
-              DropdownMenuItem(
-                value: page.$1,
-                child: Text(l.t(page.$2), overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: (value) {
-            if (value != null) s.setStartPage(value);
-          },
-        ),
-        if (!s.isMobile) ...[
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: c.cardAlt,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: c.line),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l.t('ui.keyboard_shortcuts'),
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(fontWeight: FontWeight.w600, color: c.text),
-                ),
-                const SizedBox(height: 8),
-                _ShortcutRow(
-                  keys: const ['Ctrl', 'K'],
-                  label: l.t('ui.search_modules'),
-                ),
-                const SizedBox(height: 6),
-                _ShortcutRow(
-                  keys: const ['Ctrl', ','],
-                  label: l.t('ui.open_settings'),
-                ),
-                const SizedBox(height: 6),
-                _ShortcutRow(
-                  keys: const ['F1'],
-                  label: l.t('ui.open_this_sheet'),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  /// The footer carries the app version, the licence list and the way back to
-  /// the defaults.  Engine details and diagnostics belong in About, not here.
-  Widget _footer(BuildContext context, L10n l) {
-    final c = context.colors;
-    return SoftCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.info_outline_rounded, size: 19, color: c.muted),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'infinit',
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l.t('ui.version_value', {'version': kAppVersion}),
-                      textDirection: TextDirection.ltr,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => LicencesPage(l10n: l),
-                  ),
-                ),
-                icon: const Icon(Icons.gavel_rounded, size: 17),
-                label: Text(l.t('ui.licences')),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _confirmReset(l),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: c.warning,
-                  side: BorderSide(color: c.warning.withValues(alpha: 0.5)),
-                ),
-                icon: const Icon(Icons.restart_alt_rounded, size: 17),
-                label: Text(l.t('ui.restore_defaults_2')),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }
@@ -1050,7 +910,7 @@ class _SectionHeader extends StatelessWidget {
               Text(
                 title,
                 style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 1),
               Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
@@ -1136,29 +996,34 @@ class _SettingsIndexItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(11),
-        child: AnimatedContainer(
+    final radius = BorderRadius.circular(11);
+    return OdeTapSurface(
+      onTap: onTap,
+      borderRadius: radius,
+      hoverColor: c.accent.withValues(alpha: 0.05),
+      childBuilder: (context, hovered, focused) {
+        final active = selected || hovered || focused;
+        return AnimatedContainer(
           duration: OdeMotion.of(context, const Duration(milliseconds: 160)),
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
           decoration: BoxDecoration(
             color: selected
                 ? c.accent.withValues(alpha: 0.10)
+                : active
+                ? c.accent.withValues(alpha: 0.05)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: radius,
             border: Border.all(
               color: selected
                   ? c.accent.withValues(alpha: 0.4)
                   : Colors.transparent,
+              width: OdeBorder.hairline,
             ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 17, color: selected ? c.accent : c.muted),
+              Icon(icon, size: 17, color: active ? c.accent : c.muted),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
@@ -1167,7 +1032,7 @@ class _SettingsIndexItem extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: 'Vazirmatn',
-                    fontSize: 12.5,
+                    fontSize: OdeType.caption,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     color: c.text,
                   ),
@@ -1175,8 +1040,8 @@ class _SettingsIndexItem extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -1210,6 +1075,7 @@ class _OptionGrid extends StatelessWidget {
 
 class _OptionTile extends StatelessWidget {
   const _OptionTile({
+    super.key,
     required this.icon,
     required this.label,
     required this.selected,
@@ -1226,28 +1092,34 @@ class _OptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final radius = BorderRadius.circular(OdeRadius.md);
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
+      child: OdeTapSurface(
+        onTap: onTap,
+        borderRadius: radius,
+        hoverColor: c.accent.withValues(alpha: 0.06),
+        childBuilder: (context, hovered, focused) {
+          final active = selected || hovered || focused;
+          return AnimatedContainer(
             duration: OdeMotion.of(context, const Duration(milliseconds: 170)),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
               color: selected ? c.accent.withValues(alpha: 0.08) : c.cardAlt,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: radius,
               border: Border.all(
-                color: selected ? c.accent.withValues(alpha: 0.6) : c.line,
-                width: selected ? 1.3 : 1,
+                color: selected
+                    ? c.accent.withValues(alpha: 0.6)
+                    : active
+                    ? c.accent.withValues(alpha: 0.35)
+                    : c.line,
+                width: OdeBorder.hairline,
               ),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 18, color: selected ? c.accent : c.muted),
+                Icon(icon, size: 18, color: active ? c.accent : c.muted),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Column(
@@ -1260,7 +1132,7 @@ class _OptionTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Vazirmatn',
-                          fontSize: 13,
+                          fontSize: OdeType.label,
                           fontWeight: FontWeight.w600,
                           color: c.text,
                         ),
@@ -1272,7 +1144,7 @@ class _OptionTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: 'Vazirmatn',
-                            fontSize: 11,
+                            fontSize: OdeType.micro,
                             color: c.muted,
                           ),
                         ),
@@ -1285,23 +1157,28 @@ class _OptionTile extends StatelessWidget {
                 ],
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-class _PaletteOption extends StatelessWidget {
-  const _PaletteOption({
+class _PaletteSwatch extends StatelessWidget {
+  const _PaletteSwatch({
+    super.key,
     required this.palette,
     required this.label,
     required this.modeLabel,
+    required this.selected,
+    required this.onTap,
   });
 
   final OdePalette palette;
   final String label;
   final String modeLabel;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1309,61 +1186,93 @@ class _PaletteOption extends StatelessWidget {
     final surfaces = palette.nativeSurfaces!;
     final accent = palette.isDark ? palette.darkAccent : palette.lightAccent;
     final alt = palette.isDark ? palette.darkAlt : palette.lightAlt;
-    return Row(
-      children: [
-        Container(
-          width: 24,
-          height: 24,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: surfaces.background,
-            border: Border.all(color: c.line),
-          ),
-          child: Container(
-            width: 11,
-            height: 11,
+    final radius = BorderRadius.circular(OdeRadius.md);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: OdeTapSurface(
+        onTap: onTap,
+        borderRadius: radius,
+        hoverColor: c.accent.withValues(alpha: 0.06),
+        childBuilder: (context, hovered, focused) {
+          final active = selected || hovered || focused;
+          return AnimatedContainer(
+            duration: OdeMotion.of(context, const Duration(milliseconds: 160)),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [accent, alt],
+              color: selected ? c.accent.withValues(alpha: 0.08) : c.cardAlt,
+              borderRadius: radius,
+              border: Border.all(
+                color: selected
+                    ? c.accent.withValues(alpha: 0.7)
+                    : active
+                    ? c.accent.withValues(alpha: 0.4)
+                    : c.line,
+                width: OdeBorder.hairline,
               ),
             ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Vazirmatn',
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+            child: Row(
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: surfaces.background,
+                    border: Border.all(
+                      color: c.line,
+                      width: OdeBorder.hairline,
+                    ),
+                  ),
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [accent, alt],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'Vazirmatn',
+                          fontSize: OdeType.caption,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        modeLabel,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: 'Vazirmatn',
+                          fontSize: OdeType.micro,
+                          color: c.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (selected)
+                  Icon(Icons.check_circle_rounded, size: 16, color: c.accent),
+              ],
             ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Icon(
-          palette.isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-          size: 13,
-          color: c.muted,
-        ),
-        const SizedBox(width: 3),
-        Text(
-          modeLabel,
-          maxLines: 1,
-          style: TextStyle(
-            fontFamily: 'Vazirmatn',
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-            color: c.muted,
-          ),
-        ),
-      ],
+          );
+        },
+      ),
     );
   }
 }
@@ -1388,7 +1297,7 @@ class _SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 8, 6),
       decoration: BoxDecoration(
         color: c.cardAlt,
         borderRadius: BorderRadius.circular(14),
@@ -1411,7 +1320,7 @@ class _SwitchRow extends StatelessWidget {
                 Text(
                   subtitle,
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(fontSize: 11.5),
+                      ?.copyWith(fontSize: OdeType.caption),
                 ),
               ],
             ),
@@ -1426,188 +1335,6 @@ class _SwitchRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ShortcutRow extends StatelessWidget {
-  const _ShortcutRow({required this.keys, required this.label});
-
-  final List<String> keys;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      children: [
-        for (var i = 0; i < keys.length; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: c.line),
-            ),
-            child: Text(
-              keys[i],
-              textDirection: TextDirection.ltr,
-              style: TextStyle(
-                fontFamily: 'SpaceGrotesk',
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: c.muted,
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(fontSize: 11.5),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Mirror-host and token fields that commit on blur as well as Enter.
-///
-/// The fields used to save only through `onFieldSubmitted`, so a value typed
-/// and then left by tapping "Manage models" or another control was discarded.
-class _HfFields extends StatefulWidget {
-  const _HfFields({
-    required this.settings,
-    required this.l10n,
-    required this.wide,
-  });
-
-  final AppSettings settings;
-  final L10n l10n;
-  final bool wide;
-
-  @override
-  State<_HfFields> createState() => _HfFieldsState();
-}
-
-class _HfFieldsState extends State<_HfFields> {
-  late final TextEditingController _hostController = TextEditingController(
-    text: widget.settings.hfHost,
-  );
-  late final TextEditingController _tokenController = TextEditingController(
-    text: widget.settings.hfToken,
-  );
-  final _hostFocus = FocusNode();
-  final _tokenFocus = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    _hostFocus.addListener(_onHostFocusChanged);
-    _tokenFocus.addListener(_onTokenFocusChanged);
-  }
-
-  @override
-  void didUpdateWidget(covariant _HfFields oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!_hostFocus.hasFocus &&
-        _hostController.text != widget.settings.hfHost) {
-      _hostController.text = widget.settings.hfHost;
-    }
-    if (!_tokenFocus.hasFocus &&
-        _tokenController.text != widget.settings.hfToken) {
-      _tokenController.text = widget.settings.hfToken;
-    }
-  }
-
-  @override
-  void dispose() {
-    _hostFocus
-      ..removeListener(_onHostFocusChanged)
-      ..dispose();
-    _tokenFocus
-      ..removeListener(_onTokenFocusChanged)
-      ..dispose();
-    _hostController.dispose();
-    _tokenController.dispose();
-    super.dispose();
-  }
-
-  void _onHostFocusChanged() {
-    if (!_hostFocus.hasFocus) {
-      _commitHost();
-    }
-  }
-
-  void _onTokenFocusChanged() {
-    if (!_tokenFocus.hasFocus) {
-      _commitToken();
-    }
-  }
-
-  Future<void> _commitHost() async {
-    await widget.settings.setHfHost(_hostController.text);
-    if (!mounted || _hostFocus.hasFocus) return;
-    final canonical = widget.settings.hfHost;
-    if (_hostController.text != canonical) {
-      _hostController.text = canonical;
-    }
-  }
-
-  Future<void> _commitToken() async {
-    await widget.settings.setHfToken(_tokenController.text);
-    if (!mounted || _tokenFocus.hasFocus) return;
-    final canonical = widget.settings.hfToken;
-    if (_tokenController.text != canonical) {
-      _tokenController.text = canonical;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final l = widget.l10n;
-    final hostField = TextFormField(
-      key: const ValueKey('settings-hf-host'),
-      controller: _hostController,
-      focusNode: _hostFocus,
-      onTapOutside: (_) => FocusScope.of(context).unfocus(),
-      onFieldSubmitted: (_) => _commitHost(),
-      decoration: InputDecoration(
-        labelText: l.t('assistant.hf.host'),
-        hintText: l.t('assistant.hf.host_hint'),
-        prefixIcon: Icon(Icons.public_rounded, color: c.muted),
-      ),
-    );
-    final tokenField = TextFormField(
-      key: const ValueKey('settings-hf-token'),
-      controller: _tokenController,
-      focusNode: _tokenFocus,
-      obscureText: true,
-      onTapOutside: (_) => FocusScope.of(context).unfocus(),
-      onFieldSubmitted: (_) => _commitToken(),
-      decoration: InputDecoration(
-        labelText: l.t('assistant.hf.token'),
-        hintText: l.t('assistant.hf.token_hint'),
-        prefixIcon: Icon(Icons.key_rounded, color: c.muted),
-      ),
-    );
-    if (!widget.wide) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [hostField, const SizedBox(height: 12), tokenField],
-      );
-    }
-    return Row(
-      children: [
-        Expanded(child: hostField),
-        const SizedBox(width: 12),
-        Expanded(child: tokenField),
-      ],
     );
   }
 }

@@ -14,6 +14,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import 'view3d.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class Curve3DPlot extends StatefulWidget {
   const Curve3DPlot({
@@ -160,9 +161,8 @@ class _Curve3DPlotState extends State<Curve3DPlot> {
                 Expanded(
                   child: MathText(
                     widget.title!,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium?.copyWith(fontSize: 14),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontSize: OdeType.body),
                   ),
                 ),
               ],

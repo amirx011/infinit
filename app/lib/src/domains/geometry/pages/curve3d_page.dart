@@ -6,6 +6,7 @@ import '../../../shared/i18n/l10n.dart';
 import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../shared/ui/design.dart';
 
 class Curve3DPage extends StatefulWidget {
   const Curve3DPage({
@@ -28,9 +29,7 @@ class Curve3DPage extends StatefulWidget {
 }
 
 class _Curve3DPageState extends State<Curve3DPage> {
-  late final _xExpr = TextEditingController(
-    text: widget.initial ?? 'cos(t)',
-  );
+  late final _xExpr = TextEditingController(text: widget.initial ?? 'cos(t)');
   final _yExpr = TextEditingController(text: 'sin(t)');
   final _zExpr = TextEditingController(text: 't/4');
   final _var = TextEditingController(text: 't');
@@ -135,7 +134,7 @@ class _Curve3DPageState extends State<Curve3DPage> {
     style: const TextStyle(
       fontFamily: 'DejaVu Sans Mono',
       fontFamilyFallback: ['monospace', 'Vazirmatn'],
-      fontSize: 15,
+      fontSize: OdeType.title,
       height: 1.5,
     ),
     decoration: InputDecoration(
@@ -158,7 +157,10 @@ class _Curve3DPageState extends State<Curve3DPage> {
           controller: controller,
           textDirection: TextDirection.ltr,
           textAlign: TextAlign.left,
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            fontSize: OdeType.body,
+          ),
           decoration: InputDecoration(labelText: label, isDense: true),
           onSubmitted: (_) => _draw(),
         ),
@@ -223,10 +225,7 @@ class _Curve3DPageState extends State<Curve3DPage> {
                 label: l.t('ui.examples'),
                 entries: [
                   for (final example in _examples)
-                    ExampleEntry(
-                      example.label,
-                      () => _useExample(example),
-                    ),
+                    ExampleEntry(example.label, () => _useExample(example)),
                 ],
               ),
               const SizedBox(height: 16),

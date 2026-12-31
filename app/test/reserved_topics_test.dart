@@ -172,9 +172,7 @@ void main() {
     await tester.tap(button);
     await _awaitEngine(tester, find.text('Simplest answer'));
     await tester.pump();
-    await tester.tap(find.text('Graph'));
-    await tester.pumpAndSettle();
-
+    expect(find.text('Plot'), findsNothing);
     expect(find.byType(RejectionRegionChart), findsOneWidget);
   });
 

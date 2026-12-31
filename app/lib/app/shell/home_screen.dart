@@ -36,12 +36,20 @@ class _PageLocation {
 }
 
 class HomeScreenState extends State<HomeScreen> {
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  /// Keeps the active page state alive when resizing crosses the workbench
+  /// split threshold and the shell swaps its stacked scroll wrapper for the
+  /// bounded two-pane body.
+  final _pageHostKey = GlobalKey(debugLabel: 'shell-page-host');
   final _desktopImport = DesktopImageImport();
   final _scroll = ScrollController();
   final List<_PageLocation> _history = <_PageLocation>[];
   int _index = 0;
+  bool _sidebarCollapsed = false;
+  bool _shellHasSidebar = false;
   String? _odeSeed;
+
+  /// The branch selected in the Tools hub, kept across opening a tool and Back.
+  String _toolsBranchId = 'calculus';
 
   /// Fields a scanner reading wants prefilled in the target workbench.
   Map<String, String>? _scanFields;
@@ -52,8 +60,8 @@ class HomeScreenState extends State<HomeScreen> {
 
   /// Live page reading published by ResultView and other shared widgets.
   final AssistantPageReading _pageReading = AssistantPageReading();
-  late final AssistantEngineController _assistantController;
-  late final ModelMemoryLifecycle _assistantMemoryLifecycle;
+  AssistantEngineController? _assistantController;
+  ModelMemoryLifecycle? _assistantMemoryLifecycle;
   bool _assistantWasEnabled = false;
   NativeEngine? _engine;
   String? _engineError;
@@ -84,35 +92,48 @@ class HomeScreenState extends State<HomeScreen> {
     );
     unawaited(_notebookWorkspace.ensureLoaded());
     _assistantWasEnabled = widget.settings.assistantEnabled;
-    _assistantController = AssistantEngineController(
-      storage: widget.assistantStorage,
-      idleTimeout: const Duration(minutes: 5),
-    );
-    _configureAssistantController();
-    _assistantMemoryLifecycle = ModelMemoryLifecycle(
-      controller: _assistantController,
-    );
-    unawaited(
-      _assistantController.detectResourceProfile().then((profile) {
-        _assistantMemoryLifecycle.setProfile(profile);
-      }),
-    );
-    unawaited(_assistantController.resolveSelection());
+    if (_assistantWasEnabled) _ensureAssistantRuntime();
   }
 
+  /// Builds the assistant controller only when the feature is actually on, so
+  /// a reader who never enables it pays neither model resolution nor native
+  /// resource detection at launch.
+  void _ensureAssistantRuntime() {
+    var controller = _assistantController;
+    if (controller == null) {
+      controller = AssistantEngineController(
+        storage: widget.assistantStorage,
+        idleTimeout: const Duration(minutes: 5),
+      );
+      _assistantController = controller;
+      _configureAssistantController();
+      final lifecycle = ModelMemoryLifecycle(controller: controller);
+      _assistantMemoryLifecycle = lifecycle;
+      unawaited(
+        controller.detectResourceProfile().then((profile) {
+          if (_assistantController == controller) lifecycle.setProfile(profile);
+        }),
+      );
+    } else {
+      _configureAssistantController();
+    }
+    unawaited(controller.resolveSelection());
+  }
 
   @override
   void didUpdateWidget(covariant HomeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     _notebookWorkspace.setL10n(L10n(widget.settings.locale));
-    _configureAssistantController();
-    if (_assistantWasEnabled && !widget.settings.assistantEnabled) {
-      unawaited(_assistantController.unloadModel());
+    final enabled = widget.settings.assistantEnabled;
+    if (_assistantWasEnabled && !enabled) {
+      unawaited(_assistantController?.unloadModel());
+    } else if (!_assistantWasEnabled && enabled) {
+      _ensureAssistantRuntime();
+    } else {
+      _configureAssistantController();
     }
-    _assistantWasEnabled = widget.settings.assistantEnabled;
+    _assistantWasEnabled = enabled;
   }
-
-
 
   /// Routes an expression from a worked example into the notebook.
   void _openNotebookWithInitial(String expression) {
@@ -135,12 +156,14 @@ class HomeScreenState extends State<HomeScreen> {
     Map<String, String>? fields,
     AssistantSeed? assistantSeed,
   }) {
-    index =
-        index < 0 ||
-            index > kLastPageIndex ||
-            kRetiredStudyPages.contains(index)
-        ? 0
-        : index;
+    if (index != kToolsPage && index != kVisual3dHomePage) {
+      index =
+          index < 0 ||
+              index > kLastPageIndex ||
+              kRetiredStudyPages.contains(index)
+          ? 0
+          : index;
+    }
     final nextAssistantSeed = index == kAssistantPage ? assistantSeed : null;
     final samePage = index == _index;
     if (samePage &&
@@ -153,7 +176,9 @@ class HomeScreenState extends State<HomeScreen> {
       HapticFeedback.selectionClick();
     }
     final previous = _location();
-    widget.settings.notePage(index);
+    if (index != kToolsPage && index != kVisual3dHomePage) {
+      widget.settings.notePage(index);
+    }
     _pageReading.clearResult();
     setState(() {
       // Home is the root, not another stop on the stack.
@@ -174,7 +199,6 @@ class HomeScreenState extends State<HomeScreen> {
     // A new page must start at its own top, never at the previous offset.
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
-
 
   _PageLocation _location() {
     return _PageLocation(
@@ -197,7 +221,9 @@ class HomeScreenState extends State<HomeScreen> {
     if (widget.settings.haptics && _isMobilePlatform) {
       HapticFeedback.selectionClick();
     }
-    widget.settings.notePage(previous.index);
+    if (previous.index != kToolsPage && previous.index != kVisual3dHomePage) {
+      widget.settings.notePage(previous.index);
+    }
     _pageReading.clearResult();
     setState(() {
       _history.removeLast();
@@ -220,30 +246,10 @@ class HomeScreenState extends State<HomeScreen> {
     });
   }
 
-
-  Future<void> _openModuleDirectory() async {
-    final l10n = L10n(widget.settings.locale);
-    final choice = await Navigator.of(context).push<int>(
-      MaterialPageRoute<int>(
-        fullscreenDialog: true,
-        builder: (context) => _withAssistantHost(
-          l10n: l10n,
-          contextProvider: () => <String, dynamic>{
-            'title': l10n.t('ui.modules'),
-            'page': 'module_directory',
-          },
-          child: _ModuleDirectoryPage(l10n: l10n),
-        ),
-      ),
-    );
-    if (choice != null && mounted) _open(choice);
-  }
-
-
   @override
   void dispose() {
-    _assistantMemoryLifecycle.dispose();
-    _assistantController.dispose();
+    _assistantMemoryLifecycle?.dispose();
+    _assistantController?.dispose();
     _desktopImport.stop();
     _notebookWorkspace.dispose();
     _scroll.dispose();
@@ -268,6 +274,20 @@ class HomeScreenState extends State<HomeScreen> {
         label: l10n.t('ui.assistant'),
       );
     }
+    if (page == kToolsPage) {
+      return _DrawerEntry.link(
+        index: kToolsPage,
+        icon: Icons.widgets_outlined,
+        label: l10n.t('ui.tools'),
+      );
+    }
+    if (page == kVisual3dHomePage) {
+      return _DrawerEntry.link(
+        index: kVisual3dHomePage,
+        icon: Icons.view_in_ar_rounded,
+        label: l10n.t('ui.home.visual3d'),
+      );
+    }
     for (final entry in _flattenNav(_navSections(l10n))) {
       if (entry.index == page) return entry;
     }
@@ -277,7 +297,8 @@ class HomeScreenState extends State<HomeScreen> {
   /// Title shown in the header. Every destination gets its navigation label,
   /// so the header and the drawer can never name the same screen differently.
   String _screenTitle(L10n l10n) {
-    if (_index == 0) return 'infinit';
+    if (_index == 0) return l10n.t('ui.home');
+    if (_index == kToolsPage) return l10n.t('ui.tools');
     if (_index == kUniversalSolverPage || _index == kNotebookPage) {
       return l10n.t('ui.notebook');
     }
@@ -289,6 +310,7 @@ class HomeScreenState extends State<HomeScreen> {
     if (_index == kGeometryHomePage) return l10n.t('ui.area.geometry');
     if (_index == kDiscreteHomePage) return l10n.t('ui.area.discrete');
     if (_index == kProbabilityHomePage) return l10n.t('ui.area.probability');
+    if (_index == kVisual3dHomePage) return l10n.t('ui.home.visual3d');
     if (_index == kGeometryLinePage) {
       return l10n.t('topic.geom_line_2d.title');
     }
@@ -314,7 +336,7 @@ class HomeScreenState extends State<HomeScreen> {
       if (topic != null) return l10n.t('topic.$topic.title');
     }
     if (_index == 22) return l10n.t('ui.settings');
-    if (_index == kSavedPage) return l10n.t('ui.favorite_problems');
+    if (_index == kSavedPage) return l10n.t('ui.library');
     if (_index == kAboutPage) return l10n.t('ui.about');
     if (_index == kImplicitSurfacePage) return l10n.t('ui.implicit_surface');
     if (_index == kCurve3DPage) return l10n.t('ui.curve_3d');
@@ -327,6 +349,9 @@ class HomeScreenState extends State<HomeScreen> {
   String _areaFor(int page) {
     final l10n = L10n(widget.settings.locale);
     if (page == kAssistantPage) return l10n.t('ui.assistant');
+    if (page == kToolsPage) return l10n.t('ui.tools');
+    if (page == kVisual3dHomePage) return l10n.t('ui.home.visual3d');
+    if (page == kSavedPage) return l10n.t('ui.library');
     for (final section in _navSections(l10n)) {
       for (final entry in _flattenNav([section])) {
         if (entry.index == page) return section.label;
@@ -335,19 +360,97 @@ class HomeScreenState extends State<HomeScreen> {
     return '';
   }
 
-
-  void _toggleDrawer() {
-    final state = _scaffoldKey.currentState;
-    if (state == null) return;
-    if (state.isDrawerOpen) {
-      state.closeDrawer();
-    } else {
-      state.openDrawer();
+  /// Parent area shown as a subtle breadcrumb before nested tool titles.
+  String? _breadcrumbFor(L10n l10n) {
+    if (_index == 0 ||
+        _index == kToolsPage ||
+        _index == kNotebookPage ||
+        _index == kUniversalSolverPage ||
+        _index == kSavedPage ||
+        _index == 22 ||
+        _index == kAboutPage ||
+        _index == kAssistantPage) {
+      return null;
     }
+    final area = _areaFor(_index);
+    if (area.isEmpty || area == _screenTitle(l10n)) return null;
+    return area;
+  }
+
+  /// The shell destination that owns [page], or null for pages that are not
+  /// one of the four shell destinations (Settings, About, Assistant).  Leaf
+  /// module pages stay under Tools.
+  int? _destinationFor(int page) {
+    if (page == 0) return 0;
+    if (page == kToolsPage) return 1;
+    if (page == kNotebookPage || page == kUniversalSolverPage) return 2;
+    if (page == kSavedPage) return 3;
+    if (page == 22 || page == kAboutPage || page == kAssistantPage) {
+      return null;
+    }
+    return 1;
+  }
+
+  void _selectDestination(int page) => _open(page);
+
+  void _cycleTheme() {
+    final palettes = OdePalette.all;
+    final current = palettes.indexWhere(
+      (palette) => palette.id == widget.settings.palette,
+    );
+    final next = palettes[(current + 1) % palettes.length];
+    unawaited(widget.settings.setPalette(next.id));
+  }
+
+  void _toggleSidebar() {
+    // The shell tier is decided by the layout constraints; MediaQuery can be
+    // stale during a resize or in a test surface override.
+    if (!_shellHasSidebar) return;
+    setState(() => _sidebarCollapsed = !_sidebarCollapsed);
   }
 
   Future<void> _openSearch() async {
     final l10n = L10n(widget.settings.locale);
+    final settings = widget.settings;
+    final tools = _flattenNav(_navSections(l10n));
+    final byPage = <int, _DrawerEntry>{
+      for (final entry in tools)
+        if (entry.index != null) entry.index!: entry,
+    };
+    final pinned = <_DrawerEntry>[];
+    final seen = <int>{};
+    for (final page in settings.moduleFavorites) {
+      final entry = byPage[page];
+      if (entry == null || !seen.add(page)) continue;
+      pinned.add(
+        _DrawerEntry.link(
+          index: page,
+          icon: entry.icon,
+          label: entry.label,
+          hint: l10n.t('ui.saved_problem'),
+          category: _PaletteCategory.pinned,
+        ),
+      );
+      if (pinned.length >= 5) break;
+    }
+    if (pinned.length < 5) {
+      for (final favorite in settings.favorites) {
+        if (!seen.add(favorite.page)) continue;
+        final entry = byPage[favorite.page];
+        pinned.add(
+          _DrawerEntry.link(
+            index: favorite.page,
+            icon: entry?.icon ?? Icons.functions_rounded,
+            label: favorite.input.trim().isEmpty
+                ? (entry?.label ?? l10n.t('ui.unknown_workbench'))
+                : favorite.input,
+            hint: l10n.t('ui.saved_problem'),
+            category: _PaletteCategory.pinned,
+          ),
+        );
+        if (pinned.length >= 5) break;
+      }
+    }
     final choice = await showDialog<_DrawerEntry>(
       context: context,
       builder: (context) => _CommandPalette(
@@ -358,8 +461,30 @@ class HomeScreenState extends State<HomeScreen> {
             icon: Icons.psychology_alt_rounded,
             label: l10n.t('ui.assistant'),
             hint: l10n.t('assistant.subtitle'),
+            category: _PaletteCategory.pages,
           ),
-          ..._flattenNav(_navSections(l10n)),
+          _DrawerEntry.link(
+            index: kSavedPage,
+            icon: Icons.collections_bookmark_outlined,
+            label: l10n.t('ui.library'),
+            hint: l10n.t('ui.favorite_problems'),
+            category: _PaletteCategory.pages,
+          ),
+          _DrawerEntry.link(
+            index: kToolsPage,
+            icon: Icons.widgets_outlined,
+            label: l10n.t('ui.tools'),
+            hint: l10n.t('ui.all_modules'),
+            category: _PaletteCategory.pages,
+          ),
+          _DrawerEntry.link(
+            index: kAboutPage,
+            icon: Icons.info_outline_rounded,
+            label: l10n.t('ui.about'),
+            category: _PaletteCategory.pages,
+          ),
+          ...tools,
+          ...pinned,
         ],
       ),
     );
@@ -377,222 +502,253 @@ class HomeScreenState extends State<HomeScreen> {
   /// Shortcut hooks used by the root scope, which is outside this widget.
   void openShortcuts() => _showShortcuts();
 
-  void toggleSidebar() => _toggleDrawer();
-
-
-
+  void toggleSidebar() => _toggleSidebar();
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n(widget.settings.locale);
     final c = context.colors;
-    // The virtual desktop window is wide, so an edge swipe must not pull the
-    // phone drawer over it.
-    final wide =
-        MediaQuery.sizeOf(context).width >=
-        (widget.settings.desktopMode ? 1000 : 1320);
     // The home and notebook routes own a sliver scroll view so the notebook
     // toolbar can pin and cells can virtualize; every other route keeps the
     // shell's padded list.
     final notebookRoute =
         _index == 0 ||
         _index == kNotebookPage ||
-        _index == kUniversalSolverPage;
-    return Directionality(
-      textDirection: l10n.isRtl ? TextDirection.rtl : TextDirection.ltr,
-      child: PopScope(
-        canPop: _index == 0,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _goBack();
-        },
-        child: Scaffold(
-          key: _scaffoldKey,
-          drawerEnableOpenDragGesture: !wide,
-          drawer: _AppDrawer(
-            l10n: l10n,
-            selected: _index,
-            onSelected: (i) {
-              _open(i);
-              Navigator.of(context).pop();
+        _index == kUniversalSolverPage ||
+        _index == kAssistantPage;
+    final destination = _destinationFor(_index);
+    final title = _screenTitle(l10n);
+    final reduceMotion = widget.settings.reduceMotion;
+    return LayoutBuilder(
+      builder: (context, shellConstraints) {
+        final compact = OdeBreakpoints.isCompact(shellConstraints.maxWidth);
+        return Directionality(
+          textDirection: l10n.isRtl ? TextDirection.rtl : TextDirection.ltr,
+          child: PopScope(
+            canPop: _index == 0,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _goBack();
             },
-            onBrowse: () {
-              // Close the drawer first: the module directory is a pushed
-              // page, and leaving the drawer underneath it looks broken.
-              Navigator.of(context).pop();
-              _openModuleDirectory();
-            },
-            onSearch: _openSearch,
-            onStudySite: _openStudySite,
-          ),
-          body: GlobalAssistantHost(
-            l10n: l10n,
-            enabled: widget.settings.assistantEnabled,
-            floatingButton: widget.settings.showAssistantFloatingButton,
-            controller: _assistantController,
-            hideOnAssistantPage: _index == kAssistantPage,
-            contextProvider: () => _assistantContext(l10n),
-            activeModelId: widget.settings.activeModelId,
-            llmThreads: widget.settings.llmThreads,
-            llmMaxCtx: widget.settings.llmMaxCtx,
-            hfHost: widget.settings.hfHost,
-            hfToken: widget.settings.hfToken,
-            storage: widget.assistantStorage,
-            onActiveModelChanged: widget.settings.setActiveModelId,
-            onHfHostChanged: widget.settings.setHfHost,
-            onHfTokenChanged: widget.settings.setHfToken,
-            notebookEnvProvider: () =>
-                _notebookWorkspace.controller.session.snapshot().toJson(),
-            child: AssistantPageReadingScope(
-              reading: _pageReading,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Container(
-                      decoration: pageBackground(c),
-                      child: SafeArea(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            // Navigation is drawable on every window class, so
-                            // the content column is the only thing that
-                            // changes with width.
-                            return Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 1120,
-                                ),
-                                // The header stays put while the page scrolls:
-                                // on a phone the back button and the menu used
-                                // to scroll away behind a long solution, and a
-                                // reader at the bottom had no way back except
-                                // the hardware key.
-                                child: Column(
+            child: Scaffold(
+              body: GlobalAssistantHost(
+                l10n: l10n,
+                enabled: widget.settings.assistantEnabled,
+                floatingButton: widget.settings.showAssistantFloatingButton,
+                controller: _assistantController,
+                hideOnAssistantPage: _index == kAssistantPage,
+                contextProvider: () => _assistantContext(l10n),
+                activeModelId: widget.settings.activeModelId,
+                llmThreads: widget.settings.llmThreads,
+                llmMaxCtx: widget.settings.llmMaxCtx,
+                hfHost: widget.settings.hfHost,
+                hfToken: widget.settings.hfToken,
+                storage: widget.assistantStorage,
+                onActiveModelChanged: widget.settings.setActiveModelId,
+                onHfHostChanged: widget.settings.setHfHost,
+                onHfTokenChanged: widget.settings.setHfToken,
+                notebookEnvProvider: () =>
+                    _notebookWorkspace.controller.session.snapshot().toJson(),
+                child: AssistantPageReadingScope(
+                  reading: _pageReading,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Container(
+                          decoration: pageBackground(c),
+                          child: SafeArea(
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final width = constraints.maxWidth;
+                                final hasSidebar = OdeBreakpoints.hasSidebar(
+                                  width,
+                                );
+                                _shellHasSidebar = hasSidebar;
+                                final hasRail = OdeBreakpoints.hasRail(width);
+                                final gutter = OdeBreakpoints.horizontalGutter(
+                                  width,
+                                );
+                                // Workbench pages own their left/right scroll
+                                // containers at wide widths, so the shell stops
+                                // wrapping both panes in one outer ListView.
+                                final sidebarWidth = hasSidebar
+                                    ? OdeBreakpoints.sidebarWidth(width)
+                                    : 0.0;
+                                final railWidth = hasRail
+                                    ? OdeBreakpoints.railWidth
+                                    : 0.0;
+                                final workbenchWidth =
+                                    width -
+                                    sidebarWidth -
+                                    railWidth -
+                                    gutter * 2;
+                                final workbenchOwnsScroll =
+                                    !notebookRoute &&
+                                    _usesTwoPaneWorkbench(_index) &&
+                                    OdeBreakpoints.workbenchSplits(
+                                      workbenchWidth,
+                                    );
+                                final routedPage = AssistantActionsScope(
+                                  onExplain: _explainWithAssistant,
+                                  child: NotebookActionsScope(
+                                    onSend: _sendToNotebook,
+                                    child: SolveJournal(
+                                      key: ValueKey('journal-$_index'),
+                                      page: _index,
+                                      child: _page(l10n),
+                                    ),
+                                  ),
+                                );
+                                final animatedPage = AnimatedSwitcher(
+                                  duration: reduceMotion
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 240),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                        opacity: animation,
+                                        child: SlideTransition(
+                                          position: Tween<Offset>(
+                                            begin: const Offset(0, 0.02),
+                                            end: Offset.zero,
+                                          ).animate(animation),
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: routedPage,
+                                );
+                                final content = Column(
                                   children: [
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        24,
-                                        14,
-                                        24,
-                                        0,
-                                      ),
-                                      child: _Header(
-                                        l10n: l10n,
-                                        title: _screenTitle(l10n),
-                                        isHome: _index == 0,
-                                        onMenu: () => _scaffoldKey.currentState
-                                            ?.openDrawer(),
-                                        onBack: _index == 0 ? null : _goBack,
-                                        onSearch: _openSearch,
-                                        onSettings: () => _open(22),
-                                        onShortcuts: _isMobilePlatform
-                                            ? null
-                                            : _showShortcuts,
-                                      ),
+                                    _Header(
+                                      l10n: l10n,
+                                      title: title,
+                                      isHome: _index == 0,
+                                      breadcrumb: _breadcrumbFor(l10n),
+                                      horizontalPadding: gutter,
+                                      onBack: _index == 0 ? null : _goBack,
+                                      onSearch: _openSearch,
+                                      showSearch: !hasSidebar,
+                                      showSettings: !hasSidebar,
+                                      showAssistant: true,
+                                      onSettings: () => _open(22),
+                                      onShortcuts: _isMobilePlatform
+                                          ? null
+                                          : _showShortcuts,
                                     ),
                                     Expanded(
-                                      child: notebookRoute
-                                          ? AssistantActionsScope(
-                                              onExplain: _explainWithAssistant,
-                                              child: NotebookActionsScope(
-                                                onSend: _sendToNotebook,
-                                                child: SolveJournal(
-                                                  key: ValueKey(
-                                                    'journal-$_index',
-                                                  ),
-                                                  page: _index,
-                                                  child: _page(l10n),
+                                      child: ShellPageTitleScope(
+                                        headerTitle: title,
+                                        compact: OdeBreakpoints.isCompact(
+                                          width,
+                                        ),
+                                        child: notebookRoute
+                                            ? routedPage
+                                            : workbenchOwnsScroll
+                                            ? Padding(
+                                                key: const ValueKey(
+                                                  'workbench-wide-body',
                                                 ),
-                                              ),
-                                            )
-                                          : ListView(
-                                              key: const ValueKey(
-                                                'home-scroll',
-                                              ),
-                                              controller: _scroll,
-                                              keyboardDismissBehavior:
-                                                  ScrollViewKeyboardDismissBehavior
-                                                      .onDrag,
-                                              padding:
-                                                  const EdgeInsets.fromLTRB(
-                                                    24,
-                                                    20,
-                                                    24,
-                                                    48,
-                                                  ),
-                                              children: [
-                                                AnimatedSwitcher(
-                                                  duration:
-                                                      widget
-                                                          .settings
-                                                          .reduceMotion
-                                                      ? Duration.zero
-                                                      : const Duration(
-                                                          milliseconds: 240,
-                                                        ),
-                                                  switchInCurve:
-                                                      Curves.easeOutCubic,
-                                                  switchOutCurve:
-                                                      Curves.easeInCubic,
-                                                  transitionBuilder:
-                                                      (
-                                                        child,
-                                                        animation,
-                                                      ) => FadeTransition(
-                                                        opacity: animation,
-                                                        child: SlideTransition(
-                                                          position:
-                                                              Tween<Offset>(
-                                                                begin:
-                                                                    const Offset(
-                                                                      0,
-                                                                      0.02,
-                                                                    ),
-                                                                end:
-                                                                    Offset.zero,
-                                                              ).animate(
-                                                                animation,
-                                                              ),
-                                                          child: child,
-                                                        ),
-                                                      ),
-                                                  child: AssistantActionsScope(
-                                                    onExplain:
-                                                        _explainWithAssistant,
-                                                    child: NotebookActionsScope(
-                                                      onSend: _sendToNotebook,
-                                                      child: SolveJournal(
-                                                        key: ValueKey(
-                                                          'journal-$_index',
-                                                        ),
-                                                        page: _index,
-                                                        child: _page(l10n),
-                                                      ),
+                                                padding:
+                                                    EdgeInsetsDirectional.fromSTEB(
+                                                      gutter,
+                                                      20,
+                                                      gutter,
+                                                      0,
                                                     ),
-                                                  ),
+                                                child: KeyedSubtree(
+                                                  key: _pageHostKey,
+                                                  child: animatedPage,
                                                 ),
-                                              ],
-                                            ),
+                                              )
+                                            : ListView(
+                                                key: const ValueKey(
+                                                  'home-scroll',
+                                                ),
+                                                controller: _scroll,
+                                                keyboardDismissBehavior:
+                                                    ScrollViewKeyboardDismissBehavior
+                                                        .onDrag,
+                                                padding:
+                                                    EdgeInsetsDirectional.fromSTEB(
+                                                      gutter,
+                                                      20,
+                                                      gutter,
+                                                      48,
+                                                    ),
+                                                children: [
+                                                  KeyedSubtree(
+                                                    key: _pageHostKey,
+                                                    child: animatedPage,
+                                                  ),
+                                                ],
+                                              ),
+                                      ),
                                     ),
                                   ],
-                                ),
-                              ),
-                            );
-                          },
+                                );
+                                return Row(
+                                  children: [
+                                    if (hasSidebar)
+                                      _DesktopSidebar(
+                                        l10n: l10n,
+                                        width: OdeBreakpoints.sidebarWidth(
+                                          width,
+                                        ),
+                                        collapsed: _sidebarCollapsed,
+                                        selected: destination,
+                                        settingsSelected:
+                                            _index == 22 ||
+                                            _index == kAboutPage,
+                                        onSelect: _selectDestination,
+                                        onOpenFavorite:
+                                            (page, {seed, fields}) => _open(
+                                              page,
+                                              seed: seed,
+                                              fields: fields,
+                                            ),
+                                        onSearch: _openSearch,
+                                        onSettings: () => _open(22),
+                                        onCycleTheme: _cycleTheme,
+                                        onToggleCollapsed: _toggleSidebar,
+                                      ),
+                                    if (hasRail)
+                                      _ShellNavigationRail(
+                                        l10n: l10n,
+                                        selected: destination,
+                                        onSelect: _selectDestination,
+                                        onSearch: _openSearch,
+                                        onSettings: () => _open(22),
+                                        onCycleTheme: _cycleTheme,
+                                      ),
+                                    Expanded(child: content),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      PositionedDirectional(
+                        start: 0,
+                        end: 0,
+                        bottom: 16,
+                        child: SolveStatusBar(l10n: l10n),
+                      ),
+                    ],
                   ),
-                  PositionedDirectional(
-                    start: 0,
-                    end: 0,
-                    bottom: 16,
-                    child: SolveStatusBar(l10n: l10n),
-                  ),
-                ],
+                ),
               ),
+              bottomNavigationBar: compact
+                  ? _ShellNavigationBar(
+                      l10n: l10n,
+                      selected: destination ?? 0,
+                      onSelect: _selectDestination,
+                    )
+                  : null,
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -191,7 +191,7 @@ mixin _ModelManagerActions on _ModelManagerStateBase {
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: c.warning,
-                foregroundColor: Colors.black,
+                foregroundColor: c.card,
               ),
               onPressed: () => Navigator.of(context).pop(true),
               child: Text(_l.t('assistant.models.delete')),
@@ -418,5 +418,4 @@ mixin _ModelManagerActions on _ModelManagerStateBase {
       ),
     );
   }
-
 }
