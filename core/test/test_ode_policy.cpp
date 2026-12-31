@@ -1,6 +1,6 @@
 // Method-selection policy for linear non-homogeneous equations.
 //
-// The policy (docs/ode_method_selection.md): solve the complementary equation
+// The policy (docs/engine/ode_method_selection.md): solve the complementary equation
 // first; use undetermined coefficients when the coefficients are constant and
 // the forcing is eligible; use variation of parameters otherwise; keep
 // non-elementary integrals exact; do not route constant-coefficient equations

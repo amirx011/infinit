@@ -5,7 +5,7 @@ are run from the repository root.
 
 | Folder | Purpose | Scripts |
 |---|---|---|
-| `common/` | Engine, tests, release metadata, assets, shared staging | `build_core.sh`, `run_tests.sh`, `run_corpus.sh`, `gen_app_version.sh`, `bump_version.py`, `fetch_onnxruntime.sh`, `fetch_scanner_model.sh`, `stage_scanner_model.sh`, `audit_higher_order.py` |
+| `common/` | Engine, tests, release metadata, assets, shared staging | `build_core.sh`, `run_tests.sh`, `run_corpus.sh`, `gen_app_version.sh`, `bump_version.py`, `fetch_onnxruntime.sh`, `fetch_scanner_model.sh`, `stage_scanner_model.sh`, `audit_higher_order.py`, `build_knowledge_index.py` |
 | `linux/` | Linux desktop build, install, packaging | `build_linux.sh`, `setup_gtk_sysroot.sh`, `install_linux.sh`, `uninstall_linux.sh`, `package_linux.sh`, `package_deb.sh`, `package_rpm.sh`, `package_appimage.sh`, `infinit.desktop` |
 | `android/` | Android native engine, APKs, signing | `build_android.sh`, `build_android_apks.sh`, `fetch_onnxruntime_android.sh`, `verify_apk_signature.sh` |
 | `windows/` | Windows build and installer | `build_windows.ps1`, `build_windows.cmd`, `installer.iss` |

@@ -1062,10 +1062,5 @@ ThemeData buildOdeTheme({
 }
 
 BoxDecoration pageBackground(OdeColors c) => BoxDecoration(
-  gradient: LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [c.backgroundAlt, c.background, c.background],
-    stops: const [0, 0.5, 1],
-  ),
+  color: c.background,
 );

@@ -179,7 +179,7 @@ class _LicencesPageState extends State<LicencesPage> {
                           children: [
                             Expanded(
                               child: Text(
-                                'llama.cpp · ggml · ONNX Runtime · stb · OpenCV',
+                                'llama.cpp · ggml · ONNX Runtime · stb',
                                 style: theme.bodyMedium,
                               ),
                             ),

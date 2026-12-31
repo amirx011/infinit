@@ -772,7 +772,7 @@ Result solveODE(const std::string& input, const OdeOptions& opt) {
                             ? std::vector<std::string>()
                             : firstOrderForms(yp, formM, formN, b.x, b.y);
         // Canonical first-order catalogue, simplest and most specific first
-        // (docs/classification_order.md): separable → exact → linear →
+        // (docs/engine/classification_order.md): separable → exact → linear →
         // Bernoulli → homogeneous → exact via integrating factor → Riccati →
         // linear substitution.  The first family that matches owns the answer.
         //

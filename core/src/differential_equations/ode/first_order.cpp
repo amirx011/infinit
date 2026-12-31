@@ -986,7 +986,7 @@ Ex stripAbs(const Ex& e) {
 
 // Exact equation from M dx + N dy = 0.  When allowIntegratingFactor is false
 // only the exactness test runs, so the caller can place the integrating-factor
-// search later in the catalogue (see docs/classification_order.md).
+// search later in the catalogue (see docs/engine/classification_order.md).
 bool tryExact(Builder& b, const Ex& F, const Ex& M, const Ex& N, bool fromForm,
                      bool allowIntegratingFactor) {
     Ex My = simplify(diff(M, b.y));

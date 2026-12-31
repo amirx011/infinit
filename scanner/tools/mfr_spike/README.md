@@ -1,9 +1,11 @@
 # Scanner v2 accuracy spike
 
-Nothing here ships. This is the measurement gate the scanner-v2 proposal has to
-pass before the classical pipeline is touched: an off-the-shelf formula
-recogniser is run over our own labelled images and scored against the same
-ground truth the current scanner already scores 12/12 on.
+Nothing here ships. This is the historical measurement gate that led to the
+scanner's current on-device neural reader: an off-the-shelf formula recogniser
+was run over our own labelled images and scored against the same ground truth
+the former template-based scanner scored 12/12 on. The old template pipeline
+has since been removed; the current scanner uses the bundled INT8 ONNX
+encoder/decoder described in [`../../README.md`](../../README.md).
 
 ## Why
 

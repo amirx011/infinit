@@ -398,41 +398,6 @@ try {
         Copy-Item (Join-Path $OrtRoot 'lib\onnxruntime.dll') (Join-Path $bundle 'onnxruntime.dll') -Force
     }
 
-    # libodecore.dll links OpenCV when it is present, so its runtime DLLs must
-    # travel with the bundle. Without them the engine cannot load at all, which
-    # would take the solver down with the scanner. A static OpenCV build needs
-    # nothing here, so a missing match is a warning, not a failure.
-    Write-Step 'Bundling OpenCV runtime DLLs'
-    $opencvRoots = @()
-    if ($env:OpenCV_DIR) { $opencvRoots += $env:OpenCV_DIR }
-    if (Test-Path 'C:\tools\opencv') { $opencvRoots += 'C:\tools\opencv' }
-    $seen = @{}
-    foreach ($opencvRoot in $opencvRoots) {
-        if (-not (Test-Path $opencvRoot)) { continue }
-        $candidates = Get-ChildItem -Path $opencvRoot -Filter 'opencv*.dll' -Recurse -File `
-            -ErrorAction SilentlyContinue |
-            Where-Object {
-                # Only the 64-bit runtime. The debug world DLL ends in "d.dll"
-                # and the Java bindings are never loaded by the app, yet each
-                # one would add tens of megabytes to the installer.
-                $_.FullName -notmatch '\\x86\\' -and
-                $_.Name -notmatch 'd\.dll$' -and
-                $_.Name -notmatch '^opencv_java'
-            } |
-            Sort-Object FullName -Descending
-        foreach ($runtimeDll in $candidates) {
-            if ($seen.ContainsKey($runtimeDll.Name)) { continue }
-            $seen[$runtimeDll.Name] = $true
-            Copy-Item $runtimeDll.FullName (Join-Path $bundle $runtimeDll.Name) -Force
-            Write-Host "    $($runtimeDll.Name)"
-        }
-        if ($seen.Count -gt 0) { break }
-    }
-    if ($seen.Count -eq 0) {
-        Write-Warning ('No OpenCV runtime DLLs were found. The app still runs, ' +
-            'but the in-app camera will report that it is unavailable.')
-    }
-
     Write-Step 'Staging legal notices and canonical licenses'
     foreach ($legalFile in @('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md')) {
         $src = Join-Path $Root $legalFile

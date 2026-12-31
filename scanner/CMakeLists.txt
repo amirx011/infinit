@@ -9,24 +9,12 @@ set(SCANNER_SOURCES
     src/image.cpp
     src/stb_impl.cpp
     src/ink.cpp
-    src/camera.cpp
     src/scanner_api.cpp
 )
 
-# OpenCV is not a scanner dependency. The only remaining consumer is the
-# desktop camera feed (videoio/imgcodecs), and it is optional: without OpenCV
-# the library still builds and the camera entry points are stubs. Android uses
-# Camera2 in the app, so it never needs OpenCV here.
-set(INFINIT_SCANNER_VIDEO OFF)
-if(NOT ANDROID)
-  find_package(OpenCV QUIET COMPONENTS core imgproc videoio imgcodecs)
-  if(OpenCV_FOUND)
-    set(INFINIT_SCANNER_VIDEO ON)
-    message(STATUS "Scanner camera: ON (OpenCV ${OpenCV_VERSION})")
-  else()
-    message(STATUS "Scanner camera: OFF (OpenCV not found)")
-  endif()
-endif()
+# The scanner has no camera dependency. Android draws its Camera2 preview in
+# the app (CameraPreview.kt); desktop scans come from a photo, the handwriting
+# board or the keyboard.
 
 find_package(Threads REQUIRED)
 
@@ -53,11 +41,6 @@ endif()
 add_library(infinit_scanner STATIC ${SCANNER_SOURCES})
 target_include_directories(infinit_scanner PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(infinit_scanner PUBLIC Threads::Threads)
-if(INFINIT_SCANNER_VIDEO)
-  target_include_directories(infinit_scanner PUBLIC ${OpenCV_INCLUDE_DIRS})
-  target_link_libraries(infinit_scanner PUBLIC ${OpenCV_LIBS})
-  target_compile_definitions(infinit_scanner PUBLIC INFINIT_SCANNER_VIDEO=1)
-endif()
 if(ONNXRUNTIME_INCLUDE_DIR AND ONNXRUNTIME_LIBRARY)
   target_include_directories(infinit_scanner PRIVATE ${ONNXRUNTIME_INCLUDE_DIR})
   target_link_libraries(infinit_scanner PUBLIC ${ONNXRUNTIME_LIBRARY})
@@ -87,10 +70,6 @@ if(SCANNER_BUILD_TESTS)
   add_executable(scanner_ink_test tests/test_ink.cpp)
   target_link_libraries(scanner_ink_test PRIVATE infinit_scanner)
   add_test(NAME scanner_ink COMMAND scanner_ink_test)
-
-  add_executable(scanner_camera_test tests/test_camera.cpp)
-  target_link_libraries(scanner_camera_test PRIVATE infinit_scanner)
-  add_test(NAME scanner_camera COMMAND scanner_camera_test)
 
   add_executable(scanner_image_test tests/test_image.cpp)
   target_link_libraries(scanner_image_test PRIVATE infinit_scanner)

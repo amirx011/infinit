@@ -13,9 +13,9 @@ void main() {
     I18n.instance = await I18n.load();
   });
 
-  testWidgets('the source sheet offers every way in', (tester) async {
-    // Camera is offered on every desktop and mobile build now; a built library
-    // without videoio says so on the camera page instead of hiding the source.
+  testWidgets('the source sheet offers every Android way in', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await tester.pumpWidget(
       MaterialApp(
         theme: buildOdeTheme(dark: false),
@@ -127,6 +127,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final l10n = const L10n(Locale('en'));
+      expect(find.text(l10n.t('scan.source.camera')), findsNothing);
       expect(find.text(l10n.t('scan.source.paste')), findsOneWidget);
       expect(find.text(l10n.t('scan.import.drop_hint')), findsOneWidget);
 

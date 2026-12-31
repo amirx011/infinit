@@ -1,11 +1,11 @@
-"""Run the examples printed in README.md and docs/*.md against the real core.
+"""Run the examples printed in README.md and docs/**/*.md against the real core.
 
 Three kinds of claim are executable:
 
-1. every ```json request block in the documentation (``docs/api.md``);
-2. every ODE listed under "Sample inputs" in ``docs/expressions.md``;
-3. the method/classification claims in ``docs/ode_method_selection.md`` and
-   ``docs/classification_order.md``, encoded as (input, type, method,
+1. every ```json request block in the documentation (``docs/engine/api.md``);
+2. every ODE listed under "Sample inputs" in ``docs/engine/expressions.md``;
+3. the method/classification claims in ``docs/engine/ode_method_selection.md`` and
+   ``docs/engine/classification_order.md``, encoded as (input, type, method,
    closed_form).
 
 The script also refuses README text that still describes the removed template
@@ -32,7 +32,7 @@ DOCS = [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
 # Historical design plans and store copy are not the current contract.
 SKIP = ("store", "scanner")
 
-# Claims from docs/ode_method_selection.md and docs/classification_order.md.
+# Claims from docs/engine/ode_method_selection.md and docs/engine/classification_order.md.
 METHOD_CLAIMS = [
     ("y'' + 3y' + 2y = 0", "linear_cc", "characteristic_equation", True),
     ("y'' - 3y' + 2y = exp(x)", "linear_cc", "undetermined_coefficients", True),
@@ -122,18 +122,18 @@ def _json_requests(engine: Engine, problems: list[str]) -> int:
 
 
 def _sample_equations(engine: Engine, problems: list[str]) -> int:
-    path = ROOT / "docs" / "expressions.md"
+    path = ROOT / "docs" / "engine" / "expressions.md"
     text = path.read_text(encoding="utf-8")
     # The marker keeps this script free of non-English prose (the i18n guard
     # scans python/ for it) while the section title stays Persian.
     marker = "<!-- doc-test: samples -->"
     if marker not in text:
-        problems.append("docs/expressions.md: sample-input marker is missing")
+        problems.append("docs/engine/expressions.md: sample-input marker is missing")
         return 0
     section = text.split(marker, 1)[1]
     block = re.search(r"```\s*\n(.*?)```", section, re.S)
     if not block:
-        problems.append("docs/expressions.md: sample-input block is missing")
+        problems.append("docs/engine/expressions.md: sample-input block is missing")
         return 0
     count = 0
     for line in block.group(1).splitlines():
@@ -145,7 +145,7 @@ def _sample_equations(engine: Engine, problems: list[str]) -> int:
         problems.extend(validate_response(response, f"expression {equation}"))
         if not response.get("ok"):
             problems.append(
-                f"docs/expressions.md sample {equation!r} failed: "
+                f"docs/engine/expressions.md sample {equation!r} failed: "
                 f"{response.get('error_code')}"
             )
     return count

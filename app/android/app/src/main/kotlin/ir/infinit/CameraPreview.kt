@@ -105,7 +105,8 @@ class CameraPreviewController(
     }
 
     // MainActivity forwards the permission result here. A denied request is a
-    // normal answer, not an exception: the page offers the system camera.
+    // normal answer, not an exception: the page shows its camera-unavailable
+    // state with a retry action.
     fun onPermissionResult(requestCode: Int, grantResults: IntArray) {
         if (requestCode != permissionRequest) return
         val pending = pendingStart ?: return

@@ -1,4 +1,4 @@
-"""Replay every runnable example in docs/input-guide.md against the real core.
+"""Replay every runnable example in docs/input/guide.md against the real core.
 
 The input guide is task-oriented, so its examples are printed as two-column
 tables: the cell text and the answer the notebook shows.  This script reads
@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT / "python" / "bughunt"))
 
 from harness import Engine  # noqa: E402
 
-GUIDE = ROOT / "docs" / "input-guide.md"
+GUIDE = ROOT / "docs" / "input" / "guide.md"
 
 # Tables under these headings are executable.  Prose tables elsewhere explain
 # classifications, error messages and the action list, which are not examples.

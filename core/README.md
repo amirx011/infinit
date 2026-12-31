@@ -27,15 +27,16 @@ domain lives in `src/algebra/linear_algebra/`:
 - `linalg.cpp`, `core_topics.cpp`, `decompositions.cpp`, `extensions.cpp`,
   `numeric_methods.cpp`, `numeric_decompositions.cpp`, `numeric_spectral.cpp`,
   `games_and_spectral.cpp` — exact rational workbenches and dense numerical
-  tools (`numeric_methods.cpp` keeps iterative solvers, linear programming and
-  matrix games; `numeric_decompositions.cpp` covers positive definite, SVD
-  helpers and norms; `numeric_spectral.cpp` covers power iteration and QR);
-- `advanced.cpp` — public `linalg_adv` sparse-solve API; the matrix,
-  decomposition, eigenvalue, preconditioner and iterative implementations live
-  in the sibling `advanced_*.cpp` units;
-- `advanced_common.cpp`, `advanced_complex.cpp`, `advanced_schur.cpp`,
-  `advanced_forms.cpp`, `advanced_jordan.cpp`, `advanced_sparse.cpp`,
-  `advanced_functions.cpp` — the advanced numerical layer;
+  tools; other workbench units: `core_helpers.cpp`, `matrix_dynamics_*.cpp`,
+  `optimization.cpp`, `structured_analysis.cpp`, `tensor_calculus.cpp`,
+  `vector_applications.cpp`;
+- `advanced.cpp` — public `linalg_adv` sparse-solve API; sibling `advanced_*.cpp`
+  units: `advanced_common.cpp`, `advanced_complex.cpp`,
+  `advanced_dense_decompositions.cpp`, `advanced_eigenvalues.cpp`,
+  `advanced_exact_topics.cpp`, `advanced_forms.cpp`, `advanced_functions.cpp`,
+  `advanced_jordan.cpp`, `advanced_schur.cpp`, `advanced_sparse.cpp`,
+  `advanced_sparse_complex.cpp`, `advanced_sparse_iterative.cpp`,
+  `advanced_sparse_matrix.cpp`, `advanced_sparse_preconditioners.cpp`;
 - `advanced_topics.cpp` — the ten educational workbench topics;
 - `advanced_linear.hpp` is the public advanced API and
   `advanced_linear_detail.hpp` keeps internal helpers private.
@@ -47,13 +48,13 @@ through `syncVerified(r)`.
 
 ## Advanced linear algebra
 
-### Phase 1 — complex and Hermitian foundations
+### Complex and Hermitian foundations
 
 `complexQr`, `complexCholesky`, `hermitianEigen`, `adjoint`, `isHermitian` and
 `isUnitary` work on `std::complex<double>` matrices. The complex parser accepts
 `i` or `j`; matrices use `;` between rows and `,` between entries.
 
-### Phase 2 — normal and spectral forms
+### Normal and spectral forms
 
 `complexSchur`, `polarDecomposition`, `qzDecomposition` and
 `jordanDecomposition` return the factors used by the workbenches. Jordan form
@@ -61,7 +62,7 @@ clusters eigenvalues on the Schur diagonal, finds rank-revealing nullspace
 chains with SVD and works through the defective real and complex conjugate
 cases.
 
-### Phase 3 — sparse and structured solvers
+### Sparse and structured solvers
 
 `ldltDecomposition` is a symmetric-indefinite Bunch–Kaufman factorization with
 1×1 and 2×2 pivots. `sparsePreconditionedSolve` accepts `ic0`, `ilu0`, `auto`
@@ -70,7 +71,7 @@ or no preconditioner and drives `sparseCg`, `sparseBiCGStab` or `sparseGmres`.
 `randomizedSvd` is the HMT11 range finder with deterministic `std::mt19937`
 sampling, optional oversampling and power iterations.
 
-### Phase 4 — regularization, equations and functions
+### Regularization, equations and functions
 
 `tikhonovSolve` and `tsvdSolve` use the SVD filter factors. `solveSylvester`
 uses complex Schur triangular solves; `solveRiccatiCare` uses the Hamiltonian

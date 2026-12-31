@@ -1,6 +1,6 @@
-// Public C ABI boundary tests: null/empty inputs, small buffers, cancellation,
-// removed-session stubs and camera error ownership.  The recognizer model is
-// not loaded, so these run on every build configuration.
+// Public C ABI boundary tests: null/empty inputs, small buffers, cancellation
+// and removed-session stubs.  The recognizer model is not loaded, so these run
+// on every build configuration.
 #include <cstdint>
 #include <cstring>
 #include <iostream>
@@ -51,15 +51,6 @@ int scanner_load_ink_prototypes(const uint8_t* data, std::size_t size);
 std::size_t scanner_ink_prototype_count(void);
 void scanner_clear_ink_prototypes(void);
 uint8_t* scanner_export_ink_prototypes(std::size_t* out_length);
-int scanner_camera_available(void);
-int scanner_camera_start(int max_long_side);
-void scanner_camera_stop(void);
-int scanner_camera_running(void);
-int scanner_camera_width(void);
-int scanner_camera_height(void);
-int32_t scanner_camera_frame(uint8_t* out, int32_t capacity);
-int32_t scanner_camera_frame_capacity(void);
-char* scanner_camera_error(void);
 int scanner_model_load(const char* dir, int threads);
 char* scanner_model_info(void);
 char* scanner_read_neural(const uint8_t* data, std::size_t size, int top_n);
@@ -223,39 +214,6 @@ void testMiscStubsAndHandles() {
             contains(scanner_version(), "infinit-scanner"));
 }
 
-void testCameraAbiAndErrorOwnership() {
-  scanner_camera_stop();
-  scanner_camera_stop();
-  check("closed camera is not running", scanner_camera_running() == 0);
-  check("closed camera reports zero size",
-        scanner_camera_width() == 0 && scanner_camera_height() == 0);
-  uint8_t buffer[8] = {0};
-  check("camera_frame rejects null buffer", scanner_camera_frame(nullptr, 0) == -1);
-  check("camera_frame rejects zero capacity",
-        scanner_camera_frame(buffer, 0) == -1);
-  check("camera_frame rejects negative capacity",
-        scanner_camera_frame(buffer, -4) == -1);
-  check("camera_frame with tiny closed buffer reports no frame",
-        scanner_camera_frame(buffer, 1) == -2);
-  check("camera_frame_capacity is non-negative",
-        scanner_camera_frame_capacity() >= 0);
-  const int available = scanner_camera_available();
-  check("camera_available returns a boolean", available == 0 || available == 1);
-
-  // scanner_camera_error hands out malloc-owned memory; scanner_free must
-  // release every copy without leaking under ASan/LSan.
-  for (int i = 0; i < 3; ++i) {
-    char* message = scanner_camera_error();
-    check("camera_error returns an owned copy", message != nullptr);
-    if (message != nullptr) {
-      const std::string copy(message);
-      scanner_free(message);
-      check("camera_error copy is NUL terminated",
-            copy.size() == std::strlen(copy.c_str()));
-    }
-  }
-}
-
 }  // namespace
 
 int main() {
@@ -263,7 +221,6 @@ int main() {
   testSessionStubs();
   testCancelAndStage();
   testMiscStubsAndHandles();
-  testCameraAbiAndErrorOwnership();
   std::cout << (failures == 0 ? "ok\n"
                               : "failures: " + std::to_string(failures) + "\n");
   return failures == 0 ? 0 : 1;

@@ -6,11 +6,9 @@ TOOLCHAINS="${TOOLCHAINS:-$HOME/toolchains}"
 FLUTTER_BIN="${FLUTTER_BIN:-$TOOLCHAINS/flutter-sdk/bin}"
 MODE="${MODE:-release}"
 
-# The Linux bundle ships the scanner without the desktop camera. videoio and
-# imgcodecs pull FFmpeg/GStreamer and distro-specific image libraries into the
-# bundle, which is exactly how a release ends up needing an Ubuntu-only
-# libjpeg.so.8 on Fedora.
-export ODE_SCANNER_VIDEO="${ODE_SCANNER_VIDEO:-OFF}"
+# The Linux build has no in-app camera; the scanner is photo and handwriting
+# only, so the engine needs no image/video library and the bundle stays free of
+# distro-specific FFmpeg/GStreamer dependencies.
 # The recognizer is the only reader; keep the native build in sync with the
 # Dart defines below.
 export INFINIT_RECOGNIZER="${INFINIT_RECOGNIZER:-1}"
@@ -85,11 +83,9 @@ fi
 
 BUNDLE="$ROOT/app/build/linux/x64/$MODE/bundle"
 
-# libodecore links OpenCV only when ODE_SCANNER_VIDEO builds the desktop
-# camera; release bundles turn it off.  When it is on, its runtime dependencies
-# travel with the bundle, because distro SONAMEs differ (Fedora ships .413,
-# Ubuntu 22.04 .4.5d) and linking one distro's copy makes the engine unloadable
-# on every other one.
+# The shared engine and its bundled runtime libraries live beside the Flutter
+# runner; distro SONAMEs differ, so copy the build's own library into the
+# bundle instead of relying on host paths.
 mkdir -p "$BUNDLE/lib"
 cp -L "$(readlink -f "$ROOT/core/build/lib/libodecore.so")" \
   "$BUNDLE/lib/libodecore.so.0"
@@ -213,9 +209,9 @@ if [[ -e "$BUNDLE/lib/libflexiblas.so.3" ]]; then
   fi
 fi
 
-# The Flutter runner and any OpenCV camera libraries must keep using the distro
-# GTK and image stack. Catching a bundled system library here prevents the
-# Ubuntu-only soname failure from reaching a release.
+# The Flutter runner and its libraries must keep using the distro GTK and image
+# stack. Catching a bundled system library here prevents the Ubuntu-only soname
+# failure from reaching a release.
 for forbidden in libgtk-3.so* libglib-2.0.so* libgdk-3.so* \
                  libgdk_pixbuf-2.0.so* libjpeg.so* libpng*.so* \
                  libpcre*.so* libfontconfig.so* libfreetype.so* \

@@ -59,35 +59,24 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
   `scanner_page.dart`, its test). `ScannerLabPage` remains for diagnostics only.
 - Matrices use the rows × columns grid (`matrix_input.dart`), never `;`/`,`
   text entry.
-- The source sheet offers camera, gallery, handwriting board and type. Do not
-  gate the camera option on `Platform.isAndroid`: the library reports support
-  at runtime, and desktop has a real in-app camera too.
+- The source sheet offers Camera only on Android; gallery, handwriting and
+  typing are available everywhere, and desktop adds paste. `scanExpression`
+  treats a `ScanSource.camera` request off Android as no preset source and
+  opens the source sheet, so Home/notebook Scan actions still work on desktop.
 
-## Camera: in-app on every platform
+## Camera: Android-only in-app Camera2
 
 - Android: Camera2 + `SurfaceProducer` texture, channel `ir.infinit/camera`
   (`previewStart`, `previewCapture`, `previewZoom`, `previewTorch`,
   `previewFocus`, `previewStop`). No `ACTION_IMAGE_CAPTURE`, no FileProvider.
-- Linux/Windows: the scanner library owns an OpenCV `videoio` grab thread and
-  the app polls its newest JPEG frame (`DesktopCamera` in
-  `app/lib/src/features/scanner/camera/desktop_camera.dart`). Preview is `Image.memory`; there
-  is no camera plugin.
-- The shared `camera.dart` system-camera shim and the `capturePhoto` channel
-  were deleted. The app must never leave itself for a photo.
-- C ABI (desktop): `scanner_camera_available`, `scanner_camera_start`,
-  `scanner_camera_stop`, `scanner_camera_running`, `scanner_camera_width`,
-  `scanner_camera_height`, `scanner_camera_frame`,
-  `scanner_camera_frame_capacity`, `scanner_camera_error`.
-  `scanner_camera_error` returns a malloc-duplicated string owned by the
-  caller and released with `scanner_free`.
-  `scanner_camera_frame` returns the byte count, `0` before the first frame,
-  `-1` when the buffer is too small and `-2` when no camera was started. Use
-  `int32_t`, not `long`, in the ABI (Windows LLP64).
-- The grab thread delivers about 12 fps and the shutter takes the newest frame.
-  The buffer is allocated at start; if a frame outgrows it, Dart reallocates on
-  `-1` using the current capacity. Do not assume the first capacity is final.
-- `cameraStop()` is idempotent and joins the thread. A static guard stops the
-  feed before process teardown.
+- Linux/Windows have no in-app camera: `CameraScanPage` talks only to the
+  Android Camera2 channel, and the source sheet hides Camera off Android.
+  Desktop scanning uses a photo, the handwriting board or typed input.
+- The shared `camera.dart` system-camera shim, the `capturePhoto` channel and
+  the desktop OpenCV/`desktop_camera.dart` feed were removed. The app must
+  never leave itself for a photo and desktop builds link no OpenCV.
+- The C ABI has no camera entry points; `scanner_camera_*` and
+  `scanner/src/camera.{hpp,cpp}` were removed with the desktop camera.
 - Shutter flow: capture -> `ScannerEngine.read` -> **confirmation card**
   (`scan_confirm.dart`) -> `Insert` / `Review` / `Retake`. Nothing reaches the
   field before `Insert`.
@@ -99,26 +88,21 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
 - `Review` pushes the normal `ScanFlowPage`; cancelling it returns to the card,
   and `Retake` inside review keeps the camera open. A matrix reading inserts
   `parts['matrix']`, not the parser text.
-- If a build has no `videoio` or no device, the camera page shows a clear
-  "camera unavailable" state with a retry; the source sheet still works.
+- If Android reports no camera, a permission denial or a failed start, the
+  camera page shows a clear "camera unavailable" state with a retry; the
+  source sheet, gallery, handwriting and typing still work.
 
-## Build gating and Windows packaging
+## Build dependencies and packaging
 
-- `INFINIT_SCANNER_VIDEO` is set only on desktop when one
-  `find_package(OpenCV ... COMPONENTS core imgproc videoio imgcodecs)` call
-  succeeds. Never mix an imported `opencv_videoio` target with a fallback
-  `OpenCV_LIBS` that lacks it; that links undefined symbols. On failure, fall
-  back to `core imgproc` and compile the camera stubs.
-- Windows: copy the 64-bit release OpenCV DLLs next to `odecore.dll`
-  (`scripts/windows/build_windows.ps1`). Exclude `x86`, debug `*d.dll` and
-  `opencv_java*.dll`; they add ~180 MB and nothing loads them. The installer
-  and portable zip include the whole bundle.
-- The release CI's `choco install opencv` is `continue-on-error`. If it fails,
-  the Windows app still builds but has no scanner/camera; check the job's
-  "Install OpenCV (optional)" step when a Windows bug is reported.
-- Linux bundles ship `libodecore.so` but not OpenCV itself; the target machine
-  needs the system `libopencv_{core,imgproc,videoio,imgcodecs}` libraries. This
-  is a pre-existing constraint, not a new regression.
+- The scanner has no OpenCV, `videoio` or `imgcodecs` dependency. Neither
+  `scanner/CMakeLists.txt` nor `core/CMakeLists.txt` probes or links OpenCV;
+  there is no `ODE_SCANNER_VIDEO` option and no camera C++ source.
+- Android uses Camera2 inside the app and never links OpenCV. Image decode,
+  EXIF orientation and resizing are hand-written over `stb_image`.
+- Windows and Linux releases ship no OpenCV DLLs or system OpenCV libraries;
+  desktop scanning is photo and handwriting only. `build_windows.ps1` bundles
+  only the engine, ONNX Runtime (when the recognizer is enabled) and the
+  optional assistant runtime.
 
 ## Tests that pin the scanner
 
@@ -129,14 +113,11 @@ cd app && flutter analyze && flutter test
 python3 -m pytest python/tests/test_i18n_guard.py -q # 8 tests
 ```
 
-- `scanner/tests/test_camera.cpp` pins the closed-feed contract and the
-  supported/unsupported split. It never opens a device.
-- `app/test/camera_page_test.dart` drives the platform channel and passes
-  `useDesktopFeed: false`, because the test host is Linux and would otherwise
-  open the real desktop path.
+- `app/test/camera_page_test.dart` drives the Android Camera2 platform channel.
 - `app/test/scan_confirm_test.dart` pins insert/review/retake, the weak-reading
   order and the no-reading state.
-- `app/test/scan_flow_test.dart` expects the camera source on every platform.
+- `app/test/scan_flow_test.dart` expects the camera source on Android and its
+  absence on desktop (with paste offered there instead).
 - `app/test/domain_layout_test.dart` pins the domain roots, rejects the
   retired flat folders, resolves every relative import/export/`part`, and
   checks that `models.dart` stays an export barrel.

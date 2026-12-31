@@ -1,132 +1,71 @@
 # Infinit Math Scanner
 
-Photo of a printed formula or strokes from the in-app board → Infinit
-expression plus named workbench fields.
+Photo of a printed formula or strokes from the in-app board → Infinit expression plus named workbench fields.
+The module is one on-device neural reader compiled into `libodecore.so`. It needs no Flutter, font or external image library and runs fully offline: `stb_image` decodes the page and ONNX Runtime executes the INT8 encoder and decoder. The old classical template pipeline is gone; only the neural reader remains.
 
-The module is one on-device neural reader. It is compiled into
-`libodecore.so`, needs no Flutter, font or image library at runtime, and runs
-fully offline: `stb_image` decodes the page and ONNX Runtime executes the INT8
-encoder and decoder. The old classical template pipeline is gone; only the
-on-device neural reader remains.
+## Capabilities
 
-## Status
-
-| Stage | State |
-|---|---|
-| Decode (PNG/JPEG/BMP/WebP/TIFF/GIF), EXIF orientation, area-average downscale | done |
-| 384×384 model input, grayscale, no binarisation | done |
-| INT8 ONNX vision encoder + greedy LaTeX decoder | done |
-| Optional beam for whole-expression alternatives (`top_n > 1`) | done |
-| Deterministic LaTeX → Infinit text, `kind`, `parts` (in `core/src/foundation/presentation/latex_doc.cpp`) | done |
-| Structure: fractions, roots, powers, sums, integrals, limits, systems, matrices | done |
-| Handwriting board: `decodeInk` + `renderInkClean` → same recognizer | done |
-| Cancellation and per-stage timing (`scanner_cancel`, `scanner_stage`) | done |
-| Photo, gallery, board, crop and review UI | done |
-| Android, Linux and Windows packaging | Android/Linux done; Windows opt-in |
+- Decode PNG, JPEG, BMP, TGA and GIF with `stb_image`, apply JPEG EXIF orientation and area-average downscale to 384×384 grayscale (no binarisation); the bundled `STBI_ONLY_*` set is deliberately small.
+- INT8 ONNX vision encoder plus greedy LaTeX decoder (max length 192); `top_n > 1` adds beam alternatives for the review sheet.
+- Deterministic LaTeX → Infinit conversion for `kind` and `parts` in `core/src/foundation/presentation/latex_doc.cpp`, covering fractions, roots, powers, sums, integrals, limits, systems and matrices.
+- Handwriting board: `decodeInk` + `renderInkClean` feed the same recognizer.
+- Cancellation and per-stage timing (`scanner_cancel`, `scanner_stage`).
+- Photo, gallery, Android camera, board, crop and review UI.
+- Packaging: Android and Linux include the reader; Windows is opt-in with `INFINIT_RECOGNIZER=1`. A Windows build without it ships no reader and its entry points report the reader unavailable.
 
 Measured on the committed corpus:
 
-- 36/36 bundled PNG/photo pairs read exactly end to end through Dart
-  (`app/test/scanner_neural_read_test.dart`).
+- 36/36 bundled PNG/photo pairs read exactly end to end through Dart (`app/test/scanner_neural_read_test.dart`).
 - 48/48 on the C++ INT8 path, 324/324 on the LaTeX round-trip suite.
-- Android arm64 phone: 36/36 exact through the installed app, ≈0.77 s per
-  reading.
+- Android arm64 phone: 36/36 exact through the installed app, ≈0.77 s per reading.
 
-The model is not claimed to reach 90–100% on arbitrary handwritten pages.
-Every reading is confirmed by the user and can be edited, replaced from an
-alternative, or retyped.
+This small synthetic corpus is not a claim of 90–100% on arbitrary handwritten pages. Every reading is confirmed by the user and can be edited, replaced from an alternative, or retyped.
 
 ## App integration
 
-The scanner is part of the same `libodecore.so` the rest of the app uses. The
-exported C entry points are:
+The scanner shares `libodecore.so` with the rest of the app. Exported C entries:
 
 ```c
-/* Reader. Every call returns a malloc'd JSON string; the caller frees it. */
-char*    scanner_read(const unsigned char* data, size_t size);
-char*    scanner_read_neural(const unsigned char* data, size_t size, int top_n);
-char*    scanner_read_ink(const unsigned char* data, size_t size);
-char*    scanner_read_handwriting(const unsigned char* data, size_t size);
-void     scanner_free(char* text);
-
-/* Recognizer lifecycle. */
-int      scanner_model_load(const char* dir, int threads);
-char*    scanner_model_info(void);                     /* caller frees */
-void     scanner_cancel(void);
-int      scanner_stage(void);
-const char* scanner_version(void);
-
-/* Desktop camera feed (OpenCV only when ODE_SCANNER_VIDEO is built). */
-int      scanner_camera_available(void);
-int      scanner_camera_start(int max_long_side);
-void     scanner_camera_stop(void);
-int      scanner_camera_running(void);
-int      scanner_camera_width(void);
-int      scanner_camera_height(void);
-long     scanner_camera_copy_frame(unsigned char* out, size_t capacity);
-size_t   scanner_camera_frame_capacity(void);
-char*    scanner_camera_error(void);                   /* caller frees */
+/* Reader: each returns a malloc'd JSON string released with scanner_free. */
+char* scanner_read(const unsigned char* data, size_t size); char* scanner_read_neural(const unsigned char* data, size_t size, int top_n);
+char* scanner_read_ink(const unsigned char* data, size_t size); char* scanner_read_handwriting(const unsigned char* data, size_t size);
+void scanner_free(char* text);
+/* Lifecycle: stage 0 idle, 1 preparing, 3 recognizing, 6 done; version "infinit-scanner 0.3.0". */
+int scanner_model_load(const char* dir, int threads); char* scanner_model_info(void);
+void scanner_cancel(void); int scanner_stage(void); const char* scanner_version(void);
 ```
 
-The session, template-bank, prototype, override, debug-stage and merge/split
-symbols are still exported as ABI stubs. They return `0`, an empty JSON error
-or "unavailable" so an old caller cannot crash; the app no longer calls them.
+Android's in-app camera lives in the app (Camera2 over the `ir.infinit/camera`
+channel), not in the scanner C ABI; desktop builds have no in-app camera.
 
-`scanner_model_load` points the reader at a directory holding
-`encoder_model.onnx`, `decoder_model.onnx` and `vocab.txt`; the app stages the
-bundled weights into its private directory first. `threads = 0` means the
-platform default: 2 on Android, 4 on desktop. `top_n = 1` is the measured
-greedy default; above 1 runs a beam and returns the extra readings in
-`alternatives`. `scanner_model_info` reports
-`built without ONNX Runtime` when the build has no engine.
+Legacy session, template-bank, prototype, override, debug-stage and merge/split symbols remain exported as ABI stubs returning `0`, an empty JSON error or `"unavailable"`; the app no longer calls them. `scanner_read_handwriting` is a legacy alias for `scanner_read` (image bytes), not the ink entry point.
+
+`scanner_model_load` points the reader at a directory holding `encoder_model.onnx`, `decoder_model.onnx` and `vocab.txt`; the app stages the bundled weights into its private directory first. `threads = 0` means the platform default: 2 on Android, 4 on desktop. `top_n = 1` is the measured greedy default; above 1 runs a beam and returns extra readings in `alternatives`. `scanner_model_info` reports `built without ONNX Runtime` when the build has no engine. `scanner_cancel` sets an atomic flag that the next read clears; `scanner_stage` is atomic so the UI can name the running stage and cancel between stages.
 
 ## Output contract
 
 ```json
 {
-  "ok": true,
-  "status": "ok",
-  "engine": "onnx",
+  "ok": true, "status": "ok", "engine": "onnx", "kind": "sum", "parse_valid": true,
   "expression": "sum(1/(n^2), n=1, inf)",
   "latex": "\\sum_{n=1}^{\\infty} \\frac{1}{n^{2}}",
-  "kind": "sum",
   "parts": {"term": "1/(n^2)", "index": "n", "start": "1", "end": "inf"},
-  "confidence": 0.83,
-  "width": 384,
-  "height": 192,
+  "confidence": 0.83, "width": 384, "height": 192,
   "lines": ["sum(1/(n^2), n=1, inf)"],
   "timing_ms": {"preprocess": 12.0, "encode": 410.0, "decode": 340.0},
-  "warnings": [],
-  "alternatives": [],
-  "lineDetails": []
+  "warnings": [], "alternatives": []
 }
 ```
 
-`kind` is `expression`, `sum`, `integral`, `limit`, `system` or `matrix`. A
-matrix reading carries `parts.matrix` in the core's field syntax
-(`1, 2; 3, 4`), plus `parts.rows` and `parts.columns`. `status` is `ok`,
-`partial`, `failed` or `cancelled`; `partial` means text was produced but the
-core parser rejected it, so the LaTeX is still shown.
+`kind` is `expression`, `sum`, `integral`, `limit`, `system` or `matrix`. A matrix reading carries `parts.matrix` in the core's field syntax (`1, 2; 3, 4`) plus `parts.rows` and `parts.columns`. `status` is `ok`, `partial`, `failed` or `cancelled`; `partial` means text and LaTeX were produced but the core parser rejected them (`parse_valid` is false). Errors return `ok: false` with `status` and `error`. Alternatives carry converted `expression`, `latex`, `cost`, `valid`, `kind`, `parts` and `error`. `timing_ms` includes preprocess, encode and decode (legacy stage keys are zeroed); the app also accepts an optional `lineDetails` list.
 
 ## Ink input
 
-`scanner_read_ink` takes a little-endian buffer: `u32 width`, `u32 height`,
-`u32 strokeCount`, then per stroke `u32 pointCount` followed by `float32 x/y`
-pairs. `renderInkClean` stamps soft dark discs on a white page, adds margins
-and hands that image to the recognizer, so photo and ink share one model.
-`scanner_read_handwriting` is the old name for the same operation and is kept
-for ABI compatibility.
+`scanner_read_ink` takes little-endian bytes: `u32 width`, `u32 height`, `u32 strokeCount`, then per stroke `u32 pointCount` followed by `float32 x/y` pairs. Limits are 4096×4096 pixels, 600 strokes and 4096 points per stroke; malformed buffers and zero dimensions are rejected. `renderInkClean` stamps soft dark discs on a white page, adds margins and hands the image to the recognizer, so photo and ink share one model. Empty input reports `empty writing area`; a stroke document with no writeable strokes reports `the writing area is empty`.
 
 ## Flutter side
 
-`app/lib/src/features/scanner/engine/scanner_engine.dart` stages the three model files once in
-`load()` and runs each read in a background isolate. Reads are serialised
-because the native engine keeps a single ONNX session.
-`app/lib/src/features/scanner/flow/` holds the shared flow: source sheet,
-four-corner crop, review screen and alternatives; the camera, handwriting
-board, capture and matrix helpers live beside it under
-`app/lib/src/features/scanner/`. Any expression field can open it, and
-every matrix field in the curriculum renders a rows × columns grid.
+`app/lib/src/features/scanner/engine/scanner_engine.dart` stages the three model files once in `load()` and runs each read in a background isolate. Reads are serialised because the native engine keeps a single ONNX session. `app/lib/src/features/scanner/flow/` holds the shared flow: source sheet, four-corner crop, review screen and alternatives; the Android camera, handwriting board, capture and matrix helpers live beside it under `app/lib/src/features/scanner/`. Any expression field can open it, and every matrix field in the curriculum renders a rows × columns grid.
 
 ## Build and test
 
@@ -136,34 +75,19 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
       -DONNXRUNTIME_ROOT=third_party/onnxruntime
 cmake --build build -j4
 cd build && ctest --output-on-failure
-```
-
-The tests are `scanner_ink`, `scanner_camera` and `scanner_tokenizer`;
-`mfr_engine` is the standalone CLI used to benchmark a page.
-
-From the repository root:
-
-```sh
+# From the repository root:
 scripts/common/fetch_onnxruntime.sh      # Linux x86_64 runtime
 scripts/common/fetch_scanner_model.sh    # verified INT8 pair + vocab, ~31 MB
 scripts/common/run_tests.sh              # native, oracle, audits and Flutter
 ```
 
+The tests are `scanner_ink`, `scanner_image`, `scanner_api` and `scanner_tokenizer` (the tokenizer test exists only with ONNX Runtime); `mfr_engine` is the standalone ONNX CLI used to benchmark a page.
+
 ## Model files
 
-`data/model_v2/` holds the shipped pair and its metadata. The weights are
-fetched, never committed:
+`data/model_v2/` holds the staged pair and metadata; the weights are fetched, never committed: `encoder_model.onnx` (ViT-style vision encoder, 384×384 grayscale input), `decoder_model.onnx` (greedy/beam LaTeX decoder, max length 192), `vocab.txt` (tokenizer vocabulary) and `model_meta.json` (input size, special ids, thread defaults).
 
-| File | Purpose |
-|---|---|
-| `encoder_model.onnx` | ViT-style vision encoder, 384×384 grayscale input |
-| `decoder_model.onnx` | greedy/beam LaTeX decoder, max length 192 |
-| `vocab.txt` | tokenizer vocabulary |
-| `model_meta.json` | input size, special ids, thread defaults |
-
-`scripts/common/fetch_scanner_model.sh` verifies the SHA-256 of all three files.
-`tools/mfr_spike/` contains the export and quantisation scripts used to build
-this pair.
+`scripts/common/fetch_scanner_model.sh` verifies the SHA-256 of the encoder, decoder and vocab. `tools/mfr_spike/` contains the export and quantisation scripts used to build the pair.
 
 ## Samples and tools
 
@@ -173,31 +97,15 @@ python3 tools/make_samples.py         # layout samples (needs matplotlib)
 python3 tools/run_corpus.py           # measured corpus gate
 ```
 
-### Measured corpus
+`corpus/` holds 50 typed solver cases and 50 rendered formulas, each as a clean and a photo-like page. `scripts/common/run_corpus.sh` rebuilds the pages, runs the typed half through the exact solver and the rendered half through the shipped INT8 reader, then solves whatever text came back. The report is written to `reports/scanner_corpus.md` (git-ignored). On the maintainer's machine it records 50/50 typed answers, 49/50 clean readings and 50/50 photo readings; the one clean miss is `x/2` read as `X/2`, left in the report rather than hidden.
 
-`corpus/` holds 50 typed solver cases and 50 rendered formulas, each as a
-clean and a photo-like page. `scripts/common/run_corpus.sh` rebuilds the pages, runs
-the typed half through the exact solver and the rendered half through the
-shipped INT8 reader, then solves whatever text came back. The script writes
-its report to `reports/scanner_corpus.md` (git-ignored). On the maintainer's
-machine it records 50/50 typed answers, 49/50 clean readings and 50/50 photo readings; the one
-clean miss is `x/2` read as `X/2`, left in the report rather than hidden.
+## Image decoding
 
-## OpenCV's role
-
-OpenCV is no longer a scanner dependency. The only optional consumer is the
-desktop camera preview (`camera.cpp`, `ODE_SCANNER_VIDEO`): `videoio` and
-`imgcodecs` are found with `find_package(... QUIET)` and the camera entry
-points become stubs when it is absent. Android uses Camera2 in the app and
-never links OpenCV. Image decode, EXIF orientation and resizing are
-hand-written over `stb_image`.
+The scanner has no OpenCV or video dependency. Image decode, EXIF orientation and resizing are hand-written over `stb_image`. Android uses Camera2 in the app and never links a native camera library; desktop builds have no in-app camera.
 
 ## Design rules
 
 - One reader for photos and ink; no second pipeline, no silent fallback.
-- Greedy decoding by default; beam only for the explicit "other readings"
-  request, after the first result is on screen.
-- The native stage flag is atomic, so the UI can name the stage that is
-  actually running and cancel between stages.
-- A reading always carries its LaTeX and timing; a failed parse is visible
-  instead of hidden.
+- Greedy decoding by default; beam only for the explicit "other readings" request, after the first result is on screen.
+- The native stage flag is atomic, so the UI can name the stage that is actually running and cancel between stages.
+- A reading always carries its LaTeX and timing; a failed parse is visible instead of hidden.

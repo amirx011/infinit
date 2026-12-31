@@ -77,7 +77,7 @@ duplication, header dependencies, and build-system configuration.
 -   Register every new `.cpp` in the matching domain source list in
     `core/CMakeLists.txt` or `core/calc_kernel/CMakeLists.txt`. Core and
     calc-kernel domains build as OBJECT libraries compiled once and linked
-    into both static and shared `odecore`; keep scanner/ONNX/OpenCV compile
+    into both static and shared `odecore`; keep scanner/ONNX compile
     definitions and include directories scoped to the scanner objects and
     calc-kernel include directories scoped to the API objects.
 -   Any structural move must be verified with the project build, `ctest`,

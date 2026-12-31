@@ -60,6 +60,11 @@ Future<ScanOutcome?> scanExpression(
   Uint8List? initialBytes,
 }) async {
   final text = l10n ?? L10n(Localizations.localeOf(context));
+  final android = defaultTargetPlatform == TargetPlatform.android;
+  // The in-app camera is Android-only. A caller that asks for it elsewhere
+  // falls back to the source sheet so desktop users still reach gallery,
+  // paste, handwriting and typing.
+  final requested = source == ScanSource.camera && !android ? null : source;
 
   // A desktop drop already has its image, so it skips the source sheet. A
   // retake asks for another file the same way the gallery does.
@@ -83,7 +88,7 @@ Future<ScanOutcome?> scanExpression(
   // A caller that already knows the source (the home screen's camera and pen
   // buttons) skips the chooser; the field button still shows it.
   final picked =
-      source ??
+      requested ??
       await showModalBottomSheet<ScanSource>(
         context: context,
         showDragHandle: true,
@@ -92,8 +97,8 @@ Future<ScanOutcome?> scanExpression(
       );
   if (picked == null || picked == ScanSource.type) return null;
 
-  // The camera owns its whole path: shutter, recognition, confirmation card.
-  // Only a confirmed reading leaves the page, so the field never receives
+  // The Android camera owns its whole path: shutter, recognition, confirmation
+  // card. Only a confirmed reading leaves the page, so the field never receives
   // something the user has not seen.
   if (picked == ScanSource.camera) {
     if (!context.mounted) return null;
@@ -189,12 +194,14 @@ class _SourceSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final desktop = DesktopImageImport.isDesktop;
+    final android = defaultTargetPlatform == TargetPlatform.android;
     final options = <(ScanSource, IconData, String)>[
-      (
-        ScanSource.camera,
-        Icons.photo_camera_outlined,
-        l10n.t('scan.source.camera'),
-      ),
+      if (android)
+        (
+          ScanSource.camera,
+          Icons.photo_camera_outlined,
+          l10n.t('scan.source.camera'),
+        ),
       (
         ScanSource.gallery,
         Icons.photo_library_outlined,
@@ -209,9 +216,9 @@ class _SourceSheet extends StatelessWidget {
       (ScanSource.ink, Icons.draw_outlined, l10n.t('scan.source.handwrite')),
       (ScanSource.type, Icons.keyboard_outlined, l10n.t('scan.source.type')),
     ];
-    // The sheet lists up to five sources; at 200% text on a small phone they
-    // are taller than the screen, so the list scrolls instead of clipping the
-    // last option below the edge.
+    // The sheet lists up to five sources on Android (four on desktop); at 200%
+    // text on a small phone they are taller than the screen, so the list scrolls
+    // instead of clipping the last option below the edge.
     final content = SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),

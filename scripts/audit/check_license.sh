@@ -27,7 +27,7 @@ grep -q "showLicensePage" "$ROOT/app/lib/src/features/about/pages/licenses_page.
 
 for component in Flutter flutter_math_fork ffi file_selector image cupertino_icons \
                  crypto webview_flutter sqlite3 sqlite3_flutter_libs \
-                 Vazirmatn "Space Grotesk" stb_image OpenCV ONNX \
+                 Vazirmatn "Space Grotesk" stb_image ONNX \
                  llama.cpp ggml; do
   grep -qi -- "$component" "$ROOT/THIRD_PARTY_NOTICES.md" || \
     fail "THIRD_PARTY_NOTICES.md does not list $component"
@@ -39,7 +39,7 @@ grep -q "Apache License" "$NATIVE_NOTICES" || \
   fail "NATIVE_NOTICES.txt has no Apache License text"
 grep -q "MIT License" "$NATIVE_NOTICES" || \
   fail "NATIVE_NOTICES.txt has no MIT License text"
-for component in stb_image "ONNX Runtime" OpenCV llama.cpp ggml; do
+for component in stb_image "ONNX Runtime" llama.cpp ggml; do
   grep -qi -- "$component" "$NATIVE_NOTICES" || \
     fail "NATIVE_NOTICES.txt does not list $component"
 done

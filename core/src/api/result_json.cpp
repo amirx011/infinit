@@ -54,7 +54,7 @@ std::string mathArrayLatexJson(const std::vector<std::string>& v) {
 //
 // Every top-level key is always present, even when the run left it empty or
 // null.  The app and the SymPy oracle address these keys directly, and the
-// public contract in docs/api.md documents them: dropping `solution`,
+// public contract in docs/engine/api.md documents them: dropping `solution`,
 // `error_code` or `has_numeric` to save a few bytes changes how a caller reads
 // an answer.  Only nested step/check extras that were already conditional stay
 // conditional.

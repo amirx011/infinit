@@ -1,7 +1,7 @@
-// The in-app camera. Android draws a Camera2 texture owned by native code;
-// Linux and Windows poll JPEG frames from the scanner library's OpenCV grab
-// thread. Either way the shutter reads the expression and asks before anything
-// is inserted, so a wrong reading never lands in a field unseen.
+// The in-app camera. Android draws a Camera2 texture owned by native code; the
+// shutter reads the expression and asks before anything is inserted, so a wrong
+// reading never lands in a field unseen. Desktop builds have no in-app camera
+// and scan from a photo, the handwriting board or the keyboard instead.
 import 'dart:async';
 import 'dart:io';
 
@@ -12,19 +12,14 @@ import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/theme.dart';
 import '../recognition/scan_router.dart';
 import '../engine/scanner_engine.dart';
-import 'desktop_camera.dart';
 import '../flow/scan_confirm.dart';
 import '../flow/scan_flow.dart';
 import '../../../shared/ui/design.dart';
 
 class CameraScanPage extends StatefulWidget {
-  const CameraScanPage({super.key, required this.l10n, this.useDesktopFeed});
+  const CameraScanPage({super.key, required this.l10n});
 
   final L10n l10n;
-
-  /// Forces the frame source in tests. Production leaves it null and the page
-  /// picks OpenCV frames on Linux/Windows and the Camera2 texture elsewhere.
-  final bool? useDesktopFeed;
 
   @override
   State<CameraScanPage> createState() => _CameraScanPageState();
@@ -53,13 +48,6 @@ class _CameraScanPageState extends State<CameraScanPage>
   bool _startAgain = false;
   bool _paused = false;
 
-  /// Linux and Windows run the OpenCV feed from the scanner library; Android
-  /// draws the Camera2 texture through [_channel].
-  DesktopCamera? _desktop;
-
-  bool get _isDesktop =>
-      widget.useDesktopFeed ?? (Platform.isLinux || Platform.isWindows);
-
   L10n get l => widget.l10n;
 
   @override
@@ -77,7 +65,6 @@ class _CameraScanPageState extends State<CameraScanPage>
       _paused = true;
       _startToken++;
       _channel.invokeMethod<void>('previewStop').catchError((_) {});
-      _desktop?.stop();
       if (mounted) setState(() => _texture = null);
     } else if (state == AppLifecycleState.resumed) {
       _paused = false;
@@ -95,7 +82,6 @@ class _CameraScanPageState extends State<CameraScanPage>
     // Best effort: the controller keeps no Dart state, so a late native stop
     // is harmless.
     _channel.invokeMethod<void>('previewStop').catchError((_) {});
-    _desktop?.dispose();
     super.dispose();
   }
 
@@ -118,28 +104,6 @@ class _CameraScanPageState extends State<CameraScanPage>
           _error = null;
           _busy = false;
         });
-        if (_isDesktop) {
-          // A retry, or the resume after a pause, replaces the old feed;
-          // release its buffer before opening the device again.
-          _desktop?.dispose();
-          _desktop = null;
-          final camera = DesktopCamera.open();
-          if (camera == null || !camera.start()) {
-            camera?.dispose();
-            if (!mounted || _paused || token != _startToken) continue;
-            setState(() => _error = l.t('scan.camera.unavailable'));
-            return;
-          }
-          if (!mounted || _paused || token != _startToken) {
-            camera.dispose();
-            continue;
-          }
-          setState(() {
-            _desktop = camera;
-            _texture = null;
-          });
-          return;
-        }
         try {
           final result = await _channel.invokeMapMethod<String, dynamic>(
             'previewStart',
@@ -199,26 +163,16 @@ class _CameraScanPageState extends State<CameraScanPage>
     });
     Uint8List? bytes;
     try {
-      if (_isDesktop) {
-        // The grab thread delivers a frame every ~75 ms; give it a moment on
-        // the very first tap instead of failing with an empty buffer.
-        bytes = _desktop?.frame();
-        for (var i = 0; i < 20 && bytes == null; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 60));
-          bytes = _desktop?.frame();
-        }
-      } else {
-        final path = await _channel.invokeMethod<String>('previewCapture');
-        if (path != null) {
-          final file = File(path);
+      final path = await _channel.invokeMethod<String>('previewCapture');
+      if (path != null) {
+        final file = File(path);
+        try {
+          bytes = await file.readAsBytes();
+        } finally {
           try {
-            bytes = await file.readAsBytes();
-          } finally {
-            try {
-              await file.delete();
-            } catch (_) {
-              // The cache directory is app-private; the OS reclaims it.
-            }
+            await file.delete();
+          } catch (_) {
+            // The cache directory is app-private; the OS reclaims it.
           }
         }
       }
@@ -235,8 +189,8 @@ class _CameraScanPageState extends State<CameraScanPage>
       );
       return;
     } catch (_) {
-      // Reading the captured file or grabbing a desktop frame can fail with a
-      // FileSystemException or another I/O error; the spinner must still stop.
+      // Reading the captured file can fail with a FileSystemException or another
+      // I/O error; the spinner must still stop.
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -378,12 +332,11 @@ class _CameraScanPageState extends State<CameraScanPage>
   @override
   Widget build(BuildContext context) {
     final texture = _texture;
-    final desktop = _desktop;
     final swap = _rotation == 90 || _rotation == 270;
     final aspect = swap
         ? (_height > 0 && _width > 0 ? _height / _width : 0.75)
         : (_width > 0 && _height > 0 ? _width / _height : 1.333);
-    final ready = _isDesktop ? desktop != null : texture != null;
+    final ready = texture != null;
     return Scaffold(
       backgroundColor: OdeColors.darkGutter,
       appBar: AppBar(
@@ -391,14 +344,13 @@ class _CameraScanPageState extends State<CameraScanPage>
         backgroundColor: OdeColors.darkGutter,
         foregroundColor: Colors.white,
         actions: [
-          if (!_isDesktop)
-            IconButton(
-              tooltip: l.t('scan.camera.flash'),
-              onPressed: texture == null ? null : _toggleTorch,
-              icon: Icon(
-                _torch ? Icons.flash_on_rounded : Icons.flash_off_rounded,
-              ),
+          IconButton(
+            tooltip: l.t('scan.camera.flash'),
+            onPressed: texture == null ? null : _toggleTorch,
+            icon: Icon(
+              _torch ? Icons.flash_on_rounded : Icons.flash_off_rounded,
             ),
+          ),
         ],
       ),
       body: SafeArea(
@@ -408,18 +360,6 @@ class _CameraScanPageState extends State<CameraScanPage>
               child: Center(
                 child: _error != null
                     ? _ErrorView(l10n: l, message: _error!, onRetry: _start)
-                    : _isDesktop
-                    ? (desktop == null
-                          ? const CircularProgressIndicator()
-                          : Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                _DesktopPreview(camera: desktop),
-                                const _FrameGuide(),
-                                _CameraHint(l10n: l),
-                                if (_detecting) const _DetectingOverlay(),
-                              ],
-                            ))
                     : texture == null
                     ? const CircularProgressIndicator()
                     : AspectRatio(
@@ -550,70 +490,6 @@ class _CameraScanPageState extends State<CameraScanPage>
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Frames from the desktop grab thread. Polling keeps the widget tree free of
-/// platform-channel round trips; the newest frame is drawn as soon as it moves.
-class _DesktopPreview extends StatefulWidget {
-  const _DesktopPreview({required this.camera});
-
-  final DesktopCamera camera;
-
-  @override
-  State<_DesktopPreview> createState() => _DesktopPreviewState();
-}
-
-class _DesktopPreviewState extends State<_DesktopPreview>
-    with WidgetsBindingObserver {
-  Timer? _poll;
-  Uint8List? _frame;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _frame = widget.camera.frame();
-    _startPolling();
-  }
-
-  void _startPolling() {
-    _poll?.cancel();
-    _poll = Timer.periodic(const Duration(milliseconds: 66), (_) {
-      final next = widget.camera.frame();
-      if (next == null || !mounted) return;
-      setState(() => _frame = next);
-    });
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // The grab thread keeps producing frames while the app is in the
-    // background; polling them would only wake the UI for nothing.
-    if (state == AppLifecycleState.resumed) {
-      _startPolling();
-    } else {
-      _poll?.cancel();
-      _poll = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _poll?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final frame = _frame;
-    if (frame == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    return SizedBox.expand(
-      child: Image.memory(frame, fit: BoxFit.contain, gaplessPlayback: true),
     );
   }
 }

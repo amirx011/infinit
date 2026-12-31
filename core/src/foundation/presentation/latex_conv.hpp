@@ -1,7 +1,7 @@
 // LaTeX (recognizer output) -> the project's expression syntax.
 //
 // The recognizer emits LaTeX; the solvers parse the project syntax documented
-// in docs/expressions.md.  This converter is the single bridge between them and
+// in docs/engine/expressions.md.  This converter is the single bridge between them and
 // is deliberately strict: anything it cannot express faithfully becomes an
 // error, never a silently different expression.
 #ifndef INFINIT_LATEX_CONV_HPP

@@ -472,7 +472,7 @@ ode::Result handleRaw(const JVal& req) {
         input = std::move(expanded);
     }
     ode::Result r = ode::solveODE(input, opt);
-    // docs/api.md promises the independent variable on every ODE answer; the
+    // docs/engine/api.md promises the independent variable on every ODE answer; the
     // solver works on opt.x but does not copy it back.
     if (r.variable.empty()) r.variable = opt.x;
     return r;

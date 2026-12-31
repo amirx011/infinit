@@ -60,7 +60,7 @@ Add the minimal reproducer as a permanent regression test.
 ## Performance reporting
 
 Google Benchmark (`ODE_BUILD_BENCHMARKS`, default `OFF`; required by
-`run_tests.sh`, Phase 5 and Weekly CI) and the existing performance scripts
+`run_tests.sh` and Weekly CI) and the existing performance scripts
 measure runtime only. They are not correctness gates: report JSON under
 `reports/` with commit, compiler, build type, CPU and OS metadata, and do not
 add noisy timing thresholds to manual CI. New dependencies stay pinned by

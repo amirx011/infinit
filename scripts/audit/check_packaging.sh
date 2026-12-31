@@ -105,8 +105,7 @@ check_no_copyleft_libs() {
     case "$base" in
       libavcodec*|libavformat*|libavutil*|libswscale*|libswresample*|\
       libavfilter*|libavdevice*|libpostproc*|libx264*|libx265*|\
-      libgstreamer*|libgstvideo*|libgstaudio*|libgstbase*|libgstpbutils*|\
-      libopencv_videoio*|libopencv_imgcodecs*)
+      libgstreamer*|libgstvideo*|libgstaudio*|libgstbase*|libgstpbutils*)
         bad "$label contains copyleft-risk library $base"
         ok=0
         ;;

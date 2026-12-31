@@ -4,9 +4,9 @@
   "project": {
     "name": "infinit",
     "license": "Apache-2.0",
-    "policy_document": "docs/license_compliance.md",
+    "policy_document": "docs/compliance/license_policy.md",
     "version_source": "app/pubspec.yaml",
-    "baseline_app_version": "1.1.8+121"
+    "baseline_app_version": "1.2.0+123"
   },
   "tiers": {
     "tier1_shipped": {
@@ -54,7 +54,6 @@
       "shipped": false,
       "policy": "excluded_unless_copied_into_bundle",
       "examples": [
-        "libopencv-dev",
         "fonts-noto-core"
       ],
       "bundle_boundary_guard": "scripts/audit/check_packaging.sh"
@@ -724,14 +723,6 @@
           "win-x64-zip": "aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127"
         },
         "checksum_status": "verified_phase2_owner_approved"
-      },
-      {
-        "name": "OpenCV",
-        "version": "host_optional",
-        "spdx": "Apache-2.0",
-        "optional_flag": "ODE_SCANNER_VIDEO",
-        "enabled_by_default_in_release": false,
-        "bundle_boundary_note": "If enabled, verify no transitive GPL libraries (such as GPL-built FFmpeg) are copied into release bundles."
       }
     ],
     "scanner_bundled_weights": {

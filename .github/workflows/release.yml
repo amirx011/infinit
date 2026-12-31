@@ -3,8 +3,8 @@ name: Release builds
 # Builds every shipping file on GitHub-hosted runners and publishes a release:
 # the Linux tarball, .deb, RPM and AppImage, the universal Android APK plus one APK
 # per phone architecture, and the Windows installer with its portable zip.
-# Every build bundles the ONNX formula recognizer; the desktop camera remains
-# optional because it pulls in OpenCV and FFmpeg.
+# Every build bundles the ONNX formula recognizer; the in-app camera is
+# Android-only (Camera2), and desktop builds scan from photos and handwriting.
 #
 # Run it from the Actions tab and it moves app/pubspec.yaml to the next version
 # (1.0.1, 1.0.2, ... 1.0.9, 1.1.0, ... 1.9.9, 2.0.0), commits that, tags it and
@@ -158,12 +158,9 @@ jobs:
           channel: stable
           cache: true
 
-      # The desktop camera needs videoio/imgcodecs, which pull in FFmpeg and
-      # GStreamer, so the release build leaves OpenCV out entirely and the
-      # camera reports unavailable. The scanner itself needs no image library.
+      # The scanner needs no image or video library; desktop scanning is photo
+      # and handwriting only, so the Linux bundle stays free of FFmpeg/GStreamer.
       - name: Build the bundle
-        env:
-          ODE_SCANNER_VIDEO: "OFF"
         run: ./scripts/linux/build_linux.sh
 
       - name: Package the tarball
@@ -323,23 +320,6 @@ jobs:
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --no-progress -y
-
-      # Best effort: OpenCV only powers the optional desktop camera. The
-      # scanner itself needs no image library, so a failed install only makes
-      # the camera report unavailable.
-      - name: Install OpenCV (optional)
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          choco install opencv --no-progress -y
-          $root = 'C:\tools\opencv'
-          if (Test-Path $root) {
-            $config = Get-ChildItem -Path $root -Filter OpenCVConfig.cmake -Recurse |
-              Select-Object -First 1
-            if ($config) {
-              "OpenCV_DIR=$($config.DirectoryName)" | Out-File -Encoding ascii -Append $env:GITHUB_ENV
-            }
-          }
 
       # -NoBootstrap keeps the script from installing tools the image already
       # has (Visual Studio C++, CMake).  Flutter comes from the action above.

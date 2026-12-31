@@ -1,26 +1,15 @@
 # Study library
 
-The English study library is hosted separately at
-<https://amirx011.github.io/infinit-study/> from the public
-[`amirx011/infinit-study`](https://github.com/amirx011/infinit-study)
-repository. It is one self-contained HTML page: 65 articles with formulas,
-worked examples and 12 interactive figures. The `infinit` app does not bundle
-it; it opens the hosted page directly.
+The English study library is hosted separately at <https://amirx011.github.io/infinit-study/> from the public [`amirx011/infinit-study`](https://github.com/amirx011/infinit-study) repository. It is one self-contained HTML page: 65 articles with formulas, worked examples and 12 interactive figures. The `infinit` app does not bundle it; it opens the hosted page directly.
 
 ## Where the source lives
 
-The source and the built Pages artifact live in
-[`amirx011/infinit-study`](https://github.com/amirx011/infinit-study). The
-`infinit` repository keeps only the client integration:
+The source and built Pages artifact live in [`amirx011/infinit-study`](https://github.com/amirx011/infinit-study). This repository keeps only the client integration:
 
-- `app/lib/src/features/study/study_site.dart` — hosted URL, reader query
-  parameters, navigation allow-list and system-browser fallback;
-- `app/lib/src/features/study/pages/study_browser_page.dart` — in-app WebView
-  with load-error fallback;
-- `app/lib/src/features/assistant/harness/study_library.dart` — remote
-  `window.STUDY_DATA` loader for conceptual assistant answers;
-- `app/test/study_site_test.dart`, `app/test/study_library_test.dart` — URL,
-  navigation, fallback and fixture tests;
+- `app/lib/src/features/study/study_site.dart` — hosted URL, reader query parameters, navigation allow-list and system-browser fallback;
+- `app/lib/src/features/study/pages/study_browser_page.dart` — in-app WebView with load-error fallback;
+- `app/lib/src/features/assistant/harness/study_library.dart` — remote `window.STUDY_DATA` loader for conceptual assistant answers;
+- `app/test/study_site_test.dart`, `app/test/study_library_test.dart` — URL, navigation, fallback and fixture tests;
 - this document — the schema and build contract.
 
 Nothing from the library ships inside the app or its packages.
@@ -35,33 +24,20 @@ npm run check
 node build.mjs
 ```
 
-`build.mjs` inlines React, ReactDOM, htm, the article data and the three.js
-scene bundle, and renders every LaTeX formula to MathML with KaTeX. It writes
-`index.html` in the clone. The Pages workflow in `infinit-study` runs on every
-push to `main`: it runs the scene checks, builds `index.html`, guards its size
-and structure, and deploys it with GitHub Pages.
-
-Size caps are enforced by the build: 4 MiB for the whole HTML and 700 KiB for
-the three.js scene bundle. `npm run check` runs the scene tests.
+`build.mjs` inlines React, ReactDOM, htm, the article data and the three.js scene bundle, and renders every LaTeX formula to MathML with KaTeX at build time. It writes `index.html` in the clone. The Pages workflow in `infinit-study` runs on every push to `main`: scene checks, build, size and structure guards, then GitHub Pages deploy. Build-enforced size caps are 4 MiB for the whole HTML and 700 KiB for the three.js scene bundle. `npm run check` runs the scene tests.
 
 ## Tests
 
-`app/test/study_site_test.dart` checks the public URL, reader query builder,
-navigation allow-list and WebView-unavailable fallback. `app/test/study_library_test.dart`
-checks remote payload loading and extraction against inline fixtures, including
-the empty fallback on malformed or unavailable payloads.
+`app/test/study_site_test.dart` checks the public URL, reader query builder, navigation allow-list and WebView-unavailable fallback. `app/test/study_library_test.dart` checks remote payload loading and extraction against inline fixtures, including the empty fallback on malformed or unavailable payloads.
 
 ## Content schema
 
 `articles.json` has two top-level arrays:
 
 - `sections[]`: `id`, `title`, `subtitle`, `groups[]` of `{id, title}`;
-- `articles[]`: `id`, `section`, `group`, `title`, `subtitle`, `shortAnswer`,
-  `shortMath` (`plain`, `pretty`, `latex`), `keyIdeas[]`, `theory[]`,
-  `pitfalls`, `examples[]`, `links[]` and an optional `demo`.
+- `articles[]`: `id`, `section`, `group`, `title`, `subtitle`, `shortAnswer`, `shortMath` (`plain`, `pretty`, `latex`), `keyIdeas[]`, `theory[]`, `pitfalls`, `examples[]`, `links[]` and an optional `demo`.
 
-Each example has `problem`, `answer`, `answerMath`, `steps[]` and an optional
-`tryExpr`. `tryExpr` is the solver expression behind its "Try in Infinit" link.
+Each example has `problem`, `answer`, `answerMath`, `steps[]` and an optional `tryExpr`, the solver expression behind its "Try in Infinit" link.
 
 An article's `demo` block is:
 
@@ -73,33 +49,16 @@ An article's `demo` block is:
 }
 ```
 
-`placement` is `after-theory` or `after-example:<index>`. `params` is passed to
-the scene builder and must be JSON-serialisable. Scene ids are validated at
-build time; a demo that names an unknown scene fails the build.
+`placement` is `after-theory` or `after-example:<index>`. `params` is passed to the scene builder and must be JSON-serialisable. Scene ids are validated at build time; a demo naming an unknown scene fails the build.
 
 ## Demo architecture
 
-Every scene is a pure module under `src/scenes/items/` that returns geometry:
+Every scene is a pure module under `src/scenes/items/` returning geometry: `{ camera, lines, meshes, points, arrows }`. The same data is rendered twice:
 
-```js
-{ camera, lines, meshes, points, arrows }
-```
+- at build time, `src/scenes/svg.js` writes a static SVG poster into the article, using CSS custom properties so it follows light and dark themes; it is what a device without WebGL2 sees;
+- at runtime, `src/scenes/runtime.js` mounts a three.js scene into the figure. It imports three.js only in the inlined scene bundle; the article app still renders when that bundle or WebGL2 is missing.
 
-The same data is rendered twice:
-
-- at build time, `src/scenes/svg.js` writes a static SVG poster into the
-  article. It uses CSS custom properties, so it follows the light and dark
-  themes, and it is what a device without WebGL2 sees.
-- at runtime, `src/scenes/runtime.js` mounts a three.js scene into the figure.
-  It imports three.js only in the inlined scene bundle; the article app still
-  renders when that bundle or WebGL2 is missing.
-
-The camera is fitted from the geometry's bounding box, so a scene is described
-by its maths rather than by hand-tuned distances. The figure mounts only when it
-scrolls near the viewport, renders on demand, and disposes the renderer,
-geometries, materials, observers and listeners when the article unmounts.
-`prefers-reduced-motion` disables the optional rotation; drag, wheel and the
-keyboard-free Reset button still work.
+The camera is fitted from the geometry's bounding box, so a scene is described by its maths rather than hand-tuned distances. The figure mounts only when it scrolls near the viewport, renders on demand, and disposes the renderer, geometries, materials, observers and listeners when the article unmounts. `prefers-reduced-motion` disables optional rotation; drag, wheel and the keyboard-free Reset button still work.
 
 The 12 scenes and their articles:
 
@@ -123,36 +82,21 @@ The 12 scenes and their articles:
 - `#/` — home.
 - `#/section/<id>` — one shelf.
 - `#/article/<id>` — one article.
-- `?article=<id>` — fallback used by the Android chooser, which may drop a
-  `content://` URI fragment.
+- `?article=<id>` — fallback used by the Android chooser, which may drop a `content://` URI fragment.
 - `?theme=dark|light` — initial theme, also written to `localStorage`.
-- `?embed=1` — set by the in-app WebView. Only then do worked examples show the
-  `infinit://solve?expr=...` link that the app intercepts.
-- `infinit://solve?expr=...` — deep link back into the notebook with a seeded
-  cell.
-- `localStorage` keys `infinit.study.read`, `infinit.study.lastArticle` and
-  `infinit.study.scroll:<hash>` store reading progress.
+- `?embed=1` — set by the in-app WebView. Only then do worked examples show the `infinit://solve?expr=...` link that the app intercepts.
+- `infinit://solve?expr=...` — deep link back into the notebook with a seeded cell.
+- `localStorage` keys `infinit.study.read`, `infinit.study.lastArticle` and `infinit.study.scroll:<hash>` store reading progress.
 
-The site is English-only and always left-to-right. It ignores the app locale, so
-article text, section names and references stay identical in every app language.
-
-Article IDs are the stable IDs the app used before the migration; do not rename
-them without updating links.
+The site is English-only and always left-to-right. It ignores the app locale, so article text, section names and references stay identical in every app language. Article IDs are the stable IDs the app used before the migration; do not rename them without updating links.
 
 ## Third-party notices
 
-The hosted study library uses React, ReactDOM, htm and three.js; their notices
-are maintained in the `infinit-study` repository. The `infinit` app package
-does not redistribute them. KaTeX is used only at build time; its runtime is not
-shipped by the site.
+The hosted study library uses React, ReactDOM, htm and three.js; their notices are maintained in the `infinit-study` repository. The `infinit` app package does not redistribute them. KaTeX is used only at build time; its runtime is not shipped by the site.
 
 ## Advanced linear algebra workbenches
 
-The study-library source carries ten advanced linear-algebra articles whose ids
-match the app workbenches; they form the `laAdvanced` group of the
-`linearAlgebra` section. The same topics are also available in the app through
-its workbenches and their CustomPaint diagrams. Each topic has an explanation,
-default worked example, stable check keys and a diagram chosen by the catalogue:
+The study-library source carries ten advanced linear-algebra articles whose ids match the app workbenches; they form the `laAdvanced` group of the `linearAlgebra` section. The same topics are also available in the app through its workbenches and CustomPaint diagrams. Each topic has an explanation, default worked example, stable check keys and a diagram chosen by the catalogue:
 
 | Topic id | Subject | Diagram | Primary reference |
 | --- | --- | --- | --- |
@@ -167,5 +111,4 @@ default worked example, stable check keys and a diagram chosen by the catalogue:
 | `linalg_matrix_equations` | Sylvester and Riccati equations in control | Stabilizing vector field of the Hamiltonian flow toward the solution | Bartels & Stewart (CACM 1972, doi:10.1145/361573.361582); Byers (LAA 1987, doi:10.1016/0024-3795(87)90222-9); Golub & Van Loan section 7.6.3 |
 | `linalg_matrix_functions` | Principal matrix square root and logarithm | Complex plane with unit circle, positive-real branch and negative-real branch cut | Higham, “Functions of Matrices” (2005) section 1–2, section 4, section 7–8; Golub & Van Loan section 9.4 |
 
-These entries map to the corresponding 65-article library additions; the app
-workbench pages and diagrams remain available without opening the hosted site.
+These entries map to the corresponding 65-article library additions; the app workbench pages and diagrams remain available without opening the hosted site.

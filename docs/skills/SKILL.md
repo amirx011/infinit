@@ -1,6 +1,6 @@
 ---
 name: infinit-skills
-description: Work on the infinit repository (C++17 exact ODE/calculus engine + Flutter app + on-device math scanner). Use when changing ODE classification or solving — including the fixed first-order/higher-order detection order, «تشخیص نوع معادله دیفرانسیل», separable/exact/linear/Bernoulli/Cauchy-Euler — the expression AST or simplifier, calculus/topics, the JSON C ABI, the scanner pipeline or its in-app camera on Android/Linux/Windows, Flutter pages or navigation, i18n, the hosted study library, golden tests, audit guards, version/artifact consistency, or release packaging. Also use when planning the next milestone, deciding what to work on next, or checking the definition of done. Contains the architecture contract, the non-negotiable algorithmic rules, the scanner/camera design and measured accuracy, and the build/test commands.
+description: Work on the infinit repository (C++17 exact ODE/calculus engine + Flutter app + on-device math scanner). Use when changing ODE classification or solving — including the fixed first-order/higher-order detection order, «تشخیص نوع معادله دیفرانسیل», separable/exact/linear/Bernoulli/Cauchy-Euler — the expression AST or simplifier, calculus/topics, the JSON C ABI, the scanner pipeline or its Android-only Camera2 camera, Flutter pages or navigation, i18n, the hosted study library, golden tests, audit guards, version/artifact consistency, or release packaging. Also use when planning the next milestone, deciding what to work on next, or checking the definition of done. Contains the architecture contract, the non-negotiable algorithmic rules, the scanner/camera design and measured accuracy, and the build/test commands.
 ---
 
 # infinit — engineering skill
@@ -20,6 +20,8 @@ The reference material next to this file:
 
 - `references/scanner-contract.md` — scanner/camera contracts, measured
   accuracy, build gating and tests.
+- `references/assistant-lessons.md` — assistant harness, model hub, global
+  assistant and offline docs casebook (problem -> root cause -> guardrail).
 - `references/language/SKILL.md` — standard polite Persian using «را» and
   plain English for UI copy and release notes.
 - `references/math/SKILL.md` — math output contract for the app's
@@ -55,9 +57,10 @@ infinit is an exact-math workbench:
   methods, PDE/Fourier and application topics;
 - a **Flutter** UI (`app/`) that only sends JSON and renders the result;
 - an **on-device scanner** (`scanner/`) compiled into the same library: photo or
-  handwriting in, an expression out, with an in-app camera on Android, Linux and
-  Windows. An INT8 ONNX encoder/decoder is the only recognizer — there is no
-  classical fallback — and the weights are staged at build time, not committed;
+  handwriting in, an expression out, with an in-app Camera2 camera on Android
+  only (desktop scans come from photos, the handwriting board or typing). An
+  INT8 ONNX encoder/decoder is the only recognizer — there is no classical
+  fallback — and the weights are staged at build time, not committed;
 - a **Python/SymPy oracle** (`python/`) used for tests and independent
   verification. It is never shipped in the APK.
 
@@ -98,9 +101,8 @@ scanner/
   src/onnx_engine.{hpp,cpp} ONNX encoder/decoder, greedy + beam, cancellation
   src/tokenizer.{hpp,cpp}  vocab id -> UTF-8 detokeniser
   src/ink.cpp              ink strokes -> clean canvas -> the same reader
-  src/camera.{hpp,cpp}     desktop in-app camera (OpenCV videoio; stubs otherwise)
-  src/scanner_api.cpp      C ABI: model load, read, ink, camera
-  tests/                   scanner tests: ink, camera, tokenizer
+  src/scanner_api.cpp      C ABI: model load, read, ink
+  tests/                   scanner tests: image, ink, api, tokenizer
   tools/                   corpus builders/runner, mfr_engine, sample makers, model fetch
   data/model_v2/           vocab + model_meta (weights staged, not committed)
 python/
@@ -127,9 +129,11 @@ app/
    amirx011/infinit-study repo: 65 articles, English, LTR, stable article ids.
    The app opens the hosted page in a WebView or system browser.)
 docs/
-  api, classification order, expressions, input guide, i18n gaps,
-  notebook-architecture.md, ui_design_system.md, verification policy,
-  study library, license compliance; skill and references under docs/skills/
+  engine/ (api, classification order, expressions, ODE method selection),
+  input/guide.md, i18n/gaps.md, notebook/architecture.md,
+  ui/design_system.md, verification/policy.md, study/library.md,
+  compliance/ (license policy, third-party manifest, licences);
+  skill and references under docs/skills/
 scripts/                   build/test/package scripts, version bump
 .github/workflows/         ci.yml, codeql.yml, sanitizers.yml (ASan/UBSan/LSan,
                            TSan, scanner and assistant suites), release.yml
@@ -196,7 +200,7 @@ public imports and APIs did not change.
   `core/test/sweep_cases.inc`; it is part of `scripts/common/run_tests.sh`.
   CMake lists every new `.cpp` in the domain source list. In stage 4b each
   domain is an OBJECT library compiled once and linked into both static and
-  shared `odecore`; scanner/ONNX/OpenCV definitions stay scoped to the scanner
+  shared `odecore`; scanner/ONNX definitions stay scoped to the scanner
   objects and calc-kernel include dirs to the API objects.
 - Never re-create an `.inc` fragment or a pure-include facade; add a real TU
   and register it in CMake.
@@ -284,7 +288,7 @@ notebook. Keep that redirect: 165 lives in persisted state.
   a malformed env is `bad_environment`. Keep new workbench paths env-aware
   rather than adding a stateful handle.
 
-The design and its research citations are in `docs/notebook-architecture.md`.
+The design and its research citations are in `docs/notebook/architecture.md`.
 
 ### 2.3 Adaptive shell and responsive layout
 
@@ -295,7 +299,7 @@ compact `<600 dp` (bottom `NavigationBar`, key `nav-bottom`), medium
 shell the workbench docks its graph pane once body width reaches
 `OdeBreakpoints.workbenchSplit` (900 dp, so 1280+ desktops split and 1024/1100
 stay stacked). The old drawer/hamburger navigation is retired. The shell has
-four destinations (`Solve`, `Tools`, `Notebook`, `Library`); Settings and
+four destinations (`Home`, `Tools`, `Notebook`, `Library`); Settings and
 About stay reachable from the header and sidebar.
 
 - Derive the shell tier from `LayoutBuilder` constraints, not
@@ -415,12 +419,12 @@ Notebook handoff.
   byte-identical to English prose, including new keys.  When the guard fails
   and lists legacy keys it is only showing a sorted sample: find the new key
   left in English and translate it in all 5 fallback catalogues; never edit
-  the baseline or `docs/i18n_gaps.md` to silence it.
+  the baseline or `docs/i18n/gaps.md` to silence it.
 
-### 2.5 Result hierarchy, pinned Assistant and pruned Settings
+### 2.5 Result hierarchy, pinned Assistant and four-section Settings
 
 The result surface is collapsed, the Assistant composer is pinned and Settings
-is reduced to three sections. The presentation contract lives in
+has four focused sections (including Assistant). The presentation contract lives in
 `result_view.dart`, `result_answer_card.dart`, `two_pane.dart`,
 `assistant_page.dart`, `assistant_model_settings_sheet.dart`,
 `global_assistant_host.dart` and `settings_page.dart`.
@@ -439,18 +443,19 @@ is reduced to three sections. The presentation contract lives in
   are at least two steps. `StepCard` shows a numbered badge and vertical rail,
   a 48 dp header with `expanded` semantics and an `AnimatedSize` body built
   only while expanded.
-- `TwoPaneWorkbench` accepts an optional `plot`. At `>=1360` with a plot, the
-  left 58% holds input and result while the right 42% docks the plot; the
-  result is wrapped in `ResultPlotPaneScope(docked: true)`, which suppresses
-  the Plot segment. Below 1360 the panes stack, the plot stays in the result
-  and the Plot segment remains. Every workbench passes both `visual` and
-  `plot`; keep them in sync when adding a workbench.
+- `TwoPaneWorkbench` accepts an optional `plot`. Once the workbench body reaches
+  `OdeBreakpoints.workbenchSplit` (900 dp) and a plot is present, the left 52%
+  holds input and result while the right 48% docks the plot; the result is
+  wrapped in `ResultPlotPaneScope(docked: true)`, which suppresses the Plot
+  segment. Below 900 dp the panes stack, the plot stays in the result and the
+  Plot segment remains. Every workbench passes both `visual` and `plot`; keep
+  them in sync when adding a workbench.
 - `AssistantPage` keeps its message list in an `Expanded(ListView)` above a
   pinned composer that respects `viewInsets.bottom`/`SafeArea`; unbounded
-  hosts keep the stacked children. The model/runtime controls moved out of
-  Settings into `showAssistantModelSettingsSheet` (key
-  `assistant-model-settings-sheet`, opened by `assistant-model-settings`):
-  enable/floating switches, active model + Manage models, and the collapsed
+  hosts keep the stacked children. Settings' Assistant section opens
+  `showAssistantModelSettingsSheet` (key `assistant-model-settings-sheet`,
+  opened by `settings-assistant-model-settings`): enable/floating switches,
+  active model + Manage models, and the collapsed
   `assistant-model-advanced` expansion holding worker threads, context window
   and Hugging Face host/token (`settings-hf-host`, `settings-hf-token`).
 - `GlobalAssistantHost` docks a 400 dp side panel at `>=1280`
@@ -465,20 +470,23 @@ is reduced to three sections. The presentation contract lives in
   is true (assistant enabled + floating button). When local assistant is
   disabled, `AssistantPage` shows `assistant-disabled-banner` with
   `assistant-enable` and `assistant-model-settings`; the separate header
-  settings button is hidden while that banner owns the entry. Settings no
-  longer carries any Assistant or LLM controls.
-- Settings has exactly three sections: Appearance & Language (eight palette
+  settings button is hidden while that banner owns the entry. The Settings
+  Assistant section exposes the same enable/floating switches plus model
+  settings and Manage models buttons.
+- Settings has exactly four sections: Appearance & Language (eight palette
   swatches `palette-option-<id>`, six locales, text/formula scale, Persian
-  digits when `fa`, restored `settings-high-contrast` and
-  `settings-reduce-motion` switches), Math Preferences (2D/Text input mode,
-  angle unit `angle-unit-deg`/`angle-unit-rad`, decimal precision, restored
-  `settings-copy-latex` switch) and Data & About (favorites, image cache,
-  preferences JSON export/import, scan capture, version, About entry
+  digits when `fa`, `settings-high-contrast` and `settings-reduce-motion`
+  switches), Math Preferences (2D/Text input mode, angle unit
+  `angle-unit-deg`/`angle-unit-rad`, decimal precision, `settings-copy-latex`
+  switch), Assistant (`settings-assistant-enabled`,
+  `settings-assistant-floating`, `settings-assistant-model-settings`,
+  `settings-assistant-manage-models`) and Data & About (favorites, image
+  cache, preferences JSON export/import, scan capture, version, About entry
   `settings-about` pushing `AboutPage`, licences, restore defaults). Retired
   toggles (`compact`, `haptics`, `restoreSession`, `showSteps`, `showChecks`,
-  `showGraphs`, `showTheory`, `startPage`, desktop mode and LLM fields) were
-  removed from the UI only; their stored `AppSettings` fields and safe
-  defaults remain for migration.
+  `showGraphs`, `showTheory`, `startPage`, desktop mode and legacy LLM
+  fields) were removed from the UI only; their stored `AppSettings` fields
+  and safe defaults remain for migration.
 - `AppSettings.angleUnit` (`deg`/`rad`) is presentation-only and formats
   oblique trajectory angles; `exportPreferences()`/`importPreferences()`
   round-trip the preferences JSON. Settings goldens and tests that read
@@ -528,9 +536,10 @@ is reduced to three sections. The presentation contract lives in
   full-width responsive grid formula; About lives in Settings, not Library;
   saved typography inherits the theme (`Vazirmatn` in Persian, no forced
   `SpaceGrotesk`).
-- **Two-pane & shell scroll:** `TwoPaneWorkbench` stacks below 1360 and
-  splits 58/42 at `>=1360` (input/result in `two-pane-left-scroll`, plot in
-  `two-pane-right-scroll`, stable `two-pane-plot-placeholder`). The shell
+- **Two-pane & shell scroll:** `TwoPaneWorkbench` stacks below 900 body width
+  and splits 52/48 at `>=900` (`OdeBreakpoints.workbenchSplit`; input/result in
+  `two-pane-left-scroll`, plot in `two-pane-right-scroll`, stable
+  `two-pane-plot-placeholder`). The shell
   drops its outer `ListView` at wide widths and gives the route
   `workbench-wide-body` bounded height. Direct workbench page routes must be
   registered in `_twoPaneDirectPages` (`page_factory.dart`). RTL mirrors the
@@ -659,7 +668,7 @@ Higher order:
 5. `reduction_missing_x`
 6. numeric second-order fallback (labelled approximation)
 
-`docs/classification_order.md` is the human-readable copy of this contract.
+`docs/engine/classification_order.md` is the human-readable copy of this contract.
 Never reorder without updating both the code and that document, plus
 `firstOrderForms` and the tests.
 
@@ -760,7 +769,7 @@ Pass-3 audit rules (all covered by `core/test/test_audit_regressions.cpp`):
 
 - `en.json` and `fa.json` are complete and placeholder-identical; the four
   fallback catalogues (`de`, `es`, `fr`, `ru`) may omit only the keys listed in
-  `docs/i18n_gaps.md` (`python/tests/test_i18n_guard.py`).
+  `docs/i18n/gaps.md` (`python/tests/test_i18n_guard.py`).
 - No catalogue value may equal its own key, and `fa.json` must translate every
   English sentence (single-word labels such as `LaTeX`, `BiCGSTAB` and `GMRES`
   are allowed). Their own guard tests (L1d/L1e) fail on either anomaly.
@@ -807,7 +816,7 @@ camera.
 
 ### 3.10 Non-homogeneous linear ODE method selection
 
-`docs/ode_method_selection.md` is the policy copy; `core/src/differential_equations/ode/*.cpp` with
+`docs/engine/ode_method_selection.md` is the policy copy; `core/src/differential_equations/ode/*.cpp` with
 shared declarations in `core/src/differential_equations/ode/internal.hpp` is the implementation. The required order for a linear non-homogeneous equation is:
 
 1. Solve and show the **complementary (homogeneous) equation** first.
@@ -824,7 +833,7 @@ shared declarations in `core/src/differential_equations/ode/internal.hpp` is the
    `Integral` node and say so; never approximate.
 4. When both apply, use a deterministic cost model (unknown coefficients after
    resonance versus Wronskian integrals) and record the threshold in
-   `docs/ode_method_selection.md`.
+   `docs/engine/ode_method_selection.md`.
 5. **Reduction of order is not the default** for non-homogeneous
    constant-coefficient equations. It is for finding a second homogeneous
    solution when one is known (variable coefficients) and for missing-`x` /
@@ -848,11 +857,13 @@ themselves or reality. Permanent guards live in `scripts/audit/` and run from
   `app/lib/src/app_version.dart` is generated by `scripts/common/gen_app_version.sh`;
   Settings, About, release file names and package metadata must all agree. The
   engine version is separate and labelled "Engine version". Never hard-code an
-  app version in Dart.
+  app version in Dart. `docs/compliance/third_party_manifest.json`
+  `project.baseline_app_version` must stay equal to `app/pubspec.yaml`'s
+  version; bump it in the same change as any app version update.
 - **License:** Apache-2.0 everywhere (`LICENSE`, README, About, package
   metadata, file headers). `NOTICE` and `THIRD_PARTY_NOTICES.md` must list every
   bundled third-party component. The four-tier compliance policy lives in
-  `docs/license_compliance.md` and the declarative manifest in
+  `docs/compliance/license_policy.md` and the declarative manifest in
   `docs/compliance/third_party_manifest.json`: Tier 1 shipped code uses the
   permissive allowlist (fonts use `OFL-1.1` only under `app/assets/fonts/**`),
   dual-licensed components record their selected branch (`stb_image` /
@@ -887,8 +898,8 @@ themselves or reality. Permanent guards live in `scripts/audit/` and run from
   license and `SHA256SUMS-windows` covers both `Setup.exe` and
   `infinit-windows-portable.zip`. PowerShell variable names are
   case-insensitive: keep the repo root as `$Root` and never reuse `$root` as a
-  script-scope loop variable (the OpenCV loop uses `$opencvRoot`), or legal
-  staging resolves against the wrong directory.
+  script-scope loop variable, or legal staging resolves against the wrong
+  directory.
 - **i18n:** 6 locale files stay key- and placeholder-identical; no hard-coded
   user-facing strings; core text only in `en` and `fa`.
 - **Artifacts:** an artifact in `release/` or `dist/` built from an older
@@ -1056,7 +1067,7 @@ Linear algebra is exact and property-tested, not spot-checked.
   harness attaches it under `[reference]` and falls back to the
   `model_knowledge` policy on a miss, naming the source honestly. General
   non-math questions use the `ownKnowledge` lane instead of entering the tool
-  loop. See `docs/ASSISTANT_LESSONS_LEARNED.md` for the full casebook.
+  loop. See `references/assistant-lessons.md` for the full casebook.
 - The bundled knowledge index lives at
   `app/assets/assistant/knowledge/assistant_docs.sqlite` +
   `knowledge_manifest.json`; rebuild with
@@ -1195,7 +1206,7 @@ Linear algebra is exact and property-tested, not spot-checked.
   bridge maps `!r.ok` to `r.errorCode`; geometry is never `numeric_only`.
   Keep `core/calc_kernel/README.md` and the geometry catalogue keys in sync
   (`en`/`fa` complete; the four fallback catalogues track gaps in
-  `docs/i18n_gaps.md`).
+  `docs/i18n/gaps.md`).
 
 ### 3.16 New topic routing, optimization and complex-analysis lessons
 
@@ -1238,7 +1249,7 @@ Linear algebra is exact and property-tested, not spot-checked.
 - **i18n keys in new workbenches:** every literal `check.*`/`step.title.*`/
   `step.note.*` key emitted by C++ must be inserted in sorted `en.json` and
   `fa.json` with a real Persian translation (not English prose) and appended
-  to the `## Complete list` in `docs/i18n_gaps.md` for de/es/fr/ru. The guard's
+  to the `## Complete list` in `docs/i18n/gaps.md` for de/es/fr/ru. The guard's
   L2 scan also derives `step.note.<name>` from `step.title.<name>` and scans
   `failCode` codes; do not invent keys with prose that would raise the
   English-fallback baseline in the four catalogues. `test_i18n_guard.py`
@@ -1407,10 +1418,9 @@ Notes:
   Prefer `static_cast<std::size_t>`/`long long` on multiplication operands that
   index vectors so CodeQL's integer-multiplication-cast rule stays clean.
   Weekly keeps its Sunday schedule plus `workflow_dispatch`. The Flutter job
-  downloads the native `core-build` artifact and must not install
-  `libopencv-dev`: the native job builds without OpenCV, so videoio is off, and
-  Dart camera tests use a fake `MethodChannel` or skip when no desktop feed is
-  available.
+  downloads the native `core-build` artifact and does not install
+  `libopencv-dev`: the scanner has no OpenCV dependency, and Dart camera tests
+  drive a fake Android `MethodChannel`.
 - Release: `.github/workflows/release.yml`. `workflow_dispatch` bumps the
   version in `app/pubspec.yaml`, commits, tags and builds. Tags use the `v`
   prefix and omit a zero patch (`vX.Y` for app version `X.Y.0`; non-zero
@@ -1485,11 +1495,11 @@ pipeline is kept in the repository.
 
 | Task | Files | Also update |
 |---|---|---|
-| New first-order ODE family | `core/src/differential_equations/ode/first_order.cpp` (`firstOrderForms`, dispatch), declared in same-directory `internal.hpp` | `docs/classification_order.md`, native + Python regressions |
-| Parser / implicit multiplication | `core/src/foundation/expression/parse.cpp` | regression tests, `docs/expressions.md` if syntax |
+| New first-order ODE family | `core/src/differential_equations/ode/first_order.cpp` (`firstOrderForms`, dispatch), declared in same-directory `internal.hpp` | `docs/engine/classification_order.md`, native + Python regressions |
+| Parser / implicit multiplication | `core/src/foundation/expression/parse.cpp` | regression tests, `docs/engine/expressions.md` if syntax |
 | Simplification | `core/src/foundation/expression/expr.cpp`, `algebra.cpp`, `simplify_strong.cpp` | `test_simplify.cpp`, verify idempotence |
 | Integral / derivative | `core/src/analysis/calculus/*.cpp` + `internal.hpp`, `calculus_more.cpp` | `test_calculus*.cpp`, `python/tests` |
-| New topic | the owning `.cpp` in its math domain (`algebra/linear_algebra/`, `differential_equations/workbenches/`, `probability/workbenches/`, `statistics/workbenches/`, `discrete_mathematics/workbenches/`, `analysis/transforms/`, `analysis/calculus/`); dispatch stays in `core/src/workbenches/topics.cpp` or `workbenches/discrete_probability/topics_discrete.cpp` | `core/CMakeLists.txt`, `calc_kernel/src/kernel/action_registry.hpp`, `human_parser.cpp`, `workbench_bridge.cpp` (four places), 6 locale files + `docs/i18n_gaps.md`, `test_curriculum_topics.py`, `test_topic_edges.py`, app catalog |
+| New topic | the owning `.cpp` in its math domain (`algebra/linear_algebra/`, `differential_equations/workbenches/`, `probability/workbenches/`, `statistics/workbenches/`, `discrete_mathematics/workbenches/`, `analysis/transforms/`, `analysis/calculus/`); dispatch stays in `core/src/workbenches/topics.cpp` or `workbenches/discrete_probability/topics_discrete.cpp` | `core/CMakeLists.txt`, `calc_kernel/src/kernel/action_registry.hpp`, `human_parser.cpp`, `workbench_bridge.cpp` (four places), 6 locale files + `docs/i18n/gaps.md`, `test_curriculum_topics.py`, `test_topic_edges.py`, app catalog |
 | New calculus mode | `core/src/analysis/calculus/calculus_more.cpp` / `calculus_apps.cpp`, dispatch in `core/src/api/request_handling.cpp` | API docs, Python audit, Flutter page |
 | Graph mode | the owning `core/src/visualization/plotting/*.cpp`, request in `core/src/api/graph_json.cpp` | shape assertions in tests |
 | Flutter page | `app/lib/src/domains/<domain>/pages/` (generic workbenches: `app/lib/src/shared/workbenches/`), `_page` switch in `app/lib/app/shell/page_factory.dart` | page index, nav entry, command palette, widgets tests |
@@ -1497,15 +1507,15 @@ pipeline is kept in the repository.
 | Home header / wordmark | `_Header` in `app/lib/app/shell/header.dart`, `_screenTitle` in `app/lib/app/shell/home_screen.dart` | `InfinitMark` sizing, RTL check, home goldens. The header is transparent over the page background; do not paint a card surface behind the bar. The desktop sidebar toggle uses the Material panel icon (`Icons.view_sidebar_outlined`) rather than an OS hamburger/menu glyph. |
 | Adaptive shell / layout width | `app/lib/src/shared/ui/breakpoints.dart`, `app/lib/app/shell/home_screen.dart`, `navigation/navigation.dart`, `header.dart`, `app/lib/src/shared/ux/two_pane.dart` | Keep the four tiers and keys (`nav-bottom`, `nav-rail`, `nav-side`, `tools-page`, `tools-search`, `two-pane-divider`); update shell tests and matrix goldens together. See section 2.3. |
 | Native window chrome | `app/linux/runner/my_application.cc` (GTK header bar CSS, system window buttons), `app/windows/runner/flutter_window.cpp` (DWM caption colours), `DesktopChromeSync` in `app/lib/src/shared/ui/desktop_chrome.dart` | `infinit/system_ui` method `chrome` sends the resolved app palette (`dark`, `background`, `foreground`, `muted`; computed from settings, not `Theme.of`, so theme animation sends no intermediate colours). `background` is the `backgroundAlt` gutter/sidebar tone so the native title bar joins the desktop sidebar instead of forming a lighter band above it, and `line` paints the faint hairline under the GTK header bar (matching the app header/card borders). Linux startup defaults match the dark charcoal gutter (`#141414` header, `#2B2B2B` line, `#ECECEC` ink, `#9A9A9A` muted) so launch never flashes pure black. Linux repaints `headerbar.infinit-header` and draws the three window buttons as tinted alpha masks of the desktop's own glyphs: on KDE (window decorations are not in the icon theme) first `~/.config/gtk-3.0/assets/{minimize,maximize,maximized,close}-normal.svg` generated by kde-gtk-config, then `breeze-<stem>-symbolic.svg` from the Breeze/Breeze-Dark theme assets; elsewhere the GTK icon theme's `window-minimize/maximize/restore/close-symbolic` names; Cairo primitives only if nothing resolves. Windows keeps native system caption buttons and sets `DWMWA_CAPTION_COLOR`/`DWMWA_TEXT_COLOR`/`DWMWA_BORDER_COLOR` (Win11) plus immersive dark mode. Flutter goldens never show this native chrome; the Linux runner change needs a desktop rebuild and the Windows runner is only verified when compiled on Windows. |
-| Theme palettes | `app/lib/src/shared/ui/theme.dart` (`OdePalette`, `OdePaletteSurfaces`, `OdeColors.themed`, `buildOdeTheme`), `app/lib/app/shell/app_state.dart` (`setPalette`, `load`), `app/lib/src/features/settings/pages/settings_page.dart` (palette swatches) | Eight named palettes: six dark (`indigo`, `catppuccin`, `dracula`, `nord`, `gruvbox`, `tokyo_night`) and two light (`paper`, `frost`). `indigo` keeps the exact Cursor Charcoal surfaces (`#181818` canvas, `#141414` gutter, `#1F1F1F` card, `#252526` elevated, `#2B2B2B` border, `#ECECEC` ink, `#9A9A9A` muted); every palette carries its own `OdePaletteSurfaces`, accents for both modes and a native `brightness`. The palette is the sole appearance control: `AppSettings.isDark` derives from `OdePalette.byId(_palette).isDark`, `infinit_app.dart` builds one `MaterialApp` theme from that brightness, and there is no `themeMode`, `setThemeMode`, drawer switcher or separate stored `theme`. Legacy `theme` keys are ignored and no longer rewritten; legacy palette ids migrate `ocean -> frost`, `amber -> paper`, `graphite -> indigo`, `rose -> dracula`, `emerald -> gruvbox`. `OdeColors.themed` uses the native surfaces when `dark == palette.isDark`, keeps the opposite-mode fallback for component tests, and lets high-contrast overrides win. Settings shows the eight palettes in a responsive grid of `_PaletteSwatch` tiles keyed `palette-option-<id>` with name and Light/Dark indicator: one row of eight on full-width desktop, two complete rows of four on narrower desktops/tablets, two columns on phones. Study WebView CSS tokens and `darkMode` follow the active palette. Every custom `_SwitchRow` switch carries `Semantics(label: title)` so the settings tap-target test passes once the shorter page brings it into the phone viewport. `pageBackground(c)` always paints the diagonal `backgroundAlt -> background` gradient in every palette (dark included), so the transparent app header blends into the desktop sidebar at top-left like the light palettes do. In non-high-contrast dark palettes the rendered `line` token is the native line blended 55% over the page background so borders/dividers and the desktop title-bar hairline stay faint instead of glowing; high contrast keeps its stronger line. Test harnesses pick `indigo` for dark goldens and `frost` for light ones; do not reintroduce a light/dark/system selector. Assert palettes and migration in `test/theme_switch_test.dart` and `test/nonmath_settings_test.dart`, WCAG contrast for every palette/mode in `test/contrast_test.dart`, and regenerate the matrix goldens after visual changes. Retired mode locale keys were removed from all six catalogues, so the English-fallback baseline dropped with them. |
+| Theme palettes | `app/lib/src/shared/ui/theme.dart` (`OdePalette`, `OdePaletteSurfaces`, `OdeColors.themed`, `buildOdeTheme`), `app/lib/app/shell/app_state.dart` (`setPalette`, `load`), `app/lib/src/features/settings/pages/settings_page.dart` (palette swatches) | Eight named palettes: six dark (`indigo`, `catppuccin`, `dracula`, `nord`, `gruvbox`, `tokyo_night`) and two light (`paper`, `frost`). `indigo` keeps the exact Cursor Charcoal surfaces (`#181818` canvas, `#141414` gutter, `#1F1F1F` card, `#252526` elevated, `#2B2B2B` border, `#ECECEC` ink, `#9A9A9A` muted); every palette carries its own `OdePaletteSurfaces`, accents for both modes and a native `brightness`. The palette is the sole appearance control: `AppSettings.isDark` derives from `OdePalette.byId(_palette).isDark`, `infinit_app.dart` builds one `MaterialApp` theme from that brightness, and there is no `themeMode`, `setThemeMode`, drawer switcher or separate stored `theme`. Legacy `theme` keys are ignored and no longer rewritten; legacy palette ids migrate `ocean -> frost`, `amber -> paper`, `graphite -> indigo`, `rose -> dracula`, `emerald -> gruvbox`. `OdeColors.themed` uses the native surfaces when `dark == palette.isDark`, keeps the opposite-mode fallback for component tests, and lets high-contrast overrides win. Settings shows the eight palettes in a responsive grid of `_PaletteSwatch` tiles keyed `palette-option-<id>` with name and Light/Dark indicator: one row of eight on full-width desktop, two complete rows of four on narrower desktops/tablets, two columns on phones. Study WebView CSS tokens and `darkMode` follow the active palette. Every custom `_SwitchRow` switch carries `Semantics(label: title)` so the settings tap-target test passes once the shorter page brings it into the phone viewport. `pageBackground(c)` always paints a solid `c.background` fill in every palette (dark included); the desktop sidebar and rails own the darker `backgroundAlt` panel tone, so the transparent app header sits on the uniform page background. In non-high-contrast dark palettes the rendered `line` token is the native line blended 55% over the page background so borders/dividers and the desktop title-bar hairline stay faint instead of glowing; high contrast keeps its stronger line. Test harnesses pick `indigo` for dark goldens and `frost` for light ones; do not reintroduce a light/dark/system selector. Assert palettes and migration in `test/theme_switch_test.dart` and `test/nonmath_settings_test.dart`, WCAG contrast for every palette/mode in `test/contrast_test.dart`, and regenerate the matrix goldens after visual changes. Retired mode locale keys were removed from all six catalogues, so the English-fallback baseline dropped with them. |
 | Android launcher icon | `app/android/app/src/main/AndroidManifest.xml`, `MainActivity.kt`, `app/tool/generate_brand_icons.py`, `app/tool/build_brand.py` | The launcher icon is fixed: `MainActivity` is the only MAIN/LAUNCHER entry and owns `@mipmap/ic_launcher` / `@mipmap/ic_launcher_round`; changing the in-app palette never recolors or switches it. `generate_brand_icons.py` is the only writer of `res/drawable-*/ic_launcher_foreground.png` (flat `#4F8DF7`) and `ic_launcher_monochrome.png` (pure white), plus the legacy mipmaps, splash and desktop icons; `build_brand.py` must not write Android launcher resources. A past regression let `build_brand.py` overwrite the xxxhdpi foreground and monochrome with ink `#0F1B33`, so the adaptive icon faded into its black background on API 26+; `test/brand_icons_test.dart` now guards the accent and monochrome colours at all five densities. Do not reintroduce per-palette `activity-alias` entries, a launcher trampoline activity, generated per-palette icons or a `set_launcher_icon` method-channel call. Confirm `adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER` lists exactly one `ir.infinit` entry. |
 | Quick Solve Home / input | `SolveHomePage` in `app/lib/app/shell/home.dart`; `_solveHome`/`_homeNotebook` in `app/lib/app/shell/page_factory.dart`; `MathEditorView`/`MathEditorController` in `app/lib/src/shared/editor/`, `MathKeyboard` in `app/lib/src/shared/ux/math_keyboard.dart`, `AppSettings.inputMode` in `app/lib/app/shell/app_state.dart` | Keep `solve-home`/`notebook`/`home-scroll` contracts, persisted `solve-mode-2d`/`solve-mode-text` + `input-mode-2d`/`input-mode-text`, focus-gated compact keyboard with `keyboard_hide`/`math-keyboard-dismiss`, inline `home-result`/`home-open-notebook`/`home-explain-assistant`, continuity strip and seven `home-area-$i` cards; update `solve_home_test.dart`, widget/narrow/a11y tests and home goldens together. See section 2.4. |
 | Dedicated notebook | `NotebookPage` in `app/lib/src/features/notebook/pages/notebook_page.dart`, `notebook_cell_card.dart`, `notebook_result_view.dart` | Sticky tonal toolbar with grouped `+ Math`/`+ Note` (`notebook-add-math`/`notebook-add-note`), Run all, `notebook-variables`, File and `notebook-overflow` menus (Scan, Handwrite, Markdown, Restart, Undo, Clear outputs, History); cell output/result quick actions; `OdeBreakpoints.inspectorWidth`; tests interact through the overflow menu, not removed inline buttons. See section 2.4. |
-| Workbench forms & charts | `app/lib/src/shared/widgets/calc_widgets.dart` (`ResponsiveFormGrid`), `app/lib/src/shared/widgets/result_answer_card.dart`, `result_tabs.dart`, `steps.dart`, `app/lib/src/shared/charts/plot_shell.dart`, `plot_canvas.dart`, `plot_widgets.dart`, `plot_3d.dart`, `app/lib/src/domains/geometry/widgets/{solid_preview,implicit_surface_plot,param_surface_plot,view3d}.dart` | Shared responsive forms, painted two-pane placeholder, interactive `MathPlot`, unified `PlotCard`/`PlotToolbar`/fullscreen, shared `PlotCanvasController`/`Mesh3DViewController`; update `workbench_charts_test.dart` and `ui_qa_matrix_test.dart`; keep chart test contracts (single `CustomPaint` in `GraphTopologyView`, `Mesh3DView` reset badge, legend/caption placement, canvas-anchored `MathPlot`). See sections 2.6 and 10c of `docs/ui_design_system.md`. |
+| Workbench forms & charts | `app/lib/src/shared/widgets/calc_widgets.dart` (`ResponsiveFormGrid`), `app/lib/src/shared/widgets/result_answer_card.dart`, `result_tabs.dart`, `steps.dart`, `app/lib/src/shared/charts/plot_shell.dart`, `plot_canvas.dart`, `plot_widgets.dart`, `plot_3d.dart`, `app/lib/src/domains/geometry/widgets/{solid_preview,implicit_surface_plot,param_surface_plot,view3d}.dart` | Shared responsive forms, painted two-pane placeholder, interactive `MathPlot`, unified `PlotCard`/`PlotToolbar`/fullscreen, shared `PlotCanvasController`/`Mesh3DViewController`; update `workbench_charts_test.dart` and `ui_qa_matrix_test.dart`; keep chart test contracts (single `CustomPaint` in `GraphTopologyView`, `Mesh3DView` reset badge, legend/caption placement, canvas-anchored `MathPlot`). See sections 2.6 and 10c of `docs/ui/design_system.md`. |
 | Examples | `ExampleList` in `app/lib/src/shared/widgets/learning.dart`, `ExampleRow` in `app/lib/src/shared/widgets/calc_widgets.dart` | module rows always visible; each module list collapses under `examples-toggle`, rows out of the tree when closed, 20 module pages |
-| Result view | `ResultView` and `ResultAnswerCard` in `app/lib/src/shared/widgets/`; `ResultPlotPaneScope` in `result_scopes.dart`; `TwoPaneWorkbench` in `app/lib/src/shared/ux/two_pane.dart` | Steps is the default segment; Plot/Verification/Families are conditional; overflow `result-more-actions` holds copy/LaTeX/bookmark/edit; tinted `result-answer-header` band and quick actions `result-copy-answer`/`result-bookmark`; pilled scrolling tabs and numbered step rail. At `>=1360` with `plot`, the right pane docks the plot and `ResultPlotPaneScope(docked: true)` hides the Plot tab. See sections 2.5, 2.6. |
-| Assistant surface | `AssistantPage`, `GlobalAssistantHost`, `AssistantModelSettingsSheet` in `app/lib/src/features/assistant/` | Pinned composer above `viewInsets`; docked side panel at `>=1280` (`global-assistant-panel`, `assistant-panel-expand`), modal overlay side sheet at 1024–1279 (`global-assistant-barrier`), FAB below 1024; header status pill, New Chat and starter chips; model controls live only in `assistant-model-settings-sheet`. Do not add LLM controls back to Settings. See section 2.5. |
-| Settings page | `app/lib/src/features/settings/pages/settings_page.dart`, `AppSettings` in `app/lib/app/shell/app_state.dart` | Three sections only (Appearance & Language, Math Preferences, Data & About); palette swatches `palette-option-<id>`, angle unit `angle-unit-deg`/`angle-unit-rad`, preferences export/import. Retired toggles remain stored but are not rendered; update `settings_groups_test.dart` and matrix goldens together. See section 2.5. |
+| Result view | `ResultView` and `ResultAnswerCard` in `app/lib/src/shared/widgets/`; `ResultPlotPaneScope` in `result_scopes.dart`; `TwoPaneWorkbench` in `app/lib/src/shared/ux/two_pane.dart` | Steps is the default segment; Plot/Verification/Families are conditional; overflow `result-more-actions` holds copy/LaTeX/bookmark/edit; tinted `result-answer-header` band and quick actions `result-copy-answer`/`result-bookmark`; pilled scrolling tabs and numbered step rail. At `>=900` body width with `plot`, the right pane docks the plot and `ResultPlotPaneScope(docked: true)` hides the Plot tab. See sections 2.5, 2.6. |
+| Assistant surface | `AssistantPage`, `GlobalAssistantHost`, `AssistantModelSettingsSheet` in `app/lib/src/features/assistant/` | Pinned composer above `viewInsets`; docked side panel at `>=1280` (`global-assistant-panel`, `assistant-panel-expand`), modal overlay side sheet at 1024–1279 (`global-assistant-barrier`), FAB below 1024; header status pill, New Chat and starter chips; model/runtime controls live only in `assistant-model-settings-sheet`, opened from the header/assistant banner and Settings. Do not add inline LLM controls back to Settings. See section 2.5. |
+| Settings page | `app/lib/src/features/settings/pages/settings_page.dart`, `AppSettings` in `app/lib/app/shell/app_state.dart` | Four sections (Appearance & Language, Math Preferences, Assistant, Data & About); palette swatches `palette-option-<id>`, angle unit `angle-unit-deg`/`angle-unit-rad`, assistant enable/floating switches and model-settings/manage-models buttons, preferences export/import. Retired toggles remain stored but are not rendered; update `settings_groups_test.dart` and matrix goldens together. See section 2.5. |
 | Math surface styling | `MathBlock` in `app/lib/src/shared/widgets/math_text.dart`, `MathInputField` in `app/lib/src/shared/ux/math_input.dart` | flat surface, accent rule, workbench goldens |
 | Flutter goldens | `app/test/goldens/matrix/`, `design_golden_test.dart` | regenerate and inspect; never lower tolerance |
 | Hosted study site | `amirx011/infinit-study` repo (GitHub Pages), `app/lib/src/features/study/study_site.dart`, `app/lib/src/features/study/pages/study_browser_page.dart` | hosted URL/navigation allow-list, WebView-unavailable fallback, fixture payload tests; `infinit-study` guards its own 65-article/4 MiB artifact |
@@ -1514,12 +1524,11 @@ pipeline is kept in the repository.
 | Scanner model / decoding | `scanner/src/onnx_engine.cpp`, `tokenizer.cpp` | greedy/beam parity, `scanner_tokenizer` test |
 | Ink path | `scanner/src/ink.cpp`, `scanner_api.cpp` | `scanner_ink`, board goldens |
 | LaTeX conversion | `core/src/foundation/presentation/latex_doc.cpp` | `test_latex_doc`, `test_pipeline`, round trip 324/324 |
-| Camera (desktop) | `scanner/src/camera.{hpp,cpp}`, `scanner_api.cpp` | C ABI tests, `desktop_camera.dart` |
-| Camera (Android) | `MainActivity.kt`, `camera_page.dart` | channel tests, no system-camera intent |
+| Camera (Android) | `MainActivity.kt`, `camera_page.dart` | channel tests, Android-only, no system-camera intent |
 | Confirmation card | `app/lib/src/features/scanner/flow/scan_confirm.dart` | `scan_confirm_test.dart`, 6 locales |
 | Release packaging | `.github/workflows/release.yml`, `scripts/linux/package_*` | asset-count test, docs |
 | Agent harnesses | `scripts/harness_*.py`, `scripts/run_all_harnesses.py`, `testdata/mathrecog_eval.jsonl` | `scripts/README.md`, `SKILL.md section 5.2`, `make harness` |
-| Windows DLLs | `scripts/windows/build_windows.ps1` | zip must contain only release OpenCV DLLs (section 3.9) |
+| Windows DLLs | `scripts/windows/build_windows.ps1` | bundle ships only the engine, ONNX Runtime (when enabled) and optional assistant runtime; no OpenCV DLLs |
 | Skill references | `references/`, `docs/skills/` | update `SKILL.md`; links relative to each reference folder; no project code |
 
 ---
@@ -1528,7 +1537,7 @@ pipeline is kept in the repository.
 ## 7. Casebook
 
 Durable lessons from past bugs live in sections 3 and 8; the assistant casebook is
-`docs/ASSISTANT_LESSONS_LEARNED.md`.
+`references/assistant-lessons.md`.
 
 ## 8. Do not touch (hard rules)
 
@@ -1566,8 +1575,9 @@ Durable lessons from past bugs live in sections 3 and 8; the assistant casebook 
 13. **Do not insert a camera reading without the confirmation card.** Shutter ->
     detect -> `Insert`/`Review`/`Retake`; the field is never written before
     `Insert`.
-14. **Do not bring back the system camera.** No `ACTION_IMAGE_CAPTURE`, no
-    FileProvider, no leaving the app for a photo.
+14. **Do not bring back the system camera or a desktop in-app camera.** No
+    `ACTION_IMAGE_CAPTURE`, no FileProvider, no leaving the app for a photo;
+    the in-app Camera2 camera is Android-only.
 15. **Do not chase one corpus image with a special-case rule.** Change the
     reader or converter, re-run the whole corpus and record before/after.
 16. **Do not lower a golden tolerance, skip a golden test or hand-edit a golden
@@ -1603,8 +1613,8 @@ Scanner (honest, not engine):
 
 | Case | Result | Why |
 |---|---|---|
-| Desktop camera without OpenCV `videoio` | "camera unavailable" | build has no video backend; gallery/handwriting still work |
-| Linux bundle without system OpenCV | scanner unavailable | `libodecore.so` does not ship OpenCV |
+| Android camera unavailable or permission denied | "camera unavailable" with retry | Camera2 start failed; gallery, handwriting and typing still work |
+| Desktop in-app camera | not offered | desktop scans come from a photo, the handwriting board or typing |
 
 Assistant runtime (honest, not engine):
 
@@ -1680,7 +1690,7 @@ Rebuild with `cmake --build core/build --target odetest_regression -j4`.
 ### Add a locale key
 
 Add the same key and placeholders to all 6 files in `app/assets/i18n/` (or
-document a fallback gap in `docs/i18n_gaps.md`), then run
+document a fallback gap in `docs/i18n/gaps.md`), then run
 `python3 -m pytest tests/test_i18n_guard.py` from `python/`.
 
 ### Inspect one request without the app

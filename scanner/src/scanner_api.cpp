@@ -15,7 +15,6 @@
 #include <string>
 #include <vector>
 
-#include "camera.hpp"
 #include "image.hpp"
 #include "ink.hpp"
 
@@ -44,7 +43,7 @@ struct ScannerContext {
 #endif
 };
 
-/// Leaked on purpose: a detached camera thread may still query the stage while
+/// Leaked on purpose: a detached worker thread may still query the stage while
 /// the process is shutting down, and a static object would already be gone.
 ScannerContext& defaultContext() {
   static ScannerContext* context = new ScannerContext();
@@ -421,7 +420,7 @@ char* scanner_read_ink(const uint8_t* data, std::size_t size) {
 }
 
 /// Renders the strokes onto a clean white page and reads that image with the
-/// same model the camera path uses.
+/// same model the photo path uses.
 char* scanner_read_ink_with_overrides(const uint8_t* data, std::size_t size,
                                       const char* overrides_json) {
   (void)overrides_json;
@@ -532,46 +531,6 @@ uint8_t* scanner_export_ink_prototypes(std::size_t* out_length) {
 
 char* scanner_read_handwriting(const uint8_t* data, std::size_t size) {
   return scanner_read(data, size);
-}
-
-int scanner_camera_available() {
-  return infinit::scan::cameraSupported() ? 1 : 0;
-}
-
-int scanner_camera_start(int max_long_side) {
-  std::string error;
-  return infinit::scan::cameraStart(max_long_side > 0 ? max_long_side : 1280,
-                                    &error)
-             ? 1
-             : 0;
-}
-
-void scanner_camera_stop() { infinit::scan::cameraStop(); }
-
-int scanner_camera_running() {
-  return infinit::scan::cameraRunning() ? 1 : 0;
-}
-
-int scanner_camera_width() { return infinit::scan::cameraWidth(); }
-
-int scanner_camera_height() { return infinit::scan::cameraHeight(); }
-
-int32_t scanner_camera_frame(uint8_t* out, int32_t capacity) {
-  if (out == nullptr || capacity <= 0) return -1;
-  return static_cast<int32_t>(
-      infinit::scan::cameraCopyFrame(out, static_cast<std::size_t>(capacity)));
-}
-
-int32_t scanner_camera_frame_capacity() {
-  return static_cast<int32_t>(infinit::scan::cameraFrameCapacity());
-}
-
-/// Returns a malloc-duplicated copy of the last camera error. The caller owns
-/// the string and releases it with scanner_free(); an empty string is valid
-/// when the feed is healthy.
-char* scanner_camera_error() {
-  const std::string message = infinit::scan::cameraError();
-  return duplicate(message);
 }
 
 /// Loads the recognizer from `dir` (encoder_model.onnx, decoder_model.onnx,

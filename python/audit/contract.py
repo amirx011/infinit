@@ -1,12 +1,12 @@
 """JSON response contract for the native engine.
 
-`docs/api.md` is the prose contract; this module is the executable one.  It is
+`docs/engine/api.md` is the prose contract; this module is the executable one.  It is
 shared by `python/audit/check_contract.py` (every corpus response) and
 `python/audit/check_docs.py` (every request printed in the documentation).
 
 The contract is intentionally narrower than the full response: it names the
 fields every client may rely on and the invariants between them.  Extra fields
-are allowed, which is what `docs/api.md` section 6 promises.
+are allowed, which is what `docs/engine/api.md` section 6 promises.
 """
 
 from __future__ import annotations

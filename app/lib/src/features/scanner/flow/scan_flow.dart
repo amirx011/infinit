@@ -1,16 +1,17 @@
 // One scan flow shared by every expression field in the app.
 //
-// The entry point is a single sheet with the four input paths from the plan:
-// camera, gallery, handwriting board and the keyboard. Whatever the source,
-// the user gets the same review screen: the picture, a rendered LaTeX preview,
-// an editable expression and a "Use" button. Nothing is solved here; the
-// caller only receives the confirmed text.
+// The entry point is a single sheet: camera on Android, gallery, handwriting
+// board and the keyboard, plus paste on desktop. Whatever the source, the user
+// gets the same review screen: the picture, a rendered LaTeX preview, an
+// editable expression and a "Use" button. Nothing is solved here; the caller
+// only receives the confirmed text.
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';

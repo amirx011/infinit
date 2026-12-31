@@ -31,8 +31,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildOdeTheme(dark: false),
-        // The test host is Linux, so pin the Camera2 channel path every time.
-        home: CameraScanPage(l10n: l10n, useDesktopFeed: false),
+        home: CameraScanPage(l10n: l10n),
       ),
     );
     await tester.pump();
@@ -137,7 +136,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildOdeTheme(dark: false),
-        home: CameraScanPage(l10n: l10n, useDesktopFeed: false),
+        home: CameraScanPage(l10n: l10n),
       ),
     );
     await tester.pump();

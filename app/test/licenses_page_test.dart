@@ -32,7 +32,7 @@ void main() {
     expect(find.text('Space Grotesk'), findsOneWidget);
     expect(find.text('Native components'), findsOneWidget);
     expect(
-      find.text('llama.cpp · ggml · ONNX Runtime · stb · OpenCV'),
+      find.text('llama.cpp · ggml · ONNX Runtime · stb'),
       findsOneWidget,
     );
   });
@@ -43,7 +43,7 @@ void main() {
     expect(notices, contains('The ggml authors'));
     expect(notices, contains('ONNX Runtime'));
     expect(notices, contains('stb_image'));
-    expect(notices, contains('OpenCV'));
+    expect(notices, isNot(contains('OpenCV')));
     expect(notices, contains('Apache License'));
   });
 

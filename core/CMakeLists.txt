@@ -249,13 +249,8 @@ set(ODECORE_SCANNER_SOURCES)
 # optional ONNX Runtime used by the recognizer.
 option(ODE_SCANNER
     "Compile the formula scanner into libodecore" ON)
-# videoio and imgcodecs power the desktop camera feed. Release Linux bundles
-# turn them off so OpenCV does not have to travel with the app.
-option(ODE_SCANNER_VIDEO
-    "Build the OpenCV videoio/imgcodecs camera feed into the scanner" ON)
 set(INFINIT_SCANNER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../scanner)
 set(ODE_SCANNER_INCLUDE "")
-set(INFINIT_SCANNER_VIDEO OFF)
 set(INFINIT_SCANNER_ON OFF)
 if(NOT ODE_SCANNER)
   message(STATUS "Scanner: OFF (ODE_SCANNER=OFF)")
@@ -265,20 +260,11 @@ elseif(EXISTS ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp)
       ${INFINIT_SCANNER_DIR}/src/image.cpp
       ${INFINIT_SCANNER_DIR}/src/stb_impl.cpp
       ${INFINIT_SCANNER_DIR}/src/ink.cpp
-      ${INFINIT_SCANNER_DIR}/src/camera.cpp
       ${INFINIT_SCANNER_DIR}/src/scanner_api.cpp
   )
   set(ODE_SCANNER_INCLUDE ${INFINIT_SCANNER_DIR}/src)
   find_package(Threads QUIET)
   message(STATUS "Scanner: ON")
-  # OpenCV only drives the desktop camera preview and is never required.
-  if(NOT ANDROID AND ODE_SCANNER_VIDEO)
-    find_package(OpenCV QUIET COMPONENTS core imgproc videoio imgcodecs)
-    if(OpenCV_FOUND)
-      set(INFINIT_SCANNER_VIDEO ON)
-      message(STATUS "Scanner camera: ON (OpenCV ${OpenCV_VERSION})")
-    endif()
-  endif()
 
   # ONNX Runtime is optional at compile time: without it the scanner builds and
   # reports a recognizer error instead of taking the app down.  The release
@@ -378,11 +364,6 @@ if(ODECORE_SCANNER_SOURCES)
       target_link_libraries(odecore_scanner_objs PRIVATE Threads::Threads)
     endif()
   endif()
-  if(INFINIT_SCANNER_VIDEO)
-    target_include_directories(odecore_scanner_objs PRIVATE ${OpenCV_INCLUDE_DIRS})
-    target_compile_definitions(odecore_scanner_objs PRIVATE INFINIT_SCANNER_VIDEO=1)
-    target_link_libraries(odecore_scanner_objs PRIVATE ${OpenCV_LIBS})
-  endif()
   if(INFINIT_SCANNER_ONNX)
     target_include_directories(odecore_scanner_objs PRIVATE ${ONNXRUNTIME_INCLUDE_DIR})
     target_compile_definitions(odecore_scanner_objs PRIVATE INFINIT_WITH_ONNX=1)
@@ -402,11 +383,6 @@ if(ODE_BUILD_STATIC)
     target_compile_definitions(odecore PRIVATE INFINIT_SCANNER_HAS_ODECORE=1)
     target_link_libraries(odecore PUBLIC Threads::Threads)
   endif()
-  if(INFINIT_SCANNER_VIDEO)
-    target_include_directories(odecore PUBLIC ${OpenCV_INCLUDE_DIRS})
-    target_link_libraries(odecore PUBLIC ${OpenCV_LIBS})
-    target_compile_definitions(odecore PUBLIC INFINIT_SCANNER_VIDEO=1)
-  endif()
   if(INFINIT_SCANNER_ONNX)
     target_include_directories(odecore PRIVATE ${ONNXRUNTIME_INCLUDE_DIR})
     target_link_libraries(odecore PUBLIC ${ONNXRUNTIME_LIBRARY})
@@ -420,11 +396,6 @@ target_include_directories(odecore_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/inc
 if(INFINIT_SCANNER_ON)
   target_compile_definitions(odecore_shared PRIVATE INFINIT_SCANNER_HAS_ODECORE=1)
   target_link_libraries(odecore_shared PUBLIC Threads::Threads)
-endif()
-if(INFINIT_SCANNER_VIDEO)
-  target_include_directories(odecore_shared PUBLIC ${OpenCV_INCLUDE_DIRS})
-  target_link_libraries(odecore_shared PUBLIC ${OpenCV_LIBS})
-  target_compile_definitions(odecore_shared PRIVATE INFINIT_SCANNER_VIDEO=1)
 endif()
 if(INFINIT_SCANNER_ONNX)
   target_include_directories(odecore_shared PRIVATE ${ONNXRUNTIME_INCLUDE_DIR})
@@ -441,9 +412,9 @@ set_target_properties(odecore_shared PROPERTIES
     SOVERSION 0
 )
 
-# A release bundle carries OpenCV next to libodecore.so.0. DT_RPATH (rather
-# than RUNPATH) is inherited by OpenCV's own dependencies such as libtbb, so
-# one entry here covers the whole subtree.
+# A release bundle carries its runtime libraries (ONNX Runtime, ...) next to
+# libodecore.so.0. DT_RPATH (rather than RUNPATH) is inherited by those
+# libraries' own dependencies, so one entry here covers the whole subtree.
 if(UNIX AND NOT ANDROID AND NOT APPLE)
   set_target_properties(odecore_shared PROPERTIES
       INSTALL_RPATH "$ORIGIN"

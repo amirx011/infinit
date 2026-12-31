@@ -2,7 +2,7 @@
 # Stage the formula-recognition weights as Flutter assets.
 #
 # The weights are fetched, never committed: 31 MB of INT8 ONNX is a build input
-# like OpenCV, not source.  With INFINIT_RECOGNIZER=1 this fails loudly when the
+# like ONNX Runtime, not source.  With INFINIT_RECOGNIZER=1 this fails loudly when the
 # model is missing, so a release cannot silently ship without the reader it was
 # asked to include.  With the switch off it removes any stale copy; that build
 # has no scanner, because there is no classical fallback.
