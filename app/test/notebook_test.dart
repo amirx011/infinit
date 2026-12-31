@@ -1066,6 +1066,74 @@ void main() {
     expect(find.text('Untitled notebook'), findsOneWidget);
     expect(find.text(faName), findsNothing);
   });
+
+  testWidgets('a legacy Persian default follows the active language', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final workspace = NotebookWorkspace(
+      l10n: const L10n(Locale('en')),
+      document: NotebookDocument.empty(),
+    );
+    addTearDown(workspace.dispose);
+    workspace.replaceDocument(
+      NotebookDocument.empty(),
+      changeSaved: true,
+      savedName: 'دفتر بی‌نام',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: NotebookPage(
+            engine: null,
+            l10n: const L10n(Locale('en')),
+            workspace: workspace,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Untitled notebook'), findsOneWidget);
+    expect(find.text('دفتر بی‌نام'), findsNothing);
+  });
+
+  testWidgets('saving the default title stores a language-neutral name', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final storage = MemoryNotebookStorage();
+    final store = NotebookStore(storage);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: NotebookPage(
+            engine: null,
+            l10n: const L10n(Locale('en')),
+            store: store,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Notebook file'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save as'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    final stored = jsonDecode(storage.data!) as Map<String, dynamic>;
+    expect((stored['saved'] as List).single['name'], '');
+    expect(stored['autosave_name'], '');
+    expect(find.text('Untitled notebook'), findsOneWidget);
+  });
   testWidgets('narrow Persian notebook menus and dialogs fit at 200%', (
     tester,
   ) async {

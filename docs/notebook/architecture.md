@@ -47,7 +47,7 @@ Internal JSON mirrors nbformat naming where free:
 ```json
 {"schema":"infinit.notebook/1","metadata":{},"cells":[{"id":"c1","cell_type":"code","source":"a := 3","execution_count":1,"outputs":[{"output_type":"definition","name":"a","params":[]}]}]}
 ```
-Persistence uses one JSON envelope (`infinit.notebook-store/1`) holding working document + named saved list. Desktop paths: `$XDG_CONFIG_HOME/infinit/notebooks.json` or `%APPDATA%\infinit\notebooks.json`; Android reuses the `ir.infinit/settings` channel. Tests inject `MemoryNotebookStorage` and never write reader disk. Exported documents use `infinit.notebook/1`; import rejects unknown schemas. Persisted localized default titles render through `L10n.localizedPlaceholder`.
+Persistence uses one JSON envelope (`infinit.notebook-store/1`) holding working document + named saved list. Desktop paths: `$XDG_CONFIG_HOME/infinit/notebooks.json` or `%APPDATA%\infinit\notebooks.json`; Android reuses the `ir.infinit/settings` channel. Tests inject `MemoryNotebookStorage` and never write reader disk. Exported documents use `infinit.notebook/1`; import rejects unknown schemas. Untitled titles store an empty language-neutral name; current and legacy catalogue defaults render through `L10n.localizedPlaceholder`.
 ### 2.4 KernelResult
 `KernelResult` preserves the kernel contract instead of projecting onto `SolveResult`:
 ```dart

@@ -202,6 +202,8 @@ class AndroidNotebookStorage implements NotebookStorage {
   }
 }
 
+/// A saved record. An empty [name] is the language-neutral untitled default;
+/// the UI renders it through `L10n.localizedPlaceholder`.
 class SavedNotebook {
   const SavedNotebook({
     required this.id,
@@ -264,8 +266,9 @@ class NotebookStore {
           final document = item['document'];
           if (document is! Map) continue;
           final id = (item['id'] ?? '').toString();
-          final name = (item['name'] ?? '').toString();
-          if (id.isEmpty || name.isEmpty) continue;
+          final rawName = item['name'];
+          if (id.isEmpty || rawName is! String) continue;
+          final name = rawName.trim();
           try {
             _saved.add(
               SavedNotebook(

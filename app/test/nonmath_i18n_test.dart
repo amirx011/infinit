@@ -395,6 +395,17 @@ void main() {
       );
     });
 
+    test('a legacy stored default follows every active language', () {
+      const legacyFa = 'دفتر بی‌نام';
+      for (final code in ['en', 'fa', 'de', 'es', 'fr', 'ru']) {
+        final expected = I18n.instance.value(code, key)!;
+        expect(
+          L10n(Locale(code)).localizedPlaceholder(legacyFa, key),
+          expected,
+        );
+      }
+    });
+
     test('a user title stays intact and blank uses the default', () {
       const en = L10n(Locale('en'));
       expect(en.localizedPlaceholder(' Algebra ', key), 'Algebra');

@@ -267,9 +267,11 @@ notebook. Keep that redirect: 165 lives in persisted state.
   `infinit.notebook/1`; import rejects any other schema. Tests inject
   `MemoryNotebookStorage`, so never write to the reader's disk from a test.
   Persisted titles that are just a localized default (`ui.notebook_untitled`)
-  must be rendered through `L10n.localizedPlaceholder`, never raw: an older
-  session may have saved the label in another language, and switching locale
-  must not leave mixed-language titles on the page.
+  must be rendered through `L10n.localizedPlaceholder`, never raw, and new
+  saves store an empty language-neutral name: an older session may have saved
+  the label in another language or wording, and switching locale must not
+  leave mixed-language titles on the page. Legacy defaults live in
+  `legacy_i18n_placeholders.dart`.
 - `data/notebook_export.dart` writes a self-contained HTML report with print
   styles; PDF comes from the browser's print dialog, not from a new package.
   MathJax is a CDN enhancement, so the LaTeX source must stay readable offline.

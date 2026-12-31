@@ -150,6 +150,11 @@ void main() {
           {'name': 'No id', 'document': NotebookDocument.empty().toJson()},
           {'id': 'n2', 'document': NotebookDocument.empty().toJson()},
           {
+            'id': 'n4',
+            'name': null,
+            'document': NotebookDocument.empty().toJson(),
+          },
+          {
             'id': 'n3',
             'name': 'Good',
             'document': NotebookDocument.empty().toJson(),
@@ -159,6 +164,23 @@ void main() {
       final store = NotebookStore.memory(raw);
       await store.load();
       expect(store.saved.map((entry) => entry.id), ['n3']);
+    });
+    test('an empty stored name is the language-neutral untitled default', () async {
+      final raw = jsonEncode({
+        'schema': NotebookStore.storageSchema,
+        'autosave_name': '',
+        'saved': [
+          {
+            'id': 'n1',
+            'name': '',
+            'document': NotebookDocument.empty().toJson(),
+          },
+        ],
+      });
+      final store = NotebookStore.memory(raw);
+      await store.load();
+      expect(store.saved.single.name, isEmpty);
+      expect(store.autosaveName, isEmpty);
     });
     test('records with a non-map document are skipped', () async {
       final raw = jsonEncode({

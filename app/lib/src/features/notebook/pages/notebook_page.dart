@@ -105,6 +105,59 @@ enum _NotebookAction {
   history,
 }
 
+class _NotebookNameDialog extends StatefulWidget {
+  const _NotebookNameDialog({required this.l10n, required this.initialName});
+
+  final L10n l10n;
+  final String initialName;
+
+  @override
+  State<_NotebookNameDialog> createState() => _NotebookNameDialogState();
+}
+
+class _NotebookNameDialogState extends State<_NotebookNameDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.l10n;
+    return AlertDialog(
+      title: Text(l.t(I18nKeys.ui_notebook_name)),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textInputAction: TextInputAction.done,
+        decoration: InputDecoration(
+          hintText: l.t(I18nKeys.ui_notebook_name_hint),
+        ),
+        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.t(I18nKeys.ui_cancel)),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: Text(l.t(I18nKeys.ui_notebook_save)),
+        ),
+      ],
+    );
+  }
+}
+
 class _NotebookPageState extends State<NotebookPage> {
   late final NotebookWorkspace _workspace;
   late final NotebookController _controller;
@@ -323,36 +376,16 @@ class _NotebookPageState extends State<NotebookPage> {
 
   Future<String?> _askName() async {
     final l = widget.l10n;
-    final controller = TextEditingController(
-      text: l.localizedPlaceholder(
-        _workspace.savedName,
-        I18nKeys.ui_notebook_untitled,
-      ),
-    );
     final name = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.t(I18nKeys.ui_notebook_name)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textInputAction: TextInputAction.done,
-          decoration: InputDecoration(hintText: l.t(I18nKeys.ui_notebook_name_hint)),
-          onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+      builder: (context) => _NotebookNameDialog(
+        l10n: l,
+        initialName: l.localizedPlaceholder(
+          _workspace.savedName,
+          I18nKeys.ui_notebook_untitled,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l.t(I18nKeys.ui_cancel)),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: Text(l.t(I18nKeys.ui_notebook_save)),
-          ),
-        ],
       ),
     );
-    controller.dispose();
     if (name == null || name.isEmpty) return null;
     return name;
   }
@@ -365,15 +398,22 @@ class _NotebookPageState extends State<NotebookPage> {
     name ??= await _askName();
     if (name == null || !mounted) return;
     try {
+      final nameKey = I18nKeys.ui_notebook_untitled;
       final saved = await store.save(
         id: asNew ? null : _workspace.savedId,
-        name: l.localizedPlaceholder(name, I18nKeys.ui_notebook_untitled),
+        name: l.isLocalizedPlaceholder(name, nameKey) ? '' : name.trim(),
         document: _controller.document,
       );
       _workspace.markSaved(saved);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l.t(I18nKeys.ui_notebook_saved, {'name': saved.name}))),
+        SnackBar(
+          content: Text(
+            l.t(I18nKeys.ui_notebook_saved, {
+              'name': l.localizedPlaceholder(saved.name, nameKey),
+            }),
+          ),
+        ),
       );
     } catch (_) {
       if (!mounted) return;

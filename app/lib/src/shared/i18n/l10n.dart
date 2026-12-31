@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 import 'catalog.dart';
+import 'legacy_i18n_placeholders.dart';
 
 /// One selectable interface language.  Metadata comes from
 /// `assets/i18n/locales.json`; fixture maps without a manifest fall back to
@@ -163,25 +164,34 @@ class L10n {
     return out;
   }
 
+  /// Whether [saved] is a default (blank, current catalogue or legacy) label
+  /// for [key] rather than a title the reader chose.
+  bool isLocalizedPlaceholder(String? saved, String key) {
+    final value = saved?.trim();
+    if (value == null || value.isEmpty) return true;
+    for (final language in I18n.instance.languages) {
+      final candidate = I18n.instance.value(language, key)?.trim();
+      if (candidate != null && candidate.isNotEmpty && value == candidate) {
+        return true;
+      }
+    }
+    for (final legacy in legacyI18nPlaceholders[key] ?? const <String>[]) {
+      if (value == legacy.trim()) return true;
+    }
+    return false;
+  }
+
   /// Re-localizes a label that was persisted as another language's default.
   ///
   /// Older notebook records stored the current translation of
   /// `ui.notebook_untitled` as the notebook name. A stored value matching any
-  /// catalogue's default for [key] follows the active language; any real
-  /// user-provided value is returned trimmed. A null or blank value becomes
-  /// the active language's default.
+  /// catalogue's current or legacy default for [key] follows the active
+  /// language; any real user-provided value is returned trimmed. A null or
+  /// blank value becomes the active language's default.
   String localizedPlaceholder(String? saved, String key) {
     final value = saved?.trim();
-    if (value != null && value.isNotEmpty) {
-      for (final language in I18n.instance.languages) {
-        final candidate = I18n.instance.value(language, key)?.trim();
-        if (candidate != null && candidate.isNotEmpty && value == candidate) {
-          return t(key);
-        }
-      }
-      return value;
-    }
-    return t(key);
+    if (value == null || value.isEmpty) return t(key);
+    return isLocalizedPlaceholder(value, key) ? t(key) : value;
   }
 
   static L10n of(BuildContext context) => L10n(Localizations.localeOf(context));
