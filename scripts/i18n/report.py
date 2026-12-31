@@ -178,6 +178,7 @@ def build_report(root: pathlib.Path = ROOT) -> dict:
             ("extra_count", "extra keys"),
             ("placeholder_mismatch_count", "placeholder mismatches"),
             ("template_mismatch_count", "message template problems"),
+            ("formula_mismatch_count", "formula mismatches"),
             ("untranslated_english_count", "English sentences"),
         ):
             if row[field]:

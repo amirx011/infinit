@@ -21,11 +21,10 @@ offline: translation tooling runs at development time only.
 
 - **shipping** languages are visible in Settings and loaded into the app. All
   six current languages are `shipping`; none may be hidden or removed.
-- Every shipping catalogue has every key. Identical placeholders are required;
-  empty values, extra keys, placeholder drift and English sentences in
-  non-English catalogues fail the guard. Staged translations must also keep
-  formula spans identical (`fill.py` validates this); `report.py` lists legacy
-  notation differences for review.
+- Every shipping catalogue has every key. Identical placeholders, formulas and
+  message templates are required; empty values, extra keys, placeholder drift,
+  formula drift and English sentences in non-English catalogues fail the guard
+  and `report.py --check`.
 - **draft** languages are for future work. A draft file may be incomplete and
   is never loaded into the UI or listed in Settings. It does not weaken the
   shipping guard.
@@ -70,9 +69,11 @@ checked by the Python tooling (no `intl`, ARB or `gen_l10n` migration):
 
 ## Adding a language (after this plan)
 
-1. Add a manifest entry with `status: "draft"`, `native`, `rtl` and `order`.
-2. Create `<code>.json` with the `__meta` keys and the key skeleton.
-3. Draft translations in `<code>.suggested.json`, then review them by hand.
+1. Run `python3 scripts/i18n/locale_tool.py add <code>`; it adds a `draft` manifest
+   entry and writes `<code>.json` with `__meta` keys and empty values.
+2. Draft translations in `<code>.suggested.json`; `fill.py` stages and validates
+   them and `review.py` produces the owner review sheet.
+3. Review the sheet by hand; record approval in the exported decisions file.
 4. Check fonts/glyphs, RTL/LTR direction and text length in QA.
 5. Switch `status` to `shipping`; the UI and guards pick it up from the
    manifest with no Dart/test list edits.
@@ -82,14 +83,21 @@ checked by the Python tooling (no `intl`, ARB or `gen_l10n` migration):
 - `python3 scripts/i18n/gen_keys.py` — regenerate key constants;
   `--check` is the CI freshness gate.
 - `python3 scripts/i18n/report.py` — write `reports/i18n.json` with coverage,
-  missing/extra keys, placeholders, formula differences, English sentences and
-  unused keys. `--check` fails on any shipping debt.
+  missing/extra keys, placeholders, formulas, message templates, English
+  sentences and unused keys. `--check` fails on any shipping debt.
 - `python3 scripts/i18n/fill.py` — write reviewable worklists/staging under
   `reports/i18n/suggested/<code>.suggested.json`; validates supplied
   translations (`--input file.json` or `--input -`) for placeholders, formulas
   and plural/select templates. It refuses to write under `app/assets/`.
-- Review workflow: assistant drafts/reviews first, owner reviews second, then
-  merge reviewed values into the shipping catalogue and regenerate
+- `python3 scripts/i18n/review.py` — write an offline review kit under
+  `reports/i18n/review/` (`review.html`, `review.tsv`, `review.json`) with the
+  English source, translation, Persian `fa` reference, optional
+  `--backtranslations` text and automated checks. The HTML page filters rows and
+  exports decisions as JSON/TSV without a network connection.
+- `python3 scripts/i18n/locale_tool.py add <code>` — add a `draft` locale entry and
+  skeleton catalogue.
+- Review workflow: assistant drafts/reviews first, owner reviews the sheet
+  second, then merge reviewed values into the shipping catalogue and regenerate
   `reports/i18n.json`. Never promote machine-only output.
 - `python3 -m pytest python/tests/test_i18n_guard.py
   python/tests/test_i18n_tools.py -q` — L0 language-leak scan, L1

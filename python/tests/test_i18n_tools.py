@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import pathlib
 import sys
@@ -16,6 +17,14 @@ if str(I18N_TOOLS) not in sys.path:
 import common  # noqa: E402
 import fill  # noqa: E402
 import report  # noqa: E402
+import review  # noqa: E402
+
+_LOCALE_SPEC = importlib.util.spec_from_file_location(
+    "i18n_locale_tool", I18N_TOOLS / "locale_tool.py"
+)
+assert _LOCALE_SPEC and _LOCALE_SPEC.loader
+locale_tool = importlib.util.module_from_spec(_LOCALE_SPEC)
+_LOCALE_SPEC.loader.exec_module(locale_tool)
 
 
 def _write(path: pathlib.Path, data: object) -> None:
@@ -334,3 +343,148 @@ def test_report_gate_flags_message_template_problems(tmp_path: pathlib.Path) -> 
     problems = data["locales"]["de"]["template_mismatches"][0]["problems"]
     assert any("plural expression" in item for item in problems)
     assert any("message template problems" in item for item in data["gate"]["problems"])
+
+
+def test_report_gate_flags_formula_mismatches(tmp_path: pathlib.Path) -> None:
+    _write(
+        tmp_path / "app/assets/i18n/locales.json",
+        {
+            "default": "en",
+            "locales": [
+                {
+                    "code": "en",
+                    "english": "English",
+                    "native": "English",
+                    "rtl": False,
+                    "order": 0,
+                    "status": "shipping",
+                },
+                {
+                    "code": "de",
+                    "english": "German",
+                    "native": "Deutsch",
+                    "rtl": False,
+                    "order": 1,
+                    "status": "shipping",
+                },
+            ],
+        },
+    )
+    _write(
+        tmp_path / "app/assets/i18n/en.json",
+        {"ui.formula": "Value $x^{2}$ here"},
+    )
+    _write(
+        tmp_path / "app/assets/i18n/de.json",
+        {"ui.formula": "Wert x² hier"},
+    )
+    data = report.build_report(tmp_path)
+    assert data["locales"]["de"]["formula_mismatch_count"] == 1
+    assert any(
+        "formula mismatches" in item for item in data["gate"]["problems"]
+    )
+
+
+def test_review_writes_html_tsv_and_json_with_checks(
+    tmp_path: pathlib.Path,
+) -> None:
+    _fixture(tmp_path)
+    result = review.main(
+        [
+            "--locales",
+            "de",
+            "--keys",
+            "ui.alpha,ui.beta,ui.formula",
+            "--title",
+            "sample review",
+            "--quiet",
+        ],
+        root=tmp_path,
+    )
+    assert result == 0
+    out = tmp_path / "reports/i18n/review"
+    assert (out / "review.html").is_file()
+    assert (out / "review.tsv").is_file()
+    data = json.loads((out / "review.json").read_text(encoding="utf-8"))
+    assert data["title"] == "sample review"
+    assert data["summary"] == {"rows": 3, "flagged": 3, "ok": 0}
+    by_key = {row["key"]: row for row in data["rows"]}
+    assert "untranslated English" in by_key["ui.alpha"]["checks"]
+    assert "placeholder mismatch" in by_key["ui.beta"]["checks"]
+    assert "missing" in by_key["ui.formula"]["checks"]
+    tsv = (out / "review.tsv").read_text(encoding="utf-8")
+    assert "ui.beta" in tsv and "Alpha value {name}" in tsv
+    html = (out / "review.html").read_text(encoding="utf-8")
+    assert "sample review" in html and "review-data" in html
+    assert "Export decisions JSON" in html
+
+
+def test_review_accepts_backtranslations_and_rejects_bad_keys(
+    tmp_path: pathlib.Path,
+) -> None:
+    _fixture(tmp_path)
+    back = tmp_path / "back.json"
+    _write(back, {"de": {"ui.alpha": "آلفا {name}"}})
+    result = review.main(
+        [
+            "--locales",
+            "de",
+            "--keys",
+            "ui.alpha",
+            "--backtranslations",
+            str(back),
+            "--quiet",
+        ],
+        root=tmp_path,
+    )
+    assert result == 0
+    data = json.loads(
+        (tmp_path / "reports/i18n/review/review.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert data["rows"][0]["back_translation"] == "آلفا {name}"
+
+    with pytest.raises(SystemExit):
+        review.main(
+            ["--locales", "de", "--keys", "ui.nope", "--quiet"],
+            root=tmp_path,
+        )
+    with pytest.raises(SystemExit):
+        review.main(["--locales", "zz", "--keys", "ui.alpha", "--quiet"], root=tmp_path)
+
+
+def test_locale_add_creates_draft_skeleton(tmp_path: pathlib.Path) -> None:
+    _fixture(tmp_path)
+    assert (
+        locale_tool.main(
+            ["add", "ja", "--english", "Japanese", "--native", "日本語"],
+            root=tmp_path,
+        )
+        == 0
+    )
+    manifest = json.loads(
+        (tmp_path / "app/assets/i18n/locales.json").read_text(encoding="utf-8")
+    )
+    entry = next(item for item in manifest["locales"] if item["code"] == "ja")
+    assert entry["status"] == "draft"
+    assert entry["english"] == "Japanese"
+    assert entry["native"] == "日本語"
+    assert entry["rtl"] is False
+    assert entry["order"] == 3
+    skeleton = json.loads(
+        (tmp_path / "app/assets/i18n/ja.json").read_text(encoding="utf-8")
+    )
+    assert skeleton["__meta.english_name"] == "Japanese"
+    assert skeleton["__meta.native_name"] == "日本語"
+    assert skeleton["__meta.order"] == "3"
+    assert skeleton["__meta.rtl"] == "false"
+    assert skeleton["ui.alpha"] == ""
+    assert skeleton["ui.beta"] == ""
+    data = report.build_report(tmp_path)
+    assert "ja" in data["drafts"]
+    assert all(not problem.startswith("ja") for problem in data["gate"]["problems"])
+    with pytest.raises(SystemExit):
+        locale_tool.main(["add", "ja"], root=tmp_path)
+    with pytest.raises(SystemExit):
+        locale_tool.main(["add", "Bad Code"], root=tmp_path)
