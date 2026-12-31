@@ -229,6 +229,7 @@ class _DerivativePageState extends State<DerivativePage> {
                 entries: [
                   for (final ex in _examples)
                     ExampleEntry(ex, () {
+                      if (_busy) return;
                       _input.text = ex;
                       _compute(1);
                     }),
@@ -264,6 +265,7 @@ class _DerivativePageState extends State<DerivativePage> {
     final plot =
         showGraphs &&
             _first != null &&
+            _first!.ok &&
             !_first!.implicit &&
             _first!.normalized != null &&
             _first!.solution != null

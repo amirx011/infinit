@@ -97,7 +97,11 @@ class _DomainRangePageState extends State<DomainRangePage> {
     }
     final xmin = double.tryParse(_xmin.text.trim().replaceAll('−', '-'));
     final xmax = double.tryParse(_xmax.text.trim().replaceAll('−', '-'));
-    if (xmin == null || xmax == null || !(xmin < xmax)) {
+    if (xmin == null ||
+        xmax == null ||
+        !xmin.isFinite ||
+        !xmax.isFinite ||
+        !(xmin < xmax)) {
       setState(
         () =>
             _error = l.t(I18nKeys.ui_the_sampling_window_needs_two_numbers_with_the_l),
@@ -126,7 +130,9 @@ class _DomainRangePageState extends State<DomainRangePage> {
           _windowVariable = variable;
         }
         if (!r.ok) {
-          _error = r.error.isEmpty ? l.t(I18nKeys.ui_the_scan_failed) : r.error;
+          _error = r.error.isEmpty
+              ? l.t(I18nKeys.ui_the_scan_failed)
+              : l.t(r.error);
         }
       });
       revealWidget(_resultKey);
@@ -259,6 +265,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
                 entries: [
                   for (final ex in _examples)
                     ExampleEntry(ex.$1, () {
+                      if (_busy) return;
                       _input.text = ex.$1;
                       _xmin.text = ex.$2;
                       _xmax.text = ex.$3;

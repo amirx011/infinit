@@ -111,7 +111,7 @@ class _SurfacePlotState extends State<SurfacePlot> {
             ? null
             : (result.error.isEmpty
                   ? widget.l10n.t(I18nKeys.ui_the_surface_could_not_be_sampled)
-                  : result.error);
+                  : widget.l10n.t(result.error));
       });
     } catch (e) {
       if (!mounted || generation != _generation) return;

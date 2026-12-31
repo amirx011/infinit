@@ -396,6 +396,63 @@ class NotebookStore {
     if (cells is! List || cells.isEmpty) {
       throw const NotebookFormatException('notebook has no cells');
     }
+    final revision = decoded['revision'];
+    if (revision != null && revision is! num) {
+      throw const NotebookFormatException('invalid document revision');
+    }
+    final ids = <String>{};
+    for (var i = 0; i < cells.length; i++) {
+      final cell = cells[i];
+      if (cell is! Map) {
+        throw NotebookFormatException('cell $i is not an object');
+      }
+      final id = cell['id'];
+      if (id is! String || id.trim().isEmpty) {
+        throw NotebookFormatException('cell $i has no id');
+      }
+      if (!ids.add(id)) {
+        throw NotebookFormatException('duplicate cell id: $id');
+      }
+      final sourceRevision = cell['source_revision'];
+      if (sourceRevision != null && sourceRevision is! num) {
+        throw NotebookFormatException('cell $id has invalid source_revision');
+      }
+      final executionCount = cell['execution_count'];
+      if (executionCount != null && executionCount is! num) {
+        throw NotebookFormatException('cell $id has invalid execution_count');
+      }
+      final stamp = cell['stamp'];
+      if (stamp != null) {
+        if (stamp is! Map) {
+          throw NotebookFormatException('cell $id has invalid stamp');
+        }
+        final version = stamp['version'];
+        if (version != null && version is! num) {
+          throw NotebookFormatException('cell $id has invalid stamp version');
+        }
+      }
+      final outputs = cell['outputs'];
+      if (outputs != null) {
+        if (outputs is! List) {
+          throw NotebookFormatException('cell $id has invalid outputs');
+        }
+        for (final output in outputs) {
+          if (output is! Map) {
+            throw NotebookFormatException('cell $id has invalid output');
+          }
+          final outputStamp = output['stamp'];
+          if (outputStamp != null) {
+            if (outputStamp is! Map) {
+              throw NotebookFormatException('cell $id has invalid stamp');
+            }
+            final version = outputStamp['version'];
+            if (version != null && version is! num) {
+              throw NotebookFormatException('cell $id has invalid stamp version');
+            }
+          }
+        }
+      }
+    }
     return NotebookDocument.fromJson({
       for (final entry in decoded.entries) entry.key.toString(): entry.value,
     });

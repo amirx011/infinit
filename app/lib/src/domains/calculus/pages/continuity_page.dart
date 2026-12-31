@@ -78,10 +78,19 @@ class _ContinuityPageState extends State<ContinuityPage> {
   double? get _guideX {
     final raw = _plottedPoint
         .replaceAll('−', '-')
+        .replaceAll('∞', 'inf')
+        .replaceAll('π', 'pi')
         .replaceAll(' ', '')
         .toLowerCase();
-    if (raw == 'inf' || raw == '+inf' || raw == 'infinity') return null;
-    return double.tryParse(raw);
+    if (raw == 'inf' ||
+        raw == '+inf' ||
+        raw == '-inf' ||
+        raw == 'infinity' ||
+        raw == '+infinity' ||
+        raw == '-infinity') {
+      return null;
+    }
+    return parseScalar(raw);
   }
 
   (double, double) get _plotWindow {
@@ -222,6 +231,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
                 entries: [
                   for (final ex in _examples)
                     ExampleEntry(ex.$1, () {
+                      if (_busy) return;
                       _input.text = ex.$1;
                       _point.text = ex.$2;
                       _compute();
@@ -250,7 +260,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
         ),
       ],
     );
-    final plot = _plottedExpr == null
+    final plot = _result == null || !_result!.ok || _plottedExpr == null
         ? null
         : CurvePlot(
             engine: widget.engine,

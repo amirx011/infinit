@@ -4,6 +4,7 @@ import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/engine/native_engine.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/ux/math_editor_field.dart';
 import 'package:infinit/src/shared/ux/math_input.dart';
 import 'package:infinit/src/shared/widgets/widgets.dart';
 
@@ -113,6 +114,33 @@ void main() {
     expect(find.byType(MathBlock), findsOneWidget);
     expect(find.text(l10n.t('ui.input_problem_unclosed')), findsNothing);
   });
+
+  testWidgets(
+    'swapping the plain controller loads its expression into the 2D editor',
+    (tester) async {
+      final first = TextEditingController(text: 'x+1');
+      final second = TextEditingController(text: 'y + 2');
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+
+      Widget host(TextEditingController controller) => MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MathEditorField(plainController: controller, l10n: l10n),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(host(first));
+      await tester.pump();
+      expect(first.text, 'x+1');
+
+      await tester.pumpWidget(host(second));
+      await tester.pump();
+      expect(second.text, 'y+2');
+    },
+  );
 
   testWidgets('the palette inserts a function template', (tester) async {
     final controller = TextEditingController();

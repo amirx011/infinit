@@ -174,6 +174,25 @@ void main() {
     await tester.pump();
     expect(find.text('Plot'), findsNothing);
     expect(find.byType(RejectionRegionChart), findsOneWidget);
+
+    // Editing the raw data after solving must not recompute df for the chart
+    // while the answer still advertises the previous statistic and critical
+    // value.  Five observations gave df = 4; two must not shrink the drawn
+    // t density to df = 1 until the workbench is solved again.
+    final chartBefore = tester.widget<RejectionRegionChart>(
+      find.byType(RejectionRegionChart),
+    );
+    expect(chartBefore.df, 4);
+    final dataField = find.byWidgetPredicate(
+      (w) => w is TextField && w.controller?.text == '1,2,3,4,5',
+    );
+    expect(dataField, findsOneWidget);
+    await tester.enterText(dataField, '1,2');
+    await tester.pump();
+    final chartAfter = tester.widget<RejectionRegionChart>(
+      find.byType(RejectionRegionChart),
+    );
+    expect(chartAfter.df, 4);
   });
 
   for (final id in <String>[

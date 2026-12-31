@@ -447,19 +447,59 @@ class _WorkerState {
   }
 }
 
+typedef FfiWorkerEntry = void Function(List<Object?> args);
+
+class _WorkerSession {
+  _WorkerSession(this.id, this.port);
+
+  final int id;
+  final ReceivePort port;
+  final Completer<void> ready = Completer<void>();
+  Isolate? isolate;
+  SendPort? toWorker;
+  Timer? handshakeTimer;
+  bool discarded = false;
+  bool exited = false;
+
+  void cancelHandshakeTimer() {
+    handshakeTimer?.cancel();
+    handshakeTimer = null;
+  }
+
+  void closePort() {
+    try {
+      port.close();
+    } catch (_) {
+      // Port may already be closed.
+    }
+  }
+}
+
 /// Production engine backed by a single long-lived worker isolate.  The isolate
 /// owns the native `infinit_llm_ctx_t*` from load until unload; tokens stream
 /// back through ports, and cancellation calls the thread-safe C entry point
 /// directly from the main isolate.
 class FfiLlmEngine implements LlmEngine {
-  FfiLlmEngine({this.libraryPath});
+  FfiLlmEngine({
+    this.libraryPath,
+    FfiWorkerEntry? workerEntry,
+    this.handshakeTimeout = const Duration(seconds: 30),
+  }) : _workerEntry = workerEntry ?? _workerMain {
+    if (handshakeTimeout <= Duration.zero) {
+      throw ArgumentError.value(
+        handshakeTimeout,
+        'handshakeTimeout',
+        'must be positive',
+      );
+    }
+  }
 
   final String? libraryPath;
+  final Duration handshakeTimeout;
+  final FfiWorkerEntry _workerEntry;
 
-  Isolate? _isolate;
-  ReceivePort? _fromWorker;
-  SendPort? _toWorker;
-  Future<void>? _handshake;
+  _WorkerSession? _session;
+  int _nextSessionId = 0;
   int _nextId = 0;
   final Map<int, Completer<dynamic>> _pending = {};
   _ActiveGeneration? _active;
@@ -478,176 +518,224 @@ class FfiLlmEngine implements LlmEngine {
 
   Future<void> _ensureWorker() async {
     if (_disposed) throw const LlmException(LlmException.unavailable);
-    if (_toWorker != null) return;
-    final handshake = _handshake;
-    if (handshake != null) return handshake;
+    final existing = _session;
+    final session = existing ?? _startWorker();
+    if (existing != null &&
+        existing.toWorker != null &&
+        existing.ready.isCompleted) {
+      _ensureCancelBinding();
+      return;
+    }
+    try {
+      await Future.any<void>([
+        session.ready.future,
+        _disposedSignal.future.then<void>((_) {
+          throw const LlmException(LlmException.unavailable);
+        }),
+      ]);
+    } on LlmException catch (error) {
+      _discardSession(session, error);
+      rethrow;
+    } catch (error) {
+      final failure = LlmException(LlmException.library, message: '$error');
+      _discardSession(session, failure);
+      throw failure;
+    }
+    if (_disposed ||
+        !identical(_session, session) ||
+        session.discarded ||
+        session.exited ||
+        session.toWorker == null) {
+      _discardSession(session, const LlmException(LlmException.unavailable));
+      throw const LlmException(LlmException.unavailable);
+    }
+    _ensureCancelBinding();
+  }
 
-    final port = ReceivePort();
-    _fromWorker = port;
-    final ready = Completer<void>();
-    _handshake = ready.future;
+  _WorkerSession _startWorker() {
+    final session = _WorkerSession(++_nextSessionId, ReceivePort());
+    _session = session;
+    session.port.listen((message) => _onWorkerMessage(session, message));
+    unawaited(_spawnWorker(session));
+    return session;
+  }
 
-    port.listen((message) {
-      if (message is! Map) {
-        final detail = message is List && message.isNotEmpty
-            ? '${message.first}'
-            : 'exit';
-        _handleWorkerExit(
-          LlmException(
-            LlmException.unavailable,
-            message: 'assistant worker stopped: $detail',
-          ),
-        );
+  Future<void> _spawnWorker(_WorkerSession session) async {
+    try {
+      final isolate = await Isolate.spawn<List<Object?>>(
+        _workerEntry,
+        [session.port.sendPort, _resolveLibraryPath(), session.id],
+        onError: session.port.sendPort,
+        onExit: session.port.sendPort,
+        debugName: 'infinit_llm_worker',
+      );
+      if (session.discarded ||
+          session.exited ||
+          _disposed ||
+          !identical(_session, session)) {
+        try {
+          isolate.kill(priority: Isolate.immediate);
+        } catch (_) {}
         return;
       }
-      final map = Map<String, dynamic>.from(message);
-      final type = map['type'];
-      if (type == 'shutdown_done') {
-        final ack = _shutdownAck;
-        _shutdownAck = null;
-        if (ack != null && !ack.isCompleted) ack.complete();
-        return;
-      }
-      if (type == 'ready') {
-        _toWorker = map['port'] as SendPort;
-        if (!ready.isCompleted) ready.complete();
-        return;
-      }
-      if (type == 'init_error') {
-        if (!ready.isCompleted) {
-          ready.completeError(
-            LlmException(
-              (map['code'] as String?) ?? LlmException.library,
-              message: map['message'] as String?,
-            ),
-          );
-        }
-        _failAll(
-          LlmException(
-            (map['code'] as String?) ?? LlmException.library,
-            message: map['message'] as String?,
-          ),
-        );
-        return;
-      }
-      final id = map['id'] as int?;
-      if (type == 'token') {
-        final active = _active;
-        if (active != null && active.id == id) {
-          active.controller.add((map['text'] as String?) ?? '');
-        }
-        return;
-      }
-      if (type == 'done' || type == 'cancelled' || type == 'error') {
-        final active = _active;
-        if (active != null && active.id == id) {
-          _active = null;
-          if (type == 'error') {
-            active.controller.addError(
-              LlmException(
-                (map['code'] as String?) ?? LlmException.internal,
-                statusCode: (map['status'] as num?)?.toInt(),
-                message: map['message'] as String?,
-              ),
-            );
+      session.isolate = isolate;
+      if (!session.ready.isCompleted && session.handshakeTimer == null) {
+        session.handshakeTimer = Timer(handshakeTimeout, () {
+          if (session.discarded ||
+              session.exited ||
+              session.ready.isCompleted) {
+            return;
           }
-          active.controller.close();
-          return;
-        }
+          _discardSession(session, const LlmException(LlmException.timeout));
+        });
       }
-      if (id != null) {
-        final completer = _pending.remove(id);
-        if (completer == null) return;
+    } catch (error) {
+      if (session.discarded || session.exited) return;
+      _handleWorkerExit(
+        session,
+        LlmException(LlmException.library, message: '$error'),
+      );
+    }
+  }
+
+  void _onWorkerMessage(_WorkerSession session, Object? message) {
+    if (session.discarded || session.exited) return;
+    if (message == null || message is List) {
+      final detail = message is List && message.isNotEmpty
+          ? '${message.first}'
+          : 'exit';
+      _handleWorkerExit(
+        session,
+        LlmException(
+          LlmException.unavailable,
+          message: 'assistant worker stopped: $detail',
+        ),
+      );
+      return;
+    }
+    if (message is! Map) return;
+    final map = Map<String, dynamic>.from(message);
+    final type = map['type'];
+    if (type == 'shutdown_done') {
+      final ack = _shutdownAck;
+      _shutdownAck = null;
+      if (ack != null && !ack.isCompleted) ack.complete();
+      return;
+    }
+    if (type == 'ready') {
+      final port = map['port'];
+      if (port is! SendPort) {
+        _handleWorkerExit(
+          session,
+          const LlmException(
+            LlmException.library,
+            message: 'assistant worker did not provide a send port',
+          ),
+        );
+        return;
+      }
+      session.toWorker = port;
+      session.cancelHandshakeTimer();
+      if (!session.ready.isCompleted) session.ready.complete();
+      return;
+    }
+    if (type == 'init_error') {
+      final error = LlmException(
+        (map['code'] as String?) ?? LlmException.library,
+        message: map['message'] as String?,
+      );
+      if (!session.ready.isCompleted) session.ready.completeError(error);
+      _handleWorkerExit(session, error);
+      return;
+    }
+    if (!identical(_session, session)) return;
+    final id = map['id'] as int?;
+    if (type == 'token') {
+      final active = _active;
+      if (active != null && active.id == id) {
+        active.controller.add((map['text'] as String?) ?? '');
+      }
+      return;
+    }
+    if (type == 'done' || type == 'cancelled' || type == 'error') {
+      final active = _active;
+      if (active != null && active.id == id) {
+        _active = null;
         if (type == 'error') {
-          completer.completeError(
+          active.controller.addError(
             LlmException(
               (map['code'] as String?) ?? LlmException.internal,
               statusCode: (map['status'] as num?)?.toInt(),
               message: map['message'] as String?,
             ),
           );
-        } else {
-          completer.complete(map['result']);
         }
+        active.controller.close();
+        return;
       }
-    });
-
-    try {
-      _isolate = await Isolate.spawn<List<Object?>>(
-        _workerMain,
-        [port.sendPort, _resolveLibraryPath()],
-        onError: port.sendPort,
-        onExit: port.sendPort,
-        debugName: 'infinit_llm_worker',
-      );
-    } catch (error) {
-      _handshake = null;
-      port.close();
-      _fromWorker = null;
-      throw LlmException(LlmException.library, message: '$error');
     }
-
-    if (_disposed) {
-      _handshake = null;
-      _discardWorker(port);
-      throw const LlmException(LlmException.unavailable);
-    }
-    try {
-      await Future.any([
-        ready.future.then((_) => true),
-        _disposedSignal.future.then((_) => false),
-      ]).timeout(const Duration(seconds: 30));
-      if (_disposed) {
-        _handshake = null;
-        _discardWorker(port);
-        throw const LlmException(LlmException.unavailable);
+    if (id != null) {
+      final completer = _pending.remove(id);
+      if (completer == null) return;
+      if (type == 'error') {
+        completer.completeError(
+          LlmException(
+            (map['code'] as String?) ?? LlmException.internal,
+            statusCode: (map['status'] as num?)?.toInt(),
+            message: map['message'] as String?,
+          ),
+        );
+      } else {
+        completer.complete(map['result']);
       }
-      _ensureCancelBinding();
-    } on TimeoutException {
-      _handshake = null;
-      await dispose();
-      throw const LlmException(LlmException.timeout);
-    } on LlmException {
-      _handshake = null;
-      _discardWorker(port);
-      rethrow;
-    } catch (_) {
-      _handshake = null;
-      _discardWorker(port);
-      throw LlmException(LlmException.library);
     }
   }
 
-  void _discardWorker(ReceivePort port) {
-    _isolate?.kill(priority: Isolate.immediate);
-    _isolate = null;
-    _toWorker = null;
-    _loaded = false;
-    _ctxAddress = 0;
-    if (identical(_fromWorker, port)) {
-      _fromWorker = null;
-      port.close();
+  void _discardSession(_WorkerSession session, LlmException error) {
+    if (session.discarded || session.exited) return;
+    session.discarded = true;
+    session.cancelHandshakeTimer();
+    final isCurrent = identical(_session, session);
+    if (isCurrent) _session = null;
+    if (!session.ready.isCompleted) session.ready.completeError(error);
+    final isolate = session.isolate;
+    session.isolate = null;
+    session.toWorker = null;
+    try {
+      isolate?.kill(priority: Isolate.immediate);
+    } catch (_) {}
+    session.closePort();
+    if (isCurrent) {
+      _loaded = false;
+      _ctxAddress = 0;
+      final shutdown = _shutdownAck;
+      _shutdownAck = null;
+      if (shutdown != null && !shutdown.isCompleted) shutdown.complete();
+      _failAll(error);
     }
   }
 
-  void _handleWorkerExit(LlmException error) {
-    final isolate = _isolate;
-    final port = _fromWorker;
-    final shutdown = _shutdownAck;
-    _isolate = null;
-    _fromWorker = null;
-    _toWorker = null;
-    _handshake = null;
-    _shutdownAck = null;
-    _loaded = false;
-    _ctxAddress = 0;
-    if (shutdown != null && !shutdown.isCompleted) shutdown.complete();
-    _failAll(error);
-    isolate?.kill(priority: Isolate.immediate);
-    if (port != null) {
-      try {
-        port.close();
-      } catch (_) {}
+  void _handleWorkerExit(_WorkerSession session, LlmException error) {
+    if (session.exited) return;
+    session.exited = true;
+    session.cancelHandshakeTimer();
+    final isCurrent = identical(_session, session);
+    if (isCurrent) _session = null;
+    session.toWorker = null;
+    if (!session.ready.isCompleted) session.ready.completeError(error);
+    final isolate = session.isolate;
+    session.isolate = null;
+    try {
+      isolate?.kill(priority: Isolate.immediate);
+    } catch (_) {}
+    session.closePort();
+    if (isCurrent) {
+      _loaded = false;
+      _ctxAddress = 0;
+      final shutdown = _shutdownAck;
+      _shutdownAck = null;
+      if (shutdown != null && !shutdown.isCompleted) shutdown.complete();
+      _failAll(error);
     }
   }
 
@@ -665,7 +753,7 @@ class FfiLlmEngine implements LlmEngine {
 
   Future<dynamic> _request(String type, [Map<String, dynamic>? args]) async {
     await _ensureWorker();
-    final port = _toWorker;
+    final port = _session?.toWorker;
     if (port == null) throw const LlmException(LlmException.library);
     final id = ++_nextId;
     final completer = Completer<dynamic>();
@@ -746,7 +834,7 @@ class FfiLlmEngine implements LlmEngine {
     // concurrent cancel() cannot dereference memory being destroyed.
     _loaded = false;
     _ctxAddress = 0;
-    if (_toWorker == null) return;
+    if (_session?.toWorker == null) return;
     await _request('unload');
   }
 
@@ -786,7 +874,7 @@ class FfiLlmEngine implements LlmEngine {
               message: 'generation already active (before worker)',
             );
           }
-          final port = _toWorker;
+          final port = _session?.toWorker;
           if (port == null) throw const LlmException(LlmException.library);
           final id = ++_nextId;
           final active = _ActiveGeneration(id, controller);
@@ -834,12 +922,13 @@ class FfiLlmEngine implements LlmEngine {
     _disposed = true;
     ++_loadGeneration;
     if (!_disposedSignal.isCompleted) _disposedSignal.complete();
-    if (first) {
+    final session = _session;
+    if (first && session != null) {
       try {
         await cancel();
       } catch (_) {}
-      final port = _toWorker;
-      if (port != null) {
+      final port = session.toWorker;
+      if (port != null && !session.discarded && !session.exited) {
         final ack = Completer<void>();
         _shutdownAck = ack;
         try {
@@ -855,21 +944,16 @@ class FfiLlmEngine implements LlmEngine {
         }
       }
     }
-    _isolate?.kill(priority: Isolate.immediate);
-    _isolate = null;
-    _toWorker = null;
+    const disposed = LlmException(LlmException.unavailable);
+    final current = _session;
+    if (current != null) _discardSession(current, disposed);
+    if (session != null && !identical(session, current)) {
+      _discardSession(session, disposed);
+    }
+    _shutdownAck = null;
     _loaded = false;
     _ctxAddress = 0;
-    final port = _fromWorker;
-    _fromWorker = null;
-    if (port != null) {
-      try {
-        port.close();
-      } catch (_) {}
-    }
-    _handshake = null;
-    _shutdownAck = null;
-    _failAll(const LlmException(LlmException.unavailable));
+    _failAll(disposed);
   }
 }
 

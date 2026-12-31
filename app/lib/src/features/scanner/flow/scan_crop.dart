@@ -13,11 +13,16 @@ class CropStage extends StatefulWidget {
     required this.onRetake,
     required this.onAdjust,
     this.quality,
+    this.busy = false,
   });
 
   final L10n l10n;
   final ui.Image image;
   final ImageQuality? quality;
+
+  /// True while the page is rotating or adjusting the image; every mutating
+  /// control is disabled so only one operation runs at a time.
+  final bool busy;
   final VoidCallback onCancel;
   final VoidCallback onRotate;
   final VoidCallback onRetake;
@@ -185,29 +190,35 @@ class _CropStageState extends State<CropStage> {
               const SizedBox(width: 10),
               IconButton(
                 tooltip: widget.l10n.t(I18nKeys.scan_action_rotate),
-                onPressed: _busy ? null : widget.onRotate,
+                onPressed: _busy || widget.busy ? null : widget.onRotate,
                 icon: const Icon(Icons.rotate_90_degrees_cw_outlined),
               ),
               IconButton(
                 tooltip: widget.l10n.t(I18nKeys.scan_action_adjust),
-                onPressed: _busy ? null : widget.onAdjust,
+                onPressed: _busy || widget.busy ? null : widget.onAdjust,
                 icon: const Icon(Icons.tune_rounded),
               ),
               IconButton(
                 tooltip: widget.l10n.t(I18nKeys.scan_action_reset),
-                onPressed: () =>
-                    setState(() => _corners = List<Offset>.of(_defaultCorners)),
+                onPressed: _busy || widget.busy
+                    ? null
+                    : () =>
+                          setState(() => _corners = List<Offset>.of(_defaultCorners)),
                 icon: const Icon(Icons.crop_free_rounded),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: _busy
+                  onPressed: _busy || widget.busy
                       ? null
                       : () async {
+                          if (_busy) return;
                           setState(() => _busy = true);
-                          await widget.onConfirm(List<Offset>.of(_corners));
-                          if (mounted) setState(() => _busy = false);
+                          try {
+                            await widget.onConfirm(List<Offset>.of(_corners));
+                          } finally {
+                            if (mounted) setState(() => _busy = false);
+                          }
                         },
                   icon: _busy
                       ? const SizedBox(

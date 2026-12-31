@@ -176,16 +176,22 @@ List<_Block> _parse(String source) {
     }
 
     final buffer = StringBuffer();
+    final start = i;
     while (i < lines.length) {
       final current = lines[i];
       final text = current.trim();
       if (text.isEmpty) break;
-      if (text.startsWith('#') ||
-          text.startsWith('```') ||
-          text.startsWith(r'$$') ||
-          text.startsWith('>') ||
-          RegExp(r'^\s*[-*+]\s+').hasMatch(current) ||
-          RegExp(r'^\s*\d+[.)]\s+').hasMatch(current)) {
+      // Only stop for actual block openers. A line such as `#hashtag` or a
+      // bare `#` is a paragraph continuation, not a heading; stopping for any
+      // leading `#` left the outer loop on the same line forever.
+      if (i > start &&
+          (RegExp(r'^#{1,6}\s+').hasMatch(text) ||
+              RegExp(r'^(-{3,}|\*{3,}|_{3,})$').hasMatch(text) ||
+              text.startsWith('```') ||
+              text.startsWith(r'$$') ||
+              text.startsWith('>') ||
+              RegExp(r'^\s*[-*+]\s+').hasMatch(current) ||
+              RegExp(r'^\s*\d+[.)]\s+').hasMatch(current))) {
         break;
       }
       if (buffer.isNotEmpty) buffer.write(' ');

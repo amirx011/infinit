@@ -177,13 +177,13 @@ extension _ResultSpecializedAnswers on ResultView {
     }
     final f = result.normalized;
     if (f == null) return null;
-    final symbol = order == 1 ? 'd' : 'd^$order';
+    final operator = order == 1 ? 'd/d$v' : 'd^$order/d$v^$order';
     final latexOp = order == 1
         ? '\\frac{d}{d$v}'
         : '\\frac{d^{$order}}{d$v^{$order}}';
     return ExView(
-      plain: '$symbol/d$v [${f.plain}] = ${d.plain}',
-      pretty: '$symbol/d$v [${f.pretty}] = ${d.pretty}',
+      plain: '$operator [${f.plain}] = ${d.plain}',
+      pretty: '$operator [${f.pretty}] = ${d.pretty}',
       latex: '$latexOp\\left(${f.latex}\\right) = ${d.latex}',
     );
   }

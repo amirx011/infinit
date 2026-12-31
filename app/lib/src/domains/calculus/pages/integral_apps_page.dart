@@ -104,6 +104,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
   };
 
   void _pick(String example) {
+    if (_busy) return;
     if (_kind == _IntegralApp.arcLength) {
       _f.text = example;
     } else {
@@ -132,7 +133,11 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
     final g = _kind == _IntegralApp.arcLength ? '' : _g.text.trim();
     final a = double.tryParse(_a.text.trim().replaceAll('−', '-'));
     final b = double.tryParse(_b.text.trim().replaceAll('−', '-'));
-    if (f.isEmpty || a == null || b == null) {
+    if (f.isEmpty ||
+        a == null ||
+        b == null ||
+        !a.isFinite ||
+        !b.isFinite) {
       setState(
         () => _error = l.t(I18nKeys.ui_enter_the_function_and_numeric_bounds_a_and_b),
       );
@@ -223,6 +228,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                             setState(() {
                               _kind = v ?? _IntegralApp.area;
                               _result = null;
+                              _error = null;
                             });
                           },
                         ),
@@ -248,7 +254,13 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                                 child: Text(l.t(I18nKeys.ui_y_axis_shells)),
                               ),
                             ],
-                            onChanged: (v) => setState(() => _axis = v ?? 'x'),
+                            onChanged: (v) {
+                              setState(() {
+                                _axis = v ?? 'x';
+                                _result = null;
+                                _error = null;
+                              });
+                            },
                           ),
                         ),
                       ),

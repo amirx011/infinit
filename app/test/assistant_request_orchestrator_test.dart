@@ -132,6 +132,45 @@ void main() {
       expect(response.warnings, isNot(contains('MODEL_UNAVAILABLE')));
     });
 
+    test('forwards route budgets to the model provider', () async {
+      final provider = MockModelProvider(chunks: const ['ok']);
+      final orchestrator = RequestOrchestrator(
+        coreReader: CoreReader(bridge: bridge),
+        verificationEngine: VerificationEngine(bridge: bridge),
+        modelProvider: provider,
+      );
+      addTearDown(orchestrator.dispose);
+
+      final requests = <AssistantRequest>[
+        const AssistantRequest(text: 'hello there', requestId: 'route-fast'),
+        const AssistantRequest(
+          text: 'Why was this step used?',
+          context: {'step': 'x = 3'},
+          requestId: 'route-context',
+        ),
+        const AssistantRequest(
+          text: 'what is a determinant?',
+          requestId: 'route-study',
+        ),
+        const AssistantRequest(
+          text: 'Who wrote Hamlet?',
+          requestId: 'route-own',
+        ),
+        const AssistantRequest(
+          text: 'solve 2*x+3=9',
+          requestId: 'route-math',
+        ),
+      ];
+      for (final request in requests) {
+        await orchestrator.respond(request);
+      }
+
+      expect(provider.streamCalls, hasLength(requests.length));
+      expect(provider.maxTokens, [192, 768, 768, 768, 1024]);
+      expect(provider.enableThinking, [false, true, false, true, true]);
+      expect(provider.maxThinkTokens, [0, 256, 0, 256, 512]);
+    });
+
     test(
       'streams provisional text then finalizes MISMATCH with correction',
       () async {
@@ -476,5 +515,7 @@ class _ThrowingModelProvider extends MockModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   }) => Stream<String>.error(error);
 }

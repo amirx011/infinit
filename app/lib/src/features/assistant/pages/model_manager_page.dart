@@ -98,6 +98,7 @@ abstract class _ModelManagerStateBase extends State<ModelManagerPage> {
   final Set<String> _downloading = {};
   String? _active;
   bool _loading = true;
+  int _refreshInstalledGeneration = 0;
   String _tab = 'catalog';
 
   String _hfHost = 'huggingface.co';
@@ -107,6 +108,7 @@ abstract class _ModelManagerStateBase extends State<ModelManagerPage> {
   final _hfTokenController = TextEditingController();
   final _hfRepoController = TextEditingController();
   bool _hfLoading = false;
+  int _hfFetchGeneration = 0;
   bool _hfHasFetched = false;
   String? _hfError;
   List<HfRepoFile> _hfFiles = const [];
@@ -270,24 +272,28 @@ class _ModelManagerPageState extends _ModelManagerStateBase
 
   @override
   Future<void> _refreshInstalled() async {
+    final generation = ++_refreshInstalledGeneration;
     final storage = _storage;
     if (storage == null) return;
+    final catalog = widget.catalog;
     final found = <String>{};
-    for (final spec in widget.catalog) {
+    for (final spec in catalog) {
+      if (generation != _refreshInstalledGeneration) return;
       if (await storage.isInstalled(spec.id)) found.add(spec.id);
     }
+    if (generation != _refreshInstalledGeneration) return;
     final registry = _registry;
     if (registry != null) {
       for (final entry in registry.entries) {
         if (!entry.exists) continue;
         final specId = entry.specId ?? entry.id;
-        if (widget.catalog.any((spec) => spec.id == specId)) found.add(specId);
-        if (widget.catalog.any((spec) => spec.id == entry.id)) {
+        if (catalog.any((spec) => spec.id == specId)) found.add(specId);
+        if (catalog.any((spec) => spec.id == entry.id)) {
           found.add(entry.id);
         }
       }
     }
-    if (!mounted) return;
+    if (!mounted || generation != _refreshInstalledGeneration) return;
     setState(() {
       _installed
         ..clear()

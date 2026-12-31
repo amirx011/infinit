@@ -268,6 +268,34 @@ void main() {
     expect(edited, isTrue);
   });
 
+  testWidgets('higher-order derivative plain formula keeps the denominator power', (
+    tester,
+  ) async {
+    final result = SolveResult.fromJson({
+      'ok': true,
+      'mode': 'derivative',
+      'order': 2,
+      'variable': 'x',
+      'normalized': {'plain': 'x^3', 'pretty': 'x^3', 'latex': 'x^3'},
+      'solution': {'plain': '6*x', 'pretty': '6 x', 'latex': '6x'},
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ResultView(result: result, l10n: const L10n(Locale('en'))),
+          ),
+        ),
+      ),
+    );
+
+    final blocks = tester.widgetList<MathBlock>(find.byType(MathBlock));
+    final formula = blocks.firstWhere((block) => block.accent);
+    expect(formula.math.plain, 'd^2/dx^2 [x^3] = 6*x');
+    expect(formula.math.pretty, 'd^2/dx^2 [x^3] = 6 x');
+  });
+
   testWidgets('kernel diagnostic codes resolve through the catalogue', (
     tester,
   ) async {

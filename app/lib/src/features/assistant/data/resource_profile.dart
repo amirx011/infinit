@@ -182,26 +182,37 @@ class ResourceProfile {
     return clamped > maxThreads ? maxThreads : clamped;
   }
 
+  /// Conservative RAM estimate for models that only carry an on-disk size.
+  /// Adds 25% headroom for the KV cache and runtime buffers.
+  static int estimateMinRamMbForFileSize(int fileSizeBytes) {
+    if (fileSizeBytes <= 0) return 0;
+    const bytesPerMb = 1024 * 1024;
+    return (fileSizeBytes * 5 + bytesPerMb * 4 - 1) ~/ (bytesPerMb * 4);
+  }
+
   ModelLoadDecision evaluateLoad({
     int requiredRamMb = 0,
     int fileSizeBytes = 0,
   }) {
-    if (requiredRamMb > 0 &&
+    final effectiveRequiredRamMb = requiredRamMb > 0
+        ? requiredRamMb
+        : estimateMinRamMbForFileSize(fileSizeBytes);
+    if (effectiveRequiredRamMb > 0 &&
         maxModelRamMb > 0 &&
-        requiredRamMb > maxModelRamMb) {
+        effectiveRequiredRamMb > maxModelRamMb) {
       return ModelLoadDecision(
         allowed: false,
         code: 'OUT_OF_MEMORY',
         message:
-            'model needs ${requiredRamMb}MB but profile allows '
+            'model needs ${effectiveRequiredRamMb}MB but profile allows '
             '${maxModelRamMb}MB (${tier.wireName})',
       );
     }
     final confirm =
         requireConfirmation &&
-        requiredRamMb > 0 &&
+        effectiveRequiredRamMb > 0 &&
         availableRamMb > 0 &&
-        requiredRamMb > (availableRamMb * 0.35).floor();
+        effectiveRequiredRamMb > (availableRamMb * 0.35).floor();
     return ModelLoadDecision(allowed: true, confirmRequired: confirm);
   }
 

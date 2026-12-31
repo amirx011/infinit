@@ -451,6 +451,18 @@ class AssistantEngineController extends ChangeNotifier {
         ? null
         : modelId.trim();
     _activeModelId = id;
+    final wasLoading = _state == AssistantEngineState.loading;
+    if (wasLoading) {
+      // The in-flight load belongs to the previous selection. Invalidate it so
+      // its result cannot publish under the new selection or later overwrite
+      // the model loaded for the new one.
+      _loadGeneration++;
+      _activeLoad = null;
+      _loaded = null;
+      _state = AssistantEngineState.unloaded;
+      _errorCode = null;
+      _inspectionWarning = null;
+    }
     try {
       final storage = _storage ??= ModelStorage(
         await ModelStorage.defaultDirectory(),
@@ -472,6 +484,9 @@ class AssistantEngineController extends ChangeNotifier {
     }
     if (_disposed) return;
     await resolveSelection();
+    if (wasLoading && !_disposed && _state == AssistantEngineState.unloaded) {
+      notifyListeners();
+    }
   }
 
   /// Explicitly loads the selected model.  Concurrent calls share one load.
@@ -492,6 +507,11 @@ class AssistantEngineController extends ChangeNotifier {
     if (_disposed) return;
 
     final selectedId = _selectedModelId;
+    final selectedSpec = _selectedSpec;
+    final selectedEntry = _selectedEntry;
+    final selectedPath = _selectedModelPath;
+    final selectedAvailable = _selectedAvailable;
+    final selectedOverrides = _selectedOverrides;
     if (selectedId == null || selectedId.isEmpty) {
       await _releaseEngine();
       if (_disposed) return;
@@ -502,14 +522,14 @@ class AssistantEngineController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (_selectedAvailable != true) {
+    if (selectedAvailable != true) {
       await _releaseEngine();
       if (_disposed) return;
       _loaded = null;
       _state = AssistantEngineState.error;
       _errorCode = LlmException.modelLoad;
       _inspectionWarning =
-          'model file is missing: ${_selectedModelPath ?? selectedId}';
+          'model file is missing: ${selectedPath ?? selectedId}';
       debugPrint('Infinit assistant: $_inspectionWarning');
       notifyListeners();
       return;
@@ -519,7 +539,7 @@ class AssistantEngineController extends ChangeNotifier {
     if (_state == AssistantEngineState.loaded &&
         current != null &&
         current.modelId == selectedId &&
-        current.path == _selectedModelPath) {
+        current.path == selectedPath) {
       return;
     }
 
@@ -563,9 +583,9 @@ class AssistantEngineController extends ChangeNotifier {
     _loaded = null;
     notifyListeners();
 
-    final path = _selectedModelPath!;
-    final overrides = _selectedOverrides;
-    final entry = _selectedEntry;
+    final path = selectedPath!;
+    final overrides = selectedOverrides;
+    final entry = selectedEntry;
     final requestedCtx = entry != null ? overrides.nCtx : _llmMaxCtx;
     final nCtx = _resourceProfile.clampContext(requestedCtx);
     final nThreads = _resourceProfile.resolveThreads(_llmThreads);
@@ -613,7 +633,7 @@ class AssistantEngineController extends ChangeNotifier {
       modelId: selectedId,
       path: path,
       overrides: overrides,
-      spec: _selectedSpec,
+      spec: selectedSpec,
       entry: entry,
       info: info,
     );

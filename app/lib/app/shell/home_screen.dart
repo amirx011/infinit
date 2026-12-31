@@ -447,6 +447,8 @@ class HomeScreenState extends State<HomeScreen> {
                 : favorite.input,
             hint: l10n.t(I18nKeys.ui_saved_problem),
             category: _PaletteCategory.pinned,
+            seed: favorite.input,
+            fields: favorite.fields,
           ),
         );
         if (pinned.length >= 5) break;
@@ -490,7 +492,7 @@ class HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (choice?.index != null && mounted) {
-      _open(choice!.index!);
+      _open(choice!.index!, seed: choice.seed, fields: choice.fields);
     }
   }
 

@@ -138,7 +138,12 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
       setState(() => _error = widget.l10n.t(I18nKeys.ui_enter_a_function));
       return;
     }
-    if (!(drawing.u0 < drawing.u1) || !(drawing.v0 < drawing.v1)) {
+    if (!drawing.u0.isFinite ||
+        !drawing.u1.isFinite ||
+        !drawing.v0.isFinite ||
+        !drawing.v1.isFinite ||
+        !(drawing.u0 < drawing.u1) ||
+        !(drawing.v0 < drawing.v1)) {
       setState(() => _error = widget.l10n.t(I18nKeys.plot_empty_window));
       return;
     }

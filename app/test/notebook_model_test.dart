@@ -120,6 +120,28 @@ class _DeferredKernel extends _FakeKernel {
 
 const _l10n = L10n(Locale('en'));
 
+/// A storage whose first [failuresLeft] writes throw.
+class _FlakyNotebookStorage implements NotebookStorage {
+  _FlakyNotebookStorage({this.failuresLeft = 0});
+
+  String? data;
+  int failuresLeft;
+  int writes = 0;
+
+  @override
+  Future<String?> read() async => data;
+
+  @override
+  Future<void> write(String value) async {
+    writes++;
+    if (failuresLeft > 0) {
+      failuresLeft--;
+      throw StateError('disk full');
+    }
+    data = value;
+  }
+}
+
 NotebookController _controller(NotebookDocument document, _FakeKernel client) =>
     NotebookController(document: document, l10n: _l10n, client: client);
 
@@ -632,6 +654,38 @@ void main() {
     controller.dispose();
   });
 
+  test('a document saved while a cell runs restores idle, not stuck busy', () async {
+    final document = NotebookDocument.empty();
+    final cell = document.cells.first;
+    document.setSource(cell, '1 + 1');
+    final kernel = _DeferredKernel();
+    final controller = _controller(document, kernel);
+
+    final run = controller.runCell(cell.id);
+    expect(cell.state, NotebookCellState.running);
+    final restored = NotebookDocument.fromJson(
+      jsonDecode(jsonEncode(document.toJson())) as Map<String, dynamic>,
+    );
+    expect(restored.cells.single.state, NotebookCellState.idle);
+
+    final reopened = _controller(restored, _FakeKernel());
+    expect(reopened.busy, isFalse);
+    expect(reopened.canRun, isTrue);
+    reopened.dispose();
+
+    // A document handed to replaceDocument with a transient state is also
+    // normalised: the old execution was invalidated with the replacement.
+    final replacement = NotebookDocument.empty();
+    replacement.cells.first.state = NotebookCellState.running;
+    controller.replaceDocument(replacement);
+    expect(replacement.cells.first.state, NotebookCellState.idle);
+    expect(controller.busy, isFalse);
+
+    kernel.complete('1 + 1');
+    await run;
+    controller.dispose();
+  });
+
   test('editing a running cell discards the superseded result', () async {
     final document = NotebookDocument.empty();
     final cell = document.cells.first;
@@ -754,6 +808,21 @@ void main() {
       jsonDecode(jsonEncode(document.toJson())) as Map<String, dynamic>,
     );
     expect(restored.cells.first.outDependencies, {4: 'producer'});
+  });
+
+  test('a multi-line matrix literal keeps its row breaks', () {
+    expect(
+      NativeKernelClient.matrixLiteralPayload('[[1, 2],\n [3, 4]]'),
+      '1, 2;3, 4',
+    );
+    expect(
+      NativeKernelClient.matrixLiteralPayload('[[1, 2]\n[3, 4]]'),
+      '1, 2;3, 4',
+    );
+    expect(
+      NativeKernelClient.matrixLiteralPayload('1, 2\n3, 4'),
+      '1, 2;3, 4',
+    );
   });
 
   test('a matrix result becomes a table and a number does not', () {
@@ -1015,6 +1084,187 @@ void main() {
       () => store.import('{"schema":"infinit.notebook/1","cells":[]}'),
       throwsA(isA<NotebookFormatException>()),
     );
+  });
+
+  test('import rejects malformed cells instead of throwing type errors', () {
+    final store = NotebookStore.memory();
+    String doc(List<Map<String, Object?>> cells) => jsonEncode({
+      'schema': NotebookDocument.schemaVersion,
+      'cells': cells,
+    });
+
+    expect(
+      () => store.import(doc([{'cell_type': 'code', 'source': 'x'}])),
+      throwsA(isA<NotebookFormatException>()),
+    );
+    expect(
+      () => store.import(
+        doc([
+          {'id': '', 'cell_type': 'code', 'source': 'x'},
+        ]),
+      ),
+      throwsA(isA<NotebookFormatException>()),
+    );
+    expect(
+      () => store.import(
+        doc([
+          {'id': 'c1', 'cell_type': 'code', 'source': 'x'},
+          {'id': 'c1', 'cell_type': 'code', 'source': 'y'},
+        ]),
+      ),
+      throwsA(isA<NotebookFormatException>()),
+    );
+    expect(
+      () => store.import(
+        doc([
+          {'id': 'c1', 'source_revision': 'bad'},
+        ]),
+      ),
+      throwsA(isA<NotebookFormatException>()),
+    );
+    expect(
+      () => store.import(
+        doc([
+          {
+            'id': 'c1',
+            'execution_count': 'bad',
+          },
+        ]),
+      ),
+      throwsA(isA<NotebookFormatException>()),
+    );
+    expect(
+      () => store.import(
+        doc([
+          {
+            'id': 'c1',
+            'stamp': {'version': 'bad', 'digest': 'x'},
+          },
+        ]),
+      ),
+      throwsA(isA<NotebookFormatException>()),
+    );
+    expect(
+      () => store.import(
+        doc([
+          {
+            'id': 'c1',
+            'outputs': [
+              {
+                'output_type': 'note',
+                'stamp': {'version': 'bad'},
+              },
+            ],
+          },
+        ]),
+      ),
+      throwsA(isA<NotebookFormatException>()),
+    );
+  });
+
+  test('a loaded document repairs missing and duplicate cell ids', () {
+    final document = NotebookDocument.fromJson({
+      'schema': NotebookDocument.schemaVersion,
+      'revision': 'bad',
+      'cells': [
+        {
+          'id': '',
+          'cell_type': 'code',
+          'source': 'a',
+          'source_revision': 'bad',
+          'execution_count': 'bad',
+          'stamp': {'version': 'bad', 'digest': 1},
+        },
+        {'id': 'c1', 'source': 'b'},
+        {'id': 'c1', 'source': 'c'},
+      ],
+    });
+    expect(document.cells, hasLength(3));
+    final ids = document.cells.map((cell) => cell.id).toList();
+    expect(ids.every((id) => id.isNotEmpty), isTrue);
+    expect(ids.toSet(), hasLength(3));
+    expect(document.revision, 0);
+    expect(document.cells.first.sourceRevision, 0);
+    expect(document.cells.first.executionCount, isNull);
+    expect(document.cells.first.producedUnder?.version, 0);
+  });
+
+  test('an explicit save keeps edits typed during the write dirty', () async {
+    final storage = MemoryNotebookStorage();
+    final store = NotebookStore(storage);
+    final workspace = NotebookWorkspace(
+      l10n: _l10n,
+      store: store,
+      client: _FakeKernel(),
+    );
+    addTearDown(workspace.dispose);
+    await workspace.ensureLoaded();
+    final cellId = workspace.controller.cells.first.id;
+    workspace.controller.updateSource(cellId, 'x');
+    final epoch = workspace.documentEpoch;
+    final saved = await store.save(
+      name: 'Algebra',
+      document: workspace.controller.document,
+    );
+    // The reader keeps typing while the explicit save is in flight.
+    workspace.controller.updateSource(cellId, 'x + 1');
+    workspace.markSaved(saved, epoch: epoch);
+
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    final reading = NotebookStore(storage);
+    await reading.load();
+    expect(reading.autosaveDocument?.cells.first.source, 'x + 1');
+    expect(reading.autosaveId, saved.id);
+  });
+
+  test('a save finishing after New does not rebind the new notebook', () async {
+    final storage = MemoryNotebookStorage();
+    final store = NotebookStore(storage);
+    final workspace = NotebookWorkspace(
+      l10n: _l10n,
+      store: store,
+      client: _FakeKernel(),
+    );
+    addTearDown(workspace.dispose);
+    await workspace.ensureLoaded();
+    workspace.controller.updateSource(
+      workspace.controller.cells.first.id,
+      'old expression',
+    );
+    final epoch = workspace.documentEpoch;
+    final saved = await store.save(
+      name: 'Old',
+      document: workspace.controller.document,
+    );
+
+    workspace.replaceDocument(NotebookDocument.empty());
+    workspace.markSaved(saved, epoch: epoch);
+
+    expect(workspace.savedId, isNull);
+    expect(workspace.savedName, isNull);
+  });
+
+  test('a failed autosave is swallowed and retried on the next edit', () async {
+    final storage = _FlakyNotebookStorage(failuresLeft: 1);
+    final workspace = NotebookWorkspace(
+      l10n: _l10n,
+      store: NotebookStore(storage),
+      client: _FakeKernel(),
+    );
+    addTearDown(workspace.dispose);
+    await workspace.ensureLoaded();
+    final cellId = workspace.controller.cells.first.id;
+    workspace.controller.updateSource(cellId, 'x');
+    await Future<void>.delayed(const Duration(milliseconds: 1000));
+    expect(storage.writes, 1);
+    expect(storage.data, isNull);
+
+    workspace.controller.updateSource(cellId, 'x + 1');
+    await Future<void>.delayed(const Duration(milliseconds: 1000));
+    expect(storage.writes, 2);
+    final reading = NotebookStore(storage);
+    await reading.load();
+    expect(reading.autosaveDocument?.cells.first.source, 'x + 1');
   });
 
   test('the HTML export escapes text and keeps formulas', () {

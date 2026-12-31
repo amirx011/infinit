@@ -1133,8 +1133,9 @@ void main() {
     await tester.tap(find.text('Compute integral'));
     await _awaitEngine(tester, find.text('Substitution'));
 
-    // Steps is the default segment: the method and the plan are in it.
-    expect(find.text('Substitution'), findsOneWidget);
+    // Steps is the default segment: the method badge and the method-specific
+    // plan both name the substitution.
+    expect(find.text('Substitution'), findsNWidgets(2));
     expect(find.text('How this is solved'), findsOneWidget);
     expect(find.text('Standard form'), findsOneWidget);
     expect(find.byType(Math), findsWidgets);

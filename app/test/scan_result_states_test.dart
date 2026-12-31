@@ -19,6 +19,13 @@ Uint8List whitePage() {
   return Uint8List.fromList(img.encodePng(image));
 }
 
+/// A page below the guard so the flow lands on its failed stage.
+Uint8List tinyPage() {
+  final image = img.Image(width: 40, height: 40);
+  img.fill(image, color: img.ColorRgb8(255, 255, 255));
+  return Uint8List.fromList(img.encodePng(image));
+}
+
 ScanLineReading line(String text, {bool? parseValid}) => ScanLineReading(
   expression: text,
   latex: text,
@@ -95,6 +102,31 @@ Future<void> pumpFlow(
 Future<void> settleValidation(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
   await tester.runAsync(() async {
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+      await tester.pump();
+    }
+  });
+  await tester.pump();
+}
+
+Future<void> pumpBytes(
+  WidgetTester tester,
+  L10n l10n,
+  Uint8List bytes, {
+  bool allowCrop = true,
+}) async {
+  await tester.runAsync(() async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: ScanFlowPage(
+          l10n: l10n,
+          bytes: bytes,
+          allowCrop: allowCrop,
+        ),
+      ),
+    );
     for (var i = 0; i < 20; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 25));
       await tester.pump();
@@ -256,6 +288,127 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.t('scan.adjust.title')), findsOneWidget);
     expect(find.byType(Slider), findsNWidgets(2));
+  });
+
+  testWidgets('crop controls lock while rotating', (tester) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    await pumpBytes(tester, l10n, whitePage());
+
+    IconButton rotate() => tester.widget<IconButton>(
+      find.widgetWithIcon(
+        IconButton,
+        Icons.rotate_90_degrees_cw_outlined,
+      ),
+    );
+    IconButton adjust() =>
+        tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.tune_rounded));
+    expect(rotate().onPressed, isNotNull);
+    expect(adjust().onPressed, isNotNull);
+
+    await tester.tap(find.byTooltip(l10n.t('scan.action.rotate')));
+    await tester.pump();
+    expect(rotate().onPressed, isNull);
+    expect(adjust().onPressed, isNull);
+    await tester.tap(
+      find.byTooltip(l10n.t('scan.action.adjust')),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    expect(find.text(l10n.t('scan.adjust.title')), findsNothing);
+
+    await tester.runAsync(() async {
+      for (var i = 0; i < 30; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await tester.pump();
+      }
+    });
+    await tester.pump();
+    // Rotation succeeded: the crop stage advanced to the next turn and the
+    // controls are usable again.
+    expect(find.byKey(const ValueKey('crop-1')), findsOneWidget);
+    expect(rotate().onPressed, isNotNull);
+    expect(adjust().onPressed, isNotNull);
+  });
+
+  testWidgets('a failed image hides crop again when cropping is off', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    await pumpBytes(tester, l10n, tinyPage(), allowCrop: false);
+    expect(find.text(l10n.t('scan.result.failed')), findsOneWidget);
+    expect(find.text(l10n.t('scan.action.crop_again')), findsNothing);
+    expect(find.text(l10n.t('scan.action.manual')), findsOneWidget);
+  });
+
+  testWidgets('manual entry waits for a valid parse before using', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ScanFlowPage(
+                      l10n: l10n,
+                      bytes: tinyPage(),
+                      allowCrop: false,
+                    ),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.runAsync(() async {
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.t('scan.result.failed')), findsOneWidget);
+    await tester.tap(find.text(l10n.t('scan.action.manual')));
+    await tester.pump();
+
+    FilledButton use() => tester.widget<FilledButton>(
+      find.ancestor(
+        of: find.text(l10n.t('scan.action.use')),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(use().onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), '2+3');
+    await tester.pump();
+    expect(find.text(l10n.t('scan.stage.check')), findsOneWidget);
+    expect(use().onPressed, isNull);
+    await settleValidation(tester);
+    expect(use().onPressed, isNotNull);
+
+    await tester.enterText(find.byType(TextField), '2+');
+    await tester.pump();
+    expect(find.text(l10n.t('scan.stage.check')), findsOneWidget);
+    expect(use().onPressed, isNull);
+    await settleValidation(tester);
+    expect(use().onPressed, isNull);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.text(l10n.t('scan.manual.title')), findsOneWidget);
+    expect(find.text('open'), findsNothing);
   });
 
   testWidgets('the review screen names the recognizer as the reader', (

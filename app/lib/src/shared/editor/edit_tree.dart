@@ -237,12 +237,15 @@ class BigOpNode extends EditNode {
         ? diffVar!.toCanonical().trim()
         : 'x';
     if (op == 'integral') {
-      if (lower != null &&
-          upper != null &&
-          !lower!.isEmpty &&
-          !upper!.isEmpty) {
-        return 'integral(${body.toCanonical()}, $v, '
-            '${lower!.toCanonical()}, ${upper!.toCanonical()})';
+      final hasLower = lower != null && !lower!.isEmpty;
+      final hasUpper = upper != null && !upper!.isEmpty;
+      if (hasLower || hasUpper) {
+        // A one-sided bound keeps its slot empty rather than being dropped:
+        // `integral(x, x, , 1)` and `integral(x, x, 0, )` round-trip through
+        // the canonical reader and still reach the engine with the bound.
+        final lo = hasLower ? lower!.toCanonical() : '';
+        final hi = hasUpper ? upper!.toCanonical() : '';
+        return 'integral(${body.toCanonical()}, $v, $lo, $hi)';
       }
       return 'integral(${body.toCanonical()}, $v)';
     }

@@ -186,6 +186,87 @@ void main() {
     expect(find.byIcon(Icons.restart_alt_rounded), findsNothing);
   });
 
+  testWidgets('closing a shared fullscreen view keeps the inline camera controls', (
+    tester,
+  ) async {
+    final mesh = SolidMesh.build({'solid': 'sphere', 'r': 2})!;
+    final controller = Mesh3DViewController();
+    addTearDown(controller.dispose);
+    var showOverlay = false;
+    late StateSetter setHostState;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: true),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              final colors = context.colors;
+              return StatefulBuilder(
+                builder: (context, setState) {
+                  setHostState = setState;
+                  return Column(
+                    children: [
+                      Mesh3DView(
+                        mesh: mesh,
+                        colors: colors,
+                        height: 160,
+                        graphLabel: 'Graph',
+                        resetLabel: 'Reset the view',
+                        readyKey: const ValueKey('inline-view'),
+                        controller: controller,
+                      ),
+                      if (showOverlay)
+                        Mesh3DView(
+                          mesh: mesh,
+                          colors: colors,
+                          height: 160,
+                          graphLabel: 'Graph',
+                          resetLabel: 'Reset the view',
+                          readyKey: const ValueKey('overlay-view'),
+                          controller: controller,
+                        ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    double zoomOf(Key key) {
+      final paint = tester.widget<CustomPaint>(find.byKey(key));
+      return (paint.painter as Mesh3DPainter).zoom;
+    }
+
+    controller.zoomBy(2);
+    await tester.pump();
+    expect(zoomOf(const ValueKey('inline-view')), closeTo(2, 1e-9));
+
+    // A fullscreen copy mounts on the same controller and owns the buttons
+    // while it is open.
+    setHostState(() => showOverlay = true);
+    await tester.pump();
+    controller.zoomBy(1.5);
+    await tester.pump();
+    expect(zoomOf(const ValueKey('overlay-view')), closeTo(1.5, 1e-9));
+    expect(zoomOf(const ValueKey('inline-view')), closeTo(2, 1e-9));
+
+    // Closing it must restore the inline view as the registered target, not
+    // leave the shared controller detached until another fullscreen opens.
+    setHostState(() => showOverlay = false);
+    await tester.pump();
+    expect(controller.isAttached, isTrue);
+    controller.zoomBy(2);
+    await tester.pump();
+    expect(zoomOf(const ValueKey('inline-view')), closeTo(4, 1e-9));
+    controller.reset();
+    await tester.pump();
+    expect(zoomOf(const ValueKey('inline-view')), closeTo(1, 1e-9));
+  });
+
   testWidgets('geom_solids_3d draws the schematic preview', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 2600));
     addTearDown(() => tester.binding.setSurfaceSize(null));

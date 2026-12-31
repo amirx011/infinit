@@ -48,6 +48,8 @@ class MockModelProvider implements ModelProvider {
   final List<List<String>> stopSequences = [];
   final List<int?> maxTokens = [];
   final List<double?> temperatures = [];
+  final List<bool?> enableThinking = [];
+  final List<int?> maxThinkTokens = [];
 
   bool get initialized => _initialized;
   bool get cancelled => _cancelled;
@@ -69,6 +71,8 @@ class MockModelProvider implements ModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   }) async {
     _ensureInitialized();
     _record(
@@ -78,6 +82,8 @@ class MockModelProvider implements ModelProvider {
       stopSequences: stopSequences,
       maxTokens: maxTokens,
       temperature: temperature,
+      enableThinking: enableThinking,
+      maxThinkTokens: maxThinkTokens,
     );
     generateCalls.add(prompt);
     if (responder != null) return responder!(prompt);
@@ -93,6 +99,8 @@ class MockModelProvider implements ModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   }) {
     _ensureInitialized();
     _cancelled = false;
@@ -103,6 +111,8 @@ class MockModelProvider implements ModelProvider {
       stopSequences: stopSequences,
       maxTokens: maxTokens,
       temperature: temperature,
+      enableThinking: enableThinking,
+      maxThinkTokens: maxThinkTokens,
     );
     streamCalls.add(prompt);
     final parts = chunkResponder?.call(prompt) ?? chunks ?? [response];
@@ -171,11 +181,15 @@ class MockModelProvider implements ModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   }) {
     if (systemPrompt != null) systemPrompts.add(systemPrompt);
     if (grammarGbnf != null) grammars.add(grammarGbnf);
     this.stopSequences.add(List<String>.of(stopSequences));
     this.maxTokens.add(maxTokens);
     temperatures.add(temperature);
+    this.enableThinking.add(enableThinking);
+    this.maxThinkTokens.add(maxThinkTokens);
   }
 }

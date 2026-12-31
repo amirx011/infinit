@@ -272,6 +272,21 @@ notebook. Keep that redirect: 165 lives in persisted state.
   the label in another language or wording, and switching locale must not
   leave mixed-language titles on the page. Legacy defaults live in
   `legacy_i18n_placeholders.dart`.
+- Workspace save/autosave is snapshot- and epoch-aware: an explicit save
+  captures the written document and `documentEpoch` before awaiting storage;
+  `markSaved(..., epoch:)` clears dirty/autosave only when the epoch still
+  matches and `_lastSnapshot` becomes the written snapshot. Edits typed during
+  the await stay dirty, a failed autosave retries on the next edit, and
+  New/Open/Import bumps the epoch so an earlier save cannot rebind the new
+  notebook's saved id/name. A save token also prevents an old write from
+  clearing a newer document's dirty state.
+- `NotebookStore.import` validates every cell as a map with unique non-empty
+  string ids and numeric revision/stamp/execution fields, throwing
+  `NotebookFormatException` instead of leaking `TypeError`. Loading/import
+  repairs missing/duplicate ids and bad revision/stamp values (`fromJson`
+  defaults to safe values), `reset()`/`replaceDocument` turn cells saved while
+  running/queued back to idle, and `NativeKernelClient._matrixText` normalizes
+  bracket/comma/newline row boundaries to `;` before stripping brackets.
 - `data/notebook_export.dart` writes a self-contained HTML report with print
   styles; PDF comes from the browser's print dialog, not from a new package.
   MathJax is a CDN enhancement, so the LaTeX source must stay readable offline.
@@ -396,6 +411,11 @@ Notebook handoff.
   render only `_Caret` (2 dp wide, `fontSize * 1.1` high, same as text slots)
   with the `math-editor-caret` opacity blink; unfocused empty slots are plain
   text-width spacers. `solve_home_test.dart` locks caret geometry and opacity.
+- Clearing text mode then returning to 2D clears the old 2D tree instead of
+  resurrecting the stale expression (`_applyMode(true)` must handle empty
+  `text`). Quick Solve cancellation clears busy/result silently; timeout and
+  other failures go through `engineFailureMessage` so no raw `cancelled` or
+  untranslated timeout message reaches the banner.
 - Former Home footer affordances live in their own destinations and menus:
   saved problems and favorite modules (with Assistant and Study library
   actions) in Library (`SavedPage`, `saved`); pinned/favorite tools in the
@@ -485,9 +505,9 @@ has four focused sections (including Assistant). The presentation contract lives
   max 480 dp) that leaves the workspace width untouched. Below 1024 the shell
   adds a compact floating trigger (`global-assistant-fab`: 42 dp visual circle
   inside a 48 dp tap target, inset by the bottom safe padding) and the header
-  carries `header-assistant-toggle` on all tiers, wired through
-  `AssistantHostScope` and shown when `settings.showAssistantFloatingButton`
-  is true (assistant enabled + floating button). The FAB is dynamic: absent
+  carries `header-assistant-toggle` on all tiers whenever the assistant is
+  enabled, wired through `AssistantHostScope`; the floating-button setting
+  gates only the compact FAB. The FAB is dynamic: absent
   while the assistant is open or on its page, when `hideFloatingButton` is set
   (the hosted Study library route and while Home's docked 2D `MathKeyboard` is
   visible), while the soft keyboard is up (`viewInsets.bottom > 0`), and while
@@ -515,8 +535,13 @@ has four focused sections (including Assistant). The presentation contract lives
   and safe defaults remain for migration.
 - `AppSettings.angleUnit` (`deg`/`rad`) is presentation-only and formats
   oblique trajectory angles; `exportPreferences()`/`importPreferences()`
-  round-trip the preferences JSON. Settings goldens and tests that read
+  round-trip the preferences JSON. Import is validate-then-commit:
+  omitted/malformed fields keep their current values and a malformed favorite
+  payload never clears the live library. Settings goldens and tests that read
   check messages must follow the segment and section contracts above.
+- `ResultView`/plans trust the method reported by the engine (for an indefinite
+  integral the method-specific plan wins over the generic fallback), and a
+  selector/mode change clears stale results and errors.
 - **Text scale:** `kTextScaleOptions = [0.9, 1.0, 1.12, 1.25]`; labels are
   `ui.small`..`ui.extra_large` = Normal / Large / Extra large / Huge across all
   six catalogues (no "Small" label). Phones (Android/iOS via
@@ -587,6 +612,26 @@ has four focused sections (including Assistant). The presentation contract lives
   rows. `LabelledField`/`MatrixInput` fill their cell (`width: null`); do not
   reintroduce hard-coded field widths in calculus/topic pages. The shared
   classes live in `app/lib/src/shared/widgets/calc_widgets.dart`.
+- **Numeric and error guards:** workbenches reject non-finite bounds/points
+  (`1e999`, NaN, infinity) before calling the engine, and `NativeEngine`
+  recursively rejects non-finite request values with `EngineUnavailable`.
+  Example chips are inert while a solve runs; stale completions are ignored
+  with a run token; failed/`ok == false` results never draw a chart or plot.
+  Engine and plot error keys (`plot.*`, `error.*`) must pass through
+  `engineFailureMessage`/`l10n.t` on every display path, never raw dotted
+  keys. Related-rates/t-test plots freeze the solved inputs/df snapshot rather
+  than reading live controllers.
+- **Shared math/editor contract:** `parseScalar` applies unary minus outside
+  powers (`-2^2 = -4`, `-e^(1/2)` negative, right-associative `^`, signed
+  exponents accepted); tangent/limit/continuity guides read the evaluated
+  point with that grammar. Higher-order derivative plain/pretty formulas
+  include the denominator power (`d^2/dx^2`); one-sided integral bounds
+  survive `BigOpNode.toCanonical`; sum/limit bodies keep parenthesized groups;
+  canonical fraction splitting must not break a parenthesized denominator;
+  `MathEditorField` swaps controllers only on widget update and removes only
+  its own listener. Inline plots resample after edited bounds/fullscreen
+  reopen; malformed chart parameters (geometric `p` outside `(0,1]`) render a
+  safe empty chart.
 - **Charts:** `PlotCard`, `PlotToolbar`, `PlotActionButton`,
   `InteractivePlot`, `ZoomableDiagramCard`, `PlotLoading`,
   `showPlotFullscreen`, `responsivePlotHeight` and `fullscreenPlotHeight`
@@ -819,6 +864,11 @@ Pass-3 audit rules (all covered by `core/test/test_audit_regressions.cpp`):
   engine keys (`error.*`, `ui.type.*`, `step.*`, ...) still pass through
   `L10n.t` as strings and stay guarded by L2. `gen_keys.py --check` is part of
   `scripts/audit/check_i18n.sh`; never edit the generated file by hand.
+- Placeholder-bearing keys must receive their parameter map on every `l.t`
+  call (`l.t(I18nKeys.ui_order, {'order': order})`); `I18n._fill` returns the
+  raw template when params are missing/empty, leaking `{order}`/`{count}` into
+  rendered text. Regression tests should assert no rendered `Text` contains a
+  `{...}` placeholder.
 - Translation tools live in `scripts/i18n/`: `report.py` writes the git-ignored
   `reports/i18n.json` (missing/extra/placeholders/formulas/English/unused,
   `--check` for the zero-debt gate), and `fill.py` writes staging worklists
@@ -882,7 +932,9 @@ Pass-3 audit rules (all covered by `core/test/test_audit_regressions.cpp`):
 
 Full contracts, measured accuracy and test gates are in
 `references/scanner-contract.md`. Read it before changing the scanner or
-camera.
+camera. Keep the Dart scan UI guards there (validated manual entry, serialized
+crop operations, board export/undo snapshots, safe drop-import cleanup and
+recoverable crop failures) green in `app/test/`.
 
 ### 3.10 Non-homogeneous linear ODE method selection
 
@@ -979,6 +1031,10 @@ themselves or reality. Permanent guards live in `scripts/audit/` and run from
   route, a TODO/placeholder in user-facing code, or a README claim the code
   does not meet is an anomaly. `check_todos.sh`, `check_docs.sh` and
   `check_routes.sh` are the guards.
+- **Defensive state parsing:** `LibraryEntry.fromJson` treats a non-numeric
+  `at` as 0; one malformed library row may be repaired/skipped but never nulls
+  or clears the whole library. `importPreferences` validates present fields
+  before mutation and keeps omitted/malformed values non-destructively.
 - **Secrets:** `app/android/infinit-release.jks` and
   `app/android/key.properties` are never read, printed, copied, moved or
   committed.
@@ -1182,9 +1238,30 @@ Linear algebra is exact and property-tested, not spot-checked.
   developer machine.
 - Mirror swap rewrites only known Hugging Face hosts (`huggingface.co`,
   `www.huggingface.co`, `hf.co`, `www.hf.co`); custom direct URLs stay
-  untouched. The optional token is sent only as `Authorization: Bearer`, never
-  in a query string or logs. The tree API `lfs.oid` is `sha256:<hex>`; strip
-  the prefix before validating. `mmproj*.gguf` files are filtered out.
+  untouched. The optional token is sent only as `Authorization: Bearer` over
+  HTTPS to Hugging Face or the explicitly configured HTTPS mirror host, never
+  to arbitrary direct GGUF URLs, query strings or logs. The tree API `lfs.oid`
+  is `sha256:<hex>`; strip the prefix before validating. `mmproj*.gguf` files
+  are filtered out.
+- Provider/runtime invariants: orchestrator route budgets and
+  `enableThinking`/`maxThinkTokens`/temperature overrides travel through
+  `ModelProvider.stream`; `LlamaModelProvider` enforces thinking phases and
+  limits. `OpenAICompatibleProvider` flushes trailing SSE data without a final
+  newline and treats cancellation during a non-2xx body read as a clean
+  cancellation; `CloudModelProvider` rejects calls after dispose or while
+  disabled. `CoreWorkerPool.dispose` fails queued jobs, keeps dispatched job
+  tokens alive until worker exit and bounds shutdown; `FfiLlmEngine` gives
+  every worker session its own handshake/ports so a timed-out or exited worker
+  cannot poison the next session. `AssistantEngineController.selectModel`
+  invalidates an in-flight load when selection changes; `AssistantPage`
+  dispatches each seed once even when a turn is busy or the controller swaps;
+  the Model Manager ignores stale installed-model scans and HF fetches.
+- Model import/load safety: when `minRamMb` is absent,
+  `ResourceProfile.estimateMinRamMbForFileSize` (size + 25% headroom) feeds
+  `evaluateLoad`. Android local import copies/validates into `.part`, swaps
+  through a `.bak` backup only after validation, and updates registry
+  size/path/minRamMb after installation; failed/partial imports clean only
+  their `.part` copy.
 - Local import on desktop defaults to link-in-place (copy is explicit; validate
   before registering; a moved file shows a Missing File badge and Re-locate).
   On Android never use `file_selector` for multi-GB models: it loads the whole
@@ -1258,6 +1335,10 @@ Linear algebra is exact and property-tested, not spot-checked.
   poles at `u = 0, pi` in Simpson. Singular 2×2 phase systems (`det = 0`) are
   `stable/unstable_line_of_equilibria` or `degenerate_zero`, never nodes; a
   scalar multiple of the identity gets distinct orthogonal eigenvectors.
+- **3D view controller ownership:** `Mesh3DViewController` attaches
+  reset/zoom callbacks with an ownership token; closing fullscreen detaches
+  only that owner, leaving the inline toolbar controls live. Geometry pages
+  reject non-finite windows and draw plots only for `ok == true` results.
 - **Boolean accumulation:** never pass one shared `ok` to consecutive
   `evalReal`/`realValue` calls (“last call wins”); use distinct flags or a
   helper that ANDs `ok = ok && local && std::isfinite(value)`.
@@ -1292,6 +1373,13 @@ Linear algebra is exact and property-tested, not spot-checked.
   fixed numeric-key list (`x0`, `y0`, `c`, `r`, `R`, `radius`, `order`); add
   any new numeric field there or it arrives only as text and `req.number()`
   silently uses its fallback.
+- **Flutter workbench snapshots:** plots/charts derive from the solved result
+  snapshot and frozen inputs, never live controllers (t-test uses the solved
+  `df`, related rates freezes marker coordinates, envelope mode swaps and
+  selector changes invalidate in-flight responses with a run token and clear
+  stale results/errors). The displayed method/plan follows the reported engine
+  method (e.g. indefinite integral); invalid geometric probabilities draw a
+  safe chart; one-sided integral bounds round-trip through canonical form.
 - **Workbench checks are the verdict.** `addCheck(...)` with `ok=false`
   clears `verified`; wrap handlers with `checked()`/`syncVerified` so the
   invariant holds even after a later failure. Tests and the external adapter

@@ -161,9 +161,22 @@ class _TheoremsPageState extends State<TheoremsPage> {
     final xVar = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
     final a = _bound(_a, 0);
     final b = _bound(_b, 1);
+    if (widget.mode != TheoremMode.lhopital &&
+        (!a.isFinite || !b.isFinite)) {
+      setState(() => _error = l.t(I18nKeys.error_bad_bounds));
+      return;
+    }
     if (widget.mode == TheoremMode.cauchy && a >= b) {
       setState(() => _error = l.t(I18nKeys.error_bad_interval));
       return;
+    }
+    if (widget.mode == TheoremMode.lhopital) {
+      final rawPoint = _point.text.trim().replaceAll('−', '-');
+      final parsedPoint = double.tryParse(rawPoint);
+      if (parsedPoint != null && !parsedPoint.isFinite) {
+        setState(() => _error = l.t(I18nKeys.error_invalid_number));
+        return;
+      }
     }
     setState(() {
       _busy = true;
@@ -364,7 +377,9 @@ class _TheoremsPageState extends State<TheoremsPage> {
         ),
       ],
     );
-    final plot = result == null || _fieldF == null ? null : _plot(result);
+    final plot = result == null || !result.ok || _fieldF == null
+        ? null
+        : _plot(result);
     final resultPane = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -614,7 +629,12 @@ class _TheoremsPageState extends State<TheoremsPage> {
     final xVar = _fieldX;
 
     if (widget.mode == TheoremMode.lhopital) {
-      final point = double.tryParse((_fieldPoint ?? '0').replaceAll('−', '-'));
+      final parsedPoint = double.tryParse(
+        (_fieldPoint ?? '0').replaceAll('−', '-'),
+      );
+      final point = parsedPoint != null && parsedPoint.isFinite
+          ? parsedPoint
+          : null;
       final window = point == null ? (-3.0, 3.0) : (point - 3, point + 3);
       return MultiCurvePlot(
         engine: widget.engine,

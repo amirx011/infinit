@@ -41,14 +41,16 @@ class _SpyCloudProvider implements ModelProvider, RemoteModelProvider {
   @override
   Future<String> generate(String prompt, {String? systemPrompt,
       String? grammarGbnf, List<String> stopSequences = const [],
-      int? maxTokens, double? temperature}) async {
+      int? maxTokens, double? temperature, bool? enableThinking,
+      int? maxThinkTokens}) async {
     streamCalls++;
     return 'cloud answer';
   }
   @override
   Stream<String> stream(String prompt, {String? systemPrompt,
       String? grammarGbnf, List<String> stopSequences = const [],
-      int? maxTokens, double? temperature}) {
+      int? maxTokens, double? temperature, bool? enableThinking,
+      int? maxThinkTokens}) {
     streamCalls++;
     return Stream<String>.value('cloud answer');
   }

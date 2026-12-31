@@ -9,11 +9,12 @@ import 'package:infinit/src/shared/models/solution_plan.dart';
 
 SolveResult _result({
   required String typeId,
+  String mode = 'ode',
   String method = '',
   String solution = '',
 }) => SolveResult.fromJson({
   'ok': true,
-  'mode': 'ode',
+  'mode': mode,
   'type_id': typeId,
   'method': method,
   'solution': {
@@ -70,6 +71,39 @@ void main() {
         _result(typeId: 'linear_higher', method: 'cauchy_euler'),
       )!;
       expect(cauchy.substitution, contains('x = e^{t}'));
+    });
+
+    test('an indefinite integral uses the plan for its reported method', () {
+      final parts = solutionPlanFor(
+        _result(
+          typeId: 'integral',
+          mode: 'integral',
+          method: 'parts',
+          solution: 'x*e^x - e^x',
+        ),
+      )!;
+      expect(parts.form, r'\int u\,dv');
+      expect(parts.steps.single, r'\int u\,dv = uv - \int v\,du');
+
+      final substitution = solutionPlanFor(
+        _result(
+          typeId: 'integral',
+          mode: 'integral',
+          method: 'substitution',
+          solution: 'sin(x^2)/2',
+        ),
+      )!;
+      expect(substitution.form, contains(r'f(g(x))'));
+      expect(substitution.substitution, contains('u = g(x)'));
+
+      final definite = solutionPlanFor(
+        _result(
+          typeId: 'integral_definite',
+          mode: 'integral',
+          method: 'numeric',
+        ),
+      )!;
+      expect(definite.form, r'\int_a^b f(x)\,dx = F(b) - F(a)');
     });
   });
 }

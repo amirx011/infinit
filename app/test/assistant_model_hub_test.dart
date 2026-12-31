@@ -13,6 +13,7 @@ import 'package:infinit/src/features/assistant/data/local_model_importer.dart';
 import 'package:infinit/src/features/assistant/data/mock_llm_engine.dart';
 import 'package:infinit/src/features/assistant/data/model_downloader.dart';
 import 'package:infinit/src/features/assistant/data/model_registry.dart';
+import 'package:infinit/src/features/assistant/data/resource_profile.dart';
 import 'package:infinit/src/features/assistant/orchestrator/assistant_prompt.dart';
 import 'package:infinit/src/features/assistant/orchestrator/chat_template.dart';
 import 'package:infinit/src/features/assistant/orchestrator/math_orchestrator.dart';
@@ -32,6 +33,82 @@ const _validGguf = GgufInfo(
 );
 
 Future<GgufInfo> _acceptGguf(String path) async => _validGguf;
+
+class _RecordingHttpHeaders implements HttpHeaders {
+  final values = <String, Object?>{};
+
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {
+    values[name.toLowerCase()] = value;
+  }
+
+  @override
+  String? value(String name) => values[name.toLowerCase()]?.toString();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeDownloadResponse extends Stream<List<int>>
+    implements HttpClientResponse {
+  _FakeDownloadResponse(this.body);
+
+  final List<int> body;
+
+  @override
+  int get statusCode => HttpStatus.ok;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int>)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => Stream<List<int>>.value(body).listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeDownloadRequest implements HttpClientRequest {
+  _FakeDownloadRequest(this.response);
+
+  final HttpClientResponse response;
+
+  @override
+  final headers = _RecordingHttpHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async => response;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeDownloadClient implements HttpClient {
+  _FakeDownloadClient(this.body);
+
+  final List<int> body;
+  final requests = <_FakeDownloadRequest>[];
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async {
+    final request = _FakeDownloadRequest(_FakeDownloadResponse(body));
+    requests.add(request);
+    return request;
+  }
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _NoopBridge implements MathCoreBridge {
   @override
@@ -85,6 +162,45 @@ class _RecordingEngine extends MockLlmEngine {
     loadedPath = modelPath;
     loadedParams = params;
     await super.loadModel(modelPath, params);
+  }
+}
+
+class _ControlledScanStorage extends ModelStorage {
+  _ControlledScanStorage(super.root);
+
+  int phase = 0;
+  int phase2Calls = 0;
+  Completer<void>? firstScanStarted;
+  Completer<void>? firstScanGate;
+  String? presentInSecondScan;
+
+  @override
+  Future<bool> isInstalled(String id) async {
+    if (phase == 0) return super.isInstalled(id);
+    if (phase == 1) {
+      final started = firstScanStarted;
+      if (started != null && !started.isCompleted) started.complete();
+      final gate = firstScanGate;
+      if (gate != null && !gate.isCompleted) await gate.future;
+      return false;
+    }
+    phase2Calls++;
+    return id == presentInSecondScan;
+  }
+}
+
+class _InstantDownloader extends ModelDownloader {
+  _InstantDownloader({required super.storage});
+
+  @override
+  Future<File> download(
+    ModelSpec spec, {
+    DeviceCaps? caps,
+    DownloadProgress? onProgress,
+    bool Function()? isCancelled,
+  }) async {
+    onProgress?.call(spec.sizeBytes, spec.sizeBytes);
+    return storage.modelFile(spec.id);
   }
 }
 
@@ -497,7 +613,7 @@ void main() {
       },
     );
 
-    test('sends the optional bearer token only as a header', () async {
+    test('does not send the bearer token to a direct non-HF URL', () async {
       final body = Uint8List.fromList(List.generate(512, (i) => i % 19));
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
@@ -534,12 +650,76 @@ void main() {
       );
       final file = await downloader.download(spec);
       expect(await file.exists(), isTrue);
-      expect(authorization, 'Bearer hf_secret_token');
+      expect(authorization, isNull);
       expect(query, isEmpty);
       final entry = registry.entry(spec.id)!;
       expect(entry.source, ModelSource.catalog);
       expect(entry.localPath, file.path);
     });
+
+    test(
+      'sends the bearer token only to Hugging Face or a configured HTTPS mirror',
+      () async {
+        final body = Uint8List.fromList(List.generate(512, (i) => i % 17));
+        var counter = 0;
+        Future<_FakeDownloadClient> run({
+          required String url,
+          String? hfHost,
+        }) async {
+          final client = _FakeDownloadClient(body);
+          final spec = ModelSpec(
+            id: 'fixture-token-scope-${counter++}',
+            name: 'Token Scope',
+            url: url,
+            sha256: sha(body),
+            sizeBytes: body.length,
+            minRamMb: 128,
+            contextLength: 2048,
+            quantization: 'Q4_K_M',
+          );
+          await ModelDownloader(
+            storage: storage,
+            clientFactory: () => client,
+            inspector: _acceptGguf,
+            hfHost: hfHost,
+            hfToken: 'hf_secret_token',
+          ).download(spec);
+          return client;
+        }
+
+        Future<String?> authFor({
+          required String url,
+          String? hfHost,
+        }) async {
+          final client = await run(url: url, hfHost: hfHost);
+          return client.requests.single.headers.value(
+            HttpHeaders.authorizationHeader,
+          );
+        }
+
+        expect(
+          await authFor(
+            url: 'https://huggingface.co/owner/repo/resolve/main/m.gguf',
+          ),
+          'Bearer hf_secret_token',
+        );
+        expect(
+          await authFor(
+            url: 'https://huggingface.co/owner/repo/resolve/main/m.gguf',
+            hfHost: 'https://mirror.example',
+          ),
+          'Bearer hf_secret_token',
+        );
+        expect(
+          await authFor(url: 'https://cdn.example.org/m.gguf'),
+          isNull,
+        );
+        expect(
+          await authFor(url: 'http://huggingface.co/m.gguf'),
+          isNull,
+        );
+      },
+    );
 
     test(
       'fetches repository GGUF files from the tree API, filtering mmproj',
@@ -610,6 +790,32 @@ void main() {
         await expectLater(
           hf.fetchRepoFiles('https://example.org/not/a/model.zip'),
           throwsA(isA<ModelDownloadException>()),
+        );
+      },
+    );
+
+    test(
+      'keeps a direct custom GGUF URL when a Hugging Face host is configured',
+      () async {
+        final hf = HfModelDownloader(storage: storage, hfHost: 'hf-mirror.com');
+        final files = await hf.fetchRepoFiles(
+          'https://cdn.example.org/custom/model-Q4_K_M.gguf',
+        );
+        expect(files, hasLength(1));
+        expect(
+          files.single.toModelSpec(host: 'hf-mirror.com').url,
+          'https://cdn.example.org/custom/model-Q4_K_M.gguf',
+        );
+        const hosted = HfRepoFile(
+          path: 'model-Q4_K_M.gguf',
+          downloadUrl:
+              'https://huggingface.co/owner/repo/resolve/main/model-Q4_K_M.gguf',
+          revision: 'main',
+          repo: 'owner/repo',
+        );
+        expect(
+          hosted.toModelSpec(host: 'hf-mirror.com').url,
+          'https://hf-mirror.com/owner/repo/resolve/main/model-Q4_K_M.gguf',
         );
       },
     );
@@ -835,10 +1041,104 @@ void main() {
       final entry = await importer.pickAndImport();
       expect(entry, isNotNull);
       expect(entry!.name, 'Android Model.gguf');
-      expect(copied, [storage.modelFile(entry.id).path]);
+      expect(copied, [storage.partFile(entry.id).path]);
       expect(await File(entry.localPath).readAsBytes(), const [1, 2, 3, 4]);
       expect(registry.entry(entry.id), isNotNull);
     });
+
+    test(
+      'Android relocate validates .part before replacing and updates metadata',
+      () async {
+        final registry = ModelRegistryStore.memory();
+        await registry.load();
+        final finalFile = storage.modelFile('local-android');
+        await finalFile.parent.create(recursive: true);
+        await finalFile.writeAsBytes(const [9, 9, 9, 9], flush: true);
+        final entry = ModelRegistryEntry(
+          id: 'local-android',
+          name: 'Android.gguf',
+          localPath: finalFile.path,
+          source: ModelSource.local,
+          filename: 'Android.gguf',
+          sizeBytes: 4,
+          minRamMb: 0,
+        );
+        await registry.register(entry);
+
+        var valid = false;
+        const updatedBytes = [1, 2, 3, 4, 5, 6, 7, 8];
+        const updatedSize = 5000000;
+        final copiedDestinations = <String>[];
+        final importer = LocalModelImporter(
+          storage: storage,
+          registry: registry,
+          android: true,
+          filePicker: () async => const PickedModelFile(
+            path: 'content://docs/Android.gguf',
+            name: 'Android.gguf',
+            sizeBytes: updatedSize,
+            isContentUri: true,
+          ),
+          inspector: (path) async => valid
+              ? const GgufInfo(
+                  valid: true,
+                  architecture: 'qwen3',
+                  quantization: 'Q8_0',
+                  contextLength: 4096,
+                  fileSizeBytes: updatedSize,
+                )
+              : const GgufInfo(valid: false, error: 'invalid_magic'),
+          uriCopier: (file, destPath, onProgress) async {
+            copiedDestinations.add(destPath);
+            final target = File(destPath);
+            await target.parent.create(recursive: true);
+            await target.writeAsBytes(
+              valid ? updatedBytes : const [0, 0, 0, 0],
+              flush: true,
+            );
+            onProgress(updatedBytes.length, updatedSize);
+          },
+        );
+
+        await expectLater(
+          importer.relocateEntry(entry),
+          throwsA(
+            isA<ModelDownloadException>().having(
+              (error) => error.code,
+              'code',
+              ModelDownloadException.invalidGguf,
+            ),
+          ),
+        );
+        expect(copiedDestinations, [storage.partFile(entry.id).path]);
+        expect(await finalFile.readAsBytes(), const [9, 9, 9, 9]);
+        expect(await storage.partFile(entry.id).exists(), isFalse);
+        expect(await File('${finalFile.path}.bak').exists(), isFalse);
+        final unchanged = registry.entry(entry.id)!;
+        expect(unchanged.localPath, finalFile.path);
+        expect(unchanged.sizeBytes, 4);
+        expect(unchanged.minRamMb, 0);
+
+        valid = true;
+        final updated = await importer.relocateEntry(entry);
+        expect(copiedDestinations, [
+          storage.partFile(entry.id).path,
+          storage.partFile(entry.id).path,
+        ]);
+        expect(await finalFile.readAsBytes(), updatedBytes);
+        expect(await storage.partFile(entry.id).exists(), isFalse);
+        expect(await File('${finalFile.path}.bak').exists(), isFalse);
+        final stored = registry.entry(entry.id)!;
+        expect(stored.localPath, finalFile.path);
+        expect(stored.sizeBytes, updatedSize);
+        expect(
+          stored.minRamMb,
+          ResourceProfile.estimateMinRamMbForFileSize(updatedSize),
+        );
+        expect(updated!.sizeBytes, updatedSize);
+        expect(updated.minRamMb, stored.minRamMb);
+      },
+    );
 
     test('Android rejects a non-GGUF display name before copying', () async {
       final registry = ModelRegistryStore.memory();
@@ -1106,6 +1406,158 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(hf.downloads, hasLength(1));
+    });
+
+    testWidgets(
+      'ignores a second Hugging Face fetch while settings commit is pending',
+      (tester) async {
+        final registry = ModelRegistryStore.memory();
+        await registry.load();
+        final hf = _FakeHfDownloader(storage: storage, registry: registry);
+        final hostSaved = Completer<void>();
+        await pumpPage(
+          tester,
+          ModelManagerPage(
+            l10n: const L10n(Locale('en')),
+            catalog: const [],
+            storage: storage,
+            registry: registry,
+            hfDownloader: hf,
+            hfHost: 'huggingface.co',
+            onHfHostChanged: (value) async {
+              await hostSaved.future;
+            },
+            caps: const DeviceCaps(
+              totalRamMb: 8192,
+              availRamMb: 4096,
+              cpuCores: 4,
+              vulkan: false,
+            ),
+          ),
+        );
+        await tester.tap(find.byKey(const ValueKey('model-tab-hf')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('hf-host-input')),
+          'hf-mirror.com',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('hf-repo-input')),
+          'owner/repo',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('hf-fetch')));
+        await tester.pump();
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        await tester.tap(
+          find.byKey(const ValueKey('hf-fetch')),
+          warnIfMissed: false,
+        );
+        await tester.pump();
+        expect(hf.fetchCalls, isEmpty);
+
+        hostSaved.complete();
+        for (var i = 0; i < 50 && hf.fetchCalls.isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+        await tester.pumpAndSettle();
+        expect(hf.fetchCalls, hasLength(1));
+        expect(hf.fetchCalls.single.$1, 'owner/repo');
+        expect(hf.fetchCalls.single.$2, 'hf-mirror.com');
+        expect(find.text('model-Q4_K_M.gguf'), findsOneWidget);
+      },
+    );
+
+    testWidgets('ignores a stale installed-model scan that finishes last', (
+      tester,
+    ) async {
+      final registry = ModelRegistryStore.memory();
+      await registry.load();
+      final controlled = _ControlledScanStorage(storage.root);
+      const specA = ModelSpec(
+        id: 'scan-a',
+        name: 'Scan A',
+        url: 'http://example.invalid/scan-a.gguf',
+        sha256: '',
+        sizeBytes: 4,
+        minRamMb: 128,
+        contextLength: 2048,
+        quantization: 'Q4_K_M',
+      );
+      const specB = ModelSpec(
+        id: 'scan-b',
+        name: 'Scan B',
+        url: 'http://example.invalid/scan-b.gguf',
+        sha256: '',
+        sizeBytes: 4,
+        minRamMb: 128,
+        contextLength: 2048,
+        quantization: 'Q4_K_M',
+      );
+      await pumpPage(
+        tester,
+        ModelManagerPage(
+          l10n: const L10n(Locale('en')),
+          catalog: const [specA, specB],
+          storage: controlled,
+          registry: registry,
+          downloader: _InstantDownloader(storage: controlled),
+          caps: const DeviceCaps(
+            totalRamMb: 8192,
+            availRamMb: 4096,
+            cpuCores: 4,
+            vulkan: false,
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('download-scan-a')), findsOneWidget);
+      expect(find.byKey(const ValueKey('download-scan-b')), findsOneWidget);
+
+      final scanStarted = Completer<void>();
+      final scanGate = Completer<void>();
+      controlled
+        ..phase = 1
+        ..firstScanStarted = scanStarted
+        ..firstScanGate = scanGate
+        ..presentInSecondScan = 'scan-a';
+      await tester.tap(find.byKey(const ValueKey('download-scan-a')));
+      for (var i = 0; i < 50 && !scanStarted.isCompleted; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(scanStarted.isCompleted, isTrue);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('download-scan-a')), findsNothing);
+      expect(find.byKey(const ValueKey('delete-scan-a')), findsOneWidget);
+
+      controlled.phase = 2;
+      await tester.tap(find.byKey(const ValueKey('download-scan-b')));
+      for (var i = 0; i < 50 && controlled.phase2Calls < 2; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(controlled.phase2Calls, greaterThanOrEqualTo(2));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('download-scan-b')), findsOneWidget);
+      expect(find.byKey(const ValueKey('download-scan-a')), findsNothing);
+
+      scanGate.complete();
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('download-scan-a')), findsNothing);
+      expect(find.byKey(const ValueKey('delete-scan-a')), findsOneWidget);
     });
   });
 

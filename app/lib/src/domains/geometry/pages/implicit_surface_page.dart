@@ -117,7 +117,13 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
       setState(() => _error = widget.l10n.t(I18nKeys.ui_enter_a_function));
       return;
     }
-    if (!(drawing.xmin < drawing.xmax) ||
+    if (!drawing.xmin.isFinite ||
+        !drawing.xmax.isFinite ||
+        !drawing.ymin.isFinite ||
+        !drawing.ymax.isFinite ||
+        !drawing.zmin.isFinite ||
+        !drawing.zmax.isFinite ||
+        !(drawing.xmin < drawing.xmax) ||
         !(drawing.ymin < drawing.ymax) ||
         !(drawing.zmin < drawing.zmax)) {
       setState(() => _error = widget.l10n.t(I18nKeys.plot_empty_window));

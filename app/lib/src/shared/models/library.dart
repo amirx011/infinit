@@ -62,11 +62,12 @@ class LibraryEntry {
         fields[entry.key.toString()] = entry.value.toString();
       }
     }
+    final rawAt = raw['at'];
     return LibraryEntry(
       page: page.toInt(),
       input: input,
       answer: raw['answer']?.toString() ?? '',
-      at: (raw['at'] as num?)?.toInt() ?? 0,
+      at: rawAt is num ? rawAt.toInt() : 0,
       fields: fields,
     );
   }

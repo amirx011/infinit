@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -41,6 +42,30 @@ class _TrackingAssistantController extends AssistantEngineController {
   @override
   Future<void> resolveSelection() async {
     resolveCalls++;
+  }
+}
+
+/// Holds its first stream open until the test releases it so a chat turn stays
+/// busy while the page widget is updated with a new seed.
+class _GatedLlmEngine extends MockLlmEngine {
+  final releaseFirst = Completer<void>();
+  int _streams = 0;
+
+  @override
+  Stream<String> generate({
+    required String promptDelta,
+    String? grammarGbnf,
+    List<String> stopSequences = const [],
+  }) async* {
+    generateCalls.add({
+      'prompt': promptDelta,
+      'grammar': grammarGbnf,
+      'stops': List<String>.of(stopSequences),
+    });
+    final index = _streams++;
+    if (index == 0) await releaseFirst.future;
+    if (cancelRequested) return;
+    yield 'Answer ${index + 1}.';
   }
 }
 
@@ -487,6 +512,201 @@ void main() {
       await tester.pump();
     },
   );
+
+  testWidgets('sends a seed that arrives while a chat turn is busy', (
+    tester,
+  ) async {
+    storage.root.createSync(recursive: true);
+    storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
+    final engine = _GatedLlmEngine();
+
+    Widget build({AssistantSeed? seed}) => MaterialApp(
+      theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: AssistantPage(
+            l10n: const L10n(Locale('en')),
+            catalog: [spec],
+            storage: storage,
+            engine: engine,
+            activeModelId: spec.id,
+            knowledgeRetrieverLoader: () async => null,
+            seed: seed,
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(build());
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-load-model'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-load-model')));
+    await tester.pump();
+    await _pumpUntil(
+      tester,
+      () => find.byKey(const ValueKey('assistant-input')).evaluate().isNotEmpty,
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('assistant-input')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('assistant-input')),
+      'Explain this step',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('assistant-send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('assistant-send')));
+    await _pumpUntil(tester, () => engine.generateCalls.isNotEmpty, tries: 200);
+    expect(engine.generateCalls, hasLength(1));
+
+    await tester.pumpWidget(
+      build(
+        seed: const AssistantSeed(
+          problem: '2+2',
+          steps: ['Combine the two numbers'],
+          result: '4',
+          workbench: 'calc',
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(engine.generateCalls, hasLength(1));
+
+    engine.releaseFirst.complete();
+    await _pumpUntil(
+      tester,
+      () => engine.generateCalls.length >= 2,
+      tries: 300,
+    );
+    expect(engine.generateCalls, hasLength(2));
+    expect(engine.generateCalls.last['prompt'] as String, contains('2+2'));
+    await _pumpUntil(
+      tester,
+      () =>
+          find.byKey(const ValueKey('assistant-send')).evaluate().isNotEmpty,
+      tries: 300,
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+  });
+
+  testWidgets('sends a new seed when the controller is replaced with it', (
+    tester,
+  ) async {
+    storage.root.createSync(recursive: true);
+    storage.modelFile(spec.id).writeAsBytesSync(const [1, 2, 3, 4]);
+    final firstEngine = MockLlmEngine(
+      responder: (_, _, _) => const ['First answer.'],
+    );
+    final secondEngine = MockLlmEngine(
+      responder: (_, _, _) => const ['Second answer.'],
+    );
+    final firstController = AssistantEngineController(
+      engine: firstEngine,
+      storage: storage,
+      catalog: [spec],
+    );
+    final secondController = AssistantEngineController(
+      engine: secondEngine,
+      storage: storage,
+      catalog: [spec],
+    );
+    addTearDown(firstController.dispose);
+    addTearDown(secondController.dispose);
+
+    Widget build({
+      required AssistantEngineController controller,
+      required AssistantSeed seed,
+    }) => MaterialApp(
+      theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: AssistantPage(
+            l10n: const L10n(Locale('en')),
+            controller: controller,
+            catalog: [spec],
+            storage: storage,
+            activeModelId: spec.id,
+            knowledgeRetrieverLoader: () async => null,
+            seed: seed,
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(
+      build(
+        controller: firstController,
+        seed: const AssistantSeed(problem: 'first-problem', result: '1'),
+      ),
+    );
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-load-model'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-load-model')));
+    await tester.pump();
+    await _pumpUntil(
+      tester,
+      () => firstEngine.generateCalls.isNotEmpty,
+      tries: 300,
+    );
+    expect(firstEngine.generateCalls.first['prompt'] as String, contains('first-problem'));
+    await _pumpUntil(
+      tester,
+      () =>
+          find.byKey(const ValueKey('assistant-send')).evaluate().isNotEmpty,
+      tries: 300,
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    await tester.pumpWidget(
+      build(
+        controller: secondController,
+        seed: const AssistantSeed(problem: 'second-problem', result: '2'),
+      ),
+    );
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-load-model'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-load-model')));
+    await tester.pump();
+    await _pumpUntil(
+      tester,
+      () => secondEngine.generateCalls.isNotEmpty,
+      tries: 300,
+    );
+    expect(
+      secondEngine.generateCalls.first['prompt'] as String,
+      contains('second-problem'),
+    );
+    await _pumpUntil(
+      tester,
+      () =>
+          find.byKey(const ValueKey('assistant-send')).evaluate().isNotEmpty,
+      tries: 300,
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+  });
 
   testWidgets('sends the current page context with a question', (tester) async {
     storage.root.createSync(recursive: true);
@@ -1033,50 +1253,72 @@ void main() {
     expect(controller.resolveCalls, 2);
   });
 
-  testWidgets('hiding the floating button drops the offstage panel', (
-    tester,
-  ) async {
-    final controller = _TrackingAssistantController();
-    addTearDown(controller.dispose);
+  testWidgets(
+    'hiding the floating button keeps the header entry point usable',
+    (tester) async {
+      final controller = _TrackingAssistantController();
+      addTearDown(controller.dispose);
 
-    Widget build({required bool floatingButton}) => MaterialApp(
-      theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
-      home: Scaffold(
-        body: GlobalAssistantHost(
-          l10n: const L10n(Locale('en')),
-          controller: controller,
-          storage: storage,
-          catalog: [spec],
-          floatingButton: floatingButton,
-          contextProvider: () => const {},
-          child: const Center(child: Text('Child page')),
+      Widget build({required bool floatingButton}) => MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: GlobalAssistantHost(
+            l10n: const L10n(Locale('en')),
+            controller: controller,
+            storage: storage,
+            catalog: [spec],
+            floatingButton: floatingButton,
+            contextProvider: () => const {},
+            child: Builder(
+              builder: (context) {
+                final host = AssistantHostScope.maybeOf(context)!;
+                return Column(
+                  children: [
+                    Text(
+                      'host-enabled:${host.enabled}',
+                      key: const ValueKey('host-enabled'),
+                    ),
+                    TextButton(
+                      key: const ValueKey('test-open-assistant'),
+                      onPressed: host.onToggle,
+                      child: const Text('Open assistant'),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpWidget(build(floatingButton: true));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('global-assistant-fab')));
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('global-assistant-panel'), skipOffstage: false),
-      findsOneWidget,
-    );
+      await tester.pumpWidget(build(floatingButton: true));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('global-assistant-fab')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(
+          const ValueKey('global-assistant-panel'),
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
 
-    await tester.tap(find.byKey(const ValueKey('global-assistant-close')));
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('global-assistant-panel'), skipOffstage: false),
-      findsOneWidget,
-    );
+      await tester.tap(find.byKey(const ValueKey('global-assistant-close')));
+      await tester.pumpAndSettle();
 
-    await tester.pumpWidget(build(floatingButton: false));
-    await tester.pump();
-    expect(
-      find.byKey(const ValueKey('global-assistant-panel'), skipOffstage: false),
-      findsNothing,
-    );
-  });
+      await tester.pumpWidget(build(floatingButton: false));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('global-assistant-fab')), findsNothing);
+      expect(find.text('host-enabled:true'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('test-open-assistant')));
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('global-assistant-panel')),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets(
     'floating assistant trigger is compact and steps aside when busy',
@@ -1485,6 +1727,56 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('assistant-picker-manage')));
     await tester.pumpAndSettle();
     expect(find.text('Math reasoning models'), findsWidgets);
+  });
+
+  testWidgets('composer model picker wraps the empty-state message', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    storage.root.createSync(recursive: true);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: AssistantPage(
+            l10n: const L10n(Locale('en')),
+            catalog: const [],
+            storage: storage,
+            engine: MockLlmEngine(),
+          ),
+        ),
+      ),
+    );
+    await _pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('assistant-model-picker'))
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('assistant-model-picker')),
+    );
+    await tester.tap(find.byKey(const ValueKey('assistant-model-picker')));
+    await tester.pumpAndSettle();
+
+    final message = find.byKey(
+      const ValueKey('assistant-picker-empty-message'),
+    );
+    expect(message, findsOneWidget);
+    final rect = tester.getRect(message);
+    expect(rect.left, greaterThanOrEqualTo(0));
+    expect(rect.right, lessThanOrEqualTo(320));
+    expect(rect.height, greaterThan(28));
+    expect(
+      find.byKey(const ValueKey('assistant-picker-manage')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('composer model picker fits a narrow RTL phone', (tester) async {

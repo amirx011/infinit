@@ -399,12 +399,13 @@ class _NotebookPageState extends State<NotebookPage> {
     if (name == null || !mounted) return;
     try {
       final nameKey = I18nKeys.ui_notebook_untitled;
+      final epoch = _workspace.documentEpoch;
       final saved = await store.save(
         id: asNew ? null : _workspace.savedId,
         name: l.isLocalizedPlaceholder(name, nameKey) ? '' : name.trim(),
         document: _controller.document,
       );
-      _workspace.markSaved(saved);
+      _workspace.markSaved(saved, epoch: epoch);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

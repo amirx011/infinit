@@ -245,12 +245,15 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  static double _readTextScale(String? raw) {
+  static double _readTextScale(String? raw) =>
+      _parseTextScale(raw) ?? _platformDefaultTextScale;
+
+  static double? _parseTextScale(String? raw) {
     // Older builds wrote the words "normal" and "large".
     if (raw == 'large') return 1.12;
     if (raw == 'normal') return 1.0;
     final value = double.tryParse(raw ?? '');
-    if (value == null || !value.isFinite) return _platformDefaultTextScale;
+    if (value == null || !value.isFinite) return null;
     final clamped = value.clamp(
       kTextScaleOptions.first,
       kTextScaleOptions.last,
@@ -273,12 +276,34 @@ class AppSettings extends ChangeNotifier {
 
   static String _knownPalette(String? raw) => OdePalette.normalizeId(raw);
 
-  static int _readPage(String? raw) {
-    final page = int.tryParse(raw ?? '') ?? 0;
-    if (page < 0 || page > kLastPageIndex) return 0;
-    if (kRetiredStudyPages.contains(page)) return 0;
+  static String? _parsePalette(String raw) {
+    final value = raw.trim();
+    const accepted = {
+      'ocean',
+      'amber',
+      'graphite',
+      'rose',
+      'emerald',
+      'indigo',
+      'catppuccin',
+      'dracula',
+      'nord',
+      'gruvbox',
+      'tokyo_night',
+      'paper',
+      'frost',
+    };
+    return accepted.contains(value) ? _knownPalette(value) : null;
+  }
+
+  static int? _parsePage(String raw) {
+    final page = int.tryParse(raw);
+    if (page == null || page < 0 || page > kLastPageIndex) return null;
+    if (kRetiredStudyPages.contains(page)) return null;
     return page;
   }
+
+  static int _readPage(String? raw) => _parsePage(raw ?? '') ?? 0;
 
   static String? _readInputMode(String? raw) =>
       raw == '2d' || raw == 'text' ? raw : null;
@@ -286,21 +311,37 @@ class AppSettings extends ChangeNotifier {
   static String _readAngleUnit(String? raw) =>
       raw == 'rad' || raw == 'deg' ? raw! : 'deg';
 
-  static int _readDecimalPlaces(String? raw) {
-    final value = int.tryParse(raw ?? '') ?? 0;
-    return const [0, 2, 4, 6].contains(value) ? value : 0;
+  static int? _parseDecimalPlaces(String raw) {
+    final value = int.tryParse(raw);
+    return const [0, 2, 4, 6].contains(value) ? value : null;
   }
 
-  static int _readLlmThreads(String? raw) {
-    final value = int.tryParse(raw ?? '') ?? 0;
+  static int _readDecimalPlaces(String? raw) =>
+      _parseDecimalPlaces(raw ?? '') ?? 0;
+
+  static int? _parseLlmThreads(String raw) {
+    final value = int.tryParse(raw);
+    if (value == null) return null;
     if (value <= 0) return 0;
     return value.clamp(1, 32);
   }
 
-  static int _readLlmMaxCtx(String? raw) {
-    final value = int.tryParse(raw ?? '') ?? 4096;
-    return value.clamp(512, 32768);
+  static int _readLlmThreads(String? raw) =>
+      _parseLlmThreads(raw ?? '') ?? 0;
+
+  static int? _parseLlmMaxCtx(String raw) {
+    final value = int.tryParse(raw);
+    return value?.clamp(512, 32768);
   }
+
+  static int _readLlmMaxCtx(String? raw) =>
+      _parseLlmMaxCtx(raw ?? '') ?? 4096;
+
+  static bool? _parseBool(String? raw) => switch (raw) {
+    'true' => true,
+    'false' => false,
+    _ => null,
+  };
 
   Future<void> setLocale(Locale locale) async {
     final code = isSupportedLanguage(locale.languageCode)
@@ -582,12 +623,11 @@ class AppSettings extends ChangeNotifier {
     await _persist();
   }
 
-  void _readModuleFavorites(String? raw) {
-    _moduleFavorites.clear();
-    if (raw == null || raw.isEmpty) return;
+  static List<int>? _parseModuleFavorites(String raw) {
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return;
+      if (decoded is! List) return null;
+      final pages = <int>[];
       for (final row in decoded) {
         if (row is! num) continue;
         final page = row.toInt();
@@ -595,31 +635,46 @@ class AppSettings extends ChangeNotifier {
         // so they are dropped instead of presented as dead destinations.
         if (page < 0 || page > kLastPageIndex) continue;
         if (kRetiredStudyPages.contains(page)) continue;
-        if (_moduleFavorites.contains(page)) continue;
-        _moduleFavorites.add(page);
+        if (pages.contains(page)) continue;
+        pages.add(page);
       }
+      return pages;
     } catch (_) {
-      _moduleFavorites.clear();
+      return null;
+    }
+  }
+
+  void _readModuleFavorites(String? raw) {
+    _moduleFavorites.clear();
+    if (raw == null || raw.isEmpty) return;
+    final parsed = _parseModuleFavorites(raw);
+    if (parsed != null) _moduleFavorites.addAll(parsed);
+  }
+
+  static List<LibraryEntry>? _parseLibrary(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      final entries = <LibraryEntry>[];
+      for (final row in decoded) {
+        final entry = LibraryEntry.fromJson(row);
+        if (entry == null) continue;
+        if (entry.page < 0 || entry.page > kLastPageIndex) continue;
+        if (kRetiredStudyPages.contains(entry.page)) continue;
+        if (entries.any((item) => item.key == entry.key)) continue;
+        entries.add(entry);
+      }
+      return entries;
+    } catch (_) {
+      return null;
     }
   }
 
   static void _readLibrary(String? raw, List<LibraryEntry> target) {
     target.clear();
     if (raw == null || raw.isEmpty) return;
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return;
-      for (final row in decoded) {
-        final entry = LibraryEntry.fromJson(row);
-        if (entry == null) continue;
-        if (entry.page < 0 || entry.page > kLastPageIndex) continue;
-        if (kRetiredStudyPages.contains(entry.page)) continue;
-        if (target.any((item) => item.key == entry.key)) continue;
-        target.add(entry);
-      }
-    } catch (_) {
-      // A damaged row is dropped; the rest of the preferences still load.
-    }
+    final parsed = _parseLibrary(raw);
+    if (parsed != null) target.addAll(parsed);
   }
 
   Future<void> resetDefaults() async {
@@ -718,72 +773,146 @@ class AppSettings extends ChangeNotifier {
       for (final entry in decoded.entries)
         if (entry.value != null) '${entry.key}': '${entry.value}',
     };
-    try {
-      final locale = values[_localeKey];
-      if (locale != null && isSupportedLanguage(locale)) {
-        _locale = Locale(locale);
-      }
-      if (values[_paletteKey] != null) {
-        _palette = _knownPalette(values[_paletteKey]);
-      }
-      if (values[_textScaleKey] != null) {
-        _textScale = _readTextScale(values[_textScaleKey]);
-      }
-      _reduceMotion = values[_reduceMotionKey] == 'true';
-      _highContrast = values[_highContrastKey] == 'true';
-      _compact = values[_compactKey] == 'true';
-      if (values[_startPageKey] != null) {
-        _startPage = _readPage(values[_startPageKey]);
-      }
-      _showSteps = values[_showStepsKey] != 'false';
-      _showChecks = values[_showChecksKey] != 'false';
-      _showGraphs = values[_showGraphsKey] != 'false';
-      if (values[_decimalPlacesKey] != null) {
-        _decimalPlaces = _readDecimalPlaces(values[_decimalPlacesKey]);
-      }
-      _restoreSession = values[_restoreSessionKey] == 'true';
-      if (values[_lastPageKey] != null) {
-        _lastPage = _readPage(values[_lastPageKey]);
-      }
-      _haptics = values[_hapticsKey] != 'false';
-      _showTheory = values[_showTheoryKey] != 'false';
-      _copyLatex = values[_copyLatexKey] == 'true';
-      _desktopMode = values[_desktopModeKey] == 'true';
-      _persianDigits = values[_persianDigitsKey] == 'true';
-      if (values.containsKey(_inputModeKey)) {
-        _inputMode = _readInputMode(values[_inputModeKey]);
-      }
-      if (values[_angleUnitKey] != null) {
-        _angleUnit = _readAngleUnit(values[_angleUnitKey]);
-      }
-      if (values[_favoritesKey] != null) {
-        _readLibrary(values[_favoritesKey], _favorites);
-      }
-      if (values[_moduleFavoritesKey] != null) {
-        _readModuleFavorites(values[_moduleFavoritesKey]);
-      }
-      if (values[_activeModelIdKey] != null) {
-        final model = values[_activeModelIdKey]!.trim();
-        _activeModelId = model.isEmpty ? null : model;
-      }
-      if (values[_llmThreadsKey] != null) {
-        _llmThreads = _readLlmThreads(values[_llmThreadsKey]);
-      }
-      if (values[_llmMaxCtxKey] != null) {
-        _llmMaxCtx = _readLlmMaxCtx(values[_llmMaxCtxKey]);
-      }
-      if (values[_hfHostKey] != null) {
-        _hfHost = _readHfHost(values[_hfHostKey]);
-      }
-      if (values[_hfTokenKey] != null) {
-        _hfToken = values[_hfTokenKey]!.trim();
-      }
-      _assistantEnabled = values[_assistantEnabledKey] != 'false';
-      _assistantFloatingButton =
-          values[_assistantFloatingButtonKey] != 'false';
-    } catch (_) {
-      return false;
+    // Work on copies so a malformed field is ignored without partially
+    // mutating the live preferences.
+    var locale = _locale;
+    var palette = _palette;
+    var textScale = _textScale;
+    var reduceMotion = _reduceMotion;
+    var highContrast = _highContrast;
+    var compact = _compact;
+    var startPage = _startPage;
+    var showSteps = _showSteps;
+    var showChecks = _showChecks;
+    var showGraphs = _showGraphs;
+    var decimalPlaces = _decimalPlaces;
+    var restoreSession = _restoreSession;
+    var lastPage = _lastPage;
+    var haptics = _haptics;
+    var showTheory = _showTheory;
+    var copyLatex = _copyLatex;
+    var desktopMode = _desktopMode;
+    var persianDigits = _persianDigits;
+    var inputMode = _inputMode;
+    var angleUnit = _angleUnit;
+    var favorites = List<LibraryEntry>.from(_favorites);
+    var moduleFavorites = List<int>.from(_moduleFavorites);
+    var activeModelId = _activeModelId;
+    var llmThreads = _llmThreads;
+    var llmMaxCtx = _llmMaxCtx;
+    var hfHost = _hfHost;
+    var hfToken = _hfToken;
+    var assistantEnabled = _assistantEnabled;
+    var assistantFloatingButton = _assistantFloatingButton;
+
+    final rawLocale = values[_localeKey];
+    if (rawLocale != null && isSupportedLanguage(rawLocale)) {
+      locale = Locale(rawLocale);
     }
+    final rawPalette = values[_paletteKey];
+    if (rawPalette != null) palette = _parsePalette(rawPalette) ?? palette;
+    final rawTextScale = values[_textScaleKey];
+    if (rawTextScale != null) {
+      textScale = _parseTextScale(rawTextScale) ?? textScale;
+    }
+    reduceMotion = _parseBool(values[_reduceMotionKey]) ?? reduceMotion;
+    highContrast = _parseBool(values[_highContrastKey]) ?? highContrast;
+    compact = _parseBool(values[_compactKey]) ?? compact;
+    final rawStartPage = values[_startPageKey];
+    if (rawStartPage != null) {
+      startPage = _parsePage(rawStartPage) ?? startPage;
+    }
+    showSteps = _parseBool(values[_showStepsKey]) ?? showSteps;
+    showChecks = _parseBool(values[_showChecksKey]) ?? showChecks;
+    showGraphs = _parseBool(values[_showGraphsKey]) ?? showGraphs;
+    final rawDecimalPlaces = values[_decimalPlacesKey];
+    if (rawDecimalPlaces != null) {
+      decimalPlaces = _parseDecimalPlaces(rawDecimalPlaces) ?? decimalPlaces;
+    }
+    restoreSession = _parseBool(values[_restoreSessionKey]) ?? restoreSession;
+    final rawLastPage = values[_lastPageKey];
+    if (rawLastPage != null) lastPage = _parsePage(rawLastPage) ?? lastPage;
+    haptics = _parseBool(values[_hapticsKey]) ?? haptics;
+    showTheory = _parseBool(values[_showTheoryKey]) ?? showTheory;
+    copyLatex = _parseBool(values[_copyLatexKey]) ?? copyLatex;
+    desktopMode = _parseBool(values[_desktopModeKey]) ?? desktopMode;
+    persianDigits = _parseBool(values[_persianDigitsKey]) ?? persianDigits;
+    if (values.containsKey(_inputModeKey)) {
+      final rawMode = values[_inputModeKey]!.trim();
+      if (rawMode.isEmpty) {
+        inputMode = null;
+      } else if (rawMode == '2d' || rawMode == 'text') {
+        inputMode = rawMode;
+      }
+    }
+    final rawAngle = values[_angleUnitKey];
+    if (rawAngle == 'rad' || rawAngle == 'deg') angleUnit = rawAngle!;
+    final rawFavorites = values[_favoritesKey];
+    if (rawFavorites != null) {
+      final parsed = _parseLibrary(rawFavorites);
+      if (parsed != null) favorites = parsed;
+    }
+    final rawModuleFavorites = values[_moduleFavoritesKey];
+    if (rawModuleFavorites != null) {
+      final parsed = _parseModuleFavorites(rawModuleFavorites);
+      if (parsed != null) moduleFavorites = parsed;
+    }
+    final rawModel = values[_activeModelIdKey];
+    if (rawModel != null) {
+      final model = rawModel.trim();
+      activeModelId = model.isEmpty ? null : model;
+    }
+    final rawThreads = values[_llmThreadsKey];
+    if (rawThreads != null) {
+      llmThreads = _parseLlmThreads(rawThreads) ?? llmThreads;
+    }
+    final rawMaxCtx = values[_llmMaxCtxKey];
+    if (rawMaxCtx != null) {
+      llmMaxCtx = _parseLlmMaxCtx(rawMaxCtx) ?? llmMaxCtx;
+    }
+    final rawHfHost = values[_hfHostKey];
+    if (rawHfHost != null) hfHost = _readHfHost(rawHfHost);
+    final rawHfToken = values[_hfTokenKey];
+    if (rawHfToken != null) hfToken = rawHfToken.trim();
+    assistantEnabled =
+        _parseBool(values[_assistantEnabledKey]) ?? assistantEnabled;
+    assistantFloatingButton =
+        _parseBool(values[_assistantFloatingButtonKey]) ??
+        assistantFloatingButton;
+
+    _locale = locale;
+    _palette = palette;
+    _textScale = textScale;
+    _reduceMotion = reduceMotion;
+    _highContrast = highContrast;
+    _compact = compact;
+    _startPage = startPage;
+    _showSteps = showSteps;
+    _showChecks = showChecks;
+    _showGraphs = showGraphs;
+    _decimalPlaces = decimalPlaces;
+    _restoreSession = restoreSession;
+    _lastPage = lastPage;
+    _haptics = haptics;
+    _showTheory = showTheory;
+    _copyLatex = copyLatex;
+    _desktopMode = desktopMode;
+    _persianDigits = persianDigits;
+    _inputMode = inputMode;
+    _angleUnit = angleUnit;
+    _favorites
+      ..clear()
+      ..addAll(favorites);
+    _moduleFavorites
+      ..clear()
+      ..addAll(moduleFavorites);
+    _activeModelId = activeModelId;
+    _llmThreads = llmThreads;
+    _llmMaxCtx = llmMaxCtx;
+    _hfHost = hfHost;
+    _hfToken = hfToken;
+    _assistantEnabled = assistantEnabled;
+    _assistantFloatingButton = assistantFloatingButton;
     notifyListeners();
     await _persist();
     return true;

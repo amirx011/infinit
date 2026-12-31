@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -38,6 +39,8 @@ class _ThrowingModelProvider extends MockModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   }) => Stream<String>.error(error);
 }
 
@@ -275,6 +278,82 @@ void main() {
     expect(restored.text, contains('x = 3'));
     expect(restored.verification?.status, VerificationStatus.verified);
     expect(restored.coreCard?['verified'], isTrue);
+  });
+
+  test('offline E2E: new conversation requested during initialization wins', () async {
+    final dir = await tempDir();
+    final first = _chat(
+      engineController: _engineController(),
+      stateDirectory: dir,
+      persistenceEnabled: true,
+      modelProviderFactory: () => MockModelProvider(
+        chunks: const ['The answer is ', 'x = 3.'],
+      ),
+      registerDispose: false,
+    );
+    await first.initialize();
+    await first.send('solve 2*x+3=9');
+    expect(first.messages, isNotEmpty);
+    expect(first.sessionId, isNotNull);
+    first.dispose();
+
+    final second = _chat(
+      engineController: _engineController(),
+      stateDirectory: dir,
+      persistenceEnabled: true,
+    );
+    // Ask for a new conversation before the stored session finishes loading.
+    await second.startNewConversation();
+    expect(second.sessionId, isNull);
+    expect(second.messages, isEmpty);
+    await second.initialize();
+    expect(second.sessionId, isNull);
+    expect(second.messages, isEmpty);
+  });
+
+  test('offline E2E: concurrent sends before initialize open only one turn', () async {
+    final dir = await tempDir();
+    final controller = _chat(
+      engineController: _engineController(),
+      stateDirectory: dir,
+      persistenceEnabled: true,
+      modelProviderFactory: () => MockModelProvider(chunks: const ['ok']),
+    );
+    final first = controller.send('first question');
+    final second = controller.send('second question');
+    await Future.wait([first, second]);
+
+    final userMessages = controller.messages.where((message) => message.isUser);
+    expect(userMessages, hasLength(1));
+    expect(userMessages.single.text, 'first question');
+    expect(controller.busy, isFalse);
+  });
+
+  test('offline E2E: cancel during knowledge lookup stops the turn', () async {
+    final knowledge = Completer<KnowledgeRetriever?>();
+    var providerBuilt = 0;
+    final controller = _chat(
+      engineController: _engineController(),
+      knowledgeRetrieverLoader: () => knowledge.future,
+      modelProviderFactory: () {
+        providerBuilt++;
+        return MockModelProvider(chunks: const ['should not run']);
+      },
+    );
+    await controller.initialize();
+    final turn = controller.send('solve 2*x+3=9');
+    await _waitFor(() => controller.messages.length == 2);
+    expect(controller.busy, isTrue);
+
+    await controller.cancel();
+    knowledge.complete(null);
+    await turn;
+
+    final assistant = _lastAssistant(controller);
+    expect(assistant.errorCode, LlmException.cancelled);
+    expect(assistant.warnings, contains('CANCELLED'));
+    expect(providerBuilt, 0);
+    expect(controller.busy, isFalse);
   });
 
   test('offline E2E: memory lifecycle unloads on trim, pressure and background', () async {

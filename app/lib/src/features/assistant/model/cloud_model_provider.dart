@@ -85,6 +85,8 @@ class CloudModelProvider implements ModelProvider, RemoteModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   }) async {
     final delegate = _requireDelegate();
     return delegate.generate(
@@ -94,6 +96,8 @@ class CloudModelProvider implements ModelProvider, RemoteModelProvider {
       stopSequences: stopSequences,
       maxTokens: maxTokens,
       temperature: temperature,
+      enableThinking: enableThinking,
+      maxThinkTokens: maxThinkTokens,
     );
   }
 
@@ -105,6 +109,8 @@ class CloudModelProvider implements ModelProvider, RemoteModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   }) {
     if (!enabled) {
       blockedCalls++;
@@ -116,6 +122,14 @@ class CloudModelProvider implements ModelProvider, RemoteModelProvider {
         ),
       );
     }
+    if (_disposed) {
+      return Stream<String>.error(
+        const ModelProviderException(
+          'MODEL_UNAVAILABLE',
+          'cloud provider has been disposed',
+        ),
+      );
+    }
     final delegate = _requireDelegate();
     return delegate.stream(
       prompt,
@@ -124,6 +138,8 @@ class CloudModelProvider implements ModelProvider, RemoteModelProvider {
       stopSequences: stopSequences,
       maxTokens: maxTokens,
       temperature: temperature,
+      enableThinking: enableThinking,
+      maxThinkTokens: maxThinkTokens,
     );
   }
 
@@ -156,6 +172,12 @@ class CloudModelProvider implements ModelProvider, RemoteModelProvider {
       throw const ModelProviderException(
         'MODEL_UNAVAILABLE',
         'cloud model provider is disabled by default',
+      );
+    }
+    if (_disposed) {
+      throw const ModelProviderException(
+        'MODEL_UNAVAILABLE',
+        'cloud provider has been disposed',
       );
     }
     return ModelCapabilities(

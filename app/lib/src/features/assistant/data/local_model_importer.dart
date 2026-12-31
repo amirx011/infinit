@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'gguf_inspector.dart';
 import 'model_downloader.dart';
 import 'model_registry.dart';
+import 'resource_profile.dart';
 
 /// A file or Android `content://` URI chosen for local GGUF import.
 class PickedModelFile {
@@ -210,6 +211,9 @@ class LocalModelImporter {
         message: info.error ?? 'invalid GGUF header',
       );
     }
+    final sizeBytes = info.fileSizeBytes > 0
+        ? info.fileSizeBytes
+        : picked.sizeBytes;
     final entry = ModelRegistryEntry(
       id: id,
       name: filename,
@@ -217,7 +221,8 @@ class LocalModelImporter {
       source: ModelSource.local,
       filename: filename,
       quantization: info.quantization,
-      sizeBytes: info.fileSizeBytes > 0 ? info.fileSizeBytes : picked.sizeBytes,
+      sizeBytes: sizeBytes,
+      minRamMb: ResourceProfile.estimateMinRamMbForFileSize(sizeBytes),
       overrides: _defaultOverrides(info),
     );
     await registry?.register(entry);
@@ -244,32 +249,49 @@ class LocalModelImporter {
     if (_android || picked.isContentUri) {
       final finalFile = storage.modelFile(entry.id);
       final part = storage.partFile(entry.id);
-      await storage.root.create(recursive: true);
-      await _copyContentUri(
-        picked,
-        finalFile.path,
-        (received, total) => onProgress?.call(received, total),
-      );
-      final info = await _inspector(finalFile.path);
-      if (!info.valid) {
-        for (final file in [finalFile, part]) {
-          try {
-            if (await file.exists()) await file.delete();
-          } catch (_) {}
+      try {
+        await storage.root.create(recursive: true);
+        await _copyContentUri(
+          picked,
+          part.path,
+          (received, total) => onProgress?.call(received, total),
+        );
+        final info = await _inspector(part.path);
+        if (!info.valid) {
+          throw ModelDownloadException(
+            ModelDownloadException.invalidGguf,
+            message: info.error ?? 'invalid GGUF header',
+          );
         }
+        await _installValidatedPart(part, finalFile);
+        final sizeBytes = info.fileSizeBytes > 0
+            ? info.fileSizeBytes
+            : (picked.sizeBytes > 0 ? picked.sizeBytes : entry.sizeBytes);
+        final minRamMb = ResourceProfile.estimateMinRamMbForFileSize(
+          sizeBytes,
+        );
+        await registry?.updatePath(
+          entry.id,
+          finalFile.path,
+          sizeBytes: sizeBytes,
+          minRamMb: minRamMb,
+        );
+        return registry?.entry(entry.id) ??
+            entry.copyWith(
+              localPath: finalFile.path,
+              sizeBytes: sizeBytes,
+              minRamMb: minRamMb,
+            );
+      } on ModelDownloadException {
+        await storage.deletePart(entry.id);
+        rethrow;
+      } catch (error) {
+        await storage.deletePart(entry.id);
         throw ModelDownloadException(
-          ModelDownloadException.invalidGguf,
-          message: info.error ?? 'invalid GGUF header',
+          ModelDownloadException.storageError,
+          message: '$error',
         );
       }
-      await registry?.updatePath(entry.id, finalFile.path);
-      return registry?.entry(entry.id) ??
-          entry.copyWith(
-            localPath: finalFile.path,
-            sizeBytes: info.fileSizeBytes > 0
-                ? info.fileSizeBytes
-                : entry.sizeBytes,
-          );
     }
     final source = File(picked.path);
     if (!await source.exists()) {
@@ -286,8 +308,22 @@ class LocalModelImporter {
         message: info.error ?? 'invalid GGUF header',
       );
     }
-    await registry?.updatePath(entry.id, path);
-    return registry?.entry(entry.id) ?? entry.copyWith(localPath: path);
+    final sizeBytes = info.fileSizeBytes > 0
+        ? info.fileSizeBytes
+        : (picked.sizeBytes > 0 ? picked.sizeBytes : entry.sizeBytes);
+    final minRamMb = ResourceProfile.estimateMinRamMbForFileSize(sizeBytes);
+    await registry?.updatePath(
+      entry.id,
+      path,
+      sizeBytes: sizeBytes,
+      minRamMb: minRamMb,
+    );
+    return registry?.entry(entry.id) ??
+        entry.copyWith(
+          localPath: path,
+          sizeBytes: sizeBytes,
+          minRamMb: minRamMb,
+        );
   }
 
   Future<ModelRegistryEntry> _importDesktopCopy(
@@ -329,8 +365,8 @@ class LocalModelImporter {
           message: info.error ?? 'invalid GGUF header',
         );
       }
-      if (await finalFile.exists()) await finalFile.delete();
-      await part.rename(finalFile.path);
+      await _installValidatedPart(part, finalFile);
+      final sizeBytes = info.fileSizeBytes > 0 ? info.fileSizeBytes : received;
       final entry = ModelRegistryEntry(
         id: id,
         name: filename,
@@ -338,7 +374,8 @@ class LocalModelImporter {
         source: ModelSource.local,
         filename: filename,
         quantization: info.quantization,
-        sizeBytes: info.fileSizeBytes > 0 ? info.fileSizeBytes : received,
+        sizeBytes: sizeBytes,
+        minRamMb: ResourceProfile.estimateMinRamMbForFileSize(sizeBytes),
         overrides: _defaultOverrides(info),
       );
       await registry?.register(entry);
@@ -363,37 +400,85 @@ class LocalModelImporter {
     final id = _idFor(filename, registry: registry);
     final finalFile = storage.modelFile(id);
     final part = storage.partFile(id);
-    await _copyContentUri(
-      picked,
-      finalFile.path,
-      (received, total) => onProgress?.call(received, total),
-    );
-    final info = await _inspector(finalFile.path);
-    if (!info.valid) {
-      for (final file in [finalFile, part]) {
-        try {
-          if (await file.exists()) await file.delete();
-        } catch (_) {
-          // Best effort cleanup of an invalid import.
-        }
+    try {
+      await storage.root.create(recursive: true);
+      await _copyContentUri(
+        picked,
+        part.path,
+        (received, total) => onProgress?.call(received, total),
+      );
+      final info = await _inspector(part.path);
+      if (!info.valid) {
+        throw ModelDownloadException(
+          ModelDownloadException.invalidGguf,
+          message: info.error ?? 'invalid GGUF header',
+        );
       }
+      await _installValidatedPart(part, finalFile);
+      final sizeBytes = info.fileSizeBytes > 0
+          ? info.fileSizeBytes
+          : picked.sizeBytes;
+      final entry = ModelRegistryEntry(
+        id: id,
+        name: filename,
+        localPath: finalFile.path,
+        source: ModelSource.local,
+        filename: filename,
+        quantization: info.quantization,
+        sizeBytes: sizeBytes,
+        minRamMb: ResourceProfile.estimateMinRamMbForFileSize(sizeBytes),
+        overrides: _defaultOverrides(info),
+      );
+      await registry?.register(entry);
+      return entry;
+    } on ModelDownloadException {
+      await storage.deletePart(id);
+      rethrow;
+    } catch (error) {
+      await storage.deletePart(id);
       throw ModelDownloadException(
-        ModelDownloadException.invalidGguf,
-        message: info.error ?? 'invalid GGUF header',
+        ModelDownloadException.storageError,
+        message: '$error',
       );
     }
-    final entry = ModelRegistryEntry(
-      id: id,
-      name: filename,
-      localPath: finalFile.path,
-      source: ModelSource.local,
-      filename: filename,
-      quantization: info.quantization,
-      sizeBytes: info.fileSizeBytes > 0 ? info.fileSizeBytes : picked.sizeBytes,
-      overrides: _defaultOverrides(info),
-    );
-    await registry?.register(entry);
-    return entry;
+  }
+
+  /// Installs [part] over [finalFile] only after validation.  Any healthy
+  /// previous file is restored when the rename fails.
+  Future<void> _installValidatedPart(File part, File finalFile) async {
+    final backup = File('${finalFile.path}.bak');
+    var movedExisting = false;
+    var installed = false;
+    try {
+      if (await backup.exists()) await backup.delete();
+      if (await finalFile.exists()) {
+        await finalFile.rename(backup.path);
+        movedExisting = true;
+      }
+      await part.rename(finalFile.path);
+      installed = true;
+    } catch (_) {
+      if (movedExisting) {
+        try {
+          if (await backup.exists()) {
+            if (await finalFile.exists()) await finalFile.delete();
+            await backup.rename(finalFile.path);
+            movedExisting = false;
+          }
+        } catch (_) {
+          // Keep the backup file instead of deleting the last healthy copy.
+        }
+      }
+      rethrow;
+    } finally {
+      if ((installed || !movedExisting) && await backup.exists()) {
+        try {
+          await backup.delete();
+        } catch (_) {
+          // Best effort cleanup of the superseded backup.
+        }
+      }
+    }
   }
 
   Future<void> _copyContentUri(

@@ -325,6 +325,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
   }
 
   Widget? _visual(SolveResult r, L10n l) {
+    if (!r.ok) return null;
     final children = <Widget>[];
     if (widget.spec.scene) {
       final params = <String, dynamic>{
@@ -450,12 +451,15 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         l10n: l,
       );
     }
-    final first = _numbers(_controllers['data']?.text ?? '');
+    // Compute df from the solved snapshot, not the live controllers: editing
+    // the data after solving must not mix a new df with the old statistic and
+    // critical value shown in the answer.
+    final first = _numbers(_params['data']?.toString() ?? '');
     double? df;
     if (widget.spec.id == 'prob_ttest') {
       df = first.length - 1.0;
     } else {
-      final second = _numbers(_controllers['data2']?.text ?? '');
+      final second = _numbers(_params['data2']?.toString() ?? '');
       final method = _params['method']?.toString() ?? 'welch';
       if (method == 'paired') {
         df = math.min(first.length, second.length) - 1.0;
@@ -656,7 +660,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         ),
       ],
     );
-    final plot = r == null ? null : _visual(r, l);
+    final plot = r == null || !r.ok ? null : _visual(r, l);
     final resultPane = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

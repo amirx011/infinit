@@ -103,7 +103,9 @@ class _Curve3DPageState extends State<Curve3DPage> {
       setState(() => _error = widget.l10n.t(I18nKeys.ui_enter_a_function));
       return;
     }
-    if (!(drawing.t0 < drawing.t1)) {
+    if (!drawing.t0.isFinite ||
+        !drawing.t1.isFinite ||
+        !(drawing.t0 < drawing.t1)) {
       setState(() => _error = widget.l10n.t(I18nKeys.plot_empty_window));
       return;
     }

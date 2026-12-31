@@ -104,7 +104,7 @@ class _OptimizePageState extends State<OptimizePage> {
     final xVar = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
     final lo = _bound(_xmin, -2);
     final hi = _bound(_xmax, 2);
-    if (!(lo < hi)) {
+    if (!lo.isFinite || !hi.isFinite || !(lo < hi)) {
       setState(() => _error = l.t(I18nKeys.ui_the_interval_must_satisfy_a_b));
       return;
     }
@@ -188,6 +188,7 @@ class _OptimizePageState extends State<OptimizePage> {
                 examples: _examples,
                 l10n: l,
                 onPick: (ex) {
+                  if (_busy) return;
                   _input.text = ex;
                   _run();
                 },
@@ -216,7 +217,9 @@ class _OptimizePageState extends State<OptimizePage> {
         ),
       ],
     );
-    final plot = r == null || _fieldExpression == null ? null : _plot(r);
+    final plot = r == null || !r.ok || _fieldExpression == null
+        ? null
+        : _plot(r);
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -53,26 +53,45 @@ List<String> _splitCallArgs(String body) {
 
 String _canonicalToLatexSubset(String input) {
   var s = input.trim();
-  final callMatch = RegExp(r'^(integral|integrate|int|sum|lim|limit)\((.*)\)$')
+  final callMatch = RegExp(r'^(integral|integrate|int|sum|lim|limit)\(')
       .firstMatch(s);
   if (callMatch != null) {
     final name = callMatch.group(1)!;
-    final args = _splitCallArgs(callMatch.group(2)!);
-    if ((name == 'integral' || name == 'integrate' || name == 'int') &&
-        args.length >= 2) {
-      final body = _canonicalToLatexSubset(args[0]);
-      final v = args[1];
-      if (args.length >= 4) {
-        return '\\int_{${_canonicalToLatexSubset(args[2])}}^{${_canonicalToLatexSubset(args[3])}} $body \\,d$v';
+    final open = callMatch.end - 1;
+    var depth = 0;
+    var close = -1;
+    for (var i = open; i < s.length; i++) {
+      if (s[i] == '(') {
+        depth++;
+      } else if (s[i] == ')') {
+        depth--;
+        if (depth == 0) {
+          close = i;
+          break;
+        }
       }
-      return '\\int $body \\,d$v';
     }
-    if (name == 'sum' && args.length >= 4) {
-      return '\\sum_{${args[1]}=${_canonicalToLatexSubset(args[2])}}^{${_canonicalToLatexSubset(args[3])}} ${_canonicalToLatexSubset(args[0])}';
-    }
-    if ((name == 'lim' || name == 'limit') && args.length >= 2) {
-      final target = args[1].replaceAll('->', r'\to ');
-      return '\\lim_{$target} ${_canonicalToLatexSubset(args[0])}';
+    // Only a call whose matching `)` is the very end of the expression is a
+    // big-operator call.  A compound expression such as
+    // `integral(x^2, x, 0, 1) + (2)` must not be swallowed into its bounds.
+    if (close == s.length - 1) {
+      final args = _splitCallArgs(s.substring(open + 1, close));
+      if ((name == 'integral' || name == 'integrate' || name == 'int') &&
+          args.length >= 2) {
+        final body = _canonicalToLatexSubset(args[0]);
+        final v = args[1];
+        if (args.length >= 4) {
+          return '\\int_{${_canonicalToLatexSubset(args[2])}}^{${_canonicalToLatexSubset(args[3])}} $body \\,d$v';
+        }
+        return '\\int $body \\,d$v';
+      }
+      if (name == 'sum' && args.length >= 4) {
+        return '\\sum_{${args[1]}=${_canonicalToLatexSubset(args[2])}}^{${_canonicalToLatexSubset(args[3])}} ${_canonicalToLatexSubset(args[0])}';
+      }
+      if ((name == 'lim' || name == 'limit') && args.length >= 2) {
+        final target = args[1].replaceAll('->', r'\to ');
+        return '\\lim_{$target} ${_canonicalToLatexSubset(args[0])}';
+      }
     }
   }
 
@@ -112,14 +131,21 @@ String _canonicalToLatexSubset(String input) {
   final slash = _findTopLevelSlash(s);
   if (slash > 0 && slash < s.length - 1) {
     final left = _stripOuterParens(s.substring(0, slash).trim());
-    var right = _stripOuterParens(s.substring(slash + 1).trim());
-    // Canonical `*` and `/` share precedence from the left, so the denominator
-    // stops at the first top-level product: `1/2*x` is (1/2)*x, not 1/(2*x).
+    final rightRaw = s.substring(slash + 1).trim();
+    final rightStripped = _stripOuterParens(rightRaw);
+    // A fully parenthesised denominator is one atomic group: canonical
+    // fractions print as `(1)/(2*x)`, and the `*` inside the denominator does
+    // not split off a factor.  Unparenthesised canonical `*` and `/` share
+    // precedence from the left, so `1/2*x` is (1/2)*x, not 1/(2*x).
+    final rightGrouped = rightStripped != rightRaw;
+    var right = rightStripped;
     String? tail;
-    final star = _findTopLevelStar(right);
-    if (star >= 0) {
-      tail = right.substring(star + 1).trim();
-      right = right.substring(0, star).trim();
+    if (!rightGrouped) {
+      final star = _findTopLevelStar(right);
+      if (star >= 0) {
+        tail = right.substring(star + 1).trim();
+        right = right.substring(0, star).trim();
+      }
     }
     if (!left.contains('=') &&
         !right.contains('=') &&
@@ -255,11 +281,15 @@ class _LatexTreeParser {
   }
 
   void _parseSequence(MathSlot target, {required Set<String> stopChars}) {
+    var parenDepth = 0;
     while (!_eof) {
       _skipWs();
       if (_eof) break;
       final ch = _peek;
-      if (stopChars.contains(ch)) break;
+      // A closing parenthesis only ends a sequence at depth zero.  Inside a
+      // balanced group it is part of the sequence: `\sum (k+1)^2` keeps the
+      // whole `(k+1)^2` in the sum body instead of cutting at the first `)`.
+      if (stopChars.contains(ch) && parenDepth == 0) break;
 
       if (ch == r'\') {
         _parseCommand(target);
@@ -275,6 +305,14 @@ class _LatexTreeParser {
       } else if (ch == '-') {
         _pos++;
         target.children.add(GlyphNode('−'));
+      } else if (ch == '(') {
+        _pos++;
+        parenDepth++;
+        target.children.add(GlyphNode('('));
+      } else if (ch == ')') {
+        _pos++;
+        if (parenDepth > 0) parenDepth--;
+        target.children.add(GlyphNode(')'));
       } else {
         _pos++;
         target.children.add(GlyphNode(ch));

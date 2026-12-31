@@ -42,6 +42,7 @@ class LlamaModelProvider implements ModelProvider {
   String? _systemPrompt;
   bool _initialized = false;
   bool _disposed = false;
+  double? _loadedTemperature;
   int initializeCount = 0;
   int cancelCount = 0;
 
@@ -67,10 +68,45 @@ class LlamaModelProvider implements ModelProvider {
     try {
       await _engine.loadModel(modelPath, params);
       _initialized = true;
+      _loadedTemperature = params.temperature;
       initializeCount++;
     } on LlmException catch (error) {
       throw _mapRuntimeError(error);
     } catch (error) {
+      throw ModelProviderException('MODEL_UNAVAILABLE', '$error');
+    }
+  }
+
+  Future<void> _applyRequestTemperature(double? requested) async {
+    final target = requested ?? params.temperature;
+    final current = _loadedTemperature ?? params.temperature;
+    if ((target - current).abs() < 1e-9) return;
+    if (reuseLoadedEngine) {
+      throw const ModelProviderException(
+        'MODEL_UNAVAILABLE',
+        'per-request temperature cannot be applied to a shared loaded engine',
+      );
+    }
+    final adjusted = LlmParams(
+      nCtx: params.nCtx,
+      nThreads: params.nThreads,
+      nGpuLayers: params.nGpuLayers,
+      nBatch: params.nBatch,
+      temperature: target,
+      topP: params.topP,
+      seed: params.seed,
+    );
+    try {
+      await _engine.loadModel(modelPath, adjusted);
+      _loadedTemperature = target;
+      _initialized = true;
+    } on LlmException catch (error) {
+      _initialized = false;
+      _loadedTemperature = null;
+      throw _mapRuntimeError(error);
+    } catch (error) {
+      _initialized = false;
+      _loadedTemperature = null;
       throw ModelProviderException('MODEL_UNAVAILABLE', '$error');
     }
   }
@@ -93,6 +129,8 @@ class LlamaModelProvider implements ModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   }) async {
     final chunks = await stream(
       prompt,
@@ -101,6 +139,8 @@ class LlamaModelProvider implements ModelProvider {
       stopSequences: stopSequences,
       maxTokens: maxTokens,
       temperature: temperature,
+      enableThinking: enableThinking,
+      maxThinkTokens: maxThinkTokens,
     ).toList();
     return chunks.join();
   }
@@ -113,6 +153,8 @@ class LlamaModelProvider implements ModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   }) async* {
     if (_disposed) {
       throw const ModelProviderException(
@@ -121,6 +163,7 @@ class LlamaModelProvider implements ModelProvider {
       );
     }
     if (!_initialized) await initialize();
+    await _applyRequestTemperature(temperature);
     final basePrompt = systemPrompt ?? _systemPrompt ?? AssistantPrompt.explainerSystemPrompt;
     try {
       final prefixed = wrapChatTemplate
@@ -134,44 +177,113 @@ class LlamaModelProvider implements ModelProvider {
     } on LlmException catch (error) {
       throw _mapRuntimeError(error);
     }
+    final useThinking =
+        (enableThinking ?? this.enableThinking) &&
+        thinkingMode != kThinkingModeNone;
+    final thinkLimit = maxThinkTokens ?? 512;
     final directive = AssistantPrompt.thinkingDirective(
-      enableThinking: enableThinking,
+      enableThinking: useThinking,
       thinkingMode: thinkingMode,
     );
-    final userPrompt = wrapChatTemplate
-        ? AssistantPrompt.formatUserTurn(
-            userMessage: prompt,
-            templateMode: templateMode,
-            thinkingDirective: directive,
-          )
-        : prompt;
+    final prefill = AssistantPrompt.thinkingPrefill(
+      enableThinking: useThinking,
+      thinkingMode: thinkingMode,
+    );
+    final userPrompt =
+        (wrapChatTemplate
+            ? AssistantPrompt.formatUserTurn(
+                userMessage: prompt,
+                templateMode: templateMode,
+                thinkingDirective: directive,
+              )
+            : prompt) +
+        prefill;
     final stops = <String>[
       ...stopSequences,
       if (wrapChatTemplate)
         ...AssistantPrompt.stopSequencesFor(templateMode)
             .where((stop) => !stopSequences.contains(stop)),
     ];
-    final filter = ThinkingBudget(
-      enabled: false,
-      maxThinkTokens: 0,
+    final budget = ThinkingBudget(
+      enabled: useThinking,
+      maxThinkTokens: thinkLimit,
       implicitThinking: implicitThinking,
+    );
+    final initialControl = _PhaseControl();
+    await for (final chunk in _runPhase(
+      promptDelta: userPrompt,
+      grammarGbnf: grammarGbnf,
+      stops: stops,
+      budget: budget,
+      maxOutputTokens: maxTokens,
+      control: initialControl,
+    )) {
+      yield chunk;
+    }
+    if (initialControl.cancelled || !initialControl.cutoffHit) return;
+
+    final answerControl = _PhaseControl();
+    final answerBudget = ThinkingBudget(
+      enabled: true,
+      maxThinkTokens: 1 << 30,
       stripReopenedThink: true,
-    ).createFilter();
+    );
+    await for (final chunk in _runPhase(
+      promptDelta: ThinkingBudgetFilter.closePromptDelta,
+      grammarGbnf: null,
+      stops: stops,
+      budget: answerBudget,
+      maxOutputTokens: maxTokens,
+      control: answerControl,
+    )) {
+      yield chunk;
+    }
+  }
+
+  Stream<String> _runPhase({
+    required String promptDelta,
+    required String? grammarGbnf,
+    required List<String> stops,
+    required ThinkingBudget budget,
+    required int? maxOutputTokens,
+    required _PhaseControl control,
+  }) async* {
+    final filter = budget.createFilter();
+    var generated = 0;
     var completed = false;
     try {
       await for (final token in _engine.generate(
-        promptDelta: userPrompt,
+        promptDelta: promptDelta,
         grammarGbnf: grammarGbnf,
         stopSequences: stops,
       )) {
+        if (control.cutoffHit || control.limitHit) continue;
+        generated += 1;
         final visible = filter.add(token);
         if (visible.isNotEmpty) yield visible;
+        if (filter.cutOff) {
+          control.cutoffHit = true;
+          await _engine.cancel();
+        } else if (maxOutputTokens != null &&
+            maxOutputTokens > 0 &&
+            generated >= maxOutputTokens) {
+          control.limitHit = true;
+          await _engine.cancel();
+        }
       }
       completed = true;
-      final tail = filter.finish();
-      if (tail.isNotEmpty) yield tail;
+      if (!control.cutoffHit && !control.limitHit) {
+        final tail = filter.finish();
+        if (tail.isNotEmpty) yield tail;
+      }
     } on LlmException catch (error) {
-      if (error.isCancelled) return;
+      if (error.isCancelled) {
+        completed = true;
+        if (!control.cutoffHit && !control.limitHit) {
+          control.cancelled = true;
+        }
+        return;
+      }
       throw _mapRuntimeError(error);
     } finally {
       if (!completed) {
@@ -230,5 +342,12 @@ class LlamaModelProvider implements ModelProvider {
       await _engine.dispose();
     } catch (_) {}
     _initialized = false;
+    _loadedTemperature = null;
   }
+}
+
+class _PhaseControl {
+  bool cutoffHit = false;
+  bool limitHit = false;
+  bool cancelled = false;
 }

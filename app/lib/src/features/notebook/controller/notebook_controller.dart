@@ -107,6 +107,12 @@ class NotebookController extends ChangeNotifier {
     _undoStack.clear();
     _focusRequest = null;
     session.reset();
+    for (final cell in document.cells) {
+      if (cell.state == NotebookCellState.running ||
+          cell.state == NotebookCellState.queued) {
+        cell.state = NotebookCellState.idle;
+      }
+    }
     _refreshStale();
     _notify();
   }

@@ -591,15 +591,15 @@ class _ScalarParser {
   }
 
   double? _product() {
-    var left = _power();
+    var left = _unary();
     while (left != null) {
       _skipSpaces();
       if (_eat('*')) {
-        final right = _power();
+        final right = _unary();
         if (right == null) return null;
         left = left * right;
       } else if (_eat('/')) {
-        final right = _power();
+        final right = _unary();
         if (right == null || right == 0) return null;
         left = left / right;
       } else {
@@ -610,11 +610,11 @@ class _ScalarParser {
   }
 
   double? _power() {
-    final base = _unary();
+    final base = _atom();
     if (base == null) return null;
     _skipSpaces();
     if (_eat('^')) {
-      final exponent = _power();
+      final exponent = _unary();
       if (exponent == null) return null;
       return math.pow(base, exponent).toDouble();
     }
@@ -628,7 +628,7 @@ class _ScalarParser {
       final value = _unary();
       return value == null ? null : -value;
     }
-    return _atom();
+    return _power();
   }
 
   double? _atom() {
@@ -670,13 +670,50 @@ class _ScalarParser {
       final name = _text.substring(start, _pos).toLowerCase();
       if (name == 'pi') return math.pi;
       if (name == 'e') return math.e;
-      if (name == 'sqrt') {
+      if (const {
+        'sqrt',
+        'sin',
+        'cos',
+        'tan',
+        'cot',
+        'sec',
+        'csc',
+        'asin',
+        'acos',
+        'atan',
+        'sinh',
+        'cosh',
+        'tanh',
+        'ln',
+        'log',
+        'exp',
+        'abs',
+      }.contains(name)) {
         _skipSpaces();
         if (!_eat('(')) return null;
         final value = _sum();
         _skipSpaces();
-        if (!_eat(')') || value == null || value < 0) return null;
-        return math.sqrt(value);
+        if (!_eat(')') || value == null) return null;
+        return switch (name) {
+          'sqrt' => value < 0 ? null : math.sqrt(value),
+          'sin' => math.sin(value),
+          'cos' => math.cos(value),
+          'tan' => math.tan(value),
+          'cot' => 1 / math.tan(value),
+          'sec' => 1 / math.cos(value),
+          'csc' => 1 / math.sin(value),
+          'asin' => math.asin(value),
+          'acos' => math.acos(value),
+          'atan' => math.atan(value),
+          'sinh' => (math.exp(value) - math.exp(-value)) / 2,
+          'cosh' => (math.exp(value) + math.exp(-value)) / 2,
+          'tanh' => (math.exp(value) - math.exp(-value)) /
+              (math.exp(value) + math.exp(-value)),
+          'ln' || 'log' => value <= 0 ? null : math.log(value),
+          'exp' => math.exp(value),
+          'abs' => value.abs(),
+          _ => null,
+        };
       }
       return null;
     }

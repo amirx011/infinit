@@ -64,17 +64,7 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
   Future<void> _fetchHfFiles() async {
     final hf = _hfDownloader;
     if (hf == null || _hfLoading) return;
-    await _commitHfSettings();
-    if (!mounted) return;
-    final input = _hfRepoController.text.trim();
-    if (input.isEmpty) {
-      setState(() {
-        _hfError = I18nKeys.assistant_hf_empty_repo;
-        _hfHasFetched = false;
-        _hfFiles = const [];
-      });
-      return;
-    }
+    final generation = ++_hfFetchGeneration;
     setState(() {
       _hfLoading = true;
       _hfError = null;
@@ -82,26 +72,38 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
       _hfHasFetched = false;
     });
     try {
+      await _commitHfSettings();
+      if (!mounted || generation != _hfFetchGeneration) return;
+      final input = _hfRepoController.text.trim();
+      if (input.isEmpty) {
+        setState(() {
+          _hfLoading = false;
+          _hfError = I18nKeys.assistant_hf_empty_repo;
+          _hfHasFetched = false;
+          _hfFiles = const [];
+        });
+        return;
+      }
       final files = await hf.fetchRepoFiles(
         input,
         hfHost: _hfHost,
         hfToken: _hfToken,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _hfFetchGeneration) return;
       setState(() {
         _hfLoading = false;
         _hfFiles = _sortHfFilesBestFirst(files);
         _hfHasFetched = true;
       });
     } on ModelDownloadException catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _hfFetchGeneration) return;
       setState(() {
         _hfLoading = false;
         _hfError = e.code;
         _hfHasFetched = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _hfFetchGeneration) return;
       setState(() {
         _hfLoading = false;
         _hfError = ModelDownloadException.networkError;

@@ -208,7 +208,9 @@ class _MatrixInputState extends State<MatrixInput> {
     if (text.contains('\n') ||
         text.contains('\t') ||
         text.contains(';') ||
-        text.contains('\u061B')) {
+        text.contains('\u061B') ||
+        text.contains(',') ||
+        text.contains('\u060C')) {
       // The cell's controller is mid-notification, so resizing (which disposes
       // controllers) has to wait for the frame to finish.
       _syncing = true;
@@ -232,10 +234,17 @@ class _MatrixInputState extends State<MatrixInput> {
     for (final line in parsed) {
       if (line.length > width) width = line.length;
     }
-    final rows = (row + parsed.length).clamp(1, kMatrixMaxSize);
-    final columns = (column + width).clamp(1, kMatrixMaxSize);
+    if (row + parsed.length > kMatrixMaxSize ||
+        column + width > kMatrixMaxSize) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(l.t(I18nKeys.error_linalg_too_large))),
+      );
+      return;
+    }
+    final rows = (row + parsed.length) > _rows ? row + parsed.length : _rows;
+    final columns = (column + width) > _columns ? column + width : _columns;
     _syncing = true;
-    _resize(rows, columns);
+    if (rows != _rows || columns != _columns) _resize(rows, columns);
     for (var r = 0; r < parsed.length && row + r < _rows; r++) {
       for (var c = 0; c < parsed[r].length && column + c < _columns; c++) {
         _cells[row + r][column + c].text = parsed[r][c];

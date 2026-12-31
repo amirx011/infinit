@@ -33,11 +33,36 @@ void main() {
     expect(source.existsSync(), isTrue);
   });
 
-  test('readPath removes the runner temporary paste image', () async {
+  test('readPath keeps a user file whose name looks like a paste', () async {
     final source = file('infinit-paste-42.bmp');
     final import = DesktopImageImport(supported: true);
 
-    final image = await import.readPath(source.path);
+    final dropped = await import.readPath(source.path);
+    expect(dropped, isNotNull);
+    expect(source.existsSync(), isTrue);
+
+    // Even the clipboard flow must not delete a file the user copied from a
+    // file manager rather than one the runner generated.
+    final pasted = await import.readPath(source.path, temporary: true);
+    expect(pasted, isNotNull);
+    expect(source.existsSync(), isTrue);
+  });
+
+  test('readPath removes the runner temporary paste image', () async {
+    final dir = Directory(
+      '${Directory.systemTemp.path}${Platform.pathSeparator}infinit-paste',
+    );
+    await dir.create(recursive: true);
+    final source = File(
+      '${dir.path}${Platform.pathSeparator}'
+      'paste-${DateTime.now().microsecondsSinceEpoch}.png',
+    )..writeAsBytesSync([1, 2, 3]);
+    addTearDown(() {
+      if (source.existsSync()) source.deleteSync();
+    });
+    final import = DesktopImageImport(supported: true);
+
+    final image = await import.readPath(source.path, temporary: true);
 
     expect(image, isNotNull);
     expect(image!.bytes, [1, 2, 3]);

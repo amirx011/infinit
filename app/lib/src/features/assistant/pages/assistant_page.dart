@@ -244,6 +244,7 @@ class _AssistantPageState extends State<AssistantPage> {
   @override
   void didUpdateWidget(covariant AssistantPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final seedChanged = oldWidget.seed != widget.seed;
     if (oldWidget.controller != widget.controller ||
         oldWidget.chatController != widget.chatController) {
       _stopChat();
@@ -252,6 +253,7 @@ class _AssistantPageState extends State<AssistantPage> {
       _controller?.removeListener(_onControllerChanged);
       if (_ownsController) _controller?.dispose();
       _activeModelId = widget.activeModelId;
+      if (seedChanged) _seedDispatched = false;
       _bindController();
       unawaited(_detectProfile());
       unawaited(_initializeSelection());
@@ -260,10 +262,10 @@ class _AssistantPageState extends State<AssistantPage> {
     _configureController();
     if (oldWidget.activeModelId != widget.activeModelId) {
       _activeModelId = widget.activeModelId;
-      final wasLoaded = _controller!.isLoaded;
+      final wasLoaded = _controller!.isLoaded || _controller!.isLoading;
       unawaited(_refreshSelection(reloadIfLoaded: wasLoaded));
     }
-    if (oldWidget.seed != widget.seed) {
+    if (seedChanged) {
       _seedDispatched = false;
       _scheduleSeedIfReady();
     }
@@ -278,6 +280,7 @@ class _AssistantPageState extends State<AssistantPage> {
   void _onChatChanged() {
     if (!mounted) return;
     setState(() {});
+    _scheduleSeedIfReady();
   }
 
   void _onComposerFocusChanged() {
@@ -307,10 +310,18 @@ class _AssistantPageState extends State<AssistantPage> {
         !controller.isLoaded) {
       return;
     }
-    _seedDispatched = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || chat.busy) return;
-      if (!_controller!.isLoaded) return;
+      if (!mounted || _seedDispatched) return;
+      if (seed != widget.seed) {
+        _scheduleSeedIfReady();
+        return;
+      }
+      if (controller != _controller || chat != _chat) {
+        _scheduleSeedIfReady();
+        return;
+      }
+      if (chat.busy || !controller.isLoaded) return;
+      _seedDispatched = true;
       unawaited(
         _sendText(_seedPrompt(seed), explicitContext: _seedContext(seed)),
       );
@@ -470,7 +481,7 @@ class _AssistantPageState extends State<AssistantPage> {
     final controller = _controller;
     if (controller == null) return;
     final normalized = id == null || id.trim().isEmpty ? null : id.trim();
-    final wasLoaded = controller.isLoaded;
+    final wasLoaded = controller.isLoaded || controller.isLoading;
     if (controller.selectedModelId == normalized) return;
     _activeModelId = normalized;
     await widget.onActiveModelChanged?.call(normalized);
@@ -491,7 +502,7 @@ class _AssistantPageState extends State<AssistantPage> {
       storage: widget.storage ?? controller.resolvedStorage,
       activeModelId: controller.selectedModelId ?? _activeModelId,
       onActiveModelChanged: (id) async {
-        final wasLoaded = controller.isLoaded;
+        final wasLoaded = controller.isLoaded || controller.isLoading;
         await widget.onActiveModelChanged?.call(id);
         if (!mounted || controller != _controller) return;
         _activeModelId = id;
@@ -563,7 +574,8 @@ class _AssistantPageState extends State<AssistantPage> {
               l10n: _l,
               onManageModels: _openManager,
             ),
-      onNewChat: busy || _chat == null ? null : _startNewChat,
+      onNewChat: _chat == null ? null : _startNewChat,
+      newChatEnabled: !busy && (_chat?.initialized ?? false),
       onClose: widget.onPanelClose,
       onExpand: widget.onPanelExpand,
       expanded: widget.panelExpanded,
@@ -964,6 +976,14 @@ class _AssistantPageState extends State<AssistantPage> {
       ),
     };
 
+    // Vertical MenuAnchors unconstrain the cross axis for intrinsic sizing, so
+    // children wider than maximumSize are clipped instead of wrapped. Pin every
+    // entry to an explicit width that fits the viewport to keep long copy
+    // wrapping cleanly (especially the empty-state message).
+    final menuWidth = (MediaQuery.sizeOf(context).width - 24)
+        .clamp(200.0, 320.0)
+        .toDouble();
+
     return MenuAnchor(
       key: const ValueKey('assistant-model-picker-anchor'),
       alignmentOffset: const Offset(0, 6),
@@ -981,10 +1001,13 @@ class _AssistantPageState extends State<AssistantPage> {
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(OdeRadius.md)),
         ),
-        minimumSize: const WidgetStatePropertyAll(Size(240, 0)),
-        maximumSize: const WidgetStatePropertyAll(Size(320, 420)),
+        minimumSize: WidgetStatePropertyAll(Size(menuWidth, 0)),
+        maximumSize: WidgetStatePropertyAll(Size(menuWidth, 420)),
       ),
-      menuChildren: _modelPickerMenu(context, c, theme),
+      menuChildren: [
+        for (final entry in _modelPickerMenu(context, c, theme))
+          SizedBox(width: menuWidth, child: entry),
+      ],
       builder: (context, menuController, _) {
         return Tooltip(
           message: _l.t(I18nKeys.assistant_model_picker_tooltip),
@@ -1081,7 +1104,8 @@ class _AssistantPageState extends State<AssistantPage> {
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
           child: Text(
             _l.t(I18nKeys.assistant_models_none_installed),
-            style: theme.bodySmall,
+            key: const ValueKey('assistant-picker-empty-message'),
+            style: theme.bodySmall?.copyWith(height: 1.35),
           ),
         ),
       );
@@ -1525,6 +1549,7 @@ class _AssistantHeader extends StatelessWidget {
     required this.contextTitle,
     required this.onOpenSettings,
     required this.onNewChat,
+    this.newChatEnabled = true,
     this.onClose,
     this.onExpand,
     this.expanded = false,
@@ -1536,6 +1561,7 @@ class _AssistantHeader extends StatelessWidget {
   final String contextTitle;
   final VoidCallback? onOpenSettings;
   final VoidCallback? onNewChat;
+  final bool newChatEnabled;
   final VoidCallback? onClose;
   final VoidCallback? onExpand;
   final bool expanded;
@@ -1644,7 +1670,7 @@ class _AssistantHeader extends StatelessWidget {
             key: const ValueKey('assistant-new-chat'),
             tooltip: l10n.t(I18nKeys.assistant_new_chat),
             icon: Icons.add_comment_outlined,
-            onPressed: onNewChat,
+            onPressed: newChatEnabled ? onNewChat : null,
           ),
         if (onExpand != null)
           iconButton(

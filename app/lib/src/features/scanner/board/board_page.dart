@@ -36,6 +36,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   ScanResult? _result;
   bool _recognizing = false;
   bool _eraser = false;
+  bool _exporting = false;
 
   /// True when the restored ink was saved in an earlier app session, so the
   /// board explains why it is not empty and offers to start over.
@@ -74,7 +75,12 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   /// read; a corrupt or missing file just means a blank board.
   Future<void> _restore() async {
     final restoreRevision = _revision;
-    final data = await _store.load();
+    Map<String, dynamic>? data;
+    try {
+      data = await _store.load();
+    } catch (_) {
+      return;
+    }
     if (!mounted ||
         data == null ||
         _revision != restoreRevision ||
@@ -86,11 +92,12 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     }
     final strokes = data['strokes'];
     final typed = data['typed'];
+    double? number(Object? value) => value is num ? value.toDouble() : null;
     // Old saves predate the size fields and used the 1600×900 canvas, which is
     // the default the state already holds.
-    final savedWidth = (data['width'] as num?)?.toDouble();
-    final savedHeight = (data['height'] as num?)?.toDouble();
-    final savedAt = (data['savedAt'] as num?)?.toInt();
+    final savedWidth = number(data['width']);
+    final savedHeight = number(data['height']);
+    final savedAt = number(data['savedAt'])?.toInt();
     setState(() {
       if (savedWidth != null &&
           savedHeight != null &&
@@ -106,12 +113,9 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
           final points = <Offset>[];
           for (final point in stroke) {
             if (point is List && point.length >= 2) {
-              points.add(
-                Offset(
-                  (point[0] as num).toDouble(),
-                  (point[1] as num).toDouble(),
-                ),
-              );
+              final x = number(point[0]);
+              final y = number(point[1]);
+              if (x != null && y != null) points.add(Offset(x, y));
             }
           }
           if (points.isNotEmpty) _strokes.add(points);
@@ -124,8 +128,8 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
             _typed.add((
               text: entry['text'] as String,
               at: Offset(
-                (entry['x'] as num?)?.toDouble() ?? 0,
-                (entry['y'] as num?)?.toDouble() ?? 0,
+                number(entry['x']) ?? 0,
+                number(entry['y']) ?? 0,
               ),
             ));
           }
@@ -149,7 +153,11 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
   void _saveNow() {
     _saveTimer?.cancel();
     _saveTimer = null;
-    _store.save(_snapshot());
+    unawaited(
+      _store.save(_snapshot()).catchError((Object _) {
+        // A failed draft write must never interrupt drawing.
+      }),
+    );
   }
 
   Map<String, dynamic> _snapshot() => {
@@ -340,15 +348,42 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     );
     final dx = (viewport.width - _boardWidth * scale) / 2;
     final dy = (viewport.height - _boardHeight * scale) / 2;
+    Offset rescalePoint(Offset point) => point * scale + Offset(dx, dy);
     for (final stroke in _strokes) {
       for (var i = 0; i < stroke.length; i++) {
-        stroke[i] = stroke[i] * scale + Offset(dx, dy);
+        stroke[i] = rescalePoint(stroke[i]);
+      }
+    }
+    // Undone strokes live only in [_redo], so they are not covered by the
+    // live-list pass above. Scale them too; otherwise redoing a stroke after
+    // rotating or resizing drops it back at its pre-fit coordinates.
+    for (final action in _redo) {
+      final stroke = action.stroke;
+      if (stroke == null) continue;
+      for (var i = 0; i < stroke.length; i++) {
+        stroke[i] = rescalePoint(stroke[i]);
       }
     }
     for (var i = 0; i < _typed.length; i++) {
       final item = _typed[i];
-      _typed[i] = (text: item.text, at: item.at * scale + Offset(dx, dy));
+      _typed[i] = (text: item.text, at: rescalePoint(item.at));
     }
+    // Undo/redo entries hold the same typed records as [_typed]; scale them
+    // with the same expression so the value-equality lookup in [_undoStroke]
+    // keeps matching after a rotation or window resize.
+    void rescaleTyped(List<_BoardAction> actions) {
+      for (var i = 0; i < actions.length; i++) {
+        final item = actions[i].typed;
+        if (item == null) continue;
+        actions[i] = _BoardAction.typed((
+          text: item.text,
+          at: rescalePoint(item.at),
+        ));
+      }
+    }
+
+    rescaleTyped(_undo);
+    rescaleTyped(_redo);
     _boardWidth = viewport.width;
     _boardHeight = viewport.height;
     _fitted = false;
@@ -663,7 +698,11 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       _recognizedRevision = null;
       ++_revision;
     });
-    _store.clear();
+    unawaited(
+      _store.clear().catchError((Object _) {
+        // Clearing a stale draft is best-effort.
+      }),
+    );
   }
 
   /// The restored-draft notice. At large text the action and the close button
@@ -1086,27 +1125,44 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                               Expanded(
                                 flex: 2,
                                 child: FilledButton.icon(
-                                  onPressed: _strokes.isEmpty && _typed.isEmpty
+                                  onPressed:
+                                      _exporting ||
+                                          (_strokes.isEmpty &&
+                                              _typed.isEmpty)
                                       ? null
                                       : () async {
-                                          final png = await _rasterize(
-                                            pixelRatio: 1.0,
-                                          );
-                                          if (!context.mounted) return;
-                                          // Only carry the reading when it belongs to the
-                                          // same strokes; a stale reading would put the
-                                          // boxes over the wrong pixels.
+                                          if (_exporting) return;
+                                          // Snapshot everything that belongs to
+                                          // this revision before the first
+                                          // await so editing during rasterisation
+                                          // cannot pair mismatched data.
                                           final reading =
                                               _result != null &&
                                                   _recognizedRevision ==
                                                       _revision
                                               ? _result
                                               : null;
+                                          final ink = _inkGeometry();
+                                          setState(() => _exporting = true);
+                                          final Uint8List png;
+                                          try {
+                                            png = await _rasterize(
+                                              pixelRatio: 1.0,
+                                            );
+                                          } catch (_) {
+                                            if (mounted) {
+                                              setState(
+                                                () => _exporting = false,
+                                              );
+                                            }
+                                            return;
+                                          }
+                                          if (!context.mounted) return;
                                           Navigator.of(context).pop(
                                             BoardCapture(
                                               bytes: png,
                                               reading: reading,
-                                              ink: _inkGeometry(),
+                                              ink: ink,
                                             ),
                                           );
                                         },

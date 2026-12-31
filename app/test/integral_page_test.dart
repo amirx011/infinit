@@ -25,6 +25,42 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => I18n.instance = await I18n.load());
 
+  testWidgets('the order label fills its placeholder and follows the chosen order', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: IntegralPage(
+              engine: null,
+              engineError: 'offline',
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Order 1'), findsOneWidget);
+    final rawPlaceholder = tester
+        .widgetList<Text>(find.byType(Text))
+        .where((text) => (text.data ?? '').contains('{order}'));
+    expect(rawPlaceholder, isEmpty);
+
+    await tester.ensureVisible(find.text('Triple'));
+    await tester.tap(find.text('Triple'));
+    await tester.pump();
+    expect(find.text('Order 3'), findsOneWidget);
+  });
+
   testWidgets('a definite integral in t uses the bound fields', (
     tester,
   ) async {

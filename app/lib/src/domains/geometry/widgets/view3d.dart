@@ -398,27 +398,43 @@ class Mesh3DPainter extends CustomPainter {
 /// itself on the view so its Reset Camera and zoom buttons drive the same
 /// camera that gestures move; the view remains usable without a controller.
 class Mesh3DViewController extends ChangeNotifier {
-  VoidCallback? _reset;
-  void Function(double factor)? _zoomBy;
+  final _attachments = <_Mesh3DAttachment>[];
 
-  void _attach(VoidCallback reset, void Function(double factor) zoomBy) {
-    _reset = reset;
-    _zoomBy = zoomBy;
+  _Mesh3DAttachment _attach(
+    VoidCallback reset,
+    void Function(double factor) zoomBy,
+  ) {
+    final attachment = _Mesh3DAttachment(reset, zoomBy);
+    _attachments.add(attachment);
+    return attachment;
   }
 
-  void _detach() {
-    _reset = null;
-    _zoomBy = null;
+  void _detach(_Mesh3DAttachment attachment) {
+    _attachments.remove(attachment);
   }
 
-  bool get isAttached => _reset != null;
+  bool get isAttached => _attachments.isNotEmpty;
 
-  void reset() => _reset?.call();
+  void reset() {
+    if (_attachments.isEmpty) return;
+    _attachments.last.reset();
+  }
 
   void zoomBy(double factor) {
     if (!(factor > 0) || !factor.isFinite) return;
-    _zoomBy?.call(factor);
+    if (_attachments.isEmpty) return;
+    _attachments.last.zoomBy(factor);
   }
+}
+
+/// One mounted [Mesh3DView]'s registration.  Inline and fullscreen views can
+/// share a controller at the same time; detaching the fullscreen copy pops
+/// only its own registration and leaves the inline view in control again.
+class _Mesh3DAttachment {
+  _Mesh3DAttachment(this.reset, this.zoomBy);
+
+  final VoidCallback reset;
+  final void Function(double factor) zoomBy;
 }
 
 /// An interactive wrapper around [Mesh3DPainter]: one-finger drag orbits,
@@ -461,6 +477,7 @@ class _Mesh3DViewState extends State<Mesh3DView> {
   Offset _startPan = Offset.zero;
   Offset _startFocal = Offset.zero;
   int _pointerCount = 0;
+  _Mesh3DAttachment? _attachment;
 
   @override
   void initState() {
@@ -472,19 +489,28 @@ class _Mesh3DViewState extends State<Mesh3DView> {
   void didUpdateWidget(covariant Mesh3DView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller?._detach();
+      _detachController(oldWidget.controller);
       _attachController();
     }
   }
 
   @override
   void dispose() {
-    widget.controller?._detach();
+    _detachController(widget.controller);
     super.dispose();
   }
 
   void _attachController() {
-    widget.controller?._attach(_reset, _zoomBy);
+    final controller = widget.controller;
+    _attachment = controller?._attach(_reset, _zoomBy);
+  }
+
+  void _detachController(Mesh3DViewController? controller) {
+    final attachment = _attachment;
+    if (controller != null && attachment != null) {
+      controller._detach(attachment);
+    }
+    _attachment = null;
   }
 
   void _zoomBy(double factor) {

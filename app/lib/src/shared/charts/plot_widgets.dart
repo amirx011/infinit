@@ -744,11 +744,9 @@ class _MultiCurvePlotState extends State<MultiCurvePlot> {
         }
       } catch (e) {
         if (!mounted || generation != _generation) return;
-        if (e is EngineCancelled) {
-          out.add(null);
-          continue;
+        if (e is! EngineCancelled) {
+          failure ??= _plotFailure(e, widget.l10n);
         }
-        failure ??= widget.l10n.t(I18nKeys.ui_plot_error);
         out.add(null);
       }
     }
@@ -756,10 +754,14 @@ class _MultiCurvePlotState extends State<MultiCurvePlot> {
     // Only cover the card with a failure banner when every curve failed; a
     // single bad family member must not hide the curves that did sample.
     final allFailed = out.isNotEmpty && out.every((sample) => sample == null);
+    // A run where every curve was cancelled has nothing to draw: keep the
+    // failure card with its retry instead of leaving the canvas blank.
+    final message = failure ??
+        (allFailed ? widget.l10n.t(I18nKeys.ui_plot_error) : null);
     setState(() {
       _busy = false;
       _samples = out;
-      _error = allFailed ? failure : null;
+      _error = allFailed ? message : null;
     });
   }
 
@@ -954,7 +956,7 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
                   ? widget.l10n.t(
                       I18nKeys.ui_the_solution_curves_could_not_be_computed,
                     )
-                  : result.error);
+                  : widget.l10n.t(result.error));
       });
     } catch (e) {
       if (!mounted || generation != _generation) return;

@@ -21,6 +21,8 @@ abstract class ModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   });
 
   /// Pull-based streaming generation.  The caller owns the subscription and
@@ -32,6 +34,8 @@ abstract class ModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   });
 
   /// Cooperatively cancels the active generation, if any.

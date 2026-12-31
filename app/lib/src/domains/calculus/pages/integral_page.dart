@@ -225,7 +225,7 @@ class _IntegralPageState extends State<IntegralPage> {
               ),
               const SizedBox(height: 18),
               Text(
-                l.t(I18nKeys.ui_order),
+                l.t(I18nKeys.ui_order, {'order': _dimension}),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -364,6 +364,7 @@ class _IntegralPageState extends State<IntegralPage> {
                 entries: [
                   for (final ex in _examples[_dimension]!)
                     ExampleEntry(ex, () {
+                      if (_busy) return;
                       _input.text = ex;
                       _solve();
                     }),

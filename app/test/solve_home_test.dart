@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/main.dart';
+import 'package:infinit/src/engine/native_engine.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/editor/math_editor_view.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/models/library.dart';
+import 'package:infinit/src/shared/models/models.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
 import 'package:infinit/src/shared/widgets/widgets.dart';
 
@@ -44,6 +46,7 @@ Future<void> _pumpHome(
   WidgetTester tester,
   AppSettings settings, {
   double width = 1000,
+  NativeEngine? engine,
 }) async {
   final l10n = L10n(settings.locale);
   await tester.pumpWidget(
@@ -58,12 +61,30 @@ Future<void> _pumpHome(
             onScan: (_) {},
             onSaved: () {},
             onOpenNotebook: (_) {},
+            engine: engine,
           ),
         ),
       ),
     ),
   );
   await tester.pump(const Duration(milliseconds: 200));
+}
+
+class _ThrowingEngine implements NativeEngine {
+  _ThrowingEngine(this.error);
+
+  final Object error;
+
+  @override
+  Future<SolveResult> solveAnythingAsync(
+    String input, {
+    String x = 'x',
+    String lang = 'en',
+    Map<String, dynamic>? env,
+  }) => Future<SolveResult>.error(error);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 bool successDark(AppSettings settings) {
@@ -457,6 +478,94 @@ void main() {
     expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('Quick Solve shows a localized timeout and hides cancellation', (
+    tester,
+  ) async {
+    _size(tester, 1000, 900);
+    final settings = await _settings();
+    await _pumpHome(
+      tester,
+      settings,
+      engine: _ThrowingEngine(EngineTimeout('slow computation')),
+    );
+    await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('solve-text-input')),
+        matching: find.byType(TextField),
+      ),
+      '2+2',
+    );
+    await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('home-solve-error')), findsOneWidget);
+    expect(
+      find.textContaining('${NativeEngine.timeout.inSeconds} seconds'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('slow computation'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final cancelSettings = await _settings();
+    await _pumpHome(
+      tester,
+      cancelSettings,
+      engine: _ThrowingEngine(EngineCancelled()),
+    );
+    await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('solve-text-input')),
+        matching: find.byType(TextField),
+      ),
+      '2+2',
+    );
+    await tester.tap(find.byKey(const ValueKey('solve-submit')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('home-solve-error')), findsNothing);
+    expect(find.byKey(const ValueKey('home-solving')), findsNothing);
+  });
+
+  testWidgets('switching back to 2D with empty text clears the old tree', (
+    tester,
+  ) async {
+    _size(tester, 1280, 900);
+    final settings = await _settings();
+    await _pumpShell(tester, settings);
+    await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('solve-text-input')),
+        matching: find.byType(TextField),
+      ),
+      'x^2 + 1',
+    );
+    await tester.tap(find.byKey(const ValueKey('solve-mode-2d')));
+    await tester.pumpAndSettle();
+    final editor = tester.widget<MathEditorView>(find.byType(MathEditorView));
+    expect(editor.controller.canonicalText, isNotEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('solve-text-input')),
+        matching: find.byType(TextField),
+      ),
+      '',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('solve-mode-2d')));
+    await tester.pumpAndSettle();
+    final cleared = tester.widget<MathEditorView>(find.byType(MathEditorView));
+    expect(cleared.controller.canonicalText, isEmpty);
+  });
 
   testWidgets('Persian home is RTL and overflow-free on phone and desktop', (
     tester,

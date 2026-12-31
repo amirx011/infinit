@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/features/assistant/data/assistant_engine_controller.dart';
@@ -31,6 +32,66 @@ class _DelayedLoadEngine extends MockLlmEngine {
     await gate.future;
     await super.loadModel(modelPath, params);
   }
+}
+
+class _GatedModelsEngine extends MockLlmEngine {
+  final gates = <String, Completer<void>>{};
+  final paths = <String>[];
+
+  @override
+  Future<void> loadModel(String modelPath, LlmParams params) async {
+    paths.add(modelPath);
+    final gate = gates[modelPath];
+    if (gate != null) await gate.future;
+    await super.loadModel(modelPath, params);
+  }
+}
+
+void _fakeFfiWorker(List<Object?> args) {
+  final main = args[0] as SendPort;
+  final mode = args[1] as String;
+  final sessionId = args[2] as int;
+  if (mode == 'init-error') {
+    main.send({
+      'type': 'init_error',
+      'code': LlmException.library,
+      'message': 'bad library',
+    });
+    return;
+  }
+  if (mode == 'exit-handshake') return;
+  if (mode == 'hang-handshake' ||
+      (mode == 'timeout-then-ready' && sessionId == 1)) {
+    final hold = ReceivePort();
+    hold.listen((_) {});
+    return;
+  }
+  final commands = ReceivePort();
+  main.send({'type': 'ready', 'port': commands.sendPort});
+  commands.listen((message) {
+    if (message is! Map) return;
+    final map = Map<String, dynamic>.from(message);
+    final id = map['id'];
+    if (map['type'] == 'shutdown') {
+      main.send({'type': 'shutdown_done'});
+      commands.close();
+      return;
+    }
+    if (map['type'] == 'caps') {
+      main.send({
+        'type': 'result',
+        'id': id,
+        'result': {
+          'total_ram_mb': 8192,
+          'avail_ram_mb': 4096,
+          'cpu_cores': 4,
+          'vulkan': false,
+        },
+      });
+    } else {
+      main.send({'type': 'result', 'id': id, 'result': null});
+    }
+  });
 }
 
 void main() {
@@ -158,6 +219,88 @@ void main() {
       expect(controller.isLoaded, isTrue);
       controller.dispose();
     });
+
+    test(
+      'switching model while loading cancels the stale load identity',
+      () async {
+        final temp = await Directory.systemTemp.createTemp(
+          'infinit-engine-switch-',
+        );
+        addTearDown(() => temp.delete(recursive: true));
+        final storage = ModelStorage(Directory('${temp.path}/models'));
+        storage.root.createSync(recursive: true);
+        final pathA = storage.modelFile('a-model').path;
+        final pathB = storage.modelFile('b-model').path;
+        File(pathA).writeAsBytesSync(const [1]);
+        File(pathB).writeAsBytesSync(const [2]);
+        const first = ModelSpec(
+          id: 'a-model',
+          name: 'Alpha',
+          url: 'http://example.invalid/a.gguf',
+          sha256: 'a',
+          sizeBytes: 1,
+          minRamMb: 512,
+          contextLength: 4096,
+          quantization: 'Q4_K_M',
+        );
+        const second = ModelSpec(
+          id: 'b-model',
+          name: 'Beta',
+          url: 'http://example.invalid/b.gguf',
+          sha256: 'b',
+          sizeBytes: 1,
+          minRamMb: 512,
+          contextLength: 4096,
+          quantization: 'Q8_0',
+        );
+        final engine = _GatedModelsEngine();
+        final gateA = Completer<void>();
+        final gateB = Completer<void>();
+        engine.gates[pathA] = gateA;
+        engine.gates[pathB] = gateB;
+        final controller = AssistantEngineController(
+          engine: engine,
+          storage: storage,
+          catalog: const [first, second],
+          idleTimeout: null,
+        );
+        addTearDown(controller.dispose);
+        controller.configure(activeModelId: first.id);
+
+        final loadA = controller.loadActiveModel();
+        for (var i = 0; i < 100 && !engine.paths.contains(pathA); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(engine.paths, contains(pathA));
+        expect(controller.isLoading, isTrue);
+
+        await controller.selectModel(second.id);
+        expect(controller.state, AssistantEngineState.unloaded);
+        expect(controller.isLoading, isFalse);
+
+        final loadB = controller.loadActiveModel();
+        for (var i = 0; i < 100 && !engine.paths.contains(pathB); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(engine.paths, contains(pathB));
+        expect(controller.isLoading, isTrue);
+
+        // The first load completes after the selection changed. It must not
+        // publish its weights under the new model's metadata or clobber the
+        // in-flight load for the new selection.
+        gateA.complete();
+        await loadA;
+        expect(controller.state, AssistantEngineState.loading);
+        expect(controller.loaded, isNull);
+
+        gateB.complete();
+        await loadB;
+        expect(controller.isLoaded, isTrue);
+        expect(controller.loadedModelId, second.id);
+        expect(controller.loadedSpec?.id, second.id);
+        expect(controller.loadedPath, pathB);
+      },
+    );
 
     test('clearing the active model unloads the resident context', () async {
       final (temp, storage, _) = await makeModel();
@@ -325,6 +468,85 @@ void main() {
       skip: _nativeLibrary() == null
           ? 'native libinfinit_llm.so has not been built'
           : false,
+    );
+
+    test(
+      'recovers from handshake failures and disposes pending startup',
+      () async {
+        final initError = FfiLlmEngine(
+          libraryPath: 'init-error',
+          workerEntry: _fakeFfiWorker,
+          handshakeTimeout: const Duration(milliseconds: 300),
+        );
+        await expectLater(
+          initError.getDeviceCaps(),
+          throwsA(
+            isA<LlmException>()
+                .having((e) => e.code, 'code', LlmException.library)
+                .having((e) => e.message, 'message', contains('bad library')),
+          ),
+        );
+        await initError.dispose();
+
+        final exited = FfiLlmEngine(
+          libraryPath: 'exit-handshake',
+          workerEntry: _fakeFfiWorker,
+          handshakeTimeout: const Duration(seconds: 5),
+        );
+        final exitWatch = Stopwatch()..start();
+        await expectLater(
+          exited.getDeviceCaps(),
+          throwsA(
+            isA<LlmException>().having(
+              (e) => e.code,
+              'code',
+              LlmException.unavailable,
+            ),
+          ),
+        );
+        exitWatch.stop();
+        expect(exitWatch.elapsed, lessThan(const Duration(seconds: 2)));
+        await exited.dispose();
+
+        final retrying = FfiLlmEngine(
+          libraryPath: 'timeout-then-ready',
+          workerEntry: _fakeFfiWorker,
+          handshakeTimeout: const Duration(milliseconds: 100),
+        );
+        await expectLater(
+          retrying.getDeviceCaps(),
+          throwsA(
+            isA<LlmException>().having(
+              (e) => e.code,
+              'code',
+              LlmException.timeout,
+            ),
+          ),
+        );
+        final caps = await retrying.getDeviceCaps();
+        expect(caps.cpuCores, 4);
+        expect(caps.totalRamMb, 8192);
+        await retrying.dispose();
+
+        final disposing = FfiLlmEngine(
+          libraryPath: 'hang-handshake',
+          workerEntry: _fakeFfiWorker,
+          handshakeTimeout: const Duration(seconds: 5),
+        );
+        final pendingExpect = expectLater(
+          disposing.getDeviceCaps(),
+          throwsA(
+            isA<LlmException>().having(
+              (e) => e.code,
+              'code',
+              LlmException.unavailable,
+            ),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await disposing.dispose().timeout(const Duration(seconds: 2));
+        await pendingExpect;
+      },
     );
   });
 }

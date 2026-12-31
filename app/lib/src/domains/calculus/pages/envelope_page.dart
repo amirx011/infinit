@@ -57,6 +57,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
   SolveResult? _result;
   String? _error;
   bool _busy = false;
+  int _runToken = 0;
 
   /// Inputs of the last run, frozen for the plots.
   _TrajectoryMode _solvedMode = _TrajectoryMode.orthogonal;
@@ -177,6 +178,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
     final c = _cv.text.trim().isEmpty ? 'c' : _cv.text.trim();
     final x = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
     final y = _yv.text.trim().isEmpty ? 'y' : _yv.text.trim();
+    final token = ++_runToken;
     setState(() {
       _busy = true;
       _error = null;
@@ -204,16 +206,16 @@ class _EnvelopePageState extends State<EnvelopePage> {
               y: y,
               lang: lang,
             );
-      if (!mounted) return;
+      if (!mounted || token != _runToken || _mode != mode) return;
       setState(() {
         _result = r;
         _busy = false;
       });
       revealWidget(_resultKey);
     } on EngineCancelled {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && token == _runToken) setState(() => _busy = false);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || token != _runToken || _mode != mode) return;
       setState(() {
         _error = engineFailureMessage(e, l);
         _busy = false;
@@ -285,6 +287,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
                 entries: [
                   for (final ex in _examples)
                     ExampleEntry(ex, () {
+                      if (_busy) return;
                       _input.text = ex;
                       _solve();
                     }),
@@ -320,10 +323,15 @@ class _EnvelopePageState extends State<EnvelopePage> {
               if (!widget.orthogonalOnly && !widget.obliqueOnly)
                 SwitchListTile(
                   value: _orthogonal,
-                  onChanged: (v) => setState(() {
-                    _orthogonal = v;
-                    _result = null;
-                  }),
+                  onChanged: (v) {
+                    _runToken++;
+                    setState(() {
+                      _orthogonal = v;
+                      _result = null;
+                      _error = null;
+                      _busy = false;
+                    });
+                  },
                   contentPadding: EdgeInsets.zero,
                   activeThumbColor: c.accent,
                   title: Text(
@@ -444,7 +452,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
 
   Widget? _fieldPlot(L10n l, OdeColors c) {
     final result = _result;
-    if (result == null) return null;
+    if (result == null || !result.ok) return null;
     final slope = result.trajectorySlope ?? result.orthogonalSlope;
     if (slope == null) return null;
     final oblique = _solvedMode == _TrajectoryMode.oblique;
@@ -476,7 +484,9 @@ class _EnvelopePageState extends State<EnvelopePage> {
   /// The native sampler substitutes c, so each branch keeps its own constant.
   List<PlotCurveSpec> _familyOverlay(OdeColors c) {
     final result = _result;
-    if (result == null || result.familyBranches.isEmpty) return const [];
+    if (result == null || !result.ok || result.familyBranches.isEmpty) {
+      return const [];
+    }
     final param = _solvedC;
     const values = <double>[-2, -1, 1, 2];
     final palette = <Color>[c.info, c.success, c.warning, c.accentAlt];

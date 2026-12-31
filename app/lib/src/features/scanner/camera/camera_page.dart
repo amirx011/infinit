@@ -121,8 +121,19 @@ class _CameraScanPageState extends State<CameraScanPage>
             setState(() => _error = l.t(I18nKeys.scan_camera_unavailable));
             return;
           }
+          final rawTexture = result['textureId'];
+          if (rawTexture is! num || !rawTexture.isFinite || rawTexture < 0) {
+            // A response without a usable texture would leave the spinner up
+            // forever; stop the native preview and show the retry state.
+            _channel.invokeMethod<void>('previewStop').catchError((_) {});
+            setState(() {
+              _texture = null;
+              _error = l.t(I18nKeys.scan_camera_unavailable);
+            });
+            return;
+          }
           setState(() {
-            _texture = (result['textureId'] as num?)?.toInt();
+            _texture = rawTexture.toInt();
             _rotation = (result['rotation'] as num?)?.toInt() ?? 0;
             _width = (result['width'] as num?)?.toInt() ?? 0;
             _height = (result['height'] as num?)?.toInt() ?? 0;
@@ -143,6 +154,14 @@ class _CameraScanPageState extends State<CameraScanPage>
         } on MissingPluginException {
           if (!mounted || _paused || token != _startToken) continue;
           setState(() => _error = l.t(I18nKeys.scan_camera_unavailable));
+          return;
+        } catch (_) {
+          if (!mounted || _paused || token != _startToken) continue;
+          _channel.invokeMethod<void>('previewStop').catchError((_) {});
+          setState(() {
+            _texture = null;
+            _error = l.t(I18nKeys.scan_camera_unavailable);
+          });
           return;
         }
       }

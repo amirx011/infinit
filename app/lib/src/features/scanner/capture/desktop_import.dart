@@ -88,10 +88,14 @@ class DesktopImageImport {
     }
   }
 
-  /// Reads a dropped or pasted file. The runner's temporary paste image is
-  /// removed once its bytes are in memory; a path the user dropped is never
-  /// touched.
-  Future<DesktopImage?> readPath(String path) async {
+  /// Reads a dropped or pasted file. When [temporary] is true and the path is
+  /// a file the desktop runner generated for a clipboard paste, it is removed
+  /// once its bytes are in memory; a path the user dropped or copied from a
+  /// file manager is never touched.
+  Future<DesktopImage?> readPath(
+    String path, {
+    bool temporary = false,
+  }) async {
     final file = File(path);
     try {
       if (!await file.exists()) return null;
@@ -104,7 +108,7 @@ class DesktopImageImport {
     } on FileSystemException {
       return null;
     } finally {
-      if (path.contains('infinit-paste')) {
+      if (temporary && _isRunnerPastePath(path)) {
         try {
           await file.delete();
         } on FileSystemException {
@@ -112,5 +116,23 @@ class DesktopImageImport {
         }
       }
     }
+  }
+
+  static bool _isRunnerPastePath(String path) {
+    final file = File(path).absolute;
+    final name = file.path.split(Platform.pathSeparator).last;
+    final parent = file.parent.path;
+    final temp = Directory.systemTemp.absolute.path;
+    final separator = Platform.pathSeparator;
+    bool samePath(String a, String b) =>
+        Platform.isWindows ? a.toLowerCase() == b.toLowerCase() : a == b;
+    // Linux runner: <tmp>/infinit-paste/paste-<microseconds>.png
+    if (samePath(parent, '$temp${separator}infinit-paste') &&
+        RegExp(r'^paste-\d+\.png$').hasMatch(name)) {
+      return true;
+    }
+    // Windows runner: <tmp>\infinit-paste-<ticks>.bmp
+    return samePath(parent, temp) &&
+        RegExp(r'^infinit-paste-\d+\.bmp$').hasMatch(name);
   }
 }

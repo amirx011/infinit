@@ -90,8 +90,14 @@ class _OdePageState extends State<OdePage> {
   Future<void> _solve() async {
     if (_busy) return;
     final engine = widget.engine;
-    // A previous answer must not stay on screen once a new run starts.
-    if (_result != null) setState(() => _result = null);
+    // A previous answer and its ambiguity hint must not stay on screen once a
+    // new run starts, including the early engine/text failures below.
+    if (_result != null || _ambiguitySuggestion != null) {
+      setState(() {
+        _result = null;
+        _ambiguitySuggestion = null;
+      });
+    }
     if (engine == null) {
       setState(
         () => _error =
@@ -178,6 +184,7 @@ class _OdePageState extends State<OdePage> {
                 entries: [
                   for (final ex in _examples)
                     ExampleEntry(ex, () {
+                      if (_busy) return;
                       _input.text = ex;
                       _solve();
                     }),
@@ -365,7 +372,7 @@ class _OdePageState extends State<OdePage> {
         ],
       ],
     );
-    final plot = _result == null || _fieldEquation == null
+    final plot = _result == null || !_result!.ok || _fieldEquation == null
         ? null
         : ((_result?.order ?? 1) <= 1
               ? FieldPlot(

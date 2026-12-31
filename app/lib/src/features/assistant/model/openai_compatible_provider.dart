@@ -123,6 +123,8 @@ class OpenAICompatibleProvider implements ModelProvider, RemoteModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   }) async {
     final parts = await stream(
       prompt,
@@ -131,6 +133,8 @@ class OpenAICompatibleProvider implements ModelProvider, RemoteModelProvider {
       stopSequences: stopSequences,
       maxTokens: maxTokens,
       temperature: temperature,
+      enableThinking: enableThinking,
+      maxThinkTokens: maxThinkTokens,
     ).toList();
     return parts.join();
   }
@@ -143,6 +147,8 @@ class OpenAICompatibleProvider implements ModelProvider, RemoteModelProvider {
     List<String> stopSequences = const [],
     int? maxTokens,
     double? temperature,
+    bool? enableThinking,
+    int? maxThinkTokens,
   }) async* {
     if (_disposed) {
       throw const ModelProviderException(
@@ -188,6 +194,7 @@ class OpenAICompatibleProvider implements ModelProvider, RemoteModelProvider {
       final body = _withAbort(response.body, signal);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final text = await _safeRead(body, signal);
+        signal.throwIfAborted();
         throw ModelProviderException(
           'MODEL_UNAVAILABLE',
           'provider returned HTTP ${response.statusCode}: ${_clip(text)}',
@@ -206,49 +213,59 @@ class OpenAICompatibleProvider implements ModelProvider, RemoteModelProvider {
       }
       var buffer = '';
       var emittedContent = false;
+      var done = false;
+      final pending = <String>[];
+      void consumeLine(String rawLine, {bool trailing = false}) {
+        pending.clear();
+        final line = rawLine.trim();
+        if (line.isEmpty || line.startsWith(':')) return;
+        final data = line.startsWith('data:')
+            ? line.substring(5).trim()
+            : line;
+        if (data == '[DONE]') {
+          done = true;
+          return;
+        }
+        if (!data.startsWith('{')) return;
+        final parsed = _decodeJson(data);
+        if (parsed == null) return;
+        final error = _extractError(parsed);
+        if (error != null) {
+          throw ModelProviderException('MODEL_UNAVAILABLE', error);
+        }
+        final delta = _extractDelta(parsed);
+        if (delta.isNotEmpty) {
+          emittedContent = true;
+          pending.add(delta);
+        }
+        if ((trailing || _extractFinish(parsed) != null) &&
+            !emittedContent) {
+          final fallback = _extractMessageContent(parsed);
+          if (fallback.isNotEmpty) pending.add(fallback);
+        }
+      }
+
       await for (final chunk in body.transform(utf8.decoder)) {
         signal.throwIfAborted();
         buffer += chunk;
         while (true) {
           final newline = buffer.indexOf('\n');
           if (newline < 0) break;
-          final line = buffer.substring(0, newline).trim();
+          final rawLine = buffer.substring(0, newline);
           buffer = buffer.substring(newline + 1);
-          if (line.isEmpty || line.startsWith(':')) continue;
-          final data = line.startsWith('data:')
-              ? line.substring(5).trim()
-              : line;
-          if (data == '[DONE]') return;
-          if (!data.startsWith('{')) continue;
-          final parsed = _decodeJson(data);
-          if (parsed == null) continue;
-          final error = _extractError(parsed);
-          if (error != null) {
-            throw ModelProviderException('MODEL_UNAVAILABLE', error);
-          }
-          final delta = _extractDelta(parsed);
-          if (delta.isNotEmpty) {
-            emittedContent = true;
+          consumeLine(rawLine);
+          for (final delta in pending) {
             yield delta;
           }
-          if (_extractFinish(parsed) != null && !emittedContent) {
-            final fallback = _extractMessageContent(parsed);
-            if (fallback.isNotEmpty) yield fallback;
-          }
+          if (done) return;
         }
       }
-      // A non-SSE JSON body may arrive without a newline terminator.
-      final tail = buffer.trim();
-      if (tail.startsWith('{')) {
-        final parsed = _decodeJson(tail);
-        if (parsed != null) {
-          final delta = _extractDelta(parsed);
-          if (delta.isNotEmpty) {
-            yield delta;
-          } else if (!emittedContent) {
-            final content = _extractMessageContent(parsed);
-            if (content.isNotEmpty) yield content;
-          }
+      signal.throwIfAborted();
+      // Process a final SSE event or plain JSON body without a trailing LF.
+      if (buffer.trim().isNotEmpty) {
+        consumeLine(buffer, trailing: true);
+        for (final delta in pending) {
+          yield delta;
         }
       }
     } on ModelProviderException {
@@ -320,7 +337,11 @@ class OpenAICompatibleProvider implements ModelProvider, RemoteModelProvider {
   ) async {
     try {
       return await readTransportBody(body, signal: signal, maxBytes: 8192);
+    } on HttpTransportException catch (error) {
+      if (error.isCancelled || signal.aborted) rethrow;
+      return '';
     } catch (_) {
+      signal.throwIfAborted();
       return '';
     }
   }

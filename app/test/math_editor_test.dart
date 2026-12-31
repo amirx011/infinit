@@ -136,4 +136,42 @@ void main() {
     // A top-level sum is not a single fraction.
     expect(parseCanonicalToSlot('x/2 + 1').toCanonical(), 'x/2+1');
   });
+
+  test('canonical fractions keep a parenthesised denominator together', () {
+    // Canonical fractions print `(num)/(den)`.  Stripping the denominator's
+    // outer parentheses must not expose the `*` inside it as a top-level
+    // factor: `1/(2*x)` is a single fraction, not (1/2)*x.
+    expect(parseCanonicalToSlot('1/(2*x)').toCanonical(), '(1)/(2*x)');
+    expect(parseCanonicalToSlot('1/(2*x+1)').toCanonical(), '(1)/(2*x+1)');
+  });
+
+  test('compound big-operator expressions do not swallow trailing terms', () {
+    final slot = parseCanonicalToSlot('integral(x^2, x, 0, 1) + (2)');
+    expect(slot.children.whereType<BigOpNode>(), isEmpty);
+    expect(slot.toCanonical(), endsWith('+(2)'));
+  });
+
+  test('sum and limit bodies keep parenthesised groups together', () {
+    final sum = parseLatexToSlot(r'\sum_{k=1}^{n} (k+1)^2');
+    expect(sum.children.single, isA<BigOpNode>());
+    expect(sum.toCanonical(), 'sum((k+1)^(2), k, 1, n)');
+
+    final lim = parseLatexToSlot(r'\lim_{x\to 0} (1+x)^{1/x}');
+    expect(lim.children.single, isA<BigOpNode>());
+    expect(lim.toCanonical(), 'lim((1+x)^(1/x), x->0)');
+  });
+
+  test('one-sided integral bounds survive canonical round-trips', () {
+    final upper = parseLatexToSlot(r'\int^{1} x \,dx');
+    expect(upper.toCanonical(), 'integral(x, x, , 1)');
+    final upperRound = parseCanonicalToSlot('integral(x, x, , 1)');
+    expect(upperRound.children.single, isA<BigOpNode>());
+    expect(upperRound.toCanonical(), 'integral(x, x, , 1)');
+
+    final lower = parseLatexToSlot(r'\int_{0} x \,dx');
+    expect(lower.toCanonical(), 'integral(x, x, 0, )');
+    final lowerRound = parseCanonicalToSlot('integral(x, x, 0, )');
+    expect(lowerRound.children.single, isA<BigOpNode>());
+    expect(lowerRound.toCanonical(), 'integral(x, x, 0, )');
+  });
 }

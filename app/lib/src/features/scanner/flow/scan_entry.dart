@@ -166,7 +166,7 @@ _acquire(BuildContext context, ScanSource source, L10n text) async {
             .showSnackBar(SnackBar(content: Text(text.t(I18nKeys.scan_import_empty))));
         return null;
       }
-      final image = await import.readPath(path);
+      final image = await import.readPath(path, temporary: true);
       if (image == null) {
         if (!context.mounted) return null;
         ScaffoldMessenger.of(context)

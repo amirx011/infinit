@@ -33,6 +33,13 @@ SolutionPlan? solutionPlanFor(SolveResult result) {
   if (type == 'linear_higher' && result.method == 'special_function') {
     return _specialFunctionPlan(result);
   }
+  // Indefinite single integrals all report `type_id = integral` but name the
+  // technique in `method`; the generic `integral` plan would hide every
+  // method-specific plan. Definite and multiple integrals keep their own type
+  // plan first.
+  if (type == 'integral') {
+    return _integralPlan(result.method);
+  }
   final byType = _plans[type];
   if (byType != null) return byType;
 

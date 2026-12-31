@@ -53,6 +53,8 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
   String? _fieldRelation;
   String _fieldQ = 'x';
   String _fieldW = 'y';
+  double? _fieldQValue;
+  double? _fieldWValue;
 
   @override
   void initState() {
@@ -100,7 +102,15 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
   double? _number(TextEditingController c) {
     final text = c.text.trim().replaceAll('−', '-');
     if (text.isEmpty) return null;
-    return double.tryParse(text);
+    final value = double.tryParse(text);
+    return value != null && value.isFinite ? value : null;
+  }
+
+  bool _hasNonFiniteNumber(TextEditingController c) {
+    final text = c.text.trim().replaceAll('−', '-');
+    if (text.isEmpty) return false;
+    final value = double.tryParse(text);
+    return value != null && !value.isFinite;
   }
 
   Future<void> _run() async {
@@ -124,15 +134,26 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
       );
       return;
     }
+    if (_hasNonFiniteNumber(_qValue) ||
+        _hasNonFiniteNumber(_wValue) ||
+        _hasNonFiniteNumber(_givenRate)) {
+      setState(() => _error = l.t(I18nKeys.error_invalid_number));
+      return;
+    }
     final q = _varQ.text.trim().isEmpty ? 'x' : _varQ.text.trim();
     final w = _varW.text.trim().isEmpty ? 'y' : _varW.text.trim();
     final t = _time.text.trim().isEmpty ? 't' : _time.text.trim();
+    final qValue = _number(_qValue);
+    final wValue = _number(_wValue);
+    final givenRate = _number(_givenRate);
     setState(() {
       _busy = true;
       _error = null;
       _fieldRelation = text;
       _fieldQ = q;
       _fieldW = w;
+      _fieldQValue = qValue;
+      _fieldWValue = wValue;
     });
     try {
       final r = await engine.relatedRatesAsync(
@@ -141,9 +162,9 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
         rateVariable: w,
         time: t,
         lang: l.isFa ? 'fa' : 'en',
-        qValue: _number(_qValue),
-        wValue: _number(_wValue),
-        givenRate: _number(_givenRate),
+        qValue: qValue,
+        wValue: wValue,
+        givenRate: givenRate,
       );
       if (!mounted) return;
       setState(() {
@@ -235,6 +256,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
                 examples: _examples,
                 l10n: l,
                 onPick: (ex) {
+                  if (_busy) return;
                   _relation.text = ex;
                   _run();
                 },
@@ -263,7 +285,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
         ),
       ],
     );
-    final plot = r == null || _fieldRelation == null ? null : _plot(r);
+    final plot = r == null || !r.ok || _fieldRelation == null ? null : _plot(r);
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -300,8 +322,8 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
     final c = context.colors;
     final q = _fieldQ;
     final w = _fieldW;
-    final qv = _number(_qValue);
-    final wv = _number(_wValue);
+    final qv = _fieldQValue;
+    final wv = _fieldWValue;
     final coefficient = exToDouble(r.slope);
 
     // The engine reports dq/dw. The plot puts q on the x-axis and w on the

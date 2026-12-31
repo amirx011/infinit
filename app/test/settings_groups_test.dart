@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
@@ -339,6 +341,66 @@ void main() {
     expect(second.angleUnit, 'rad');
     expect(second.decimalPlaces, 6);
     expect(await second.importPreferences('not json'), isFalse);
+  });
+
+  test('preferences import preserves omitted and malformed fields', () async {
+    final settings = await _settings();
+    await settings.setLocale(const Locale('fa'));
+    await settings.setPalette('gruvbox');
+    await settings.setTextScale(1.12);
+    await settings.setAngleUnit('rad');
+    await settings.setHaptics(false);
+    await settings.toggleModuleFavorite(5);
+    await settings.toggleFavorite(
+      const LibraryEntry(
+        page: 5,
+        input: 'x^2',
+        answer: '2x',
+        at: 1,
+        fields: {'variable': 't'},
+      ),
+    );
+
+    expect(
+      await settings.importPreferences(jsonEncode({'palette': 'nord'})),
+      isTrue,
+    );
+    expect(settings.palette, 'nord');
+    expect(settings.locale.languageCode, 'fa');
+    expect(settings.textScale, 1.12);
+    expect(settings.angleUnit, 'rad');
+    expect(settings.haptics, isFalse);
+    expect(settings.moduleFavorites, [5]);
+    expect(settings.favorites.single.fields['variable'], 't');
+
+    expect(
+      await settings.importPreferences(
+        jsonEncode({
+          'palette': 'not-a-palette',
+          'library_favorites': 'not json',
+          'module_favorites': '{"page": 1}',
+          'haptics': 'maybe',
+          'angle_unit': 'grad',
+          'text_scale': 'huge',
+        }),
+      ),
+      isTrue,
+    );
+    expect(settings.palette, 'nord');
+    expect(settings.favorites.single.input, 'x^2');
+    expect(settings.moduleFavorites, [5]);
+    expect(settings.haptics, isFalse);
+    expect(settings.angleUnit, 'rad');
+    expect(settings.textScale, 1.12);
+
+    // A valid empty list still clears, unlike a malformed one.
+    expect(
+      await settings.importPreferences(
+        jsonEncode({'library_favorites': '[]'}),
+      ),
+      isTrue,
+    );
+    expect(settings.favorites, isEmpty);
   });
   testWidgets('assistant model settings sheet fits a Persian phone at 200%', (
     tester,

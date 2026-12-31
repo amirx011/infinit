@@ -13,6 +13,7 @@ import 'package:infinit/src/features/notebook/controller/notebook_workspace.dart
 import 'package:infinit/src/features/notebook/data/notebook_store.dart';
 import 'package:infinit/src/features/notebook/model/notebook_document.dart';
 import 'package:infinit/src/features/notebook/pages/notebook_page.dart';
+import 'package:infinit/src/features/notebook/widgets/notebook_markdown.dart';
 import 'package:infinit/src/features/notebook/widgets/notebook_result_view.dart';
 import 'package:infinit/src/shared/charts/charts.dart';
 import 'package:infinit/src/shared/editor/math_editor_view.dart';
@@ -510,6 +511,24 @@ void main() {
     expect(find.text('In [ ]'), findsOneWidget);
   });
 
+  testWidgets('markdown preview treats # lines without a space as text', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: const Scaffold(
+          body: SingleChildScrollView(
+            child: NotebookMarkdown('#hashtag\n\n#\n\nplain text'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.textContaining('#hashtag'), findsOneWidget);
+    expect(find.textContaining('plain text'), findsOneWidget);
+  });
+
   testWidgets('Persian markdown cells follow RTL while code cells stay LTR', (
     tester,
   ) async {
@@ -739,6 +758,84 @@ void main() {
       );
     },
   );
+
+  testWidgets('reopening the inline plot after editing its bounds resamples', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final calls = <({double xmin, double xmax})>[];
+    Future<SampleResult?> onSample(
+      String expression, {
+      double xmin = -10,
+      double xmax = 10,
+    }) async {
+      calls.add((xmin: xmin, xmax: xmax));
+      return SampleResult(
+        ok: true,
+        error: '',
+        xs: [xmin, (xmin + xmax) / 2, xmax],
+        ys: [0, 1, 0],
+      );
+    }
+
+    const result = KernelResult(
+      ok: true,
+      engine: 'calc_kernel/2',
+      action: 'simplify',
+      kind: 'simplify',
+      variable: 'x',
+      closedForm: true,
+      numericOnly: false,
+      resultExpr: 'sin(x)',
+      resultLatex: 'sin(x)',
+      resultIr: null,
+      finiteSolutions: [],
+      finiteSolutionsLatex: [],
+      solutionSet: '',
+      diagnosticCode: '',
+      error: '',
+      nextActions: [],
+      steps: [],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: NotebookResultView(
+              result: result,
+              l10n: const L10n(Locale('en')),
+              variable: 'x',
+              source: 'sin(x)',
+              onAction: (_) {},
+              onSample: onSample,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Plot'));
+    await tester.pumpAndSettle();
+    expect(calls, hasLength(1));
+
+    final xminField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.decoration?.labelText == 'x min',
+    );
+    await tester.enterText(xminField, '-2');
+    await tester.tap(find.text('Hide plot'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plot'));
+    await tester.pumpAndSettle();
+
+    expect(calls, hasLength(2));
+    expect(calls.last.xmin, -2);
+    expect(calls.last.xmax, 10);
+    final plot = tester.widget<MathPlot>(find.byType(MathPlot));
+    expect(plot.spec.xMin, -2);
+    expect(plot.spec.xMax, 10);
+  });
 
   testWidgets('a plot cell draws every argument as its own curve', (
     tester,

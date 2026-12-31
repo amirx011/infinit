@@ -195,7 +195,7 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
         );
       }
     }
-    if (!widget.enabled || !widget.floatingButton) {
+    if (!widget.enabled) {
       // The disabled host must not keep a hidden panel tree or model loaded.
       _open = false;
       _expanded = false;
@@ -233,7 +233,7 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
   }
 
   void _show() {
-    if (!widget.enabled || !widget.floatingButton) return;
+    if (!widget.enabled) return;
     _controller?.cancelIdleUnload();
     setState(() {
       _instantiated = true;
@@ -282,7 +282,7 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
       child: KeyedSubtree(
         key: _hostChildKey,
         child: AssistantHostScope(
-          enabled: widget.floatingButton,
+          enabled: true,
           open: _open,
           onToggle: _toggle,
           child: widget.child,

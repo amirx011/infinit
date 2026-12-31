@@ -33,10 +33,16 @@ class CoreWorker {
   CoreWorker(this.receivePort);
 
   final ReceivePort receivePort;
+  final Completer<void> exited = Completer<void>();
   Isolate? isolate;
   SendPort? sendPort;
   bool ready = false;
   bool alive = true;
   bool stopping = false;
+  bool shutdownSent = false;
   CoreJob? current;
+
+  void markExited() {
+    if (!exited.isCompleted) exited.complete();
+  }
 }

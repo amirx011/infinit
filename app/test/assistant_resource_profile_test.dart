@@ -92,6 +92,33 @@ void main() {
       expect(small.defaultThreads, 3);
     });
 
+    test('estimates RAM from file size when min RAM is unknown', () {
+      const mib = 1024 * 1024;
+      expect(ResourceProfile.estimateMinRamMbForFileSize(0), 0);
+      expect(ResourceProfile.estimateMinRamMbForFileSize(-1), 0);
+      expect(ResourceProfile.estimateMinRamMbForFileSize(1), 1);
+      expect(ResourceProfile.estimateMinRamMbForFileSize(4 * mib), 5);
+      expect(ResourceProfile.estimateMinRamMbForFileSize(4 * mib + 1), 6);
+
+      final profile = ResourceProfile.fromStats(
+        totalRamMb: 8192,
+        availableRamMb: 2048,
+        cpuCores: 4,
+      );
+      expect(profile.maxModelRamMb, 1331);
+      expect(profile.evaluateLoad(fileSizeBytes: mib).allowed, isTrue);
+      final rejected = profile.evaluateLoad(fileSizeBytes: 2 * 1024 * mib);
+      expect(rejected.allowed, isFalse);
+      expect(rejected.code, 'OUT_OF_MEMORY');
+      expect(
+        profile.evaluateLoad(
+          requiredRamMb: 64,
+          fileSizeBytes: 2 * 1024 * mib,
+        ).allowed,
+        isTrue,
+      );
+    });
+
     test('classifies high-capability and allows a wider budget', () {
       final profile = ResourceProfile.fromStats(
         totalRamMb: 16384,

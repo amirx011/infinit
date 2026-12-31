@@ -59,6 +59,26 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
   `ScanSource.camera` request off Android as no preset source and opens the
   sheet, so Home/notebook Scan still work on desktop.
 
+## Dart scan UI guards
+
+- Manual-entry confirmation (`Use`/Enter) submits only text that currently
+  passed parser validation; stale validation responses are ignored when the
+  field changes or clears during the debounce/validation.
+- Crop rotate and brightness/contrast adjust share one page-level busy lock;
+  failures return to a recoverable crop/error stage and hide `Crop again` when
+  `allowCrop` is false.
+- Board export snapshots revision/ink geometry before rasterizing, guards
+  duplicate pops, repairs malformed drafts without losing valid ink, and keeps
+  typed-symbol undo/redo coordinates in sync across board resizes.
+- Camera start validates platform response types, stops preview on invalid
+  textures/unexpected errors, and closing a shared fullscreen camera keeps the
+  inline camera controls alive.
+- Desktop drop-import only removes runner-created paste temp files, never a
+  user-dropped path whose name contains a paste marker.
+- Matrix paste rejects oversized blocks without shrinking the current grid;
+  cell edits accept comma and Arabic comma separators. Regression tests live in
+  `app/test/audit_regressions_test.dart` and `app/test/scan_flow_test.dart`.
+
 ## Camera: Android-only in-app Camera2
 
 - Android: Camera2 + `SurfaceProducer` texture, channel `ir.infinit/camera`
@@ -103,8 +123,8 @@ LD_LIBRARY_PATH=scanner/third_party/onnxruntime/lib \
 ```bash
 ctest --test-dir core/build --output-on-failure
 ctest --test-dir scanner/build --output-on-failure
-cd app && flutter analyze && flutter test
-python3 -m pytest python/tests/test_i18n_guard.py -q # 8 tests
+(cd app && flutter analyze --no-pub && flutter test --no-pub)
+python3 -m pytest python/tests/test_i18n_guard.py python/tests/test_i18n_tools.py -q
 ```
 
 - `app/test/camera_page_test.dart` drives the Android Camera2 platform channel.

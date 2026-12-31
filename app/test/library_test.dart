@@ -124,6 +124,23 @@ void main() {
       expect(settings.isDark, isFalse);
     });
 
+    test('a damaged timestamp does not wipe the library', () async {
+      final persistence = MemorySettingsPersistence({
+        'library_favorites':
+            '[{"page": 5, "input": "x^2", "answer": "2x", "at": 1}, '
+            '{"page": 6, "input": "y", "answer": "1", "at": "bad"}]',
+      });
+      final settings = await _settings(persistence);
+      expect(
+        settings.favorites.map((entry) => entry.input),
+        containsAll(<String>['x^2', 'y']),
+      );
+      final repaired = settings.favorites.firstWhere(
+        (entry) => entry.input == 'y',
+      );
+      expect(repaired.at, 0);
+    });
+
     test('reset clears the library', () async {
       final settings = await _settings();
       await settings.toggleFavorite(_entry());

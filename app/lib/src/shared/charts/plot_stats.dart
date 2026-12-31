@@ -52,7 +52,14 @@ double _binomialPmf(int n, int k, double p) {
 
 double _geometricPmf(int k, double p) {
   if (k < 1) return 0;
+  if (!p.isFinite || p <= 0 || p > 1) return 0;
   return math.pow(1 - p, k - 1).toDouble() * p;
+}
+
+double _geometricProbability(dynamic value) {
+  final p = _asDouble(value, 0.5);
+  if (!p.isFinite || p <= 0 || p > 1) return 0.5;
+  return p;
 }
 
 double _negativeBinomialPmf(int failures, int successes, double p) {
@@ -150,7 +157,7 @@ PlotBand? _meanSigmaBand(double mean, double sd, Color color) {
   double variance = 0;
   switch (family) {
     case 'geometric':
-      final probability = _asDouble(p['p'], 0.5).clamp(1e-12, 1.0);
+      final probability = _geometricProbability(p['p']);
       mean = 1 / probability;
       variance = (1 - probability) / (probability * probability);
     case 'poisson':
@@ -256,7 +263,7 @@ class DiscreteDistributionChart extends StatelessWidget {
     final cdf = <double>[];
     switch (family) {
       case 'geometric':
-        final probability = _asDouble(p['p'], 0.5);
+        final probability = _geometricProbability(p['p']);
         final last = (12 / math.max(probability, 0.05)).ceil().clamp(6, 40);
         var running = 0.0;
         for (var k = 1; k <= last; k++) {

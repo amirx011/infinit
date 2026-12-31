@@ -187,6 +187,7 @@ class _SeriesPageState extends State<SeriesPage> {
                 examples: _examples,
                 l10n: l,
                 onPick: (ex) {
+                  if (_busy) return;
                   _input.text = ex;
                   _run();
                 },

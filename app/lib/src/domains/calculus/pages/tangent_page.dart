@@ -46,7 +46,7 @@ class _TangentPageState extends State<TangentPage> {
   bool _busy = false;
   String? _fieldExpression;
   String _fieldVariable = 'x';
-  double _fieldAt = 1;
+  double? _fieldAt = 1;
 
   static const _examples = <String>[
     'x^2',
@@ -100,7 +100,7 @@ class _TangentPageState extends State<TangentPage> {
       _error = null;
       _fieldExpression = text;
       _fieldVariable = xVar;
-      _fieldAt = parseScalar(at) ?? 0;
+      _fieldAt = parseScalar(at);
     });
     try {
       final r = await engine.tangentAsync(
@@ -169,6 +169,7 @@ class _TangentPageState extends State<TangentPage> {
                 examples: _examples,
                 l10n: l,
                 onPick: (ex) {
+                  if (_busy) return;
                   _input.text = ex;
                   _run();
                 },
@@ -195,7 +196,9 @@ class _TangentPageState extends State<TangentPage> {
         ),
       ],
     );
-    final plot = r == null || _fieldExpression == null ? null : _plot(r);
+    final plot = r == null || !r.ok || _fieldExpression == null
+        ? null
+        : _plot(r);
     final result = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -233,14 +236,15 @@ class _TangentPageState extends State<TangentPage> {
     final fA = exToDouble(r.value);
     final m = exToDouble(r.tangentSlope);
     final n = exToDouble(r.normalSlope);
-    final window = plotWindowAround([_fieldAt, ?fA], fallback: 4);
+    final at = _fieldAt;
+    final window = plotWindowAround([?at, ?fA], fallback: 4);
 
     final series = <PlotSeries>[];
-    if (m != null && fA != null) {
+    if (at != null && m != null && fA != null) {
       series.add(
         sampleLine(
           slope: m,
-          intercept: fA - m * _fieldAt,
+          intercept: fA - m * at,
           xmin: window.$1,
           xmax: window.$2,
           color: c.success,
@@ -248,11 +252,11 @@ class _TangentPageState extends State<TangentPage> {
         ),
       );
     }
-    if (n != null && fA != null) {
+    if (at != null && n != null && fA != null) {
       series.add(
         sampleLine(
           slope: n,
-          intercept: fA - n * _fieldAt,
+          intercept: fA - n * at,
           xmin: window.$1,
           xmax: window.$2,
           color: c.creative,
@@ -272,12 +276,12 @@ class _TangentPageState extends State<TangentPage> {
       height: 340,
       title: l.t(I18nKeys.ui_curve_tangent_and_normal),
       extraSeries: series,
-      guides: [_fieldAt],
-      markers: fA == null
+      guides: [?at],
+      markers: at == null || fA == null
           ? const []
           : [
               PlotMarker(
-                x: _fieldAt,
+                x: at,
                 y: fA,
                 color: c.accent,
                 kind: PlotMarkerKind.point,

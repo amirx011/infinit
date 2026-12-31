@@ -742,6 +742,13 @@ class _ResultPlotState extends State<_ResultPlot> {
     if (_curves != null && _curves!.isNotEmpty) {
       final domain = _readDomain();
       if (domain == null) return;
+      // The domain fields stay editable while open. If the reader changed
+      // them, then closed and reopened the plot, the cached curves belong to
+      // the old window; resample instead of drawing them against new axes.
+      if (domain.xmin != _xmin || domain.xmax != _xmax) {
+        await _load();
+        return;
+      }
       setState(() {
         _open = true;
         _xmin = domain.xmin;

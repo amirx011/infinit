@@ -166,7 +166,9 @@ class _SolveHomePageState extends State<SolveHomePage> {
     setState(() => _is2D = twoD);
     if (twoD) {
       final text = _plainController.text.trim();
-      if (text.isNotEmpty && text != _editorController.canonicalText) {
+      if (text.isEmpty) {
+        if (!_editorController.root.isEmpty) _editorController.clear();
+      } else if (text != _editorController.canonicalText) {
         _editorController.loadFromCanonical(text);
       }
     } else {
@@ -213,6 +215,7 @@ class _SolveHomePageState extends State<SolveHomePage> {
     });
     SolveResult? result;
     String? error;
+    var cancelled = false;
     try {
       final lang = l.isFa ? 'fa' : 'en';
       // Share the notebook's differential-equation routing: the universal
@@ -240,9 +243,23 @@ class _SolveHomePageState extends State<SolveHomePage> {
         result = await engine.solveAnythingAsync(text, lang: lang);
       }
     } catch (e) {
-      error = e.toString();
+      final failure = engineFailureMessage(e, l);
+      if (failure == null) {
+        cancelled = true;
+      } else {
+        error = failure;
+      }
     }
     if (!mounted || generation != _solveGeneration) return;
+    if (cancelled) {
+      setState(() {
+        _solving = false;
+        _result = null;
+        _resultProblem = null;
+        _solveError = null;
+      });
+      return;
+    }
     setState(() {
       _solving = false;
       _result = error == null ? result : null;

@@ -2,13 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/src/features/assistant/catalog/model_catalog.dart';
 import 'package:infinit/src/features/assistant/data/llm_engine.dart';
 import 'package:infinit/src/features/assistant/data/mock_llm_engine.dart';
+import 'package:infinit/src/features/assistant/harness/thinking_budget.dart';
 import 'package:infinit/src/features/assistant/model/cloud_model_provider.dart';
 import 'package:infinit/src/features/assistant/model/http_transport.dart';
 import 'package:infinit/src/features/assistant/model/llama_model_provider.dart';
 import 'package:infinit/src/features/assistant/model/model_provider.dart';
 import 'package:infinit/src/features/assistant/model/openai_compatible_provider.dart';
+import 'package:infinit/src/features/assistant/orchestrator/assistant_prompt.dart';
 
 class FakeTransport implements HttpTransport {
   FakeTransport(this.handler);
@@ -246,6 +249,89 @@ void main() {
       );
       expect(await provider.generate('hi'), 'final answer');
     });
+
+    test(
+      'processes trailing SSE and error events without a final newline',
+      () async {
+        final contentProvider = OpenAICompatibleProvider(
+          baseUrl: 'http://localhost:11434',
+          modelId: 'm',
+          transport: FakeTransport(
+            (request, signal) async => HttpTransportResponse(
+              statusCode: 200,
+              headers: const {'content-type': 'text/event-stream'},
+              body: Stream.fromIterable([
+                utf8.encode(
+                  'data: {"choices":[{"delta":{"content":"a"}}]}\n'
+                  'data: {"choices":[{"delta":{"content":"b"}}]}',
+                ),
+              ]),
+            ),
+          ),
+        );
+        addTearDown(contentProvider.dispose);
+        expect(await contentProvider.stream('hi').toList(), ['a', 'b']);
+
+        final errorProvider = OpenAICompatibleProvider(
+          baseUrl: 'http://localhost:11434',
+          modelId: 'm',
+          transport: FakeTransport(
+            (request, signal) async => HttpTransportResponse(
+              statusCode: 200,
+              headers: const {'content-type': 'text/event-stream'},
+              body: Stream.fromIterable([
+                utf8.encode('data: {"error":{"message":"cut off"}}'),
+              ]),
+            ),
+          ),
+        );
+        addTearDown(errorProvider.dispose);
+        await expectLater(
+          errorProvider.stream('hi').toList(),
+          throwsA(
+            isA<ModelProviderException>()
+                .having((e) => e.code, 'code', 'MODEL_UNAVAILABLE')
+                .having((e) => e.message, 'message', contains('cut off')),
+          ),
+        );
+      },
+    );
+
+    test('cancel during a non-2xx body read ends silently', () async {
+      final body = StreamController<List<int>>();
+      final sent = Completer<void>();
+      final provider = OpenAICompatibleProvider(
+        baseUrl: 'http://localhost:11434',
+        modelId: 'm',
+        transport: FakeTransport((request, signal) async {
+          if (!sent.isCompleted) sent.complete();
+          return HttpTransportResponse(
+            statusCode: 500,
+            headers: const {'content-type': 'text/plain'},
+            body: body.stream,
+          );
+        }),
+      );
+      addTearDown(() async {
+        if (!body.isClosed) await body.close();
+        await provider.dispose();
+      });
+      final events = <String>[];
+      final errors = <Object>[];
+      final done = Completer<void>();
+      final sub = provider.stream('hi').listen(
+        events.add,
+        onError: errors.add,
+        onDone: done.complete,
+      );
+      await sent.future.timeout(const Duration(seconds: 1));
+      await Future<void>.delayed(Duration.zero);
+      await provider.cancel();
+      await done.future.timeout(const Duration(seconds: 1));
+      expect(events, isEmpty);
+      expect(errors, isEmpty);
+      await sub.cancel();
+    });
   });
 
   group('CloudModelProvider', () {
@@ -311,6 +397,70 @@ void main() {
       expect(caps.local, isFalse);
       expect(caps.metadata['opt_in'], isTrue);
     });
+
+    test(
+      'rejects disposed enabled calls while disabled calls remain blocked',
+      () async {
+        final transport = FakeTransport((request, signal) async {
+          throw StateError('transport must not be reached');
+        });
+        final enabledProvider = CloudModelProvider(
+          baseUrl: 'https://api.example.com/v1',
+          modelId: 'cloud-model',
+          enabled: true,
+          transport: transport,
+        );
+        await enabledProvider.dispose();
+        await expectLater(
+          enabledProvider.stream('hi').toList(),
+          throwsA(
+            isA<ModelProviderException>()
+                .having((e) => e.code, 'code', 'MODEL_UNAVAILABLE')
+                .having((e) => e.message, 'message', contains('disposed')),
+          ),
+        );
+        await expectLater(
+          enabledProvider.getCapabilities(),
+          throwsA(
+            isA<ModelProviderException>().having(
+              (e) => e.message,
+              'message',
+              contains('disposed'),
+            ),
+          ),
+        );
+        expect(enabledProvider.blockedCalls, 0);
+        expect(transport.requests, isEmpty);
+
+        final disabledProvider = CloudModelProvider(
+          baseUrl: 'https://api.example.com/v1',
+          modelId: 'cloud-model',
+          transport: transport,
+        );
+        await disabledProvider.dispose();
+        await expectLater(
+          disabledProvider.stream('hi').toList(),
+          throwsA(
+            isA<ModelProviderException>().having(
+              (e) => e.message,
+              'message',
+              contains('disabled by default'),
+            ),
+          ),
+        );
+        await expectLater(
+          disabledProvider.getCapabilities(),
+          throwsA(
+            isA<ModelProviderException>().having(
+              (e) => e.message,
+              'message',
+              contains('disabled by default'),
+            ),
+          ),
+        );
+        expect(disabledProvider.blockedCalls, 2);
+      },
+    );
   });
 
   group('LlamaModelProvider', () {
@@ -369,6 +519,140 @@ void main() {
       expect(engine.cancelCount, greaterThanOrEqualTo(1));
       expect(pieces.length, lessThan(10));
     });
+
+    test(
+      'honors route thinking, output limits and per-request temperature',
+      () async {
+        final thinkingEngine = MockLlmEngine(
+          responder: (prompt, grammar, stops) {
+            if (prompt == ThinkingBudgetFilter.closePromptDelta) {
+              return const ['final ', 'answer'];
+            }
+            return const [
+              '\u003cthink\u003e',
+              'a',
+              'b',
+              'c',
+              '\u003c/think\u003e',
+              'hack',
+            ];
+          },
+        );
+        final thinkingProvider = LlamaModelProvider(
+          modelPath: '/models/qwen.gguf',
+          engine: thinkingEngine,
+          thinkingMode: kThinkingModeHybridQwen,
+        );
+        addTearDown(thinkingProvider.dispose);
+        final thought = await thinkingProvider
+            .stream(
+              'why?',
+              enableThinking: true,
+              maxThinkTokens: 2,
+              maxTokens: 8,
+            )
+            .toList();
+        expect(thought.join(), 'final answer');
+        expect(thinkingEngine.generateCalls, hasLength(2));
+        expect(
+          thinkingEngine.generateCalls.first['prompt'],
+          contains('/think'),
+        );
+        expect(
+          thinkingEngine.generateCalls.last['prompt'],
+          ThinkingBudgetFilter.closePromptDelta,
+        );
+        expect(thinkingEngine.cancelCount, greaterThanOrEqualTo(1));
+
+        final disabledEngine = MockLlmEngine(
+          responder: (_, _, _) => const ['ok'],
+        );
+        final disabledProvider = LlamaModelProvider(
+          modelPath: '/models/qwen.gguf',
+          engine: disabledEngine,
+          thinkingMode: kThinkingModeHybridQwen,
+        );
+        addTearDown(disabledProvider.dispose);
+        expect(
+          await disabledProvider.generate(
+            'hello',
+            enableThinking: false,
+            maxThinkTokens: 0,
+          ),
+          'ok',
+        );
+        expect(
+          disabledEngine.generateCalls.single['prompt'],
+          endsWith(
+            AssistantPrompt.thinkingPrefill(
+              enableThinking: false,
+              thinkingMode: kThinkingModeHybridQwen,
+            ),
+          ),
+        );
+        expect(
+          disabledEngine.generateCalls.single['prompt'],
+          isNot(contains('\n/think\n')),
+        );
+
+        final limitEngine = MockLlmEngine(
+          responder: (_, _, _) => List.generate(8, (i) => 't$i'),
+        );
+        final limitProvider = LlamaModelProvider(
+          modelPath: '/models/qwen.gguf',
+          engine: limitEngine,
+        );
+        addTearDown(limitProvider.dispose);
+        expect(
+          await limitProvider.stream('cap', maxTokens: 3).toList(),
+          ['t0', 't1', 't2'],
+        );
+        expect(limitEngine.cancelCount, 1);
+
+        final tempEngine = _RecordingLoadEngine(
+          responder: (_, _, _) => const ['ok'],
+        );
+        final tempProvider = LlamaModelProvider(
+          modelPath: '/models/qwen.gguf',
+          engine: tempEngine,
+          params: const LlmParams(temperature: 0.2),
+        );
+        addTearDown(tempProvider.dispose);
+        expect(await tempProvider.generate('one', temperature: 0.7), 'ok');
+        expect(await tempProvider.generate('two', temperature: 0.7), 'ok');
+        expect(
+          tempEngine.paramsHistory.map((params) => params.temperature).toList(),
+          [0.2, 0.7],
+        );
+        expect(await tempProvider.generate('three'), 'ok');
+        expect(
+          tempEngine.paramsHistory.map((params) => params.temperature).toList(),
+          [0.2, 0.7, 0.2],
+        );
+
+        final sharedEngine = _RecordingLoadEngine(
+          responder: (_, _, _) => const ['shared'],
+        );
+        final sharedProvider = LlamaModelProvider(
+          modelPath: '/models/qwen.gguf',
+          engine: sharedEngine,
+          reuseLoadedEngine: true,
+        );
+        addTearDown(sharedProvider.dispose);
+        await expectLater(
+          sharedProvider.stream('hi', temperature: 0.7).toList(),
+          throwsA(
+            isA<ModelProviderException>().having(
+              (e) => e.code,
+              'code',
+              'MODEL_UNAVAILABLE',
+            ),
+          ),
+        );
+        expect(sharedEngine.loadCount, 0);
+        expect(await sharedProvider.generate('hi'), 'shared');
+      },
+    );
 
     test('maps load failures to MODEL_UNAVAILABLE', () async {
       final provider = LlamaModelProvider(
@@ -439,6 +723,18 @@ void main() {
       );
     });
   });
+}
+
+class _RecordingLoadEngine extends MockLlmEngine {
+  _RecordingLoadEngine({super.responder});
+
+  final List<LlmParams> paramsHistory = [];
+
+  @override
+  Future<void> loadModel(String modelPath, LlmParams params) async {
+    paramsHistory.add(params);
+    await super.loadModel(modelPath, params);
+  }
 }
 
 class _FailingLoadEngine extends MockLlmEngine {

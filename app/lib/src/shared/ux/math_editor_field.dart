@@ -68,6 +68,12 @@ class _MathEditorFieldState extends State<MathEditorField> {
     if (oldWidget.plainController != widget.plainController) {
       oldWidget.plainController.removeListener(_syncFromPlain);
       widget.plainController.addListener(_syncFromPlain);
+      final text = widget.plainController.text.trim();
+      if (text.isEmpty) {
+        if (!_editorController.root.isEmpty) _editorController.clear();
+      } else if (text != _editorController.canonicalText) {
+        _editorController.loadFromCanonical(text);
+      }
     }
   }
 

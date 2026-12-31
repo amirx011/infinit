@@ -179,6 +179,14 @@ class _ManualEntryState extends State<_ManualEntry> {
   Timer? _timer;
   String? _error;
   bool _validating = false;
+  String? _validatedText;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initial.trim().isNotEmpty) _check();
+  }
 
   @override
   void dispose() {
@@ -187,15 +195,33 @@ class _ManualEntryState extends State<_ManualEntry> {
     super.dispose();
   }
 
+  bool get _canUse {
+    final text = _controller.text.trim();
+    return text.isNotEmpty &&
+        !_validating &&
+        _error == null &&
+        _validatedText == text;
+  }
+
   void _check() {
     _timer?.cancel();
     final text = _controller.text.trim();
+    final request = ++_request;
     if (text.isEmpty) {
-      setState(() => _error = null);
+      setState(() {
+        _error = null;
+        _validating = false;
+        _validatedText = null;
+      });
       return;
     }
+    setState(() {
+      _error = null;
+      _validating = true;
+      _validatedText = null;
+    });
     _timer = Timer(const Duration(milliseconds: 400), () async {
-      setState(() => _validating = true);
+      if (!mounted || request != _request) return;
       try {
         final result = await NativeEngine.instance.solveAsync({
           'mode': 'parse',
@@ -203,15 +229,29 @@ class _ManualEntryState extends State<_ManualEntry> {
           'x': 'x',
           'lang': 'en',
         });
-        if (!mounted) return;
+        if (!mounted || request != _request) return;
+        if (_controller.text.trim() != text) return;
         setState(() {
           _error = result.ok ? null : result.error;
           _validating = false;
+          _validatedText = result.ok ? text : null;
         });
       } catch (_) {
-        if (mounted) setState(() => _validating = false);
+        if (!mounted || request != _request) return;
+        if (_controller.text.trim() != text) return;
+        // A failed engine must not make manual entry unusable.
+        setState(() {
+          _error = null;
+          _validating = false;
+          _validatedText = text;
+        });
       }
     });
+  }
+
+  void _submit() {
+    if (!_canUse) return;
+    widget.onUse(_controller.text.trim());
   }
 
   @override
@@ -240,7 +280,7 @@ class _ManualEntryState extends State<_ManualEntry> {
               autofocus: true,
               textInputAction: TextInputAction.done,
               onChanged: (_) => _check(),
-              onSubmitted: (text) => widget.onUse(text.trim()),
+              onSubmitted: (_) => _submit(),
               style: const TextStyle(fontSize: OdeType.titleLarge),
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
@@ -274,7 +314,7 @@ class _ManualEntryState extends State<_ManualEntry> {
               Expanded(
                 flex: 2,
                 child: FilledButton.icon(
-                  onPressed: () => widget.onUse(_controller.text.trim()),
+                  onPressed: _canUse ? _submit : null,
                   icon: const Icon(Icons.check_rounded, size: 18),
                   label: Text(widget.l10n.t(I18nKeys.scan_action_use)),
                 ),
@@ -295,6 +335,7 @@ class _FailedView extends StatelessWidget {
     required this.onRetry,
     required this.onCropAgain,
     required this.onManual,
+    required this.showCropAgain,
   });
 
   final L10n l10n;
@@ -303,6 +344,7 @@ class _FailedView extends StatelessWidget {
   final VoidCallback onRetry;
   final VoidCallback onCropAgain;
   final VoidCallback onManual;
+  final bool showCropAgain;
 
   @override
   Widget build(BuildContext context) {
@@ -333,10 +375,11 @@ class _FailedView extends StatelessWidget {
               runSpacing: 8,
               alignment: WrapAlignment.center,
               children: [
-                OutlinedButton(
-                  onPressed: onCropAgain,
-                  child: Text(l10n.t(I18nKeys.scan_action_crop_again)),
-                ),
+                if (showCropAgain)
+                  OutlinedButton(
+                    onPressed: onCropAgain,
+                    child: Text(l10n.t(I18nKeys.scan_action_crop_again)),
+                  ),
                 FilledButton(
                   onPressed: onRetry,
                   child: Text(l10n.t(I18nKeys.ui_back)),

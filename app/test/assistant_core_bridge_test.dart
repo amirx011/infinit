@@ -1,6 +1,97 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:isolate';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/engine/native_engine.dart';
 import 'package:infinit/src/features/assistant/core/core_bridge.dart';
+import 'package:infinit/src/features/assistant/core/core_native_api.dart';
+import 'package:infinit/src/features/assistant/core/core_worker_pool.dart';
+
+Future<void> _fakePoolWorker(Map<String, dynamic> args) async {
+  final mainPort = args['mainPort'] as SendPort;
+  final mode = args['libraryPath'] as String;
+  final workerId = args['workerId'] as int;
+  if (mode == 'fail-second' && workerId == 2) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    mainPort.send({'type': 'spawn_error', 'error': 'booting worker failed'});
+    return;
+  }
+  final commands = ReceivePort();
+  mainPort.send({'type': 'ready', 'port': commands.sendPort});
+  var closed = false;
+  var firstJob = true;
+  commands.listen((message) {
+    if (closed || message is! Map) return;
+    if (message['type'] == 'shutdown') {
+      if (mode == 'stuck-dispose') return;
+      closed = true;
+      commands.close();
+      return;
+    }
+    if (mode == 'stuck-dispose') return;
+    final id = message['id'];
+    if (id is! int) return;
+    final request = message['request'] as String? ?? '';
+    void respond() {
+      if (closed) return;
+      mainPort.send({
+        'type': 'result',
+        'id': id,
+        'ok': true,
+        'payload': jsonEncode({'status': 'OK'}),
+      });
+    }
+
+    if (mode == 'late-timeout') {
+      if (request.contains('"warm":true')) {
+        respond();
+      } else {
+        Timer(const Duration(milliseconds: 200), respond);
+      }
+    } else if (mode == 'fail-second' && workerId == 1 && firstJob) {
+      firstJob = false;
+      Timer(const Duration(milliseconds: 120), respond);
+    } else {
+      respond();
+    }
+  });
+}
+
+class _RecordingTokenApi extends CoreNativeTokenApi {
+  _RecordingTokenApi(super.library);
+
+  final List<Pointer<Void>> created = [];
+  final List<Pointer<Void>> retained = [];
+  final List<Pointer<Void>> released = [];
+  final List<Pointer<Void>> cancelled = [];
+
+  @override
+  Pointer<Void> create() {
+    final pointer = super.create();
+    created.add(pointer);
+    return pointer;
+  }
+
+  @override
+  void retain(Pointer<Void> pointer) {
+    retained.add(pointer);
+    super.retain(pointer);
+  }
+
+  @override
+  void release(Pointer<Void> pointer) {
+    released.add(pointer);
+    super.release(pointer);
+  }
+
+  @override
+  void cancel(Pointer<Void> pointer) {
+    cancelled.add(pointer);
+    super.cancel(pointer);
+  }
+}
 
 void main() {
   final libraryPath = NativeEngine.instance.libraryPath;
@@ -241,6 +332,120 @@ void main() {
         throwsA(isA<CoreBridgeUnavailable>()),
       );
     });
+  });
+
+  group('CoreWorkerPool lifecycle', () {
+    test(
+      'bounds dispose, preserves queued jobs, and retains timed-out tokens',
+      () async {
+        final api = _RecordingTokenApi(DynamicLibrary.open(libraryPath));
+        CoreCancelToken createToken() {
+          final pointer = api.create();
+          if (pointer == nullptr) {
+            throw StateError('could not create cancellation token');
+          }
+          return createCoreCancelToken(
+            pointer: pointer,
+            retainNative: api.retain,
+            releaseNative: api.release,
+            cancelNative: api.cancel,
+            isCancelledNative: api.isCancelled,
+            finalizer: api.finalizer,
+          );
+        }
+
+        final stuckPool = CoreWorkerPool(
+          libraryPath: 'stuck-dispose',
+          maxConcurrentWorkers: 1,
+          defaultTimeout: const Duration(seconds: 5),
+          shutdownTimeout: const Duration(milliseconds: 50),
+          native: api,
+          createToken: createToken,
+          workerEntry: _fakePoolWorker,
+        );
+        final stuckFuture = stuckPool.submit('read', const {'x': 1});
+        final stuckExpect = expectLater(
+          stuckFuture,
+          throwsA(isA<CoreBridgeUnavailable>()),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(stuckPool.activeWorkerCount, 1);
+        final watch = Stopwatch()..start();
+        await stuckPool.dispose().timeout(const Duration(seconds: 2));
+        watch.stop();
+        expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+        expect(stuckPool.isDisposed, isTrue);
+        expect(stuckPool.activeWorkerCount, 0);
+        await stuckExpect;
+
+        final failPool = CoreWorkerPool(
+          libraryPath: 'fail-second',
+          maxConcurrentWorkers: 2,
+          defaultTimeout: const Duration(seconds: 5),
+          shutdownTimeout: const Duration(milliseconds: 100),
+          native: api,
+          createToken: createToken,
+          workerEntry: _fakePoolWorker,
+        );
+        try {
+          final results = await Future.wait([
+            failPool.submit('read', const {'job': 1}),
+            failPool.submit('read', const {'job': 2}),
+            failPool.submit('read', const {'job': 3}),
+          ]).timeout(const Duration(seconds: 2));
+          for (final result in results) {
+            expect(result['status'], 'OK');
+          }
+          expect(failPool.spawnedWorkerCount, greaterThanOrEqualTo(3));
+        } finally {
+          await failPool.dispose();
+        }
+
+        final timeoutPool = CoreWorkerPool(
+          libraryPath: 'late-timeout',
+          maxConcurrentWorkers: 1,
+          defaultTimeout: const Duration(seconds: 5),
+          shutdownTimeout: const Duration(milliseconds: 100),
+          native: api,
+          createToken: createToken,
+          workerEntry: _fakePoolWorker,
+        );
+        try {
+          final warm = await timeoutPool
+              .submit('read', const {'warm': true})
+              .timeout(const Duration(seconds: 2));
+          expect(warm['status'], 'OK');
+          api.retained.clear();
+          api.released.clear();
+          final createdBefore = api.created.length;
+          final timedOut = timeoutPool.submit(
+            'read',
+            const {'job': 'late'},
+            timeout: const Duration(milliseconds: 50),
+          );
+          await expectLater(
+            timedOut,
+            throwsA(isA<CoreTimeoutException>()),
+          );
+          final pointer = api.created[createdBefore];
+          expect(
+            api.retained.where((item) => item.address == pointer.address),
+            hasLength(1),
+          );
+          expect(
+            api.released.where((item) => item.address == pointer.address),
+            isEmpty,
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          expect(
+            api.released.where((item) => item.address == pointer.address),
+            hasLength(2),
+          );
+        } finally {
+          await timeoutPool.dispose();
+        }
+      },
+    );
   });
 
   group('CoreBridge concurrency', () {

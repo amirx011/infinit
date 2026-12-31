@@ -45,10 +45,16 @@ class NotebookWorkspace extends ChangeNotifier {
   bool _replacing = false;
   bool _touched = false;
   bool _disposed = false;
+  int _documentEpoch = 0;
 
   String? get savedId => _savedId;
   String? get savedName => _savedName;
   bool get ready => _ready;
+
+  /// Bumped whenever the whole document is replaced for New, Open or Import.
+  /// An explicit save captures this before awaiting storage so a replacement
+  /// while the write is in flight cannot inherit the old notebook identity.
+  int get documentEpoch => _documentEpoch;
 
   /// Loads the persisted store once and restores the autosaved document when
   /// the workspace is still blank.  A seed appended after this call therefore
@@ -149,6 +155,7 @@ class NotebookWorkspace extends ChangeNotifier {
   }) {
     if (_disposed) return;
     _touched = true;
+    _documentEpoch++;
     _autosave?.cancel();
     _autosave = null;
     _replacing = true;
@@ -162,13 +169,27 @@ class NotebookWorkspace extends ChangeNotifier {
     notifyListeners();
   }
 
-  void markSaved(SavedNotebook saved) {
+  /// Records the result of an explicit save.
+  ///
+  /// [epoch] is the [documentEpoch] captured when the save started. If the
+  /// document was replaced while the write was in flight, the new document
+  /// keeps its own identity and snapshot. Otherwise [_lastSnapshot] becomes
+  /// the snapshot that was actually written; edits typed during the save stay
+  /// dirty and schedule another autosave instead of being marked as saved.
+  void markSaved(SavedNotebook saved, {int? epoch}) {
     if (_disposed) return;
-    _autosave?.cancel();
-    _autosave = null;
+    if (epoch != null && epoch != _documentEpoch) return;
     _savedId = saved.id;
     _savedName = saved.name;
-    _lastSnapshot = jsonEncode(controller.document.toJson());
+    final savedSnapshot = jsonEncode(saved.document.toJson());
+    final currentSnapshot = jsonEncode(controller.document.toJson());
+    _lastSnapshot = savedSnapshot;
+    if (currentSnapshot == savedSnapshot) {
+      _autosave?.cancel();
+      _autosave = null;
+    } else {
+      _scheduleAutosave();
+    }
     notifyListeners();
   }
 
@@ -188,13 +209,23 @@ class NotebookWorkspace extends ChangeNotifier {
       if (_disposed) return;
       final snapshot = jsonEncode(controller.document.toJson());
       if (snapshot == _lastSnapshot) return;
-      _lastSnapshot = snapshot;
+      final savedId = _savedId;
+      final savedName = _savedName;
       unawaited(
-        target.autosave(
-          controller.document,
-          savedId: _savedId,
-          name: _savedName,
-        ),
+        () async {
+          try {
+            await target.autosave(
+              controller.document,
+              savedId: savedId,
+              name: savedName,
+            );
+            // Only claim the snapshot is persisted once the write succeeded;
+            // a failed write stays dirty so the next edit retries it.
+            _lastSnapshot = snapshot;
+          } catch (_) {
+            // Autosave is best-effort; the next edit or explicit save retries.
+          }
+        }(),
       );
     });
   }
@@ -210,12 +241,14 @@ class NotebookWorkspace extends ChangeNotifier {
     final target = store;
     if (target != null && _ready) {
       _lastSnapshot = jsonEncode(controller.document.toJson());
+      final savedId = _savedId;
+      final savedName = _savedName;
       unawaited(
-        target.autosave(
-          controller.document,
-          savedId: _savedId,
-          name: _savedName,
-        ),
+        target
+            .autosave(controller.document, savedId: savedId, name: savedName)
+            .catchError((Object _) {
+              // Best-effort flush on dispose; never surface an async error.
+            }),
       );
     }
     controller.dispose();

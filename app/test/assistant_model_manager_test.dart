@@ -231,6 +231,39 @@ void main() {
     expect(await part.exists(), isFalse);
   });
 
+  test('rejects a completed stream whose byte count mismatches the spec', () async {
+    final body = Uint8List.fromList(List.generate(1024, (i) => i % 37));
+    for (final (label, expectedSize) in [
+      ('truncated', body.length + 512),
+      ('oversized', body.length - 512),
+    ]) {
+      final (server, _) = await _serve(body);
+      addTearDown(() => server.close(force: true));
+      final spec = ModelSpec(
+        id: 'fixture-size-$label',
+        name: 'Size $label',
+        url: 'http://${server.address.address}:${server.port}/size.gguf',
+        sha256: '',
+        sizeBytes: expectedSize,
+        minRamMb: 128,
+        contextLength: 1024,
+        quantization: 'Q4',
+      );
+      await expectLater(
+        ModelDownloader(storage: storage, inspector: _acceptGguf).download(spec),
+        throwsA(
+          isA<ModelDownloadException>().having(
+            (e) => e.code,
+            'code',
+            ModelDownloadException.httpError,
+          ),
+        ),
+      );
+      expect(await storage.partFile(spec.id).exists(), isFalse);
+      expect(await storage.modelFile(spec.id).exists(), isFalse);
+    }
+  });
+
   test('rejects a second concurrent download for the same model', () async {
     final body = Uint8List.fromList(List.generate(2048, (i) => i % 29));
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

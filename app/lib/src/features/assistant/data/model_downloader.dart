@@ -236,12 +236,13 @@ class ModelDownloader {
         existing = 0;
       }
 
-      final request = await client.getUrl(Uri.parse(url));
+      final target = Uri.parse(url);
+      final request = await client.getUrl(target);
       if (existing > 0) {
         request.headers.set(HttpHeaders.rangeHeader, 'bytes=$existing-');
       }
       final token = hfToken?.trim() ?? '';
-      if (token.isNotEmpty) {
+      if (token.isNotEmpty && _allowsHfAuthorization(target, hfHost)) {
         request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       }
       final response = await request.close();
@@ -358,6 +359,14 @@ class ModelDownloader {
         throw const ModelDownloadException(
           ModelDownloadException.cancelled,
           message: 'cancelled',
+        );
+      }
+      if (spec.sizeBytes > 0 && received != spec.sizeBytes) {
+        await storage.deletePart(spec.id);
+        throw ModelDownloadException(
+          ModelDownloadException.httpError,
+          message:
+              'partial file size mismatch: expected ${spec.sizeBytes}, got $received',
         );
       }
 
@@ -817,6 +826,7 @@ class HfRepoFile {
     final uri = Uri.tryParse(url);
     final target = _parseHfHost(host);
     if (uri == null || !uri.hasScheme || target == null) return url;
+    if (!isHuggingFaceHost(uri.host)) return url;
     return uri
         .replace(
           scheme: target.scheme,
@@ -857,6 +867,18 @@ bool isHuggingFaceHost(String host) {
       value == 'hf.co' ||
       value == 'www.hf.co' ||
       value == 'hf-mirror.com';
+}
+
+/// Credentials may only travel over HTTPS to Hugging Face or to the mirror the
+/// user explicitly configured. Direct GGUF URLs on arbitrary hosts never see
+/// the Hugging Face token.
+bool _allowsHfAuthorization(Uri uri, String? configuredHost) {
+  if (uri.scheme != 'https') return false;
+  if (isHuggingFaceHost(uri.host)) return true;
+  final target = _parseHfHost(configuredHost);
+  if (target == null || target.scheme != 'https') return false;
+  return uri.host.toLowerCase() == target.host.toLowerCase() &&
+      (!target.hasPort || uri.port == target.port);
 }
 
 String? normalizeHfHost(String? raw) {

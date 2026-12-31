@@ -1,5 +1,18 @@
 part of 'scan_flow.dart';
 
+/// Rotates the encoded image a quarter turn on a background isolate. Keeping
+/// this outside the state class is required: an inline closure inside an async
+/// State method captures the State (and its unsendable `ui.Image` preview),
+/// which `Isolate.run` rejects at runtime.
+Future<Uint8List?> _rotateImageQuarterTurn(Uint8List source) {
+  return Isolate.run(() {
+    final image = img.decodeImage(source);
+    if (image == null) return null;
+    final rotated = img.copyRotate(image, angle: 90);
+    return Uint8List.fromList(img.encodeJpg(rotated, quality: 92));
+  });
+}
+
 enum _Stage { loading, crop, processing, result, failed, manual }
 
 class ScanFlowPage extends StatefulWidget {
@@ -342,6 +355,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   /// Brightness/contrast dialog. Applied on confirm; the crop screen then shows
   /// the adjusted image and the recognizer sees the same pixels.
   Future<void> _adjustCrop() async {
+    if (_busy) return;
     final result = await showDialog<(double, double)>(
       context: context,
       builder: (dialogContext) {
@@ -387,7 +401,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         );
       },
     );
-    if (result == null || !mounted) return;
+    if (result == null || !mounted || _busy) return;
     _brightness = result.$1;
     _contrast = result.$2;
     final source = _originalUpright ?? widget.bytes;
@@ -421,12 +435,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
     if (source == null || _busy) return;
     setState(() => _busy = true);
     try {
-      final decoded = await Isolate.run(() {
-        final image = img.decodeImage(source);
-        if (image == null) return null;
-        final rotated = img.copyRotate(image, angle: 90);
-        return Uint8List.fromList(img.encodeJpg(rotated, quality: 92));
-      });
+      final decoded = await _rotateImageQuarterTurn(source);
       if (decoded == null) throw const FormatException('image decode failed');
       final preview = await _decodePreview(decoded);
       if (!mounted) {
@@ -780,18 +789,35 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
           l10n: l,
           image: preview,
           quality: _quality,
+          busy: _busy,
           onRotate: _rotateCrop,
           onAdjust: _adjustCrop,
           onRetake: () => Navigator.of(context).pop(),
           onCancel: () => Navigator.of(context).pop(),
           onConfirm: (corners) async {
-            setState(() => _stage = _Stage.processing);
-            final cropped = await perspectiveCrop(_upright ?? widget.bytes, [
-              for (final corner in corners)
-                math.Point<double>(corner.dx, corner.dy),
-            ]);
-            if (!mounted) return;
-            await _recognize(cropped.bytes);
+            setState(() {
+              _stage = _Stage.processing;
+              _error = null;
+            });
+            try {
+              final cropped = await perspectiveCrop(
+                _upright ?? widget.bytes,
+                [
+                  for (final corner in corners)
+                    math.Point<double>(corner.dx, corner.dy),
+                ],
+              );
+              if (!mounted) return;
+              await _recognize(cropped.bytes);
+            } catch (error) {
+              if (!mounted) return;
+              setState(() {
+                _stage = _Stage.crop;
+                _error = l.t(I18nKeys.ui_scanner_failed, {
+                  'error': '$error',
+                });
+              });
+            }
           },
         );
       case _Stage.processing:
@@ -821,6 +847,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
           message: _error ?? l.t(I18nKeys.scan_result_not_found),
           onRetry: () => Navigator.of(context).pop(),
           onCropAgain: _cropAgain,
+          showCropAgain: widget.allowCrop,
           onManual: () => setState(() {
             _manualReturn = _Stage.failed;
             _stage = _Stage.manual;

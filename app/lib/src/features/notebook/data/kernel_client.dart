@@ -319,12 +319,13 @@ class NativeKernelClient implements KernelClient {
       _fromSolveResult(result, action: 'matrix', kind: 'matrix');
 
   static String _matrixText(String text) {
-    var value = text;
+    var value = text.trim();
     value = value.replaceAll('[[', '').replaceAll(']]', '');
-    value = value
-        .replaceAll('],[', ';')
-        .replaceAll('], [', ';')
-        .replaceAll('][', ';');
+    // A row ends at `]` followed by another `[` (optionally across a comma,
+    // spaces or a line break). Convert that boundary before dropping the
+    // brackets so a pasted multi-line matrix keeps its row breaks.
+    value = value.replaceAll(RegExp(r'\]\s*,?\s*\['), ';');
+    value = value.replaceAll(RegExp(r'[\r\n]+'), ';');
     value = value.replaceAll('[', '').replaceAll(']', '');
     return value.trim();
   }

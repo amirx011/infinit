@@ -115,16 +115,23 @@ class _DesktopViewportState extends State<DesktopViewport>
     _dx = 0;
   }
 
+  /// Captures the pinch baseline for the current first two pointers.
+  ///
+  /// Called whenever the pair changes (second pointer down, or a third
+  /// pointer lifting and leaving a different pair) so the zoom never jumps
+  /// against a stale distance or focal point from the old pair.
+  void _capturePinchBaseline() {
+    final points = _pointers.values.take(2).toList();
+    _startFocal = (points[0] + points[1]) / 2;
+    _startDistance = (points[0] - points[1]).distance;
+    _startZoom = _zoom;
+    _startDx = _dx;
+  }
+
   void _onPointerDown(PointerDownEvent event) {
     if (!widget.enabled) return;
     _pointers[event.pointer] = event.localPosition;
-    if (_pointers.length == 2) {
-      final points = _pointers.values.take(2).toList();
-      _startFocal = (points[0] + points[1]) / 2;
-      _startDistance = (points[0] - points[1]).distance;
-      _startZoom = _zoom;
-      _startDx = _dx;
-    }
+    if (_pointers.length == 2) _capturePinchBaseline();
   }
 
   void _onPointerMove(
@@ -158,7 +165,11 @@ class _DesktopViewportState extends State<DesktopViewport>
 
   void _onPointerRelease(PointerEvent event) {
     _pointers.remove(event.pointer);
-    if (_pointers.length < 2) _startDistance = 0;
+    if (_pointers.length < 2) {
+      _startDistance = 0;
+    } else if (_pointers.length == 2) {
+      _capturePinchBaseline();
+    }
   }
 
   void _zoomTo(double target, Size size, double width, double fit) {

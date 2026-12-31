@@ -89,7 +89,7 @@ class _TaylorPageState extends State<TaylorPage> {
     }
     final text = _input.text.trim();
     final center = double.tryParse(_center.text.trim().replaceAll('−', '-'));
-    if (text.isEmpty || center == null) {
+    if (text.isEmpty || center == null || !center.isFinite) {
       setState(
         () => _error = l.t(I18nKeys.ui_enter_a_function_and_a_numeric_centre_a),
       );
@@ -178,7 +178,13 @@ class _TaylorPageState extends State<TaylorPage> {
                           for (var i = 0; i <= 12; i++)
                             DropdownMenuItem(value: i, child: Text('$i')),
                         ],
-                        onChanged: (v) => setState(() => _order = v ?? 4),
+                        onChanged: (v) {
+                          setState(() {
+                            _order = v ?? 4;
+                            _result = null;
+                            _error = null;
+                          });
+                        },
                       ),
                     ),
                   ),
@@ -189,6 +195,7 @@ class _TaylorPageState extends State<TaylorPage> {
                 examples: _examples,
                 l10n: l,
                 onPick: (ex) {
+                  if (_busy) return;
                   _input.text = ex;
                   _run();
                 },

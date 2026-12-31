@@ -280,6 +280,9 @@ extension _RequestOrchestratorPipeline on RequestOrchestrator {
           await for (final token in provider.stream(
             prompt,
             systemPrompt: OrchestratorContext.systemPrompt,
+            maxTokens: route.maxOutputTokens,
+            enableThinking: route.enableThinking,
+            maxThinkTokens: route.maxThinkTokens,
           )) {
             _check(state);
             if (token.isEmpty) continue;

@@ -9,6 +9,8 @@ import 'core_job.dart';
 import 'core_native_api.dart';
 import 'core_worker.dart';
 
+typedef CoreWorkerEntry = Future<void> Function(Map<String, dynamic> args);
+
 /// Persistent, capped pool of worker isolates serving core bridge calls.
 class CoreWorkerPool {
   CoreWorkerPool({
@@ -17,7 +19,9 @@ class CoreWorkerPool {
     required this.defaultTimeout,
     required this.native,
     required this.createToken,
-  }) {
+    CoreWorkerEntry? workerEntry,
+    this.shutdownTimeout = const Duration(seconds: 2),
+  }) : workerEntry = workerEntry ?? coreWorkerEntry {
     if (maxConcurrentWorkers < 1) {
       throw ArgumentError.value(
         maxConcurrentWorkers,
@@ -32,13 +36,22 @@ class CoreWorkerPool {
         'must be positive',
       );
     }
+    if (shutdownTimeout <= Duration.zero) {
+      throw ArgumentError.value(
+        shutdownTimeout,
+        'shutdownTimeout',
+        'must be positive',
+      );
+    }
   }
 
   final String libraryPath;
   final int maxConcurrentWorkers;
   final Duration defaultTimeout;
+  final Duration shutdownTimeout;
   final CoreNativeTokenApi native;
   final CoreCancelToken Function() createToken;
+  final CoreWorkerEntry workerEntry;
   final Queue<CoreJob> _queue = Queue<CoreJob>();
   final List<CoreWorker> _workers = [];
   final List<CoreWorker> _idle = [];
@@ -47,6 +60,7 @@ class CoreWorkerPool {
   int _spawnedWorkerCount = 0;
   int _maxObservedConcurrency = 0;
   bool _disposed = false;
+  Future<void>? _disposeFuture;
 
   int get spawnedWorkerCount => _spawnedWorkerCount;
   int get activeWorkerCount => _workers.where((worker) => worker.alive).length;
@@ -139,21 +153,41 @@ class CoreWorkerPool {
     final receive = ReceivePort();
     final worker = CoreWorker(receive);
     _workers.add(worker);
-    _spawnedWorkerCount++;
+    final workerId = ++_spawnedWorkerCount;
     receive.listen((message) => _onWorkerMessage(worker, message));
     Isolate.spawn<Map<String, dynamic>>(
-          coreWorkerEntry,
-          {'libraryPath': libraryPath, 'mainPort': receive.sendPort},
+          workerEntry,
+          {
+            'libraryPath': libraryPath,
+            'mainPort': receive.sendPort,
+            'workerId': workerId,
+          },
           onError: receive.sendPort,
           onExit: receive.sendPort,
           errorsAreFatal: true,
         )
         .then((isolate) {
+          if (!worker.alive || (_disposed && !worker.ready)) {
+            try {
+              isolate.kill(priority: Isolate.immediate);
+            } catch (_) {}
+            return;
+          }
           worker.isolate = isolate;
         })
         .catchError((Object error) {
           _failWorker(worker, 'failed to start core worker isolate: $error');
         });
+  }
+
+  void _sendShutdown(CoreWorker worker) {
+    worker.stopping = true;
+    final port = worker.sendPort;
+    if (port == null || worker.shutdownSent) return;
+    worker.shutdownSent = true;
+    try {
+      port.send({'type': 'shutdown'});
+    } catch (_) {}
   }
 
   void _dispatch(CoreWorker worker, CoreJob job) {
@@ -212,8 +246,7 @@ class CoreWorkerPool {
       worker.sendPort = port;
       worker.ready = true;
       if (_disposed) {
-        worker.stopping = true;
-        worker.sendPort?.send({'type': 'shutdown'});
+        _sendShutdown(worker);
       } else {
         _idle.add(worker);
         _pump();
@@ -286,8 +319,7 @@ class CoreWorkerPool {
   void _releaseWorker(CoreWorker worker) {
     if (!worker.alive) return;
     if (_disposed || worker.stopping) {
-      worker.stopping = true;
-      worker.sendPort?.send({'type': 'shutdown'});
+      _sendShutdown(worker);
     } else {
       _idle.add(worker);
       _pump();
@@ -387,8 +419,9 @@ class CoreWorkerPool {
     } catch (_) {
       // Port may already be closed.
     }
+    worker.markExited();
     if (!_disposed) {
-      if (!wasReady) {
+      if (!wasReady && _workers.isEmpty) {
         _failAllQueued(CoreBridgeUnavailable(error));
       } else {
         _pump();
@@ -398,6 +431,7 @@ class CoreWorkerPool {
 
   void _onWorkerExit(CoreWorker worker) {
     if (!worker.alive) {
+      worker.markExited();
       try {
         worker.receivePort.close();
       } catch (_) {
@@ -428,6 +462,7 @@ class CoreWorkerPool {
     } catch (_) {
       // Port may already be closed.
     }
+    worker.markExited();
     if (!_disposed) _pump();
   }
 
@@ -441,27 +476,71 @@ class CoreWorkerPool {
     }
   }
 
-  Future<void> dispose() async {
-    if (_disposed) return;
+  Future<void> dispose() {
+    if (_disposeFuture != null) return _disposeFuture!;
     _disposed = true;
-    _failAllQueued(const CoreBridgeUnavailable('CoreBridge has been disposed'));
+    return _disposeFuture = _disposeInternal();
+  }
+
+  Future<void> _disposeInternal() async {
+    const disposed = CoreBridgeUnavailable('CoreBridge has been disposed');
+    _failAllQueued(disposed);
     for (final job in _jobs.values.toList()) {
       if (!job.finished) {
         _detachJob(job);
         native.cancel(job.token.nativePointer);
         job.finished = true;
+        if (!job.dispatched) _finishJob(job);
         if (!job.completer.isCompleted) {
-          job.completer.completeError(
-            const CoreBridgeUnavailable('CoreBridge has been disposed'),
-          );
+          job.completer.completeError(disposed);
         }
       }
     }
-    for (final worker in _workers.toList()) {
+    final workers = _workers.toList();
+    final waiting = <CoreWorker>[];
+    for (final worker in workers) {
       worker.stopping = true;
-      if (worker.ready && worker.current == null) {
-        worker.sendPort?.send({'type': 'shutdown'});
+      if (!worker.ready) {
+        // No request can be executing before the handshake completes.
+        _forceStopWorker(worker);
+        continue;
+      }
+      _sendShutdown(worker);
+      if (worker.current == null) {
+        _forceStopWorker(worker);
+      } else {
+        waiting.add(worker);
       }
     }
+    if (waiting.isEmpty) return;
+    try {
+      await Future.wait(
+        waiting.map((worker) => worker.exited.future),
+      ).timeout(shutdownTimeout);
+    } on TimeoutException {
+      // A stuck worker gets a bounded grace period.  Dispatched jobs keep
+      // their native token reference until a worker response or confirmed
+      // isolate exit; forcibly releasing it could race the native call.
+      for (final worker in waiting) {
+        if (worker.alive) _forceStopWorker(worker);
+      }
+    }
+  }
+
+  void _forceStopWorker(CoreWorker worker) {
+    if (!worker.alive) {
+      worker.markExited();
+      return;
+    }
+    worker.alive = false;
+    _workers.remove(worker);
+    _idle.remove(worker);
+    try {
+      worker.isolate?.kill(priority: Isolate.immediate);
+    } catch (_) {}
+    try {
+      worker.receivePort.close();
+    } catch (_) {}
+    worker.markExited();
   }
 }

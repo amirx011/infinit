@@ -29,6 +29,26 @@ class EngineUnavailable implements Exception {
   String toString() => message;
 }
 
+/// Encodes a request for the native engine, refusing non-finite numbers before
+/// `jsonEncode` can throw a raw [JsonUnsupportedObjectError] across the page.
+String _encodeRequest(Map<String, dynamic> request) {
+  if (!_hasOnlyFiniteNumbers(request)) {
+    throw EngineUnavailable('the request contains a non-finite number');
+  }
+  try {
+    return jsonEncode(request);
+  } on JsonUnsupportedObjectError {
+    throw EngineUnavailable('the request could not be encoded');
+  }
+}
+
+bool _hasOnlyFiniteNumbers(Object? value) {
+  if (value is num) return value.isFinite;
+  if (value is Map) return value.values.every(_hasOnlyFiniteNumbers);
+  if (value is Iterable) return value.every(_hasOnlyFiniteNumbers);
+  return true;
+}
+
 /// The computation ran past [NativeEngine.timeout] and was abandoned.
 class EngineTimeout extends EngineUnavailable {
   EngineTimeout(super.message);
@@ -406,7 +426,7 @@ class NativeEngine {
   /// Synchronous call kept for CLI/tests and for callers that already run on a
   /// worker isolate. UI code should prefer [solveAsync].
   SolveResult solve(Map<String, dynamic> request) {
-    final requestPtr = jsonEncode(request).toNativeUtf8();
+    final requestPtr = _encodeRequest(request).toNativeUtf8();
     Pointer<Utf8> responsePtr = nullptr;
     try {
       responsePtr = _solve(requestPtr);
@@ -519,7 +539,7 @@ class NativeEngine {
   Future<SolveResult> solveAsync(Map<String, dynamic> request) async {
     final payload = <String, String>{
       'library': libraryPath,
-      'request': jsonEncode(request),
+      'request': _encodeRequest(request),
     };
     final cancel = Completer<void>();
     _cancellations.add(cancel);
@@ -595,7 +615,7 @@ class NativeEngine {
     required String mode,
     Map<String, dynamic>? env,
   }) async {
-    final request = jsonEncode({
+    final request = _encodeRequest({
       'expression': input,
       'action': 'auto',
       'mode': mode,
@@ -1263,7 +1283,7 @@ class NativeEngine {
   Future<Map<String, dynamic>> _graphAsync(Map<String, dynamic> request) async {
     final payload = <String, String>{
       'library': libraryPath,
-      'request': jsonEncode(request),
+      'request': _encodeRequest(request),
     };
     final cancel = Completer<void>();
     _cancellations.add(cancel);

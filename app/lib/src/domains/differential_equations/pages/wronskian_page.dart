@@ -127,6 +127,7 @@ class _WronskianPageState extends State<WronskianPage> {
   }
 
   void _loadExample(List<String> fns) {
+    if (_busy) return;
     setState(() {
       for (final c in _functions) {
         c.dispose();

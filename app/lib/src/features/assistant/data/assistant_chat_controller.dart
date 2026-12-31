@@ -87,6 +87,7 @@ class AssistantChatController extends ChangeNotifier {
   bool _initialized = false;
   bool _busy = false;
   bool _disposed = false;
+  bool _cancelRequested = false;
   int _messageCounter = 0;
   String? _sessionId;
   String _sessionTitle = '';
@@ -161,6 +162,10 @@ class AssistantChatController extends ChangeNotifier {
   /// The previous conversation stays in local history; only the active pointer
   /// moves so a restart also opens the fresh thread.
   Future<void> startNewConversation() async {
+    if (_disposed) return;
+    // Let the persisted session finish loading first; otherwise initialize
+    // could restore the old session after this method has already cleared it.
+    await initialize();
     if (_disposed || _busy) return;
     _messages.clear();
     _messageIds.clear();
@@ -295,159 +300,204 @@ class AssistantChatController extends ChangeNotifier {
   }) async {
     final text = rawText.trim();
     if (text.isEmpty || _busy || _disposed) return;
-    await initialize();
-    if (_disposed) return;
+    // Claim the turn before the first await so a second send during
+    // initialization cannot start a concurrent turn.
     _busy = true;
-    final sessionId = _sessionId ??= _newSessionId();
-    final requestId = _newMessageId('req');
-    if (_sessionTitle.isEmpty) _sessionTitle = _titleFor(text);
-    final user = AssistantChatMessage(
-      role: AssistantRole.user,
-      text: text,
-      sessionId: sessionId,
-      requestId: requestId,
-    );
-    final assistant = AssistantChatMessage(
-      role: AssistantRole.assistant,
-      text: '',
-      sessionId: sessionId,
-      requestId: requestId,
-      streaming: true,
-    );
-    final userId = _newMessageId('msg');
-    final assistantId = _newMessageId('msg');
-    _messageIds[user] = userId;
-    _messageIds[assistant] = assistantId;
-    _messages
-      ..add(user)
-      ..add(assistant);
+    _cancelRequested = false;
     if (!_disposed) notifyListeners();
 
-    if (_persistence != null && _privacy.storeHistoryEnabled) {
-      try {
-        await _persistence.saveTurnStart(
-          sessionId: sessionId,
-          title: _sessionTitle,
-          messageId: userId,
-          content: user.text,
-          createdAt: user.createdAt.toIso8601String(),
-          metadata: user.toMetadata(),
-        );
-      } catch (error) {
-        debugPrint('Infinit assistant: user message save failed: $error');
-      }
-    }
-
-    final retriever = await _ensureKnowledgeRetriever();
-    final reader = _ensureCoreReader();
-    final verifier = reader == null ? null : _ensureVerificationEngine();
-    final provider = _buildLocalProvider();
-    if (_disposed) return;
-    final orchestrator = RequestOrchestrator(
-      coreReader: reader,
-      verificationEngine: verifier,
-      knowledgeRetriever: retriever,
-      modelProvider: provider,
-      privacyGate: _gate,
-    );
-    _activeOrchestrator = orchestrator;
-    ConfidenceLabel? confidence;
+    AssistantChatMessage? assistant;
+    String? assistantId;
+    String? sessionId;
+    String? requestId;
     try {
-      await for (final event in orchestrator.run(
-        AssistantRequest(
-          text: text,
-          requestId: requestId,
-          sessionId: sessionId,
-          locale: locale,
-          context: context,
-          options: {'offline': true, ...options},
-        ),
-      )) {
-        if (_disposed) break;
-        switch (event) {
-          case CoreCardEvent():
-            assistant.coreCard = event.card;
-            assistant.coreResult = event.read.rawResult;
-            notifyListeners();
-          case SourcesEvent():
-            assistant.citations = event.citations;
-            notifyListeners();
-          case ModelTextDeltaEvent():
-            assistant.text += event.delta;
-            notifyListeners();
-          case VerificationEvent():
-            assistant.verification = event.verification;
-            assistant.verificationMismatch = event.mismatch;
-            assistant.correctionText = event.correctedText;
-            if (event.mismatch &&
-                event.correctedText != null &&
-                event.correctedText!.trim().isNotEmpty) {
-              assistant.text = event.correctedText!;
-            }
-            notifyListeners();
-          case ConfidenceEvent():
-            confidence = event.decision.label;
-            assistant.confidence = confidence;
-            notifyListeners();
-          case OrchestratorResponseEvent():
-            final response = event.response;
-            assistant.status = response.status;
-            assistant.text = response.text;
-            assistant.coreCard ??= response.core;
-            assistant.verification = response.verification;
-            assistant.verificationMismatch =
-                response.verification?.status == VerificationStatus.mismatch ||
-                assistant.verificationMismatch;
-            assistant.confidence = confidence ?? assistant.confidence;
-            assistant.citations = response.citations;
-            assistant.warnings = response.warnings;
-            assistant.errorCode = _errorKeyFor(response);
-            assistant.requestId = response.requestId;
-            notifyListeners();
-          default:
-            break;
-        }
-      }
-    } catch (error) {
-      assistant.status = AssistantStatus.error;
-      assistant.errorCode = error is LlmException
-          ? error.code
-          : error is ModelProviderException
-          ? _errorKeyForCode(error.code)
-          : I18nKeys.assistant_err_internal;
-      debugPrint('Infinit assistant: turn failed: $error');
-    } finally {
-      _activeOrchestrator = null;
-      assistant.status ??= AssistantStatus.error;
-      assistant.streaming = false;
+      await initialize();
+      if (_disposed) return;
+      sessionId = _sessionId ??= _newSessionId();
+      requestId = _newMessageId('req');
+      if (_sessionTitle.isEmpty) _sessionTitle = _titleFor(text);
+      final user = AssistantChatMessage(
+        role: AssistantRole.user,
+        text: text,
+        sessionId: sessionId,
+        requestId: requestId,
+      );
+      final assistantMessage = AssistantChatMessage(
+        role: AssistantRole.assistant,
+        text: '',
+        sessionId: sessionId,
+        requestId: requestId,
+        streaming: true,
+      );
+      assistant = assistantMessage;
+      final userId = _newMessageId('msg');
+      assistantId = _newMessageId('msg');
+      _messageIds[user] = userId;
+      _messageIds[assistantMessage] = assistantId;
+      _messages
+        ..add(user)
+        ..add(assistantMessage);
       if (!_disposed) notifyListeners();
+
       if (_persistence != null && _privacy.storeHistoryEnabled) {
-        final verification = assistant.verification;
         try {
-          await _persistence.saveTurnEnd(
+          await _persistence.saveTurnStart(
             sessionId: sessionId,
-            messageId: assistantId,
-            content: assistant.text,
-            createdAt: assistant.createdAt.toIso8601String(),
-            metadata: assistant.toMetadata(),
-            requestId: requestId,
-            verification: verification?.toJson(),
-            verificationStatusIndex: verification?.status.index,
-            evidenceComplete: verification?.isVerified,
-            confidenceLabelIndex: assistant.confidence?.index,
+            title: _sessionTitle,
+            messageId: userId,
+            content: user.text,
+            createdAt: user.createdAt.toIso8601String(),
+            metadata: user.toMetadata(),
           );
         } catch (error) {
-          debugPrint(
-            'Infinit assistant: assistant message save failed: $error',
-          );
+          debugPrint('Infinit assistant: user message save failed: $error');
+        }
+      }
+      if (_disposed) return;
+      if (_cancelRequested) {
+        _markCancelled(assistantMessage);
+        return;
+      }
+
+      final retriever = await _ensureKnowledgeRetriever();
+      if (_disposed) return;
+      if (_cancelRequested) {
+        _markCancelled(assistantMessage);
+        return;
+      }
+      final reader = _ensureCoreReader();
+      final verifier = reader == null ? null : _ensureVerificationEngine();
+      final provider = _buildLocalProvider();
+      if (_cancelRequested) {
+        _markCancelled(assistantMessage);
+        return;
+      }
+      final orchestrator = RequestOrchestrator(
+        coreReader: reader,
+        verificationEngine: verifier,
+        knowledgeRetriever: retriever,
+        modelProvider: provider,
+        privacyGate: _gate,
+      );
+      _activeOrchestrator = orchestrator;
+      ConfidenceLabel? confidence;
+      try {
+        await for (final event in orchestrator.run(
+          AssistantRequest(
+            text: text,
+            requestId: requestId,
+            sessionId: sessionId,
+            locale: locale,
+            context: context,
+            options: {'offline': true, ...options},
+          ),
+        )) {
+          if (_disposed) break;
+          switch (event) {
+            case CoreCardEvent():
+              assistantMessage.coreCard = event.card;
+              assistantMessage.coreResult = event.read.rawResult;
+              notifyListeners();
+            case SourcesEvent():
+              assistantMessage.citations = event.citations;
+              notifyListeners();
+            case ModelTextDeltaEvent():
+              assistantMessage.text += event.delta;
+              notifyListeners();
+            case VerificationEvent():
+              assistantMessage.verification = event.verification;
+              assistantMessage.verificationMismatch = event.mismatch;
+              assistantMessage.correctionText = event.correctedText;
+              if (event.mismatch &&
+                  event.correctedText != null &&
+                  event.correctedText!.trim().isNotEmpty) {
+                assistantMessage.text = event.correctedText!;
+              }
+              notifyListeners();
+            case ConfidenceEvent():
+              confidence = event.decision.label;
+              assistantMessage.confidence = confidence;
+              notifyListeners();
+            case OrchestratorResponseEvent():
+              final response = event.response;
+              assistantMessage.status = response.status;
+              assistantMessage.text = response.text;
+              assistantMessage.coreCard ??= response.core;
+              assistantMessage.verification = response.verification;
+              assistantMessage.verificationMismatch =
+                  response.verification?.status ==
+                      VerificationStatus.mismatch ||
+                  assistantMessage.verificationMismatch;
+              assistantMessage.confidence = confidence ?? assistantMessage.confidence;
+              assistantMessage.citations = response.citations;
+              assistantMessage.warnings = response.warnings;
+              assistantMessage.errorCode = _errorKeyFor(response);
+              assistantMessage.requestId = response.requestId;
+              notifyListeners();
+            default:
+              break;
+          }
+        }
+      } catch (error) {
+        assistantMessage.status = AssistantStatus.error;
+        assistantMessage.errorCode = error is LlmException
+            ? error.code
+            : error is ModelProviderException
+            ? _errorKeyForCode(error.code)
+            : I18nKeys.assistant_err_internal;
+        debugPrint('Infinit assistant: turn failed: $error');
+      } finally {
+        if (identical(_activeOrchestrator, orchestrator)) {
+          _activeOrchestrator = null;
+        }
+      }
+    } finally {
+      _activeOrchestrator = null;
+      final message = assistant;
+      if (message != null) {
+        message.status ??= AssistantStatus.error;
+        message.streaming = false;
+        if (!_disposed) notifyListeners();
+        if (_persistence != null &&
+            _privacy.storeHistoryEnabled &&
+            sessionId != null &&
+            assistantId != null) {
+          final verification = message.verification;
+          try {
+            await _persistence.saveTurnEnd(
+              sessionId: sessionId,
+              messageId: assistantId,
+              content: message.text,
+              createdAt: message.createdAt.toIso8601String(),
+              metadata: message.toMetadata(),
+              requestId: requestId,
+              verification: verification?.toJson(),
+              verificationStatusIndex: verification?.status.index,
+              evidenceComplete: verification?.isVerified,
+              confidenceLabelIndex: message.confidence?.index,
+            );
+          } catch (error) {
+            debugPrint(
+              'Infinit assistant: assistant message save failed: $error',
+            );
+          }
         }
       }
       _busy = false;
+      _cancelRequested = false;
       if (!_disposed) notifyListeners();
     }
   }
 
+  void _markCancelled(AssistantChatMessage assistant) {
+    assistant.status = AssistantStatus.error;
+    assistant.errorCode = LlmException.cancelled;
+    assistant.warnings = const ['CANCELLED'];
+    if (!_disposed) notifyListeners();
+  }
+
   Future<void> cancel() async {
+    _cancelRequested = true;
     try {
       await _activeOrchestrator?.cancel();
     } catch (_) {}

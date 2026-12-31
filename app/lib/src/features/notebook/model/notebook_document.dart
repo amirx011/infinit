@@ -75,6 +75,7 @@ class NotebookOutput {
     );
     final rawResult = json['result'];
     final rawStamp = json['stamp'];
+    final stampVersion = rawStamp is Map ? rawStamp['version'] : null;
     return NotebookOutput._(
       kind: kind,
       result: rawResult is Map
@@ -91,7 +92,7 @@ class NotebookOutput {
           : const [],
       stamp: rawStamp is Map
           ? EnvironmentStamp(
-              version: (rawStamp['version'] as num?)?.toInt() ?? 0,
+              version: stampVersion is num ? stampVersion.toInt() : 0,
               digest: (rawStamp['digest'] ?? '').toString(),
             )
           : null,
@@ -166,6 +167,13 @@ class NotebookCell {
   factory NotebookCell.fromJson(Map<String, dynamic> json) {
     final rawOutputs = json['outputs'];
     final rawStamp = json['stamp'];
+    final rawRevision = json['source_revision'];
+    final rawExecutionCount = json['execution_count'];
+    final stampVersion = rawStamp is Map ? rawStamp['version'] : null;
+    final restoredState = NotebookCellState.values.firstWhere(
+      (value) => value.name == json['state'],
+      orElse: () => NotebookCellState.idle,
+    );
     return NotebookCell(
       id: (json['id'] ?? '').toString(),
       kind: NotebookCellKind.values.firstWhere(
@@ -173,8 +181,10 @@ class NotebookCell {
         orElse: () => NotebookCellKind.code,
       ),
       source: (json['source'] ?? '').toString(),
-      sourceRevision: (json['source_revision'] as num?)?.toInt() ?? 0,
-      executionCount: (json['execution_count'] as num?)?.toInt(),
+      sourceRevision: rawRevision is num ? rawRevision.toInt() : 0,
+      executionCount: rawExecutionCount is num
+          ? rawExecutionCount.toInt()
+          : null,
       outputs: rawOutputs is List
           ? [
               for (final output in rawOutputs)
@@ -185,13 +195,16 @@ class NotebookCell {
                   }),
             ]
           : const [],
-      state: NotebookCellState.values.firstWhere(
-        (value) => value.name == json['state'],
-        orElse: () => NotebookCellState.idle,
-      ),
+      // A persisted document has no live execution behind it. Treating a
+      // saved `running`/`queued` state as active would leave the restored
+      // notebook permanently busy and block Run, Run all and Restart.
+      state: restoredState == NotebookCellState.running ||
+              restoredState == NotebookCellState.queued
+          ? NotebookCellState.idle
+          : restoredState,
       producedUnder: rawStamp is Map
           ? EnvironmentStamp(
-              version: (rawStamp['version'] as num?)?.toInt() ?? 0,
+              version: stampVersion is num ? stampVersion.toInt() : 0,
               digest: (rawStamp['digest'] ?? '').toString(),
             )
           : null,
@@ -335,19 +348,52 @@ class NotebookDocument {
 
   factory NotebookDocument.fromJson(Map<String, dynamic> json) {
     final rawCells = json['cells'];
+    final rawRevision = json['revision'];
+    final rawList = <Map<String, dynamic>>[
+      if (rawCells is List)
+        for (final cell in rawCells)
+          if (cell is Map)
+            {
+              for (final entry in cell.entries)
+                entry.key.toString(): entry.value,
+            },
+    ];
+    // Persisted or imported data must never produce two cells with the same
+    // id (duplicate widgets and ambiguous edits) or an empty id.
+    final usedIds = <String>{
+      for (final cell in rawList)
+        if (cell['id'] is String &&
+            (cell['id'] as String).trim().isNotEmpty)
+          cell['id'] as String,
+    };
+    final seenIds = <String>{};
+    var nextId = 1;
+    String freshId() {
+      while (usedIds.contains('c$nextId')) {
+        nextId++;
+      }
+      final id = 'c$nextId';
+      usedIds.add(id);
+      nextId++;
+      return id;
+    }
+
+    final cells = <NotebookCell>[];
+    for (final cell in rawList) {
+      final rawId = cell['id'];
+      if (rawId is! String ||
+          rawId.trim().isEmpty ||
+          !seenIds.add(rawId)) {
+        final id = freshId();
+        cell['id'] = id;
+        seenIds.add(id);
+      }
+      cells.add(NotebookCell.fromJson(cell));
+    }
     final document = NotebookDocument(
       schema: (json['schema'] ?? schemaVersion).toString(),
-      revision: (json['revision'] as num?)?.toInt() ?? 0,
-      cells: rawCells is List
-          ? [
-              for (final cell in rawCells)
-                if (cell is Map)
-                  NotebookCell.fromJson({
-                    for (final entry in cell.entries)
-                      entry.key.toString(): entry.value,
-                  }),
-            ]
-          : [],
+      revision: rawRevision is num ? rawRevision.toInt() : 0,
+      cells: cells,
       metadata: json['metadata'] is Map
           ? {
               for (final entry in (json['metadata'] as Map).entries)

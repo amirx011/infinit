@@ -3,6 +3,7 @@
 // eraser. The board reads ink through the recognizer and has no alternative
 // sheet of its own; those live on the review screen.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
@@ -180,6 +181,56 @@ void main() {
     // A draft saved moments ago belongs to this session and needs no banner.
     await pumpWith(draft(DateTime.now().millisecondsSinceEpoch));
     expect(find.text(l10n.t('scan.board.resumed')), findsNothing);
+  });
+
+  testWidgets('a malformed draft does not crash or drop valid ink', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    final store = _RecordingBoardStore(
+      initial: {
+        'width': 'wide',
+        'height': true,
+        'savedAt': 'yesterday',
+        'strokes': [
+          null,
+          ['bad', 2],
+          [1, 'bad'],
+          [
+            ['bad', 2],
+            [1, 'bad'],
+            [12, 34],
+          ],
+        ],
+        'typed': [
+          {'text': 'π', 'x': 'bad', 'y': null},
+          {'text': 9, 'x': 1, 'y': 2},
+        ],
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: HandwritingBoardPage(l10n: l10n, store: store),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text(l10n.t('scan.board.resumed')), findsOneWidget);
+
+    await tester.tap(find.byType(OutlinedButton).at(3));
+    await tester.pump(const Duration(milliseconds: 800));
+    final saved = store.saves.last;
+    final strokes = saved['strokes'] as List;
+    expect(strokes, hasLength(1));
+    expect(strokes.single as List, hasLength(1));
+    final typed = (saved['typed'] as List).cast<Map>();
+    expect(typed, hasLength(2));
   });
 
   testWidgets('a typed symbol joins the ink instead of a fixed corner', (
@@ -449,6 +500,153 @@ void main() {
     saved = store.saves.last;
     expect(saved['strokes'], hasLength(1));
     expect(saved['typed'], hasLength(1));
+  });
+
+  testWidgets('typed undo survives a board resize', (tester) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    final store = _RecordingBoardStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: HandwritingBoardPage(l10n: l10n, store: store),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    // π joins the board, then the viewport changes and rescales the symbol.
+    await tester.tap(find.byType(OutlinedButton).at(3));
+    await tester.pump();
+    tester.view.physicalSize = const Size(1000, 700);
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.byTooltip(l10n.t('scan.board_undo')));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(store.saves.last['typed'], isEmpty);
+
+    await tester.tap(find.byTooltip(l10n.t('scan.board_redo')));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(store.saves.last['typed'], hasLength(1));
+  });
+
+  testWidgets('redo after a board resize restores the scaled stroke', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final l10n = const L10n(Locale('en'));
+    final store = _RecordingBoardStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: HandwritingBoardPage(l10n: l10n, store: store),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    final canvas = find.byWidgetPredicate(
+      (widget) =>
+          widget is CustomPaint &&
+          '${widget.painter.runtimeType}' == '_InkPainter',
+    );
+    await tester.drag(canvas, const Offset(80, 60));
+    await tester.pump(const Duration(milliseconds: 800));
+
+    final before = store.saves.last;
+    final oldWidth = (before['width'] as num).toDouble();
+    final oldHeight = (before['height'] as num).toDouble();
+    final oldStroke = ((before['strokes'] as List).single as List)
+        .map((p) => Offset((p[0] as num).toDouble(), (p[1] as num).toDouble()))
+        .toList();
+    expect(oldStroke, isNotEmpty);
+
+    await tester.tap(find.byTooltip(l10n.t('scan.board_undo')));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(store.saves.last['strokes'], isEmpty);
+
+    // Rotate/resize the board while the stroke is sitting in the redo stack.
+    tester.view.physicalSize = const Size(1000, 700);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.byTooltip(l10n.t('scan.board_redo')));
+    await tester.pump(const Duration(milliseconds: 800));
+    final after = store.saves.last;
+    final newWidth = (after['width'] as num).toDouble();
+    final newHeight = (after['height'] as num).toDouble();
+    expect(newWidth, greaterThan(oldWidth + 100));
+    final redone = ((after['strokes'] as List).single as List)
+        .map((p) => Offset((p[0] as num).toDouble(), (p[1] as num).toDouble()))
+        .toList();
+    expect(redone, hasLength(oldStroke.length));
+
+    final scale = math.min(newWidth / oldWidth, newHeight / oldHeight);
+    final dx = (newWidth - oldWidth * scale) / 2;
+    final dy = (newHeight - oldHeight * scale) / 2;
+    for (var i = 0; i < oldStroke.length; i++) {
+      final expected = oldStroke[i] * scale + Offset(dx, dy);
+      // Saved snapshots round coordinates, so allow the rounding drift while
+      // still catching an unscaled pre-resize position.
+      expect(redone[i].dx, closeTo(expected.dx, 2.0));
+      expect(redone[i].dy, closeTo(expected.dy, 2.0));
+    }
+  });
+
+  testWidgets('using the board twice does not pop the underlying route', (
+    tester,
+  ) async {
+    final l10n = const L10n(Locale('en'));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => HandwritingBoardPage(
+                      l10n: l10n,
+                      debugInk: const [
+                        [Offset(100, 120), Offset(180, 200)],
+                      ],
+                    ),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text(l10n.t('scan.board_use')));
+      await tester.tap(
+        find.text(l10n.t('scan.board_use')),
+        warnIfMissed: false,
+      );
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.text('open'), findsOneWidget);
+    expect(find.text(l10n.t('scan.board_use')), findsNothing);
   });
 
   testWidgets('leaving the board flushes the pending autosave', (tester) async {

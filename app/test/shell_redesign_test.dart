@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/main.dart';
+import 'package:infinit/src/domains/calculus/pages/integral_page.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/models/library.dart';
@@ -341,6 +342,43 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('command palette pinned favorite restores its seed and fields', (
+    tester,
+  ) async {
+    _size(tester, 1280, 900);
+    final settings = await _settings();
+    await settings.toggleFavorite(
+      const LibraryEntry(
+        page: 6,
+        input: 'x^3',
+        answer: 'x^4/4',
+        at: 1,
+        fields: {'variable': 't', 'lower': '2', 'upper': '5'},
+      ),
+    );
+    await tester.pumpWidget(InfinitApp(settings: settings));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byKey(const ValueKey('sidebar-search')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'x^3');
+    await tester.pumpAndSettle();
+    final pinned = find.byKey(const ValueKey('command-palette-item-0'));
+    expect(pinned, findsOneWidget);
+    expect(
+      find.descendant(of: pinned, matching: find.text('x^3')),
+      findsOneWidget,
+    );
+    await tester.tap(pinned);
+    await tester.pumpAndSettle();
+
+    final page = tester.widget<IntegralPage>(find.byType(IntegralPage));
+    expect(page.initial?['integrand'], 'x^3');
+    expect(page.initial?['variable'], 't');
+    expect(page.initial?['lower'], '2');
+    expect(page.initial?['upper'], '5');
   });
 
   testWidgets('Persian shell keeps RTL sidebar and palette overflow-free', (

@@ -416,10 +416,19 @@ class ModelRegistryStore extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> updatePath(String id, String localPath) async {
+  Future<void> updatePath(
+    String id,
+    String localPath, {
+    int? sizeBytes,
+    int? minRamMb,
+  }) async {
     final current = _entries[id];
     if (current == null) return;
-    _entries[id] = current.copyWith(localPath: localPath);
+    _entries[id] = current.copyWith(
+      localPath: localPath,
+      sizeBytes: sizeBytes,
+      minRamMb: minRamMb,
+    );
     notifyListeners();
     await _persist();
   }

@@ -13,6 +13,8 @@ class _DrawerEntry {
     required this.label,
     this.hint,
     this.category = _PaletteCategory.tools,
+    this.seed,
+    this.fields,
   }) : children = const [];
 
   const _DrawerEntry.group({
@@ -21,7 +23,9 @@ class _DrawerEntry {
     required this.children,
     this.hint,
   }) : index = null,
-       category = _PaletteCategory.tools;
+       category = _PaletteCategory.tools,
+       seed = null,
+       fields = null;
 
   /// Destination page, null for a group.
   final int? index;
@@ -30,6 +34,10 @@ class _DrawerEntry {
   final String? hint;
   final List<_DrawerEntry> children;
   final _PaletteCategory category;
+
+  /// Problem restored when a pinned library entry is opened.
+  final String? seed;
+  final Map<String, String>? fields;
 
   bool get isGroup => index == null;
 }
