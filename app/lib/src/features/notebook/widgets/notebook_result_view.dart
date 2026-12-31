@@ -12,6 +12,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../controller/notebook_controller.dart';
 import '../model/kernel_result.dart';
 import '../model/notebook_session.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Samples y = f(x) over an explicit domain for the inline plot.
 typedef SampleCallback = Future<SampleResult?> Function(
@@ -124,7 +125,7 @@ class NotebookResultView extends StatelessWidget {
                       background: c.accentSoft,
                     ),
                   _ResultBadge(
-                    label: l10n.t(exact ? 'ui.method.exact' : 'ui.approximate'),
+                    label: l10n.t(exact ? I18nKeys.ui_method_exact : I18nKeys.ui_approximate),
                     color: exact ? c.success : c.warning,
                     background: exact ? c.successSoft : c.warningSoft,
                   ),
@@ -140,14 +141,14 @@ class NotebookResultView extends StatelessWidget {
                   if (copyText.isNotEmpty)
                     _QuickAction(
                       key: const ValueKey('notebook-result-copy'),
-                      tooltip: l10n.t('ui.copy'),
+                      tooltip: l10n.t(I18nKeys.ui_copy),
                       icon: Icons.copy_rounded,
                       onTap: () => _copyAnswer(context, copyText),
                     ),
                   if (assistant != null)
                     _QuickAction(
                       key: const ValueKey('notebook-result-explain'),
-                      tooltip: l10n.t('assistant.explain_with'),
+                      tooltip: l10n.t(I18nKeys.assistant_explain_with),
                       icon: Icons.psychology_alt_rounded,
                       onTap: () => assistant.onExplain(
                         AssistantExplainRequest(
@@ -193,7 +194,7 @@ class NotebookResultView extends StatelessWidget {
         if (set != null) ...[
           const SizedBox(height: 12),
           Text(
-            l10n.t('ui.notebook_solution_set'),
+            l10n.t(I18nKeys.ui_notebook_solution_set),
             style: theme.textTheme.bodySmall?.copyWith(
               color: c.muted,
               fontWeight: FontWeight.w600,
@@ -245,7 +246,7 @@ class NotebookResultView extends StatelessWidget {
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+        .showSnackBar(SnackBar(content: Text(l10n.t(I18nKeys.ui_copied))));
   }
 
   String _rootsLatex() {
@@ -317,7 +318,7 @@ class _ErrorBlock extends StatelessWidget {
         ? result.error
         : result.diagnosticCode.isNotEmpty
         ? result.diagnosticCode
-        : l10n.t('ui.engine_error');
+        : l10n.t(I18nKeys.ui_engine_error);
     final example = NotebookController.nearbyExample(source);
     return Container(
       padding: const EdgeInsets.all(OdeSpace.md),
@@ -363,7 +364,7 @@ class _ErrorBlock extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  l10n.t('ui.try_a_nearby_example', {'example': example}),
+                  l10n.t(I18nKeys.ui_try_a_nearby_example, {'example': example}),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: c.warning,
                     height: 1.45,
@@ -408,7 +409,7 @@ class _KernelStepsState extends State<_KernelSteps> {
               size: 18,
             ),
             label: Text(
-              '${l.t('ui.notebook_steps')} (${l.n(widget.steps.length)})',
+              '${l.t(I18nKeys.ui_notebook_steps)} (${l.n(widget.steps.length)})',
             ),
           ),
         ),
@@ -685,7 +686,7 @@ class _ResultPlotState extends State<_ResultPlot> {
         xmin >= xmax) {
       setState(() {
         _open = true;
-        _domainError = widget.l10n.t('error.bad_bounds');
+        _domainError = widget.l10n.t(I18nKeys.error_bad_bounds);
       });
       return null;
     }
@@ -817,7 +818,7 @@ class _ResultPlotState extends State<_ResultPlot> {
               size: 18,
             ),
             label: Text(
-              l.t(_open ? 'ui.notebook_hide_plot' : 'ui.notebook_plot'),
+              l.t(_open ? I18nKeys.ui_notebook_hide_plot : I18nKeys.ui_notebook_plot),
             ),
           ),
         ),
@@ -828,20 +829,20 @@ class _ResultPlotState extends State<_ResultPlot> {
               Expanded(
                 child: _domainField(
                   _xminInput,
-                  l.t('topic.critical_points.field.xmin.label'),
+                  l.t(I18nKeys.topic_critical_points_field_xmin_label),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _domainField(
                   _xmaxInput,
-                  l.t('topic.critical_points.field.xmax.label'),
+                  l.t(I18nKeys.topic_critical_points_field_xmax_label),
                 ),
               ),
               const SizedBox(width: 4),
               IconButton(
                 onPressed: _loading ? null : _load,
-                tooltip: l.t('ui.notebook_plot'),
+                tooltip: l.t(I18nKeys.ui_notebook_plot),
                 icon: const Icon(Icons.refresh_rounded, size: 20),
               ),
             ],
@@ -869,7 +870,7 @@ class _ResultPlotState extends State<_ResultPlot> {
           )
         else if (_open && _failed)
           Text(
-            l.t('ui.notebook_plot_unavailable'),
+            l.t(I18nKeys.ui_notebook_plot_unavailable),
             style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
           )
         else if (_open && curves != null && curves.isNotEmpty)
@@ -1001,17 +1002,17 @@ class _Actions extends StatelessWidget {
   (String, String)? _mapped(String action, String expression) {
     switch (action) {
       case 'simplify':
-        return (l10n.t('ui.simplified'), 'simplify($expression)');
+        return (l10n.t(I18nKeys.ui_simplified), 'simplify($expression)');
       case 'expand':
-        return (l10n.t('ui.expand'), 'expand($expression)');
+        return (l10n.t(I18nKeys.ui_expand), 'expand($expression)');
       case 'factor':
-        return (l10n.t('ui.factor'), 'factor($expression)');
+        return (l10n.t(I18nKeys.ui_factor), 'factor($expression)');
       case 'differentiate':
-        return (l10n.t('ui.derivative'), 'diff($expression, $variable)');
+        return (l10n.t(I18nKeys.ui_derivative), 'diff($expression, $variable)');
       case 'integrate':
-        return (l10n.t('ui.integral'), 'integral($expression, $variable)');
+        return (l10n.t(I18nKeys.ui_integral), 'integral($expression, $variable)');
       case 'solve':
-        return (l10n.t('ui.solve_for_zero'), '$expression = 0');
+        return (l10n.t(I18nKeys.ui_solve_for_zero), '$expression = 0');
       default:
         return null;
     }

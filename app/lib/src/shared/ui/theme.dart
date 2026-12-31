@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'breakpoints.dart';
 import 'design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Surface and semantic tokens for a palette's native light or dark mode.
 ///
@@ -77,7 +78,7 @@ class OdePalette {
 
   static const indigo = OdePalette(
     id: 'indigo',
-    labelKey: 'ui.palette.indigo',
+    labelKey: I18nKeys.ui_palette_indigo,
     brightness: Brightness.dark,
     nativeSurfaces: _charcoalSurfaces,
     darkAccent: Color(0xFF5993F7),
@@ -92,7 +93,7 @@ class OdePalette {
 
   static const catppuccin = OdePalette(
     id: 'catppuccin',
-    labelKey: 'ui.palette.catppuccin',
+    labelKey: I18nKeys.ui_palette_catppuccin,
     brightness: Brightness.dark,
     nativeSurfaces: _catppuccinSurfaces,
     darkAccent: Color(0xFF89B4FA),
@@ -107,7 +108,7 @@ class OdePalette {
 
   static const dracula = OdePalette(
     id: 'dracula',
-    labelKey: 'ui.palette.dracula',
+    labelKey: I18nKeys.ui_palette_dracula,
     brightness: Brightness.dark,
     nativeSurfaces: _draculaSurfaces,
     darkAccent: Color(0xFFCAA7FA),
@@ -122,7 +123,7 @@ class OdePalette {
 
   static const nord = OdePalette(
     id: 'nord',
-    labelKey: 'ui.palette.nord',
+    labelKey: I18nKeys.ui_palette_nord,
     brightness: Brightness.dark,
     nativeSurfaces: _nordSurfaces,
     darkAccent: Color(0xFF90C5D3),
@@ -137,7 +138,7 @@ class OdePalette {
 
   static const gruvbox = OdePalette(
     id: 'gruvbox',
-    labelKey: 'ui.palette.gruvbox',
+    labelKey: I18nKeys.ui_palette_gruvbox,
     brightness: Brightness.dark,
     nativeSurfaces: _gruvboxSurfaces,
     darkAccent: Color(0xFFFEA65E),
@@ -152,7 +153,7 @@ class OdePalette {
 
   static const tokyoNight = OdePalette(
     id: 'tokyo_night',
-    labelKey: 'ui.palette.tokyo_night',
+    labelKey: I18nKeys.ui_palette_tokyo_night,
     brightness: Brightness.dark,
     nativeSurfaces: _tokyoNightSurfaces,
     darkAccent: Color(0xFF7FA6F7),
@@ -167,7 +168,7 @@ class OdePalette {
 
   static const paper = OdePalette(
     id: 'paper',
-    labelKey: 'ui.palette.paper',
+    labelKey: I18nKeys.ui_palette_paper,
     brightness: Brightness.light,
     nativeSurfaces: _paperSurfaces,
     darkAccent: Color(0xFFFBBF24),
@@ -182,7 +183,7 @@ class OdePalette {
 
   static const frost = OdePalette(
     id: 'frost',
-    labelKey: 'ui.palette.frost',
+    labelKey: I18nKeys.ui_palette_frost,
     brightness: Brightness.light,
     nativeSurfaces: _frostSurfaces,
     darkAccent: Color(0xFF5CC8FF),

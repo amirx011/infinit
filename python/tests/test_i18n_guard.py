@@ -1,21 +1,20 @@
 """Guard rails for the language-free core migration (L0-L3).
 
 L0  no new Persian/Arabic text outside app/assets/i18n and the shrink-only allowlist
-L1  every translation file has the same keys (or an explicit gap), no empty
-    values, and the same placeholders as the English source; six catalogues
-    ship: en, fa, de, es, fr and ru
+L1  every shipping translation file has the same keys as the English source,
+    no empty values, and the same placeholders; the shipping list comes from
+    app/assets/i18n/locales.json
 L1b the English catalogue falls back to Persian for no sentence
-L1c English prose in the other five catalogues is a measured, shrink-only
-    baseline
+L1c every shipping catalogue translates every English sentence (zero debt)
 L1d no catalogue value is its own key
 L1e the Persian catalogue translates every English sentence
-L2  every dotted key used in Dart or C++ exists in the translation catalogues
+L1f plural/select message templates parse and cover each locale's categories
+L2  every dotted key used in Dart or C++ exists in the translation catalogues,
+    static keys use generated I18nKeys constants, and codegen is in sync
 L3  Python verification scripts contain no Persian/Arabic text
 
-The source catalogue is ``en.json``; ``fa.json`` must be complete.  The four
-other catalogues may lag, but every missing key has to be on the complete list
-in ``docs/i18n/gaps.md`` and the count of English sentences they still carry
-has to match ``i18n_english_fallback_baseline.txt``.
+The source catalogue is ``en.json``; every shipping catalogue must be complete
+and free of English sentences.
 """
 
 from __future__ import annotations
@@ -26,11 +25,17 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+I18N_TOOLS = ROOT / "scripts" / "i18n"
+if str(I18N_TOOLS) not in sys.path:
+    sys.path.insert(0, str(I18N_TOOLS))
+
+import common as i18n_common  # noqa: E402
+
 ALLOWLIST = ROOT / "i18n_leak_allowlist.txt"
-BASELINE = ROOT / "i18n_english_fallback_baseline.txt"
-GAPS = ROOT / "docs" / "i18n" / "gaps.md"
 I18N_DIR = ROOT / "app" / "assets" / "i18n"
+MANIFEST = I18N_DIR / "locales.json"
 APP_LIB = ROOT / "app" / "lib"
+GENERATED_KEYS = APP_LIB / "src" / "shared" / "i18n" / "i18n_keys.g.dart"
 
 TEXT_SUFFIXES = {
     ".arb",
@@ -64,6 +69,8 @@ SKIP_DIRS = {
     "node_modules",
     # Downloaded third-party sources (llama.cpp) are not project text.
     "third_party",
+    # Git-ignored local measurements and translation staging.
+    "reports",
 }
 
 # Local multi-session archives are ignored by Git and are not project source.
@@ -95,40 +102,69 @@ SUPERSCRIPT = re.compile(r"[\^_]\{[^{}]*\}")
 DOTTED_KEY_CALL = re.compile(
     r"(?<![A-Za-z0-9_])t\(\s*'([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)'"
 )
-ALL_LANGUAGES = (
-    "en",
-    "fa",
-    "de",
-    "es",
-    "fr",
-    "ru",
-)
+
+def _manifest_entries() -> list[dict]:
+    """Return the validated locale entries from the shipping manifest."""
+    if not MANIFEST.is_file():
+        raise AssertionError(f"missing locale manifest: {_relative(MANIFEST)}")
+    try:
+        data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise AssertionError(f"invalid {MANIFEST.name}: {error}") from error
+    if not isinstance(data, dict):
+        raise AssertionError("locales.json must contain a JSON object")
+    default = data.get("default")
+    if not isinstance(default, str) or not default:
+        raise AssertionError("locales.json needs a default language")
+    entries = data.get("locales")
+    if not isinstance(entries, list) or not entries:
+        raise AssertionError("locales.json needs a non-empty locales list")
+    seen: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise AssertionError("locales.json entries must be objects")
+        code = entry.get("code")
+        if not isinstance(code, str) or not code:
+            raise AssertionError(f"locale entry needs a code: {entry!r}")
+        if code in seen:
+            raise AssertionError(f"duplicate locale code in manifest: {code}")
+        seen.add(code)
+        status = entry.get("status")
+        if status not in ("shipping", "draft"):
+            raise AssertionError(f"{code}: status must be shipping or draft")
+        for field in ("english", "native"):
+            if not isinstance(entry.get(field), str) or not entry[field]:
+                raise AssertionError(f"{code}: {field} must be a non-empty string")
+        if not isinstance(entry.get("rtl"), bool):
+            raise AssertionError(f"{code}: rtl must be boolean")
+        if not isinstance(entry.get("order"), int) or isinstance(entry.get("order"), bool):
+            raise AssertionError(f"{code}: order must be an integer")
+    if not any(entry["code"] == default and entry["status"] == "shipping" for entry in entries):
+        raise AssertionError(f"default locale {default!r} must be a shipping entry")
+    return entries
+
+
+def _shipping_languages() -> tuple[str, ...]:
+    entries = [
+        entry
+        for entry in _manifest_entries()
+        if entry["status"] == "shipping"
+    ]
+    entries.sort(key=lambda entry: (entry["order"], entry["code"]))
+    return tuple(entry["code"] for entry in entries)
 
 
 def _placeholders(value: str) -> set[str]:
-    text = MATH_SPAN.sub("", str(value))
-    text = SUPERSCRIPT.sub("", text)
-    return set(PLACEHOLDER.findall(text))
+    return i18n_common.placeholders(value)
 
 
 def _english_prose(value: str) -> bool:
-    """True when an English value carries a translatable sentence.
-
-    Formulas, placeholder-only templates (`{var} → {point}`) and short labels
-    (`f(x)`, `LaTeX`) are not prose and may stay identical across languages.
-    """
-    text = MATH_SPAN.sub("", str(value))
-    text = PLACEHOLDER.sub(" ", text)
-    return bool(re.search(r"[A-Za-z]{4,}", text))
+    """True when a value carries a translatable English sentence."""
+    return i18n_common.english_prose(value)
 
 
 def _english_sentence(value: str) -> bool:
-    """True when a value is more than one word, unlike a label or a name."""
-    text = MATH_SPAN.sub("", str(value))
-    text = PLACEHOLDER.sub(" ", text)
-    text = SUPERSCRIPT.sub("", text)
-    words = re.findall(r"[A-Za-z]{2,}", text)
-    return len(words) >= 2 and any(len(word) >= 4 for word in words)
+    return _english_prose(value)
 
 
 def _relative(path: pathlib.Path) -> str:
@@ -184,41 +220,19 @@ def _read_allowlist() -> dict[str, int]:
 
 
 def _catalogues() -> dict[str, dict[str, str]]:
-    files = sorted(I18N_DIR.glob("*.json")) if I18N_DIR.is_dir() else []
+    shipping = set(_shipping_languages())
+    files = (
+        sorted(
+            path
+            for path in I18N_DIR.glob("*.json")
+            if path.name != MANIFEST.name and path.stem in shipping
+        )
+        if I18N_DIR.is_dir()
+        else []
+    )
     return {
         path.stem: json.loads(path.read_text(encoding="utf-8")) for path in files
     }
-
-
-def _documented_gaps(english: set[str]) -> set[str]:
-    if not GAPS.is_file():
-        return set()
-    text = GAPS.read_text(encoding="utf-8")
-    # Only the machine-readable list at the end is authoritative; the prose
-    # above it may mention keys that are already translated.
-    section = (
-        text[text.index("## Complete list") :]
-        if "## Complete list" in text
-        else text
-    )
-    return {
-        key
-        for key in re.findall(r"`([a-z][a-z0-9_.]+)`", section)
-        if key in english
-    }
-
-
-def _read_baseline() -> dict[str, int]:
-    baseline: dict[str, int] = {}
-    if not BASELINE.exists():
-        return baseline
-    for raw in BASELINE.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        language, _, count = line.rpartition("\t")
-        baseline[language] = int(count)
-    return baseline
 
 
 def language_leak_report() -> dict:
@@ -283,7 +297,8 @@ def test_l1_translation_keys_match():
     if not catalogues:
         return  # Phase 2 creates the catalogue.
 
-    for language in ALL_LANGUAGES:
+    shipping = _shipping_languages()
+    for language in shipping:
         if language not in catalogues:
             raise AssertionError(f"missing catalogue {language}.json")
     if catalogues["en"] is None or not catalogues["en"]:
@@ -291,30 +306,21 @@ def test_l1_translation_keys_match():
 
     english = catalogues["en"]
     english_keys = set(english)
-    documented = _documented_gaps(english_keys)
     problems: list[str] = []
 
-    for language in ALL_LANGUAGES:
+    for language in shipping:
         catalogue = catalogues[language]
         missing = sorted(english_keys - set(catalogue))
         extra = sorted(set(catalogue) - english_keys)
         empty = sorted(
             key for key, value in catalogue.items() if not str(value).strip()
         )
+        if missing:
+            problems.append(f"{language}: missing keys {missing}")
         if empty:
             problems.append(f"{language}: empty values {empty}")
         if extra:
             problems.append(f"{language}: unexpected keys {extra}")
-
-        if language == "fa":
-            if missing:
-                problems.append(f"fa: missing keys {missing}")
-            gaps = []
-        else:
-            # The four fallback catalogues may only lag by the documented list.
-            gaps = [key for key in missing if key not in documented]
-            if gaps:
-                problems.append(f"{language}: undocumented missing keys {gaps}")
 
         for key in sorted(english_keys & set(catalogue)):
             if language != "en" and not str(catalogue[key]).strip():
@@ -327,19 +333,36 @@ def test_l1_translation_keys_match():
                     f" != en {sorted(expected)}"
                 )
 
-    # A key listed as missing must still be missing; a translation closes the gap.
-    for language in ALL_LANGUAGES:
-        if language in ("en", "fa"):
-            continue
-        present = set(catalogues[language])
-        closed = sorted(key for key in documented if key in present)
-        if closed:
-            problems.append(
-                f"{language}: {len(closed)} documented gaps are now translated, "
-                f"remove them from docs/i18n/gaps.md: {closed[:10]}"
-            )
-
     assert not problems, "translation key mismatch:\n" + "\n".join(problems)
+
+
+def test_l1_manifest_matches_shipping_catalogues():
+    """Manifest metadata is the UI source; catalogues may not drift from it."""
+    entries = _manifest_entries()
+    shipping = set(_shipping_languages())
+    catalogues = _catalogues()
+    problems: list[str] = []
+    for entry in entries:
+        code = entry["code"]
+        if code not in shipping:
+            continue
+        catalogue = catalogues.get(code)
+        if catalogue is None:
+            problems.append(f"{code}: shipping catalogue {code}.json is missing")
+            continue
+        expected = {
+            "__meta.english_name": entry["english"],
+            "__meta.native_name": entry["native"],
+            "__meta.rtl": "true" if entry["rtl"] else "false",
+            "__meta.order": str(entry["order"]),
+        }
+        for key, value in expected.items():
+            actual = catalogue.get(key)
+            if actual != value:
+                problems.append(
+                    f"{code}: {key} is {actual!r}, manifest says {value!r}"
+                )
+    assert not problems, "locale manifest mismatch:\n" + "\n".join(problems)
 
 
 def test_l1b_english_catalogue_is_persian_free():
@@ -357,17 +380,16 @@ def test_l1b_english_catalogue_is_persian_free():
     )
 
 
-def english_fallback_report() -> dict | None:
-    """Count English prose carried by fallback catalogues without asserting."""
+def english_sentence_report() -> dict | None:
+    """Collect English sentences still carried by shipping catalogues."""
     catalogues = _catalogues()
     if "en" not in catalogues:
         return None
     english = catalogues["en"]
-    baseline = _read_baseline()
     rows: dict[str, dict] = {}
     problems: list[str] = []
 
-    for language in ALL_LANGUAGES:
+    for language in _shipping_languages():
         if language == "en" or language not in catalogues:
             continue
         catalogue = catalogues[language]
@@ -379,44 +401,31 @@ def english_fallback_report() -> dict | None:
             and value == english[key]
             and _english_prose(value)
         )
-        actual = len(prose)
-        expected = baseline.get(language)
         rows[language] = {
-            "actual": actual,
-            "baseline": expected,
-            "delta": None if expected is None else actual - expected,
+            "english_sentences": len(prose),
             "keys": prose,
         }
-        if expected is None:
+        if prose:
             problems.append(
-                f"{language}: no baseline entry (measured {actual}); add it to "
-                f"{BASELINE.name} with a comment"
-            )
-        elif actual > expected:
-            problems.append(
-                f"{language}: {actual} English sentences, baseline {expected}; "
-                f"translate or record the new strings: {prose[:5]}"
-            )
-        elif actual < expected:
-            problems.append(
-                f"{language}: {actual} English sentences, baseline {expected}; "
-                f"lower the baseline in the same commit"
+                f"{language}: {len(prose)} English sentences remain: {prose[:5]}"
             )
     return {"rows": rows, "problems": problems}
 
 
-def test_l1c_english_prose_in_fallback_catalogues_is_shrink_only():
-    """Count the sentences the other five catalogues still carry in English.
-
-    Translating them is a translator's job, not a test's, but the count may not
-    grow: a new English string in a translated catalogue is a regression.
-    """
-    report = english_fallback_report()
+def test_l1c_every_shipping_catalogue_is_free_of_english_sentences():
+    """Zero debt: no shipping catalogue may leave an English sentence."""
+    report = english_sentence_report()
     if report is None:
         return
-    assert not report["problems"], "English prose in fallback catalogues:\n" + "\n".join(
+    assert not report["problems"], "English prose in shipping catalogues:\n" + "\n".join(
         report["problems"]
     )
+
+
+def test_l1c_no_retired_gap_documents():
+    """The one-time gap list and English baseline are gone for good."""
+    assert not (ROOT / "i18n_english_fallback_baseline.txt").exists()
+    assert not (ROOT / "docs" / "i18n" / "gaps.md").exists()
 
 
 def test_l1d_no_catalogue_value_is_its_own_key():
@@ -458,6 +467,25 @@ def test_l1e_persian_translates_every_english_sentence():
     )
 
 
+def test_l1f_message_templates_and_plurals_are_valid():
+    """Plural/select expressions parse and provide every locale category."""
+    catalogues = _catalogues()
+    english = catalogues.get("en")
+    if english is None:
+        return
+    problems: list[str] = []
+    for language in _shipping_languages():
+        catalogue = catalogues.get(language)
+        if catalogue is None:
+            continue
+        for key in sorted(set(english) & set(catalogue)):
+            for issue in i18n_common.message_problems(
+                english[key], catalogue[key], language
+            ):
+                problems.append(f"{language}:{key}: {issue}")
+    assert not problems, "message template problems:\n" + "\n".join(problems)
+
+
 def test_l2_used_keys_exist_and_report_unused():
     catalogues = _catalogues()
     if "en" not in catalogues:
@@ -465,6 +493,13 @@ def test_l2_used_keys_exist_and_report_unused():
 
     english_keys = set(catalogues["en"])
     used: set[str] = set()
+    generated: dict[str, str] = {}
+    if GENERATED_KEYS.is_file():
+        for name, key in re.findall(
+            r"static const String ([A-Za-z0-9_]+) = '([^']*)';",
+            GENERATED_KEYS.read_text(encoding="utf-8"),
+        ):
+            generated[name] = key
     # Keys can be passed as arguments (`messageKey:`, nav helpers) as well as
     # through `t(...)`, so scan every quoted literal with a known namespace.
     dart_key = re.compile(
@@ -472,9 +507,15 @@ def test_l2_used_keys_exist_and_report_unused():
         r"assistant|scan|warning|assumption|cur|linalg)\.[a-z][a-z0-9_.]*)'"
     )
     for path in APP_LIB.rglob("*.dart"):
+        if path == GENERATED_KEYS:
+            continue
         text = path.read_text(encoding="utf-8")
         used.update(DOTTED_KEY_CALL.findall(text))
         used.update(dart_key.findall(text))
+        for name in re.findall(r"I18nKeys\.([A-Za-z0-9_]+)", text):
+            key = generated.get(name)
+            if key is not None:
+                used.add(key)
     # Fixture-only keys live in tests and are not part of the shipped catalogue.
     test_keys: set[str] = set()
     for path in (ROOT / "app" / "test").rglob("*.dart"):
@@ -554,6 +595,58 @@ def test_l2_used_keys_exist_and_report_unused():
             f"warning: {len(unused)} unused translation keys, first 20: {unused[:20]}",
             file=sys.stderr,
         )
+
+
+def test_l2_generated_keys_match_english():
+    """The checked-in Dart constants cover every English key exactly once."""
+    catalogues = _catalogues()
+    if "en" not in catalogues:
+        return
+    english_keys = set(catalogues["en"])
+    if not GENERATED_KEYS.is_file():
+        raise AssertionError(
+            f"missing generated key file: {_relative(GENERATED_KEYS)}; "
+            "run python3 scripts/i18n/gen_keys.py"
+        )
+    pairs = re.findall(
+        r"static const String ([A-Za-z0-9_]+) = '([^']*)';",
+        GENERATED_KEYS.read_text(encoding="utf-8"),
+    )
+    names = [name for name, _ in pairs]
+    values = [value for _, value in pairs]
+    assert len(names) == len(set(names)), "duplicate generated constant names"
+    assert len(values) == len(set(values)), "duplicate generated key values"
+    missing = sorted(english_keys - set(values))
+    extra = sorted(set(values) - english_keys)
+    assert not missing, f"keys missing from {GENERATED_KEYS.name}: {missing[:20]}"
+    assert not extra, f"stale keys in {GENERATED_KEYS.name}: {extra[:20]}"
+
+
+def test_l2_static_key_literals_use_generated_constants():
+    """Shipping Dart code must reference keys through I18nKeys constants."""
+    catalogues = _catalogues()
+    if "en" not in catalogues:
+        return
+    english_keys = set(catalogues["en"])
+    literal = re.compile(r"'([a-z][a-z0-9_.]*)'")
+    offenders: list[str] = []
+    for path in sorted(APP_LIB.rglob("*.dart")):
+        if path == GENERATED_KEYS:
+            continue
+        for number, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), start=1
+        ):
+            if line.lstrip().startswith("//"):
+                continue
+            for match in literal.finditer(line):
+                if match.group(1) in english_keys:
+                    offenders.append(
+                        f"{_relative(path)}:{number}: {match.group(1)}"
+                    )
+    assert not offenders, (
+        "raw catalogue key literals found; use I18nKeys instead:\n"
+        + "\n".join(offenders[:20])
+    )
 
 
 def test_l3_python_scripts_are_language_free():

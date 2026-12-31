@@ -11,6 +11,7 @@ import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/calc_widgets.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Derivative workspace: orders 1–3 are revealed progressively, with a picker
 /// for orders 4–10. Equations such as `x^2+y^2=4` are differentiated implicitly.
@@ -128,12 +129,12 @@ class _DerivativePageState extends State<DerivativePage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     if (text.isEmpty) {
-      setState(() => _error = l.t('ui.enter_an_expression'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_an_expression));
       return;
     }
     setState(() {
@@ -188,9 +189,9 @@ class _DerivativePageState extends State<DerivativePage> {
             children: [
               PageTitle(
                 icon: Icons.drive_file_rename_outline_rounded,
-                title: l.t('ui.derivatives'),
+                title: l.t(I18nKeys.ui_derivatives),
                 subtitle: l.t(
-                  'ui.derivatives_of_order_1_10_explicit_ast_walk_chai',
+                  I18nKeys.ui_derivatives_of_order_1_10_explicit_ast_walk_chai,
                 ),
               ),
               const SizedBox(height: 18),
@@ -199,7 +200,7 @@ class _DerivativePageState extends State<DerivativePage> {
                 focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
-                hint: l.t('ui.e_g_x_3_sin_x_or_x_2_y_2_4'),
+                hint: l.t(I18nKeys.ui_e_g_x_3_sin_x_or_x_2_y_2_4),
                 compact: true,
                 initialMode2D: false,
                 onSubmitted: () => _compute(1),
@@ -216,7 +217,7 @@ class _DerivativePageState extends State<DerivativePage> {
                       fontSize: OdeType.body,
                     ),
                     decoration: InputDecoration(
-                      labelText: l.t('ui.variable'),
+                      labelText: l.t(I18nKeys.ui_variable),
                       isDense: true,
                     ),
                   ),
@@ -224,7 +225,7 @@ class _DerivativePageState extends State<DerivativePage> {
               ),
               const SizedBox(height: 14),
               ExampleList(
-                label: l.t('ui.examples'),
+                label: l.t(I18nKeys.ui_examples),
                 entries: [
                   for (final ex in _examples)
                     ExampleEntry(ex, () {
@@ -251,8 +252,8 @@ class _DerivativePageState extends State<DerivativePage> {
                       ),
                 label: Text(
                   _busy
-                      ? l.t('ui.differentiating')
-                      : l.t('ui.compute_first_derivative'),
+                      ? l.t(I18nKeys.ui_differentiating)
+                      : l.t(I18nKeys.ui_compute_first_derivative),
                 ),
               ),
             ],
@@ -284,8 +285,8 @@ class _DerivativePageState extends State<DerivativePage> {
             ],
             xmin: -8,
             xmax: 8,
-            title: l.t('ui.function_and_derivative'),
-            caption: l.t('ui.the_derivative_is_the_slope_of_the_original_curv'),
+            title: l.t(I18nKeys.ui_function_and_derivative),
+            caption: l.t(I18nKeys.ui_the_derivative_is_the_slope_of_the_original_curv),
           )
         : null;
     final result = Column(
@@ -294,8 +295,8 @@ class _DerivativePageState extends State<DerivativePage> {
         if (_first == null && _error == null)
           EmptyState(
             icon: Icons.drive_file_rename_outline_rounded,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),
@@ -330,14 +331,14 @@ class _DerivativePageState extends State<DerivativePage> {
             child: OutlinedButton.icon(
               onPressed: _busy ? null : () => _compute(2),
               icon: const Icon(Icons.exposure_plus_2_rounded, size: 18),
-              label: Text(l.t('ui.compute_second_derivative')),
+              label: Text(l.t(I18nKeys.ui_compute_second_derivative)),
             ),
           ),
         ],
         if (_second != null) ...[
           const SizedBox(height: 18),
           SectionLabel(
-            l.t('ui.second_derivative'),
+            l.t(I18nKeys.ui_second_derivative),
             icon: Icons.exposure_plus_2_rounded,
           ),
           const SizedBox(height: 10),
@@ -351,13 +352,13 @@ class _DerivativePageState extends State<DerivativePage> {
             child: OutlinedButton.icon(
               onPressed: _busy ? null : () => _compute(3),
               icon: const Icon(Icons.looks_3_rounded, size: 18),
-              label: Text(l.t('ui.compute_third_derivative')),
+              label: Text(l.t(I18nKeys.ui_compute_third_derivative)),
             ),
           ),
         ],
         if (_third != null) ...[
           const SizedBox(height: 18),
-          SectionLabel(l.t('ui.third_derivative'), icon: Icons.looks_3_rounded),
+          SectionLabel(l.t(I18nKeys.ui_third_derivative), icon: Icons.looks_3_rounded),
           const SizedBox(height: 10),
           Container(
             key: _thirdKey,
@@ -369,7 +370,7 @@ class _DerivativePageState extends State<DerivativePage> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Text(
-              l.t('ui.higher_order_4_10'),
+              l.t(I18nKeys.ui_higher_order_4_10),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -389,7 +390,7 @@ class _DerivativePageState extends State<DerivativePage> {
         if (_higher != null) ...[
           const SizedBox(height: 18),
           SectionLabel(
-            l.t('ui.derivative_order_label', {'order': _higherOrder}),
+            l.t(I18nKeys.ui_derivative_order_label, {'order': _higherOrder}),
             icon: Icons.functions_rounded,
           ),
           const SizedBox(height: 10),

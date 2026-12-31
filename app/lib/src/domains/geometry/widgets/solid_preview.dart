@@ -14,6 +14,7 @@ import '../../../shared/i18n/l10n.dart';
 import '../../../../app/shell/app_state.dart';
 import '../../../shared/ui/theme.dart';
 import 'view3d.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class SolidPreview extends StatefulWidget {
   const SolidPreview({
@@ -45,8 +46,8 @@ class _SolidPreviewState extends State<SolidPreview> {
       mesh: mesh,
       colors: context.colors,
       height: height,
-      graphLabel: widget.l10n.t('ui.solid_preview'),
-      resetLabel: widget.l10n.t('ui.reset_view'),
+      graphLabel: widget.l10n.t(I18nKeys.ui_solid_preview),
+      resetLabel: widget.l10n.t(I18nKeys.ui_reset_view),
       readyKey: const ValueKey('solid-preview-ready'),
       controller: _camera,
     );
@@ -61,13 +62,13 @@ class _SolidPreviewState extends State<SolidPreview> {
     if (mesh == null) return const SizedBox.shrink();
     final height = responsivePlotHeight(context, widget.height);
     return PlotCard(
-      title: widget.l10n.t('ui.solid_preview'),
+      title: widget.l10n.t(I18nKeys.ui_solid_preview),
       actions: [
         PlotToolbar(
           onZoomIn: () => _camera.zoomBy(1.25),
           onZoomOut: () => _camera.zoomBy(1 / 1.25),
           onReset: _camera.reset,
-          resetTooltip: widget.l10n.t('ui.reset_camera'),
+          resetTooltip: widget.l10n.t(I18nKeys.ui_reset_camera),
         ),
       ],
       fullscreen: (context, available) => _view(

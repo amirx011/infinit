@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Capabilities reported by `infinit_llm_device_caps_json()`.
 class DeviceCaps {
@@ -83,17 +84,17 @@ class LlmException implements Exception {
   final int? statusCode;
   final String? message;
 
-  static const invalidArgs = 'assistant.err.invalid_args';
-  static const modelLoad = 'assistant.err.model_load';
-  static const notLoaded = 'assistant.err.not_loaded';
-  static const outOfMemory = 'assistant.err.out_of_memory';
-  static const grammarInvalid = 'assistant.err.grammar';
-  static const contextFull = 'assistant.err.context_full';
-  static const cancelled = 'assistant.err.cancelled';
-  static const internal = 'assistant.err.internal';
-  static const library = 'assistant.err.library';
-  static const unavailable = 'assistant.err.unavailable';
-  static const timeout = 'assistant.err.timeout';
+  static const invalidArgs = I18nKeys.assistant_err_invalid_args;
+  static const modelLoad = I18nKeys.assistant_err_model_load;
+  static const notLoaded = I18nKeys.assistant_err_not_loaded;
+  static const outOfMemory = I18nKeys.assistant_err_out_of_memory;
+  static const grammarInvalid = I18nKeys.assistant_err_grammar;
+  static const contextFull = I18nKeys.assistant_err_context_full;
+  static const cancelled = I18nKeys.assistant_err_cancelled;
+  static const internal = I18nKeys.assistant_err_internal;
+  static const library = I18nKeys.assistant_err_library;
+  static const unavailable = I18nKeys.assistant_err_unavailable;
+  static const timeout = I18nKeys.assistant_err_timeout;
 
   factory LlmException.fromStatus(int status, {String? message}) {
     final code = switch (status) {

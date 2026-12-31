@@ -58,7 +58,7 @@ extension _MainAssistantScannerWiring on HomeScreenState {
             l10n: l10n,
             hideFloatingButton: true,
             contextProvider: () => <String, dynamic>{
-              'title': l10n.t('ui.study_library'),
+              'title': l10n.t(I18nKeys.ui_study_library),
               'page': 'study_library',
               if (articleId != null) 'article_id': articleId,
             },
@@ -84,7 +84,7 @@ extension _MainAssistantScannerWiring on HomeScreenState {
     );
     if (opened || !mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l10n.t('ui.study_site_failed'))));
+        .showSnackBar(SnackBar(content: Text(l10n.t(I18nKeys.ui_study_site_failed))));
   }
 
   /// Opens the assistant with the exact problem, core steps and answer from a
@@ -138,7 +138,7 @@ extension _MainAssistantScannerWiring on HomeScreenState {
     if (image == null) {
       final l10n = L10n(widget.settings.locale);
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l10n.t('scan.error.image'))));
+          .showSnackBar(SnackBar(content: Text(l10n.t(I18nKeys.scan_error_image))));
       return;
     }
     Navigator.of(context).popUntil((route) => route.isFirst);

@@ -5,14 +5,14 @@ extension _ResultAnswerCard on ResultView {
     final c = context.colors;
     final badges = <Widget>[];
     if (result.ok && result.verified && !result.numericOnly) {
-      badges.add(VerifiedBadge(label: l10n.t('ui.verified')));
+      badges.add(VerifiedBadge(label: l10n.t(I18nKeys.ui_verified)));
     }
     // A numeric answer must never read like a closed form. The badge and the
     // warning border are the two signals a reader sees before the formula.
     if (result.numericOnly && result.mode != 'topic') {
       badges.add(
         TypeBadge(
-          l10n.t('ui.approximate_rk4'),
+          l10n.t(I18nKeys.ui_approximate_rk4),
           icon: Icons.straighten_rounded,
           tone: c.warning,
         ),
@@ -25,7 +25,7 @@ extension _ResultAnswerCard on ResultView {
       badges.add(TypeBadge(_typeName(), icon: Icons.category_outlined));
     }
     if (result.order > 0) {
-      badges.add(TypeBadge(l10n.t('ui.order', {'order': result.order})));
+      badges.add(TypeBadge(l10n.t(I18nKeys.ui_order, {'order': result.order})));
     }
     if (result.mode == 'oblique') {
       final angle = result.trajectoryAngle;
@@ -38,7 +38,7 @@ extension _ResultAnswerCard on ResultView {
     if (!result.closedForm) {
       badges.add(
         TypeBadge(
-          l10n.t('ui.quadrature_answer'),
+          l10n.t(I18nKeys.ui_quadrature_answer),
           icon: Icons.functions_rounded,
           tone: c.warning,
         ),
@@ -47,7 +47,7 @@ extension _ResultAnswerCard on ResultView {
     if (result.divergent) {
       badges.add(
         TypeBadge(
-          l10n.t('ui.divergent'),
+          l10n.t(I18nKeys.ui_divergent),
           icon: Icons.trending_up_rounded,
           tone: c.warning,
         ),
@@ -55,7 +55,7 @@ extension _ResultAnswerCard on ResultView {
     } else if (result.improper) {
       badges.add(
         TypeBadge(
-          l10n.t('ui.improper_integral'),
+          l10n.t(I18nKeys.ui_improper_integral),
           icon: Icons.warning_amber_rounded,
           tone: c.warning,
         ),
@@ -64,7 +64,7 @@ extension _ResultAnswerCard on ResultView {
     if (result.ok && !result.verified) {
       badges.add(
         TypeBadge(
-          l10n.t('ui.not_verified'),
+          l10n.t(I18nKeys.ui_not_verified),
           icon: Icons.help_outline_rounded,
           tone: c.warning,
         ),
@@ -91,7 +91,7 @@ extension _ResultAnswerCard on ResultView {
       if (answer.isNotEmpty)
         IconButton(
           key: const ValueKey('result-copy-answer'),
-          tooltip: l10n.t('ui.copy_answer'),
+          tooltip: l10n.t(I18nKeys.ui_copy_answer),
           onPressed: () => _copyText(context, answer),
           icon: const Icon(Icons.copy_rounded, size: 18),
           visualDensity: VisualDensity.compact,
@@ -101,7 +101,7 @@ extension _ResultAnswerCard on ResultView {
       if (entry != null && settings != null)
         IconButton(
           key: const ValueKey('result-bookmark'),
-          tooltip: l10n.t(saved ? 'ui.saved_problem' : 'ui.save_problem'),
+          tooltip: l10n.t(saved ? I18nKeys.ui_saved_problem : I18nKeys.ui_save_problem),
           onPressed: () => settings.toggleFavorite(entry),
           icon: Icon(
             saved ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
@@ -138,7 +138,7 @@ extension _ResultAnswerCard on ResultView {
       children.add(
         _NoteRow(
           icon: Icons.layers_outlined,
-          text: l10n.t('ui.also_forms', {'forms': _joinFormNames(alternates)}),
+          text: l10n.t(I18nKeys.ui_also_forms, {'forms': _joinFormNames(alternates)}),
           color: c.muted,
         ),
       );
@@ -146,7 +146,7 @@ extension _ResultAnswerCard on ResultView {
     children.add(const SizedBox(height: 4));
 
     if (result.numericOnly && result.mode != 'topic') {
-      children.add(SectionLabel(l10n.t('ui.numerical_solution')));
+      children.add(SectionLabel(l10n.t(I18nKeys.ui_numerical_solution)));
       children.add(const SizedBox(height: 10));
       final rhs = result.numericRhs.isEmpty ? 'f(x, y, y′)' : result.numericRhs;
       final rhsLatex = result.numericRhsLatex.isEmpty
@@ -167,7 +167,7 @@ extension _ResultAnswerCard on ResultView {
           ),
           accent: true,
           size: OdeType.headline,
-          tooltip: l10n.t('ui.copy'),
+          tooltip: l10n.t(I18nKeys.ui_copy),
           onCopy: () => _copyMath(
             context,
             ExView(
@@ -182,7 +182,7 @@ extension _ResultAnswerCard on ResultView {
       children.add(
         MathText(
           _numericNoteText().isEmpty
-              ? l10n.t('ui.no_closed_form_was_found_the_curves_below_are_ap')
+              ? l10n.t(I18nKeys.ui_no_closed_form_was_found_the_curves_below_are_ap)
               : _numericNoteText(),
           style: Theme.of(context).textTheme.bodyMedium,
         ),
@@ -190,13 +190,13 @@ extension _ResultAnswerCard on ResultView {
       children.add(const SizedBox(height: 10));
       children.add(
         TypeBadge(
-          l10n.t('ui.approximate'),
+          l10n.t(I18nKeys.ui_approximate),
           icon: Icons.straighten_rounded,
           tone: c.warning,
         ),
       );
     } else if (result.mode == 'wronskian') {
-      children.add(SectionLabel(l10n.t('ui.wronskian_determinant')));
+      children.add(SectionLabel(l10n.t(I18nKeys.ui_wronskian_determinant)));
       children.add(const SizedBox(height: 10));
       if (result.wronskian != null) {
         children.add(
@@ -204,7 +204,7 @@ extension _ResultAnswerCard on ResultView {
             math: result.wronskian!,
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(context, result.wronskian),
           ),
         );
@@ -216,8 +216,8 @@ extension _ResultAnswerCard on ResultView {
       children.add(
         SectionLabel(
           isDefinite
-              ? l10n.t('ui.definite_integral')
-              : l10n.t('ui.indefinite_integral'),
+              ? l10n.t(I18nKeys.ui_definite_integral)
+              : l10n.t(I18nKeys.ui_indefinite_integral),
         ),
       );
       children.add(const SizedBox(height: 10));
@@ -228,7 +228,7 @@ extension _ResultAnswerCard on ResultView {
             math: formula,
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(context, formula),
           ),
         );
@@ -248,7 +248,7 @@ extension _ResultAnswerCard on ResultView {
         children.add(
           _NoteRow(
             icon: Icons.trending_up_rounded,
-            text: l10n.t('ui.the_integral_diverges_the_integrand_is_singular'),
+            text: l10n.t(I18nKeys.ui_the_integral_diverges_the_integrand_is_singular),
             color: c.warning,
           ),
         );
@@ -257,7 +257,7 @@ extension _ResultAnswerCard on ResultView {
         children.add(
           _NoteRow(
             icon: Icons.warning_amber_rounded,
-            text: l10n.t('ui.improper_integral_points', {
+            text: l10n.t(I18nKeys.ui_improper_integral_points, {
               'points': result.singularities.join(', '),
             }),
             color: c.muted,
@@ -265,7 +265,7 @@ extension _ResultAnswerCard on ResultView {
         );
       }
     } else if (result.mode == 'limit') {
-      children.add(SectionLabel(l10n.t('ui.limit')));
+      children.add(SectionLabel(l10n.t(I18nKeys.ui_limit)));
       children.add(const SizedBox(height: 10));
       final f = result.normalized;
       final v = result.variable.isEmpty ? 'x' : result.variable;
@@ -289,7 +289,7 @@ extension _ResultAnswerCard on ResultView {
             '≈ ${_formatNumber(result.numericValue, decimals: _decimals(context))}';
       } else {
         rhsLatex = '\\text{does not exist}';
-        rhsPretty = l10n.t('ui.does_not_exist');
+        rhsPretty = l10n.t(I18nKeys.ui_does_not_exist);
       }
       final bodyLatex = f == null ? '' : f.latex;
       final bodyPretty = f == null ? '' : f.pretty;
@@ -306,7 +306,7 @@ extension _ResultAnswerCard on ResultView {
           math: formula,
           accent: true,
           size: OdeType.headline,
-          tooltip: l10n.t('ui.copy'),
+          tooltip: l10n.t(I18nKeys.ui_copy),
           onCopy: () => _copyMath(context, formula),
         ),
       );
@@ -322,12 +322,12 @@ extension _ResultAnswerCard on ResultView {
             runSpacing: 8,
             children: [
               TypeBadge(
-                '${l10n.t('ui.left_2')}: ${_limitSideBadge(result.leftValue, result.leftInfinite, result.leftSign)}',
+                '${l10n.t(I18nKeys.ui_left_2)}: ${_limitSideBadge(result.leftValue, result.leftInfinite, result.leftSign)}',
                 icon: Icons.west_rounded,
                 tone: c.muted,
               ),
               TypeBadge(
-                '${l10n.t('ui.right_2')}: ${_limitSideBadge(result.rightValue, result.rightInfinite, result.rightSign)}',
+                '${l10n.t(I18nKeys.ui_right_2)}: ${_limitSideBadge(result.rightValue, result.rightInfinite, result.rightSign)}',
                 icon: Icons.east_rounded,
                 tone: c.muted,
               ),
@@ -339,7 +339,7 @@ extension _ResultAnswerCard on ResultView {
         children.add(const SizedBox(height: 12));
         children.add(
           MathText(
-            '${l10n.t('ui.rules')}: ${result.laws.map((e) => _lawName(e)).join(' · ')}',
+            '${l10n.t(I18nKeys.ui_rules)}: ${result.laws.map((e) => _lawName(e)).join(' · ')}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         );
@@ -349,9 +349,9 @@ extension _ResultAnswerCard on ResultView {
       final a = result.point.isEmpty ? '0' : result.point;
       final aTex = result.pointLatex.isEmpty ? a : result.pointLatex;
       final verdict = result.continuous
-          ? l10n.t('ui.continuous_at_this_point')
+          ? l10n.t(I18nKeys.ui_continuous_at_this_point)
           : _discontinuityName(result.discontinuity);
-      children.add(SectionLabel(l10n.t('ui.continuity')));
+      children.add(SectionLabel(l10n.t(I18nKeys.ui_continuity)));
       children.add(const SizedBox(height: 10));
       children.add(
         Container(
@@ -405,7 +405,7 @@ extension _ResultAnswerCard on ResultView {
         ),
         ExView(
           plain: 'f($a) = ${result.valueAt?.plain ?? 'undefined'}',
-          pretty: 'f($a) = ${result.valueAt?.pretty ?? l10n.t('ui.undefined')}',
+          pretty: 'f($a) = ${result.valueAt?.pretty ?? l10n.t(I18nKeys.ui_undefined)}',
           latex: 'f($aTex) = ${result.valueAt?.latex ?? '\\text{undefined}'}',
         ),
       ];
@@ -418,7 +418,7 @@ extension _ResultAnswerCard on ResultView {
         );
       }
     } else if (result.mode == 'derivative') {
-      children.add(SectionLabel(l10n.t('ui.derivative')));
+      children.add(SectionLabel(l10n.t(I18nKeys.ui_derivative)));
       children.add(const SizedBox(height: 10));
       final formula = _derivativeFormula();
       if (formula != null) {
@@ -427,7 +427,7 @@ extension _ResultAnswerCard on ResultView {
             math: formula,
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(context, formula),
           ),
         );
@@ -445,7 +445,7 @@ extension _ResultAnswerCard on ResultView {
         result.mode == 'lhopital') {
       children.addAll(_theoremAnswer(context));
     } else if (result.mode == 'envelope') {
-      children.add(SectionLabel(l10n.t('ui.envelope_of_the_family')));
+      children.add(SectionLabel(l10n.t(I18nKeys.ui_envelope_of_the_family)));
       children.add(const SizedBox(height: 10));
       if (result.envelope.isEmpty) {
         children.add(
@@ -456,7 +456,7 @@ extension _ResultAnswerCard on ResultView {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: c.line),
             ),
-            child: Text(l10n.t('ui.this_family_has_no_envelope')),
+            child: Text(l10n.t(I18nKeys.ui_this_family_has_no_envelope)),
           ),
         );
       } else {
@@ -475,7 +475,7 @@ extension _ResultAnswerCard on ResultView {
                 ),
                 accent: true,
                 size: OdeType.headline,
-                tooltip: l10n.t('ui.copy'),
+                tooltip: l10n.t(I18nKeys.ui_copy),
                 onCopy: () => _copyMath(context, curve),
               ),
             ),
@@ -484,7 +484,7 @@ extension _ResultAnswerCard on ResultView {
       }
       if (result.parametricAvailable) {
         children.add(const SizedBox(height: 14));
-        children.add(SectionLabel(l10n.t('ui.parametric_solution')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_parametric_solution)));
         if (result.paramX != null) {
           children.add(const SizedBox(height: 8));
           children.add(
@@ -504,7 +504,7 @@ extension _ResultAnswerCard on ResultView {
             ? 'y = ${o.pretty}'
             : '${o.pretty} = C';
         children.add(const SizedBox(height: 16));
-        children.add(SectionLabel(l10n.t('ui.orthogonal_trajectories')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_orthogonal_trajectories)));
         children.add(const SizedBox(height: 10));
         children.add(
           MathBlock(
@@ -519,7 +519,7 @@ extension _ResultAnswerCard on ResultView {
             ),
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(context, o),
           ),
         );
@@ -532,8 +532,8 @@ extension _ResultAnswerCard on ResultView {
         children.add(
           SectionLabel(
             oblique
-                ? l10n.t('ui.oblique_trajectories')
-                : l10n.t('ui.orthogonal_trajectories'),
+                ? l10n.t(I18nKeys.ui_oblique_trajectories)
+                : l10n.t(I18nKeys.ui_orthogonal_trajectories),
           ),
         );
         children.add(const SizedBox(height: 10));
@@ -545,7 +545,7 @@ extension _ResultAnswerCard on ResultView {
             math: ExView(plain: plain, pretty: pretty, latex: latex),
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(
               context,
               ExView(plain: plain, pretty: pretty, latex: latex),
@@ -557,7 +557,7 @@ extension _ResultAnswerCard on ResultView {
           children.add(
             _NoteRow(
               icon: Icons.straighten_rounded,
-              text: l10n.t('ui.oblique_angle', {
+              text: l10n.t(I18nKeys.ui_oblique_angle, {
                 'angle': _formatAngle(context, result.trajectoryAngle),
               }),
               color: c.muted,
@@ -569,8 +569,8 @@ extension _ResultAnswerCard on ResultView {
       children.add(
         SectionLabel(
           result.application == 'maclaurin'
-              ? l10n.t('ui.maclaurin_polynomial')
-              : l10n.t('ui.taylor_polynomial'),
+              ? l10n.t(I18nKeys.ui_maclaurin_polynomial)
+              : l10n.t(I18nKeys.ui_taylor_polynomial),
         ),
       );
       children.add(const SizedBox(height: 10));
@@ -580,14 +580,14 @@ extension _ResultAnswerCard on ResultView {
             math: result.polynomial!,
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(context, result.polynomial),
           ),
         );
       }
       if (result.coefficients.isNotEmpty) {
         children.add(const SizedBox(height: 14));
-        children.add(SectionLabel(l10n.t('ui.coefficients')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_coefficients)));
         children.add(const SizedBox(height: 8));
         children.add(
           Wrap(
@@ -605,7 +605,7 @@ extension _ResultAnswerCard on ResultView {
       }
       if (result.remainder != null) {
         children.add(const SizedBox(height: 14));
-        children.add(SectionLabel(l10n.t('ui.lagrange_remainder')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_lagrange_remainder)));
         children.add(const SizedBox(height: 8));
         children.add(
           MathBlock(math: result.remainder!, size: OdeType.titleLarge),
@@ -613,9 +613,9 @@ extension _ResultAnswerCard on ResultView {
       }
     } else if (result.mode == 'integral_apps') {
       final label = switch (result.application) {
-        'volume' => l10n.t('ui.volume_of_revolution'),
-        'arc_length' => l10n.t('ui.arc_length'),
-        _ => l10n.t('ui.area_between_curves'),
+        'volume' => l10n.t(I18nKeys.ui_volume_of_revolution),
+        'arc_length' => l10n.t(I18nKeys.ui_arc_length),
+        _ => l10n.t(I18nKeys.ui_area_between_curves),
       };
       children.add(SectionLabel(label));
       children.add(const SizedBox(height: 10));
@@ -626,7 +626,7 @@ extension _ResultAnswerCard on ResultView {
             math: answer,
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(context, answer),
           ),
         );
@@ -643,7 +643,7 @@ extension _ResultAnswerCard on ResultView {
       }
       if (result.integrand != null) {
         children.add(const SizedBox(height: 14));
-        children.add(SectionLabel(l10n.t('ui.integrand')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_integrand)));
         children.add(const SizedBox(height: 8));
         children.add(
           MathBlock(math: result.integrand!, size: OdeType.titleLarge),
@@ -653,7 +653,7 @@ extension _ResultAnswerCard on ResultView {
       if (result.functionValue != null) {
         children.add(
           SectionLabel(
-            l10n.t('ui.value_at_the_point') +
+            l10n.t(I18nKeys.ui_value_at_the_point) +
                 (result.pointLabel.isEmpty ? '' : ' ${result.pointLabel}'),
           ),
         );
@@ -664,7 +664,7 @@ extension _ResultAnswerCard on ResultView {
         children.add(const SizedBox(height: 14));
       }
       if (result.gradient.isNotEmpty) {
-        children.add(SectionLabel(l10n.t('ui.gradient')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_gradient)));
         children.add(const SizedBox(height: 10));
         children.add(
           Wrap(
@@ -682,7 +682,7 @@ extension _ResultAnswerCard on ResultView {
         children.add(const SizedBox(height: 14));
       }
       if (result.partials.isNotEmpty) {
-        children.add(SectionLabel(l10n.t('ui.partial_derivatives')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_partial_derivatives)));
         children.add(const SizedBox(height: 8));
         for (final p in result.partials) {
           if (p.value == null) continue;
@@ -710,7 +710,7 @@ extension _ResultAnswerCard on ResultView {
       }
       if (result.laplacian != null) {
         children.add(const SizedBox(height: 8));
-        children.add(SectionLabel(l10n.t('ui.laplacian')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_laplacian)));
         children.add(const SizedBox(height: 8));
         children.add(
           MathBlock(math: result.laplacian!, size: OdeType.titleLarge),
@@ -718,7 +718,7 @@ extension _ResultAnswerCard on ResultView {
       }
       if (result.directional != null) {
         children.add(const SizedBox(height: 14));
-        children.add(SectionLabel(l10n.t('ui.directional_derivative')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_directional_derivative)));
         children.add(const SizedBox(height: 8));
         children.add(
           MathBlock(
@@ -738,10 +738,10 @@ extension _ResultAnswerCard on ResultView {
           children: [
             TypeBadge(
               inconclusive
-                  ? l10n.t('ui.inconclusive')
+                  ? l10n.t(I18nKeys.ui_inconclusive)
                   : converges
-                  ? l10n.t('ui.converges')
-                  : l10n.t('ui.diverges_2'),
+                  ? l10n.t(I18nKeys.ui_converges)
+                  : l10n.t(I18nKeys.ui_diverges_2),
               icon: inconclusive
                   ? Icons.help_outline_rounded
                   : converges
@@ -763,19 +763,19 @@ extension _ResultAnswerCard on ResultView {
       );
       children.add(const SizedBox(height: 14));
       if (result.seriesSum != null) {
-        children.add(SectionLabel(l10n.t('ui.exact_sum')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_exact_sum)));
         children.add(const SizedBox(height: 10));
         children.add(
           MathBlock(
             math: result.seriesSum!,
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(context, result.seriesSum),
           ),
         );
       } else {
-        children.add(SectionLabel(l10n.t('ui.numeric_partial_sum')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_numeric_partial_sum)));
         children.add(const SizedBox(height: 8));
         children.add(
           Text(
@@ -793,7 +793,7 @@ extension _ResultAnswerCard on ResultView {
       final hasRoots = roots.isNotEmpty;
       children.add(
         SectionLabel(
-          l10n.t(hasRoots ? 'ui.roots' : 'ui.simplified'),
+          l10n.t(hasRoots ? I18nKeys.ui_roots : I18nKeys.ui_simplified),
           icon: hasRoots ? Icons.checklist_rounded : Icons.short_text_rounded,
         ),
       );
@@ -807,7 +807,7 @@ extension _ResultAnswerCard on ResultView {
                 math: roots[i],
                 accent: true,
                 size: OdeType.headline,
-                tooltip: l10n.t('ui.copy'),
+                tooltip: l10n.t(I18nKeys.ui_copy),
                 onCopy: () => _copyMath(context, roots[i]),
               ),
             ),
@@ -819,7 +819,7 @@ extension _ResultAnswerCard on ResultView {
             math: answer,
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(context, answer),
           ),
         );
@@ -830,7 +830,7 @@ extension _ResultAnswerCard on ResultView {
       final primary = result.primary;
       children.add(
         SectionLabel(
-          l10n.t('ui.simplest_answer'),
+          l10n.t(I18nKeys.ui_simplest_answer),
           icon: Icons.short_text_rounded,
         ),
       );
@@ -853,7 +853,7 @@ extension _ResultAnswerCard on ResultView {
             math: primary,
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(context, primary),
           ),
         );
@@ -868,7 +868,7 @@ extension _ResultAnswerCard on ResultView {
             math: numericFormula,
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(context, numericFormula),
           ),
         );
@@ -892,7 +892,7 @@ extension _ResultAnswerCard on ResultView {
                 const SizedBox(width: 9),
                 Expanded(
                   child: MathText(
-                    '${l10n.t('ui.at')} \$${result.pointLatex.isEmpty ? result.point : result.pointLatex}\$: $numericText',
+                    '${l10n.t(I18nKeys.ui_at)} \$${result.pointLatex.isEmpty ? result.point : result.pointLatex}\$: $numericText',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
@@ -905,7 +905,7 @@ extension _ResultAnswerCard on ResultView {
         children.add(const SizedBox(height: 12));
         children.add(
           TypeBadge(
-            l10n.t('ui.numeric_evidence'),
+            l10n.t(I18nKeys.ui_numeric_evidence),
             icon: Icons.straighten_rounded,
             tone: c.warning,
           ),
@@ -925,7 +925,7 @@ extension _ResultAnswerCard on ResultView {
         children.add(const SizedBox(height: 16));
         children.add(
           SectionLabel(
-            l10n.t('ui.computed_results'),
+            l10n.t(I18nKeys.ui_computed_results),
             icon: Icons.table_chart_outlined,
           ),
         );
@@ -938,8 +938,8 @@ extension _ResultAnswerCard on ResultView {
         children.add(
           SectionLabel(
             result.isExplicit
-                ? l10n.t('ui.explicit_solution')
-                : l10n.t('ui.general_solution'),
+                ? l10n.t(I18nKeys.ui_explicit_solution)
+                : l10n.t(I18nKeys.ui_general_solution),
           ),
         );
         children.add(const SizedBox(height: 10));
@@ -957,7 +957,7 @@ extension _ResultAnswerCard on ResultView {
             math: ExView(plain: plain, pretty: expression, latex: latex),
             accent: true,
             size: OdeType.headline,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: () => _copyMath(
               context,
               ExView(plain: plain, pretty: expression, latex: latex),
@@ -967,7 +967,7 @@ extension _ResultAnswerCard on ResultView {
       }
       if (result.parametricAvailable) {
         children.add(const SizedBox(height: 14));
-        children.add(SectionLabel(l10n.t('ui.parametric_solution')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_parametric_solution)));
         if (result.paramX != null) {
           children.add(const SizedBox(height: 8));
           children.add(
@@ -983,7 +983,7 @@ extension _ResultAnswerCard on ResultView {
       }
       if (result.singular.isNotEmpty) {
         children.add(const SizedBox(height: 14));
-        children.add(SectionLabel(l10n.t('ui.singular_solutions')));
+        children.add(SectionLabel(l10n.t(I18nKeys.ui_singular_solutions)));
         for (final s in result.singular) {
           children.add(
             Padding(

@@ -15,6 +15,7 @@ import '../../../shared/ui/theme.dart';
 import 'view3d.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class Curve3DPlot extends StatefulWidget {
   const Curve3DPlot({
@@ -90,7 +91,7 @@ class _Curve3DPlotState extends State<Curve3DPlot> {
         _busy = false;
         _curve = null;
         _error = const PlotError(
-          'ui.the_native_engine_is_not_loaded_so_the_curve_c',
+          I18nKeys.ui_the_native_engine_is_not_loaded_so_the_curve_c,
         );
       });
       return;
@@ -188,17 +189,17 @@ class _Curve3DPlotState extends State<Curve3DPlot> {
               height: widget.height,
               child: Center(
                 child: ErrorBanner(
-                  title: widget.l10n.t('ui.could_not_draw_the_plot'),
+                  title: widget.l10n.t(I18nKeys.ui_could_not_draw_the_plot),
                   message: error,
-                  hint: widget.l10n.t('ui.try_a_smaller_interval'),
+                  hint: widget.l10n.t(I18nKeys.ui_try_a_smaller_interval),
                   onRetry: _load,
-                  retryLabel: widget.l10n.t('ui.try_again'),
+                  retryLabel: widget.l10n.t(I18nKeys.ui_try_again),
                 ),
               ),
             )
           else if (curve != null) ...[
             Semantics(
-              label: widget.l10n.t('ui.graph'),
+              label: widget.l10n.t(I18nKeys.ui_graph),
               child: SizedBox(
                 height: widget.height,
                 child: CustomPaint(
@@ -215,7 +216,7 @@ class _Curve3DPlotState extends State<Curve3DPlot> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    widget.l10n.t('ui.curve_points', {'n': '$points'}),
+                    widget.l10n.t(I18nKeys.ui_curve_points, {'n': '$points'}),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

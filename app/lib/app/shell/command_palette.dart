@@ -85,9 +85,9 @@ class _CommandPaletteState extends State<_CommandPalette> {
   void _select(_DrawerEntry entry) => Navigator.of(context).pop(entry);
 
   String _sectionTitle(_PaletteCategory category) => switch (category) {
-    _PaletteCategory.pages => widget.l10n.t('ui.palette_pages'),
-    _PaletteCategory.tools => widget.l10n.t('ui.tools'),
-    _PaletteCategory.pinned => widget.l10n.t('ui.pinned'),
+    _PaletteCategory.pages => widget.l10n.t(I18nKeys.ui_palette_pages),
+    _PaletteCategory.tools => widget.l10n.t(I18nKeys.ui_tools),
+    _PaletteCategory.pinned => widget.l10n.t(I18nKeys.ui_pinned),
   };
 
   @override
@@ -123,7 +123,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
                   if (matches.isNotEmpty) _select(matches[active]);
                 },
                 decoration: InputDecoration(
-                  hintText: l.t('ui.search_modules_3'),
+                  hintText: l.t(I18nKeys.ui_search_modules_3),
                   prefixIcon: Icon(Icons.search_rounded, color: c.muted),
                   isDense: true,
                 ),
@@ -136,7 +136,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
                     vertical: 24,
                   ),
                   child: Text(
-                    l.t('ui.no_module_matches_that_search_2'),
+                    l.t(I18nKeys.ui_no_module_matches_that_search_2),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -197,13 +197,13 @@ class _CommandPaletteState extends State<_CommandPalette> {
                   children: [
                     _PaletteHint(
                       keys: const ['↑', '↓'],
-                      label: l.t('ui.palette_hint_navigate'),
+                      label: l.t(I18nKeys.ui_palette_hint_navigate),
                     ),
                     _PaletteHint(
                       keys: const ['↵'],
-                      label: l.t('ui.palette_hint_open'),
+                      label: l.t(I18nKeys.ui_palette_hint_open),
                     ),
-                    _PaletteHint(keys: const ['Esc'], label: l.t('ui.close')),
+                    _PaletteHint(keys: const ['Esc'], label: l.t(I18nKeys.ui_close)),
                   ],
                 ),
               ),

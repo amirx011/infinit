@@ -13,6 +13,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 enum _IntegralApp { area, volume, arcLength }
 
@@ -123,7 +124,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
@@ -133,7 +134,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
     final b = double.tryParse(_b.text.trim().replaceAll('−', '-'));
     if (f.isEmpty || a == null || b == null) {
       setState(
-        () => _error = l.t('ui.enter_the_function_and_numeric_bounds_a_and_b'),
+        () => _error = l.t(I18nKeys.ui_enter_the_function_and_numeric_bounds_a_and_b),
       );
       return;
     }
@@ -187,9 +188,9 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
             children: [
               PageTitle(
                 icon: Icons.architecture_rounded,
-                title: l.t('ui.integral_applications'),
+                title: l.t(I18nKeys.ui_integral_applications),
                 subtitle: l.t(
-                  'ui.area_between_curves_volume_of_revolution_and_arc',
+                  I18nKeys.ui_area_between_curves_volume_of_revolution_and_arc,
                 ),
               ),
               const SizedBox(height: 18),
@@ -198,7 +199,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                   ResponsiveFormField(
                     InputDecorator(
                       decoration: InputDecoration(
-                        labelText: l.t('ui.application'),
+                        labelText: l.t(I18nKeys.ui_application),
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<_IntegralApp>(
@@ -207,15 +208,15 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                           items: [
                             DropdownMenuItem(
                               value: _IntegralApp.area,
-                              child: Text(l.t('ui.area_between_curves')),
+                              child: Text(l.t(I18nKeys.ui_area_between_curves)),
                             ),
                             DropdownMenuItem(
                               value: _IntegralApp.volume,
-                              child: Text(l.t('ui.volume_of_revolution')),
+                              child: Text(l.t(I18nKeys.ui_volume_of_revolution)),
                             ),
                             DropdownMenuItem(
                               value: _IntegralApp.arcLength,
-                              child: Text(l.t('ui.arc_length')),
+                              child: Text(l.t(I18nKeys.ui_arc_length)),
                             ),
                           ],
                           onChanged: (v) {
@@ -232,7 +233,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                   if (_kind == _IntegralApp.volume)
                     ResponsiveFormField(
                       InputDecorator(
-                        decoration: InputDecoration(labelText: l.t('ui.axis')),
+                        decoration: InputDecoration(labelText: l.t(I18nKeys.ui_axis)),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
                             value: _axis,
@@ -240,11 +241,11 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                             items: [
                               DropdownMenuItem(
                                 value: 'x',
-                                child: Text(l.t('ui.x_axis_disk_washer')),
+                                child: Text(l.t(I18nKeys.ui_x_axis_disk_washer)),
                               ),
                               DropdownMenuItem(
                                 value: 'y',
-                                child: Text(l.t('ui.y_axis_shells')),
+                                child: Text(l.t(I18nKeys.ui_y_axis_shells)),
                               ),
                             ],
                             onChanged: (v) => setState(() => _axis = v ?? 'x'),
@@ -258,14 +259,14 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
               ExpressionField(
                 controller: _f,
                 focusNode: _inputFocus,
-                hint: l.t('ui.upper_curve_f_x'),
+                hint: l.t(I18nKeys.ui_upper_curve_f_x),
                 onSubmitted: _run,
               ),
               if (_kind != _IntegralApp.arcLength) ...[
                 const SizedBox(height: 12),
                 ExpressionField(
                   controller: _g,
-                  hint: l.t('ui.lower_curve_g_x_or_empty_for_0'),
+                  hint: l.t(I18nKeys.ui_lower_curve_g_x_or_empty_for_0),
                   onSubmitted: _run,
                 ),
               ],
@@ -274,11 +275,11 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                 children: [
                   LabelledField(
                     controller: _a,
-                    label: l.t('ui.lower_bound_a'),
+                    label: l.t(I18nKeys.ui_lower_bound_a),
                   ),
                   LabelledField(
                     controller: _b,
-                    label: l.t('ui.upper_bound_b'),
+                    label: l.t(I18nKeys.ui_upper_bound_b),
                   ),
                 ],
               ),
@@ -298,7 +299,7 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                       )
                     : const Icon(Icons.architecture_rounded, size: 19),
                 label: Text(
-                  _busy ? l.t('ui.computing') : l.t('ui.set_up_and_evaluate'),
+                  _busy ? l.t(I18nKeys.ui_computing) : l.t(I18nKeys.ui_set_up_and_evaluate),
                 ),
               ),
             ],
@@ -326,9 +327,9 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                   ],
                   xmin: _plotLo(),
                   xmax: _plotHi(),
-                  title: l.t('ui.curves_and_the_enclosed_region'),
+                  title: l.t(I18nKeys.ui_curves_and_the_enclosed_region),
                   caption: l.t(
-                    'ui.the_area_integral_adds_thin_vertical_strips_of_h',
+                    I18nKeys.ui_the_area_integral_adds_thin_vertical_strips_of_h,
                   ),
                 )
               : CurvePlot(
@@ -338,14 +339,14 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
                   xmin: _plotLo(),
                   xmax: _plotHi(),
                   title: _kind == _IntegralApp.volume
-                      ? l.t('ui.generating_curve')
-                      : l.t('ui.curve_whose_length_is_measured'),
+                      ? l.t(I18nKeys.ui_generating_curve)
+                      : l.t(I18nKeys.ui_curve_whose_length_is_measured),
                   caption: _kind == _IntegralApp.volume
                       ? l.t(
-                          'ui.rotating_this_curve_about_the_chosen_axis_sweeps',
+                          I18nKeys.ui_rotating_this_curve_about_the_chosen_axis_sweeps,
                         )
                       : l.t(
-                          'ui.the_arc_length_adds_the_hypotenuses_of_tiny_step',
+                          I18nKeys.ui_the_arc_length_adds_the_hypotenuses_of_tiny_step,
                         ),
                 ))
         : null;
@@ -355,8 +356,8 @@ class _IntegralAppsPageState extends State<IntegralAppsPage> {
         if (r == null && _error == null)
           EmptyState(
             icon: Icons.area_chart_rounded,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),

@@ -21,9 +21,10 @@ import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/ui/breakpoints.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
 import 'package:infinit/src/domains/geometry/widgets/solid_preview.dart';
+import 'support/locale_manifest.dart';
 
 const _widths = <double>[320, 360, 390, 768, 1024, 1280, 1360, 1920, 2560];
-const _locales = <String>['en', 'fa', 'de', 'es', 'fr', 'ru'];
+final _locales = shippingLocaleCodes();
 
 double _heightFor(double width) => width < 600 ? 640 : 900;
 
@@ -137,13 +138,8 @@ Widget _chartApp({
 }) {
   return MaterialApp(
     locale: Locale(language),
-    supportedLocales: const [
-      Locale('en'),
-      Locale('fa'),
-      Locale('de'),
-      Locale('es'),
-      Locale('fr'),
-      Locale('ru'),
+    supportedLocales: [
+      for (final code in shippingLocaleCodes()) Locale(code),
     ],
     localizationsDelegates: const [
       GlobalMaterialLocalizations.delegate,

@@ -17,6 +17,7 @@ import '../data/notebook_export_saver.dart';
 import '../model/notebook_document.dart';
 import 'notebook_markdown.dart';
 import 'notebook_result_view.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// One code cell: editor, live preview, ambiguity chips, templates and the
 /// kernel-native output.  All durable state lives in the controller; the text
@@ -358,7 +359,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
         !isMarkdown || _focus.hasFocus || _source.text.trim().isEmpty;
     final promptText = isMarkdown ? 'MD' : 'In [$prompt]';
     final labelText = Text(
-      l.t(isMarkdown ? 'ui.notebook_markdown' : 'ui.notebook'),
+      l.t(isMarkdown ? I18nKeys.ui_notebook_markdown : I18nKeys.ui_notebook),
       style: theme.textTheme.bodySmall?.copyWith(
         color: c.muted,
         fontWeight: FontWeight.w600,
@@ -368,7 +369,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
       if (!isMarkdown)
         IconButton(
           icon: const Icon(Icons.play_arrow_rounded, size: 20),
-          tooltip: l.t('ui.editor_evaluate'),
+          tooltip: l.t(I18nKeys.ui_editor_evaluate),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints.tightFor(width: 48, height: 48),
           onPressed: widget.controller.canRun ? _run : null,
@@ -381,8 +382,8 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
           ),
           tooltip: l.t(
             showEditor
-                ? 'ui.notebook_preview_markdown'
-                : 'ui.notebook_edit_markdown',
+                ? I18nKeys.ui_notebook_preview_markdown
+                : I18nKeys.ui_notebook_edit_markdown,
           ),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints.tightFor(width: 48, height: 48),
@@ -390,7 +391,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
               showEditor ? _focus.unfocus() : _focus.requestFocus(),
         ),
       PopupMenuButton<_CellMenu>(
-        tooltip: l.t('ui.notebook_cell_type'),
+        tooltip: l.t(I18nKeys.ui_notebook_cell_type),
         icon: const Icon(Icons.more_vert_rounded, size: 18),
         padding: const EdgeInsets.all(15),
         onSelected: _onMenu,
@@ -398,47 +399,47 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
           CheckedPopupMenuItem(
             value: _CellMenu.code,
             checked: !isMarkdown,
-            child: Text(l.t('ui.notebook_code')),
+            child: Text(l.t(I18nKeys.ui_notebook_code)),
           ),
           CheckedPopupMenuItem(
             value: _CellMenu.markdown,
             checked: isMarkdown,
-            child: Text(l.t('ui.notebook_markdown')),
+            child: Text(l.t(I18nKeys.ui_notebook_markdown)),
           ),
           const PopupMenuDivider(),
           PopupMenuItem(
             value: _CellMenu.moveUp,
             enabled: canMoveUp,
-            child: Text(l.t('ui.notebook_move_up')),
+            child: Text(l.t(I18nKeys.ui_notebook_move_up)),
           ),
           PopupMenuItem(
             value: _CellMenu.moveDown,
             enabled: canMoveDown,
-            child: Text(l.t('ui.notebook_move_down')),
+            child: Text(l.t(I18nKeys.ui_notebook_move_down)),
           ),
           const PopupMenuDivider(),
           PopupMenuItem(
             value: _CellMenu.duplicate,
-            child: Text(l.t('ui.notebook_duplicate')),
+            child: Text(l.t(I18nKeys.ui_notebook_duplicate)),
           ),
           const PopupMenuDivider(),
           PopupMenuItem(
             value: _CellMenu.downloadMarkdown,
-            child: Text(l.t('ui.cell_download_md')),
+            child: Text(l.t(I18nKeys.ui_cell_download_md)),
           ),
           PopupMenuItem(
             value: _CellMenu.downloadJson,
-            child: Text(l.t('ui.cell_download_json')),
+            child: Text(l.t(I18nKeys.ui_cell_download_json)),
           ),
           PopupMenuItem(
             value: _CellMenu.downloadText,
-            child: Text(l.t('ui.cell_download_txt')),
+            child: Text(l.t(I18nKeys.ui_cell_download_txt)),
           ),
           const PopupMenuDivider(),
           PopupMenuItem(
             value: _CellMenu.delete,
             enabled: widget.canDelete,
-            child: Text(l.t('ui.delete')),
+            child: Text(l.t(I18nKeys.ui_delete)),
           ),
         ],
       ),
@@ -587,7 +588,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                                       focusNode: _mathFocus,
                                       onSubmitted: _runFromMathEditor,
                                       fontSize: OdeType.titleLarge,
-                                      semanticsLabel: l.t('ui.editor_2d'),
+                                      semanticsLabel: l.t(I18nKeys.ui_editor_2d),
                                     )
                                   : TextField(
                                       controller: _source,
@@ -623,7 +624,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                                   size: 19,
                                 ),
                                 tooltip: l.t(
-                                  _mathMode ? 'ui.editor_text' : 'ui.editor_2d',
+                                  _mathMode ? I18nKeys.ui_editor_text : I18nKeys.ui_editor_2d,
                                 ),
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints.tightFor(
@@ -639,7 +640,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                   )
                 else if (isMarkdown)
                   Tooltip(
-                    message: l.t('ui.notebook_edit_markdown'),
+                    message: l.t(I18nKeys.ui_notebook_edit_markdown),
                     child: GestureDetector(
                       onTap: () => _focus.requestFocus(),
                       behavior: HitTestBehavior.opaque,
@@ -664,7 +665,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          l.t('ui.input_preview'),
+                          l.t(I18nKeys.ui_input_preview),
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontSize: OdeType.micro,
                             letterSpacing: 0.2,
@@ -685,7 +686,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          l.t('ui.did_you_mean'),
+                          l.t(I18nKeys.ui_did_you_mean),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: c.warning,
                           ),
@@ -739,7 +740,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                   Row(
                     children: [
                       Tooltip(
-                        message: l.t('ui.hide_the_detail'),
+                        message: l.t(I18nKeys.ui_hide_the_detail),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(6),
                           onTap: () => setState(
@@ -772,7 +773,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                       if (!_hasResultOutput(cell))
                         IconButton(
                           key: const ValueKey('notebook-copy-output'),
-                          tooltip: l.t('ui.copy'),
+                          tooltip: l.t(I18nKeys.ui_copy),
                           icon: const Icon(Icons.copy_rounded, size: 17),
                           constraints: const BoxConstraints.tightFor(
                             width: 36,
@@ -783,16 +784,16 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
                         ),
                       if (stale)
                         _StaleBadge(
-                          label: l.t('ui.notebook_stale'),
+                          label: l.t(I18nKeys.ui_notebook_stale),
                           onRun: widget.controller.canRun ? _run : null,
-                          runLabel: l.t('ui.notebook_run_stale'),
+                          runLabel: l.t(I18nKeys.ui_notebook_run_stale),
                         ),
                     ],
                   ),
                   if (cell.state == NotebookCellState.edited) ...[
                     const SizedBox(height: 6),
                     Text(
-                      l.t('ui.notebook_source_changed'),
+                      l.t(I18nKeys.ui_notebook_source_changed),
                       style: theme.textTheme.bodySmall?.copyWith(color: c.info),
                     ),
                   ],
@@ -845,7 +846,7 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(widget.l10n.t('ui.copied'))));
+        .showSnackBar(SnackBar(content: Text(widget.l10n.t(I18nKeys.ui_copied))));
   }
 
   void _onMenu(_CellMenu value) {
@@ -921,12 +922,12 @@ class _NotebookCellCardState extends State<NotebookCellCard> {
       );
       if (saved == null || !mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${l.t('ui.cell_exported')}\n$saved')),
+        SnackBar(content: Text('${l.t(I18nKeys.ui_cell_exported)}\n$saved')),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l.t('ui.cell_export_failed'))));
+          .showSnackBar(SnackBar(content: Text(l.t(I18nKeys.ui_cell_export_failed))));
     }
   }
 }
@@ -978,7 +979,7 @@ class _Output extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: MathText(
-                l10n.t('ui.notebook_defined', {'definition': output.text}),
+                l10n.t(I18nKeys.ui_notebook_defined, {'definition': output.text}),
                 style: theme.textTheme.bodyMedium,
               ),
             ),
@@ -1049,7 +1050,7 @@ class _ErrorOutput extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  l10n.t('ui.try_a_nearby_example', {'example': example}),
+                  l10n.t(I18nKeys.ui_try_a_nearby_example, {'example': example}),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: c.warning,
                     height: 1.45,

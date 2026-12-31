@@ -9,6 +9,7 @@ import '../../../shared/models/models.dart';
 import '../../../engine/native_engine.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class PartialPage extends StatefulWidget {
   const PartialPage({
@@ -85,7 +86,7 @@ class _PartialPageState extends State<PartialPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
@@ -97,7 +98,7 @@ class _PartialPageState extends State<PartialPage> {
         .where((v) => v.isNotEmpty)
         .toList();
     if (text.isEmpty) {
-      setState(() => _error = l.t('ui.enter_a_function'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_a_function));
       return;
     }
     setState(() {
@@ -145,16 +146,16 @@ class _PartialPageState extends State<PartialPage> {
             children: [
               PageTitle(
                 icon: Icons.grid_4x4_rounded,
-                title: l.t('ui.partial_derivatives_gradient'),
+                title: l.t(I18nKeys.ui_partial_derivatives_gradient),
                 subtitle: l.t(
-                  'ui.differentiate_a_multivariable_function_one_varia',
+                  I18nKeys.ui_differentiate_a_multivariable_function_one_varia,
                 ),
               ),
               const SizedBox(height: 18),
               ExpressionField(
                 controller: _input,
                 focusNode: _inputFocus,
-                hint: l.t('ui.e_g_x_2_y_y_3'),
+                hint: l.t(I18nKeys.ui_e_g_x_2_y_y_3),
                 onSubmitted: _run,
               ),
               const SizedBox(height: 12),
@@ -162,15 +163,15 @@ class _PartialPageState extends State<PartialPage> {
                 children: [
                   LabelledField(
                     controller: _vars,
-                    label: l.t('ui.variables'),
+                    label: l.t(I18nKeys.ui_variables),
                   ),
                   LabelledField(
                     controller: _point,
-                    label: l.t('ui.point_a_b'),
+                    label: l.t(I18nKeys.ui_point_a_b),
                   ),
                   LabelledField(
                     controller: _direction,
-                    label: l.t('ui.direction_optional'),
+                    label: l.t(I18nKeys.ui_direction_optional),
                   ),
                 ],
               ),
@@ -198,8 +199,8 @@ class _PartialPageState extends State<PartialPage> {
                     : const Icon(Icons.grid_4x4_rounded, size: 19),
                 label: Text(
                   _busy
-                      ? l.t('ui.computing')
-                      : l.t('ui.differentiate_and_evaluate'),
+                      ? l.t(I18nKeys.ui_computing)
+                      : l.t(I18nKeys.ui_differentiate_and_evaluate),
                 ),
               ),
             ],
@@ -214,8 +215,8 @@ class _PartialPageState extends State<PartialPage> {
             l10n: l,
             xVariable: _plotVars[0],
             yVariable: _plotVars[1],
-            title: l.t('ui.contour_map_of_the_surface'),
-            caption: l.t('ui.colour_shows_the_value_of_f_x_y_warm_regions_are'),
+            title: l.t(I18nKeys.ui_contour_map_of_the_surface),
+            caption: l.t(I18nKeys.ui_colour_shows_the_value_of_f_x_y_warm_regions_are),
           )
         : null;
     final result = Column(
@@ -224,8 +225,8 @@ class _PartialPageState extends State<PartialPage> {
         if (r == null && _error == null)
           EmptyState(
             icon: Icons.call_split_rounded,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),

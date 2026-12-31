@@ -11,6 +11,7 @@ import '../../../shared/ui/design.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class LicencesPage extends StatefulWidget {
   const LicencesPage({super.key, required this.l10n});
@@ -70,7 +71,7 @@ class _LicencesPageState extends State<LicencesPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(widget.l10n.t('ui.close')),
+            child: Text(widget.l10n.t(I18nKeys.ui_close)),
           ),
         ],
       ),
@@ -83,7 +84,7 @@ class _LicencesPageState extends State<LicencesPage> {
     final c = context.colors;
     final theme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(l.t('ui.licences_page_title'))),
+      appBar: AppBar(title: Text(l.t(I18nKeys.ui_licences_page_title))),
       body: Container(
         decoration: pageBackground(c),
         child: SafeArea(
@@ -94,13 +95,13 @@ class _LicencesPageState extends State<LicencesPage> {
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
                 children: [
                   Text(
-                    l.t('ui.licences_subtitle'),
+                    l.t(I18nKeys.ui_licences_subtitle),
                     style: theme.bodyMedium?.copyWith(color: c.muted),
                   ),
                   const SizedBox(height: OdeSpace.lg),
                   _card(
                     icon: Icons.balance_rounded,
-                    title: l.t('ui.licences_app'),
+                    title: l.t(I18nKeys.ui_licences_app),
                     child: Row(
                       children: [
                         Expanded(
@@ -128,10 +129,10 @@ class _LicencesPageState extends State<LicencesPage> {
                         if (_appLicence != null)
                           TextButton(
                             onPressed: () => _show(
-                              l.t('ui.about.app_licence'),
+                              l.t(I18nKeys.ui_about_app_licence),
                               _appLicence!,
                             ),
-                            child: Text(l.t('ui.licences_view')),
+                            child: Text(l.t(I18nKeys.ui_licences_view)),
                           ),
                       ],
                     ),
@@ -139,7 +140,7 @@ class _LicencesPageState extends State<LicencesPage> {
                   const SizedBox(height: OdeSpace.md),
                   _card(
                     icon: Icons.text_fields_rounded,
-                    title: l.t('ui.licences_fonts'),
+                    title: l.t(I18nKeys.ui_licences_fonts),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -153,16 +154,16 @@ class _LicencesPageState extends State<LicencesPage> {
                             if (_fontLicence != null)
                               TextButton(
                                 onPressed: () => _show(
-                                  l.t('ui.licences_fonts'),
+                                  l.t(I18nKeys.ui_licences_fonts),
                                   _fontLicence!,
                                 ),
-                                child: Text(l.t('ui.licences_view')),
+                                child: Text(l.t(I18nKeys.ui_licences_view)),
                               ),
                           ],
                         ),
                         const SizedBox(height: OdeSpace.sm),
                         Text(
-                          l.t('ui.licences_font_note'),
+                          l.t(I18nKeys.ui_licences_font_note),
                           style: theme.bodySmall?.copyWith(color: c.muted),
                         ),
                       ],
@@ -171,7 +172,7 @@ class _LicencesPageState extends State<LicencesPage> {
                   const SizedBox(height: OdeSpace.md),
                   _card(
                     icon: Icons.memory_rounded,
-                    title: l.t('ui.licences_native'),
+                    title: l.t(I18nKeys.ui_licences_native),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -186,16 +187,16 @@ class _LicencesPageState extends State<LicencesPage> {
                             if (_nativeNotices != null)
                               TextButton(
                                 onPressed: () => _show(
-                                  l.t('ui.licences_native'),
+                                  l.t(I18nKeys.ui_licences_native),
                                   _nativeNotices!,
                                 ),
-                                child: Text(l.t('ui.licences_view')),
+                                child: Text(l.t(I18nKeys.ui_licences_view)),
                               ),
                           ],
                         ),
                         const SizedBox(height: OdeSpace.sm),
                         Text(
-                          l.t('ui.licences_native_note'),
+                          l.t(I18nKeys.ui_licences_native_note),
                           style: theme.bodySmall?.copyWith(color: c.muted),
                         ),
                       ],
@@ -204,12 +205,12 @@ class _LicencesPageState extends State<LicencesPage> {
                   const SizedBox(height: OdeSpace.md),
                   _card(
                     icon: Icons.inventory_2_outlined,
-                    title: l.t('ui.licences_packages'),
+                    title: l.t(I18nKeys.ui_licences_packages),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          l.t('ui.licences_packages_subtitle'),
+                          l.t(I18nKeys.ui_licences_packages_subtitle),
                           style: theme.bodySmall?.copyWith(color: c.muted),
                         ),
                         const SizedBox(height: OdeSpace.sm),
@@ -219,7 +220,7 @@ class _LicencesPageState extends State<LicencesPage> {
                             applicationName: 'infinit',
                           ),
                           icon: const Icon(Icons.article_outlined, size: 18),
-                          label: Text(l.t('ui.licences_view')),
+                          label: Text(l.t(I18nKeys.ui_licences_view)),
                         ),
                       ],
                     ),
@@ -235,7 +236,7 @@ class _LicencesPageState extends State<LicencesPage> {
                       const SizedBox(width: OdeSpace.sm),
                       Expanded(
                         child: Text(
-                          l.t('ui.licences_offline'),
+                          l.t(I18nKeys.ui_licences_offline),
                           style: theme.bodySmall?.copyWith(color: c.muted),
                         ),
                       ),

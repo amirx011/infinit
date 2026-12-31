@@ -11,6 +11,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../shared/i18n/l10n.dart';
 import '../shared/models/models.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 typedef _SolveNative = Pointer<Utf8> Function(Pointer<Utf8> request);
 typedef _SolveDart = Pointer<Utf8> Function(Pointer<Utf8> request);
@@ -47,11 +48,11 @@ class EngineCancelled extends EngineUnavailable {
 String? engineFailureMessage(Object error, L10n l10n) {
   if (error is EngineCancelled) return null;
   if (error is EngineTimeout) {
-    return l10n.t('ui.engine_timed_out', {
+    return l10n.t(I18nKeys.ui_engine_timed_out, {
       'seconds': '${NativeEngine.timeout.inSeconds}',
     });
   }
-  return l10n.t('ui.engine_error');
+  return l10n.t(I18nKeys.ui_engine_error);
 }
 
 class _OpenedLibrary {

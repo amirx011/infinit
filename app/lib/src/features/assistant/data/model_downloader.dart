@@ -9,6 +9,7 @@ import '../catalog/model_catalog.dart';
 import 'gguf_inspector.dart';
 import 'llm_engine.dart';
 import 'model_registry.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Error codes surfaced by the downloader.  They are i18n keys under
 /// `assistant.err.*`, so the manager page localizes them directly.
@@ -18,14 +19,14 @@ class ModelDownloadException implements Exception {
   final String code;
   final String? message;
 
-  static const httpError = 'assistant.err.download_http';
-  static const networkError = 'assistant.err.download_network';
-  static const checksumMismatch = 'assistant.err.checksum_mismatch';
+  static const httpError = I18nKeys.assistant_err_download_http;
+  static const networkError = I18nKeys.assistant_err_download_network;
+  static const checksumMismatch = I18nKeys.assistant_err_checksum_mismatch;
   static const sha256Mismatch = checksumMismatch;
-  static const invalidGguf = 'assistant.err.invalid_gguf';
-  static const insufficientDisk = 'assistant.err.insufficient_disk';
-  static const storageError = 'assistant.err.storage';
-  static const cancelled = 'assistant.err.download_cancelled';
+  static const invalidGguf = I18nKeys.assistant_err_invalid_gguf;
+  static const insufficientDisk = I18nKeys.assistant_err_insufficient_disk;
+  static const storageError = I18nKeys.assistant_err_storage;
+  static const cancelled = I18nKeys.assistant_err_download_cancelled;
 
   @override
   String toString() =>

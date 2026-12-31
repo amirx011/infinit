@@ -18,8 +18,9 @@ import 'package:infinit/src/features/study/data/curriculum_articles.dart';
 import 'package:infinit/src/features/study/data/tool_links.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'support/locale_manifest.dart';
 
-const _locales = ['en', 'fa', 'de', 'es', 'fr', 'ru'];
+final _locales = shippingLocaleCodes();
 
 ScanResult _reading({
   String expression = 'x + 1',

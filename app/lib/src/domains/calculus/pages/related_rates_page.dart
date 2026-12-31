@@ -13,6 +13,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class RelatedRatesPage extends StatefulWidget {
   const RelatedRatesPage({
@@ -112,14 +113,14 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     final text = _relation.text.trim();
     if (text.isEmpty) {
       setState(
-        () => _error = l.t('ui.enter_the_relation_between_the_quantities'),
+        () => _error = l.t(I18nKeys.ui_enter_the_relation_between_the_quantities),
       );
       return;
     }
@@ -174,16 +175,16 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
             children: [
               PageTitle(
                 icon: Icons.speed_rounded,
-                title: l.t('ui.related_rates'),
+                title: l.t(I18nKeys.ui_related_rates),
                 subtitle: l.t(
-                  'ui.differentiate_a_relation_with_respect_to_time_to',
+                  I18nKeys.ui_differentiate_a_relation_with_respect_to_time_to,
                 ),
               ),
               const SizedBox(height: 18),
               ExpressionField(
                 controller: _relation,
                 focusNode: _inputFocus,
-                hint: l.t('ui.e_g_x_2_y_2_25'),
+                hint: l.t(I18nKeys.ui_e_g_x_2_y_2_25),
                 onSubmitted: _run,
               ),
               const SizedBox(height: 12),
@@ -191,21 +192,21 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
                 children: [
                   LabelledField(
                     controller: _varQ,
-                    label: l.t('ui.requested'),
+                    label: l.t(I18nKeys.ui_requested),
                   ),
                   LabelledField(
                     controller: _varW,
-                    label: l.t('ui.known_rate_of'),
+                    label: l.t(I18nKeys.ui_known_rate_of),
                   ),
                   LabelledField(
                     controller: _time,
-                    label: l.t('ui.time_variable'),
+                    label: l.t(I18nKeys.ui_time_variable),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
               Text(
-                l.t('ui.optional_the_instant_and_the_known_rate'),
+                l.t(I18nKeys.ui_optional_the_instant_and_the_known_rate),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -225,7 +226,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
                   ),
                   LabelledField(
                     controller: _givenRate,
-                    label: l.t('ui.known_rate'),
+                    label: l.t(I18nKeys.ui_known_rate),
                   ),
                 ],
               ),
@@ -253,8 +254,8 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
                     : const Icon(Icons.speed_rounded, size: 19),
                 label: Text(
                   _busy
-                      ? l.t('ui.differentiating')
-                      : l.t('ui.relate_the_rates'),
+                      ? l.t(I18nKeys.ui_differentiating)
+                      : l.t(I18nKeys.ui_relate_the_rates),
                 ),
               ),
             ],
@@ -269,8 +270,8 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
         if (r == null && _error == null)
           EmptyState(
             icon: Icons.link_rounded,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),
@@ -320,7 +321,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                l.t('ui.fill_in_the_two_values_and_the_known_rate_to_see'),
+                l.t(I18nKeys.ui_fill_in_the_two_values_and_the_known_rate_to_see),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -336,7 +337,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
       xmin: window.$1,
       xmax: window.$2,
       color: c.accent,
-      label: l.t('ui.slope_label', {'slope': formatReal(plotSlope)}),
+      label: l.t(I18nKeys.ui_slope_label, {'slope': formatReal(plotSlope)}),
     );
 
     return MathPlot(
@@ -357,7 +358,7 @@ class _RelatedRatesPageState extends State<RelatedRatesPage> {
         xLabel: q,
         yLabel: w,
       ),
-      caption: l.t('ui.at_the_chosen_instant_the_relation_behaves_local'),
+      caption: l.t(I18nKeys.ui_at_the_chosen_instant_the_relation_behaves_local),
     );
   }
 }

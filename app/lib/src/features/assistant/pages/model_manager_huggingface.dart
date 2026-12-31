@@ -69,7 +69,7 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
     final input = _hfRepoController.text.trim();
     if (input.isEmpty) {
       setState(() {
-        _hfError = 'assistant.hf.empty_repo';
+        _hfError = I18nKeys.assistant_hf_empty_repo;
         _hfHasFetched = false;
         _hfFiles = const [];
       });
@@ -150,7 +150,7 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
       });
       if (cancelled) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text(_l.t('assistant.models.download_cancelled'))),
+          SnackBar(content: Text(_l.t(I18nKeys.assistant_models_download_cancelled))),
         );
       }
     } catch (_) {
@@ -177,11 +177,11 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _l.t('assistant.hf.title'),
+                _l.t(I18nKeys.assistant_hf_title),
                 style: theme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: OdeSpace.xs),
-              Text(_l.t('assistant.hf.subtitle'), style: theme.bodySmall),
+              Text(_l.t(I18nKeys.assistant_hf_subtitle), style: theme.bodySmall),
               const SizedBox(height: OdeSpace.lg),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -192,8 +192,8 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
                     onEditingComplete: _commitHfSettings,
                     onSubmitted: (_) => _commitHfSettings(),
                     decoration: InputDecoration(
-                      labelText: _l.t('assistant.hf.host'),
-                      hintText: _l.t('assistant.hf.host_hint'),
+                      labelText: _l.t(I18nKeys.assistant_hf_host),
+                      hintText: _l.t(I18nKeys.assistant_hf_host_hint),
                       prefixIcon: Icon(Icons.public_rounded, color: c.muted),
                     ),
                   );
@@ -204,14 +204,14 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
                     onEditingComplete: _commitHfSettings,
                     onSubmitted: (_) => _commitHfSettings(),
                     decoration: InputDecoration(
-                      labelText: _l.t('assistant.hf.token'),
-                      hintText: _l.t('assistant.hf.token_hint'),
+                      labelText: _l.t(I18nKeys.assistant_hf_token),
+                      hintText: _l.t(I18nKeys.assistant_hf_token_hint),
                       prefixIcon: Icon(Icons.key_rounded, color: c.muted),
                       suffixIcon: IconButton(
                         tooltip: _l.t(
                           _obscureToken
-                              ? 'assistant.hf.show_token'
-                              : 'assistant.hf.hide_token',
+                              ? I18nKeys.assistant_hf_show_token
+                              : I18nKeys.assistant_hf_hide_token,
                         ),
                         onPressed: () =>
                             setState(() => _obscureToken = !_obscureToken),
@@ -248,8 +248,8 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
                 controller: _hfRepoController,
                 onSubmitted: (_) => _fetchHfFiles(),
                 decoration: InputDecoration(
-                  labelText: _l.t('assistant.hf.repo'),
-                  hintText: _l.t('assistant.hf.repo_hint'),
+                  labelText: _l.t(I18nKeys.assistant_hf_repo),
+                  hintText: _l.t(I18nKeys.assistant_hf_repo_hint),
                   prefixIcon: Icon(Icons.link_rounded, color: c.muted),
                 ),
               ),
@@ -260,8 +260,8 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
                 icon: const Icon(Icons.search_rounded, size: 18),
                 label: Text(
                   _hfLoading
-                      ? _l.t('assistant.hf.fetching')
-                      : _l.t('assistant.hf.fetch'),
+                      ? _l.t(I18nKeys.assistant_hf_fetching)
+                      : _l.t(I18nKeys.assistant_hf_fetch),
                 ),
               ),
               if (_hfLoading) ...[
@@ -277,8 +277,8 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
         if (_hfHasFetched && _hfFiles.isEmpty && !_hfLoading)
           EmptyState(
             icon: Icons.search_off_rounded,
-            title: _l.t('assistant.hf.files_empty_title'),
-            message: _l.t('assistant.hf.files_empty_message'),
+            title: _l.t(I18nKeys.assistant_hf_files_empty_title),
+            message: _l.t(I18nKeys.assistant_hf_files_empty_message),
           ),
         for (final file in _hfFiles) ...[
           _hfFileCard(context, file),
@@ -355,7 +355,7 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
             const SizedBox(height: OdeSpace.md),
             _ModelProgressPanel(
               fraction: fraction,
-              label: _l.t('assistant.models.downloading', {
+              label: _l.t(I18nKeys.assistant_models_downloading, {
                 'received': _formatSize(received),
                 'total': _formatSize(total),
               }),
@@ -375,8 +375,8 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
                 icon: const Icon(Icons.download_rounded, size: 18),
                 label: Text(
                   busy
-                      ? _l.t('assistant.models.downloading_short')
-                      : _l.t('assistant.models.download'),
+                      ? _l.t(I18nKeys.assistant_models_downloading_short)
+                      : _l.t(I18nKeys.assistant_models_download),
                 ),
               ),
               if (_downloading.contains(spec.id))
@@ -384,7 +384,7 @@ mixin _ModelManagerHuggingFace on _ModelManagerStateBase {
                   key: ValueKey('hf-cancel-${file.path}'),
                   onPressed: () => _cancelDownload(spec.id),
                   icon: const Icon(Icons.close_rounded, size: 18),
-                  label: Text(_l.t('assistant.models.cancel_download')),
+                  label: Text(_l.t(I18nKeys.assistant_models_cancel_download)),
                 ),
             ],
           ),

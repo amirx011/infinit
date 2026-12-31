@@ -12,6 +12,7 @@ import '../contracts/source_citation.dart';
 import '../contracts/verification_result.dart';
 import '../guards/confidence_policy.dart';
 import '../data/assistant_chat_message.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 export '../data/assistant_chat_message.dart';
 
@@ -35,45 +36,45 @@ class AssistantMessageTile extends StatelessWidget {
   final bool streaming;
 
   static String _statusKey(AssistantStatus status) => switch (status) {
-    AssistantStatus.success => 'assistant.status.success',
-    AssistantStatus.partial => 'assistant.status.partial',
-    AssistantStatus.unverified => 'assistant.status.unverified',
-    AssistantStatus.rejected => 'assistant.status.rejected',
+    AssistantStatus.success => I18nKeys.assistant_status_success,
+    AssistantStatus.partial => I18nKeys.assistant_status_partial,
+    AssistantStatus.unverified => I18nKeys.assistant_status_unverified,
+    AssistantStatus.rejected => I18nKeys.assistant_status_rejected,
     AssistantStatus.needsClarification =>
-      'assistant.status.needs_clarification',
-    AssistantStatus.error => 'assistant.status.error',
+      I18nKeys.assistant_status_needs_clarification,
+    AssistantStatus.error => I18nKeys.assistant_status_error,
   };
 
   static String _verificationKey(VerificationStatus status) => switch (status) {
-    VerificationStatus.verified => 'assistant.verification.verified',
-    VerificationStatus.mismatch => 'assistant.verification.mismatch',
-    VerificationStatus.unverified => 'assistant.verification.unverified',
-    VerificationStatus.invalidInput => 'assistant.verification.invalid_input',
-    VerificationStatus.coreError => 'assistant.verification.core_error',
+    VerificationStatus.verified => I18nKeys.assistant_verification_verified,
+    VerificationStatus.mismatch => I18nKeys.assistant_verification_mismatch,
+    VerificationStatus.unverified => I18nKeys.assistant_verification_unverified,
+    VerificationStatus.invalidInput => I18nKeys.assistant_verification_invalid_input,
+    VerificationStatus.coreError => I18nKeys.assistant_verification_core_error,
   };
 
   static String _confidenceKey(ConfidenceLabel label) => switch (label) {
-    ConfidenceLabel.high => 'assistant.confidence.high',
-    ConfidenceLabel.medium => 'assistant.confidence.medium',
-    ConfidenceLabel.low => 'assistant.confidence.low',
+    ConfidenceLabel.high => I18nKeys.assistant_confidence_high,
+    ConfidenceLabel.medium => I18nKeys.assistant_confidence_medium,
+    ConfidenceLabel.low => I18nKeys.assistant_confidence_low,
   };
 
   static String? _warningKey(String warning) {
     switch (warning.toUpperCase()) {
       case 'MODEL_UNAVAILABLE':
-        return 'assistant.warning.model_unavailable';
+        return I18nKeys.assistant_warning_model_unavailable;
       case 'WEB_UNAVAILABLE':
-        return 'assistant.warning.web_unavailable';
+        return I18nKeys.assistant_warning_web_unavailable;
       case 'EVIDENCE_INCOMPLETE':
-        return 'assistant.warning.evidence_incomplete';
+        return I18nKeys.assistant_warning_evidence_incomplete;
       case 'CANCELLED':
-        return 'assistant.err.cancelled';
+        return I18nKeys.assistant_err_cancelled;
       case 'CORE_ERROR':
-        return 'assistant.err.core_unavailable';
+        return I18nKeys.assistant_err_core_unavailable;
       case 'CONTEXT_FULL':
       case 'CONTEXT_OVERFLOW':
       case 'ASSISTANT.ERR.CONTEXT_FULL':
-        return 'assistant.err.context_full';
+        return I18nKeys.assistant_err_context_full;
       default:
         return null;
     }
@@ -94,7 +95,7 @@ class AssistantMessageTile extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620),
         child: Semantics(
-          label: l10n.t('assistant.role_you'),
+          label: l10n.t(I18nKeys.assistant_role_you),
           child: Container(
             key: const ValueKey('assistant-user-message'),
             padding: const EdgeInsetsDirectional.fromSTEB(14, 9, 6, 9),
@@ -138,7 +139,7 @@ class AssistantMessageTile extends StatelessWidget {
     final c = context.colors;
     final theme = Theme.of(context).textTheme;
     final accent = c.accentAlt;
-    final roleLabel = l10n.t('assistant.role_assistant');
+    final roleLabel = l10n.t(I18nKeys.assistant_role_assistant);
     final isStreaming = streaming || message.streaming;
     final warnings = [
       for (final warning in message.warnings)
@@ -290,7 +291,7 @@ class AssistantMessageTile extends StatelessWidget {
                 childrenPadding: const EdgeInsets.only(bottom: OdeSpace.sm),
                 initiallyExpanded: false,
                 title: Text(
-                  l10n.t('assistant.reasoning'),
+                  l10n.t(I18nKeys.assistant_reasoning),
                   style: theme.labelMedium?.copyWith(
                     color: c.muted,
                     fontWeight: FontWeight.w600,
@@ -316,8 +317,8 @@ class AssistantMessageTile extends StatelessWidget {
             Text(
               l10n.t(
                 message.verificationMismatch
-                    ? 'assistant.corrected_explanation'
-                    : 'assistant.explanation',
+                    ? I18nKeys.assistant_corrected_explanation
+                    : I18nKeys.assistant_explanation,
               ),
               style: theme.labelSmall?.copyWith(
                 color: c.muted,
@@ -438,7 +439,7 @@ class AssistantMessageTile extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.t('assistant.core.card_title'),
+                  l10n.t(I18nKeys.assistant_core_card_title),
                   style: theme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -447,8 +448,8 @@ class AssistantMessageTile extends StatelessWidget {
               Text(
                 l10n.t(
                   verified
-                      ? 'assistant.core.verified_badge'
-                      : 'assistant.core.unverified_badge',
+                      ? I18nKeys.assistant_core_verified_badge
+                      : I18nKeys.assistant_core_unverified_badge,
                 ),
                 key: ValueKey(
                   verified
@@ -478,12 +479,12 @@ class AssistantMessageTile extends StatelessWidget {
               children: [
                 if (method.isNotEmpty)
                   Text(
-                    l10n.t('assistant.core.method', {'method': method}),
+                    l10n.t(I18nKeys.assistant_core_method, {'method': method}),
                     style: theme.bodySmall?.copyWith(color: c.muted),
                   ),
                 if (backend.isNotEmpty)
                   Text(
-                    l10n.t('assistant.core.backend', {'backend': backend}),
+                    l10n.t(I18nKeys.assistant_core_backend, {'backend': backend}),
                     style: theme.bodySmall?.copyWith(color: c.muted),
                   ),
               ],
@@ -561,7 +562,7 @@ class _CopyButtonState extends State<_CopyButton> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return IconButton(
-      tooltip: widget.l10n.t(_copied ? 'ui.copied' : 'ui.copy'),
+      tooltip: widget.l10n.t(_copied ? I18nKeys.ui_copied : I18nKeys.ui_copy),
       onPressed: _copy,
       visualDensity: VisualDensity.compact,
       constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
@@ -607,7 +608,7 @@ class _CitationsSectionState extends State<_CitationsSection> {
                 Icon(Icons.menu_book_rounded, size: 14, color: c.muted),
                 const SizedBox(width: OdeSpace.xs),
                 Text(
-                  widget.l10n.t('assistant.sources.title'),
+                  widget.l10n.t(I18nKeys.assistant_sources_title),
                   style: theme.labelSmall?.copyWith(
                     color: c.muted,
                     fontWeight: FontWeight.w600,
@@ -725,7 +726,7 @@ class _StatusBadgeRowState extends State<_StatusBadgeRow> {
         IconButton(
           key: const ValueKey('assistant-badges-toggle'),
           tooltip: widget.l10n.t(
-            _expanded ? 'assistant.collapse' : 'assistant.expand',
+            _expanded ? I18nKeys.assistant_collapse : I18nKeys.assistant_expand,
           ),
           onPressed: () => setState(() => _expanded = !_expanded),
           padding: EdgeInsets.zero,

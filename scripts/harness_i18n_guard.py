@@ -10,9 +10,10 @@ uses the shared harness exit codes:
     1  assertion / regression failure
     2  environment or setup error
 
-Stale allowlist entries and a baseline above its recorded count both fail, the
-same as the pytest guard.  The allowlist and the English fallback baseline are
-shrink-only contracts; pass ``--json-out -`` to write the report to stdout.
+Stale allowlist entries and English sentences left in a shipping catalogue both
+fail, the same as the pytest guard.  The allowlist is shrink-only and there is
+no English fallback baseline; pass ``--json-out -`` to write the report to
+stdout.
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ def _load_guard():
 
 def build_report(guard) -> dict:
     leaks = guard.language_leak_report()
-    baseline = guard.english_fallback_report()
+    english = guard.english_sentence_report()
 
     new_leaks = [
         {
@@ -56,15 +57,13 @@ def build_report(guard) -> dict:
         {"file": path, "allowlist": cap, "actual": count}
         for path, (cap, count) in sorted(leaks["stale"].items())
     ]
-    baseline_rows = {}
-    baseline_problems: list[str] = []
-    if baseline is not None:
-        baseline_problems = list(baseline["problems"])
-        for language, row in sorted(baseline["rows"].items()):
-            baseline_rows[language] = {
-                "actual": row["actual"],
-                "baseline": row["baseline"],
-                "delta": row["delta"],
+    english_rows = {}
+    english_problems: list[str] = []
+    if english is not None:
+        english_problems = list(english["problems"])
+        for language, row in sorted(english["rows"].items()):
+            english_rows[language] = {
+                "count": row["english_sentences"],
                 "untranslated_sample": row["keys"][:25],
             }
 
@@ -73,7 +72,7 @@ def build_report(guard) -> dict:
         f"{entry['file']}: stale allowlist entry (allowlist {entry['allowlist']}, file {entry['actual']})"
         for entry in stale
     ]
-    problems += baseline_problems
+    problems += english_problems
 
     return {
         "harness": "i18n_l0_guard",
@@ -85,7 +84,7 @@ def build_report(guard) -> dict:
         "new_leaks": new_leaks,
         "stale_allowlist_entries": [entry["file"] for entry in stale],
         "stale_allowlist": stale,
-        "baseline": baseline_rows,
+        "english_sentences": english_rows,
         "problems": problems,
     }
 
@@ -128,11 +127,11 @@ def main() -> int:
     if not args.quiet:
         print(
             "[i18n Guard] Status={status} | NewLeaks={leaks} | Stale={stale} "
-            "| BaselineProblems={baseline}".format(
+            "| EnglishProblems={english}".format(
                 status=report["status"],
                 leaks=report["new_leaks_count"],
                 stale=report["stale_allowlist_count"],
-                baseline=len(report["problems"])
+                english=len(report["problems"])
                 - report["new_leaks_count"]
                 - report["stale_allowlist_count"],
             )

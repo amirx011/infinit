@@ -12,6 +12,7 @@ import '../../../shared/i18n/l10n.dart';
 import '../../../shared/models/library.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// The drawer label and icon for a page, so a saved row names the workbench
 /// exactly as the catalog does.
@@ -111,16 +112,16 @@ class _SavedPageState extends State<SavedPage> {
             (
               key: 'assistant',
               icon: Icons.psychology_alt_rounded,
-              title: l.t('ui.assistant'),
-              subtitle: l.t('assistant.subtitle'),
+              title: l.t(I18nKeys.ui_assistant),
+              subtitle: l.t(I18nKeys.assistant_subtitle),
               onTap: widget.onOpenAssistant!,
             ),
           if (widget.onStudySite != null)
             (
               key: 'study-library',
               icon: Icons.auto_stories_outlined,
-              title: l.t('ui.study_library'),
-              subtitle: l.t('ui.study_notes'),
+              title: l.t(I18nKeys.ui_study_library),
+              subtitle: l.t(I18nKeys.ui_study_notes),
               onTap: widget.onStudySite!,
             ),
         ];
@@ -163,12 +164,12 @@ class _SavedPageState extends State<SavedPage> {
           onChanged: (value) => setState(() => _query = value),
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: l.t('ui.search_favorites'),
+            hintText: l.t(I18nKeys.ui_search_favorites),
             prefixIcon: Icon(Icons.search_rounded, color: c.muted),
             suffixIcon: _search.text.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: l.t('ui.clear'),
+                    tooltip: l.t(I18nKeys.ui_clear),
                     onPressed: () {
                       _search.clear();
                       setState(() => _query = '');
@@ -184,7 +185,7 @@ class _SavedPageState extends State<SavedPage> {
             runSpacing: OdeSpace.sm,
             children: [
               _FilterChip(
-                label: l.t('ui.all_areas'),
+                label: l.t(I18nKeys.ui_all_areas),
                 count: source.length + moduleSource.length,
                 selected: activeArea == null,
                 onTap: () => setState(() => _area = null),
@@ -205,7 +206,7 @@ class _SavedPageState extends State<SavedPage> {
         else ...[
           if (modulePages.isNotEmpty) ...[
             SectionLabel(
-              l.t('ui.favorite_modules'),
+              l.t(I18nKeys.ui_favorite_modules),
               icon: Icons.widgets_outlined,
             ),
             const SizedBox(height: OdeSpace.sm),
@@ -224,7 +225,7 @@ class _SavedPageState extends State<SavedPage> {
           ],
           if (entries.isNotEmpty) ...[
             SectionLabel(
-              l.t('ui.saved_problems'),
+              l.t(I18nKeys.ui_saved_problems),
               icon: Icons.bookmark_outline_rounded,
               trailing: _CountPill(label: l.n(entries.length)),
             ),
@@ -277,9 +278,9 @@ class _SavedPageState extends State<SavedPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(l.t('ui.favorite_removed')),
+          content: Text(l.t(I18nKeys.ui_favorite_removed)),
           action: SnackBarAction(
-            label: l.t('ui.undo'),
+            label: l.t(I18nKeys.ui_undo),
             onPressed: () => settings.restoreFavorite(entry),
           ),
         ),
@@ -299,9 +300,9 @@ class _SavedPageState extends State<SavedPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(l.t('ui.favorite_removed')),
+          content: Text(l.t(I18nKeys.ui_favorite_removed)),
           action: SnackBarAction(
-            label: l.t('ui.undo'),
+            label: l.t(I18nKeys.ui_undo),
             onPressed: () => settings.restoreModuleFavorite(page),
           ),
         ),
@@ -447,7 +448,7 @@ class _SavedModuleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final icon = destination?.icon ?? Icons.widgets_outlined;
-    final label = destination?.label ?? l10n.t('ui.unknown_workbench');
+    final label = destination?.label ?? l10n.t(I18nKeys.ui_unknown_workbench);
     return SoftCard(
       padding: EdgeInsets.zero,
       child: OdeTapSurface(
@@ -503,7 +504,7 @@ class _SavedModuleRow extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: l10n.t('ui.remove_from_favorites'),
+                tooltip: l10n.t(I18nKeys.ui_remove_from_favorites),
                 onPressed: onDelete,
                 icon: Icon(
                   Icons.bookmark_remove_outlined,
@@ -660,7 +661,7 @@ class _SavedRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final icon = destination?.icon ?? Icons.functions_rounded;
-    final label = destination?.label ?? l10n.t('ui.unknown_workbench');
+    final label = destination?.label ?? l10n.t(I18nKeys.ui_unknown_workbench);
     final date = DateTime.fromMillisecondsSinceEpoch(entry.at);
     final stamp =
         '${date.year.toString().padLeft(4, '0')}-'
@@ -743,7 +744,7 @@ class _SavedRow extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: l10n.t('ui.delete'),
+                tooltip: l10n.t(I18nKeys.ui_delete),
                 onPressed: onDelete,
                 icon: Icon(
                   Icons.delete_outline_rounded,
@@ -772,7 +773,7 @@ class _EmptySaved extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final key = filtered ? 'ui.no_favorites_matches' : 'ui.no_favorites_yet';
+    final key = filtered ? I18nKeys.ui_no_favorites_matches : I18nKeys.ui_no_favorites_yet;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: OdeSpace.xxl,

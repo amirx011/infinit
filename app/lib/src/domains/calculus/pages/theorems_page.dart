@@ -15,6 +15,7 @@ import '../data/theorems.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Which theorem the page presents.
 enum TheoremMode { mvt, rolle, cauchy, lhopital, catalogue }
@@ -148,20 +149,20 @@ class _TheoremsPageState extends State<TheoremsPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     final f = _f.text.trim();
     if (f.isEmpty) {
-      setState(() => _error = l.t('ui.enter_a_function'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_a_function));
       return;
     }
     final xVar = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
     final a = _bound(_a, 0);
     final b = _bound(_b, 1);
     if (widget.mode == TheoremMode.cauchy && a >= b) {
-      setState(() => _error = l.t('error.bad_interval'));
+      setState(() => _error = l.t(I18nKeys.error_bad_interval));
       return;
     }
     setState(() {
@@ -183,7 +184,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
           if (g.isEmpty) {
             setState(() {
               _busy = false;
-              _error = l.t('ui.cauchy_needs_a_second_function_g');
+              _error = l.t(I18nKeys.ui_cauchy_needs_a_second_function_g);
             });
             return;
           }
@@ -193,7 +194,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
           if (g.isEmpty) {
             setState(() {
               _busy = false;
-              _error = l.t('ui.l_h_pital_needs_a_denominator_g');
+              _error = l.t(I18nKeys.ui_l_h_pital_needs_a_denominator_g);
             });
             return;
           }
@@ -209,7 +210,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
           if (!(a < b)) {
             setState(() {
               _busy = false;
-              _error = l.t('ui.the_interval_must_satisfy_a_b');
+              _error = l.t(I18nKeys.ui_the_interval_must_satisfy_a_b);
             });
             return;
           }
@@ -259,7 +260,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                     : Icons.rule_rounded,
                 title: entry.title(l),
                 subtitle: l.t(
-                  'ui.state_the_theorem_verify_its_hypotheses_then_fin',
+                  I18nKeys.ui_state_the_theorem_verify_its_hypotheses_then_fin,
                 ),
               ),
               const SizedBox(height: 18),
@@ -271,7 +272,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                 ExpressionField(
                   controller: _f,
                   focusNode: _inputFocus,
-                  hint: l.t('ui.e_g_x_2'),
+                  hint: l.t(I18nKeys.ui_e_g_x_2),
                   onSubmitted: _run,
                 )
               else
@@ -281,7 +282,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                       child: ExpressionField(
                         controller: _f,
                         focusNode: _inputFocus,
-                        hint: l.t('ui.numerator_f'),
+                        hint: l.t(I18nKeys.ui_numerator_f),
                         onSubmitted: _run,
                       ),
                     ),
@@ -289,7 +290,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                     Expanded(
                       child: ExpressionField(
                         controller: _g,
-                        hint: l.t('ui.denominator_g'),
+                        hint: l.t(I18nKeys.ui_denominator_g),
                         onSubmitted: _run,
                       ),
                     ),
@@ -300,7 +301,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                 children: [
                   LabelledField(
                     controller: _xv,
-                    label: l.t('ui.variable'),
+                    label: l.t(I18nKeys.ui_variable),
                   ),
                   if (isLhopital)
                     LabelledField(
@@ -310,11 +311,11 @@ class _TheoremsPageState extends State<TheoremsPage> {
                   else ...[
                     LabelledField(
                       controller: _a,
-                      label: l.t('ui.from_a'),
+                      label: l.t(I18nKeys.ui_from_a),
                     ),
                     LabelledField(
                       controller: _b,
-                      label: l.t('ui.to_b'),
+                      label: l.t(I18nKeys.ui_to_b),
                     ),
                   ],
                 ],
@@ -323,7 +324,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                 const SizedBox(height: 12),
                 ExpressionField(
                   controller: _g,
-                  hint: l.t('ui.second_function_g'),
+                  hint: l.t(I18nKeys.ui_second_function_g),
                   onSubmitted: _run,
                 ),
               ],
@@ -341,7 +342,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                       )
                     : const Icon(Icons.verified_outlined, size: 19),
                 label: Text(
-                  _busy ? l.t('ui.checking') : l.t('ui.check_the_theorem'),
+                  _busy ? l.t(I18nKeys.ui_checking) : l.t(I18nKeys.ui_check_the_theorem),
                 ),
               ),
               if (widget.mode == TheoremMode.mvt &&
@@ -354,7 +355,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                   child: TextButton.icon(
                     onPressed: widget.onOpenCauchy,
                     icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                    label: Text(l.t('ui.cauchy_s_theorem')),
+                    label: Text(l.t(I18nKeys.ui_cauchy_s_theorem)),
                   ),
                 ),
               ],
@@ -370,8 +371,8 @@ class _TheoremsPageState extends State<TheoremsPage> {
         if (result == null && _error == null)
           EmptyState(
             icon: Icons.rule_rounded,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),
@@ -439,7 +440,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          widget.l10n.t('ui.hypotheses_to_check'),
+          widget.l10n.t(I18nKeys.ui_hypotheses_to_check),
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
@@ -479,7 +480,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionLabel(
-            l.t('ui.theorem_check'),
+            l.t(I18nKeys.ui_theorem_check),
             icon: Icons.fact_check_outlined,
           ),
           const SizedBox(height: 14),
@@ -493,7 +494,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: MathText(
-                      l.t('ui.since_f_a_f_b_rolle_s_theorem_applies_here_as_a'),
+                      l.t(I18nKeys.ui_since_f_a_f_b_rolle_s_theorem_applies_here_as_a),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -503,14 +504,14 @@ class _TheoremsPageState extends State<TheoremsPage> {
           if (!isLhopital) ...[
             const SizedBox(height: 6),
             _valueRow(
-              l.t('ui.secant_slope'),
+              l.t(I18nKeys.ui_secant_slope),
               r.slope ?? const ExView(plain: '?', pretty: '?', latex: '?'),
             ),
           ],
           if (!isLhopital && points.isNotEmpty) ...[
             const SizedBox(height: 6),
             _valueRow(
-              l.t('ui.promised_point_c'),
+              l.t(I18nKeys.ui_promised_point_c),
               ExView(
                 plain: points.map((p) => 'c = ${p.plain}').join(', '),
                 pretty: points.map((p) => 'c = ${p.pretty}').join(', '),
@@ -528,12 +529,12 @@ class _TheoremsPageState extends State<TheoremsPage> {
           ],
           if (isLhopital && r.solution != null) ...[
             const SizedBox(height: 6),
-            _valueRow(l.t('ui.limit'), r.solution!),
+            _valueRow(l.t(I18nKeys.ui_limit), r.solution!),
           ],
           if (isLhopital && r.limitInfinite) ...[
             const SizedBox(height: 6),
             _valueRow(
-              l.t('ui.limit'),
+              l.t(I18nKeys.ui_limit),
               ExView(
                 plain: r.limitSign < 0 ? '-∞' : '∞',
                 pretty: r.limitSign < 0 ? '−∞' : '∞',
@@ -543,7 +544,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
           ],
           if (isLhopital && !r.limitExists && !r.limitInfinite) ...[
             const SizedBox(height: 6),
-            _textValueRow(l.t('ui.limit'), l.t('ui.does_not_exist')),
+            _textValueRow(l.t(I18nKeys.ui_limit), l.t(I18nKeys.ui_does_not_exist)),
           ],
           if (points.isEmpty && !isLhopital && r.warnings.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -622,7 +623,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
         xmax: window.$2,
         variable: xVar,
         height: 320,
-        title: l.t('ui.numerator_and_denominator_near_the_point'),
+        title: l.t(I18nKeys.ui_numerator_and_denominator_near_the_point),
         curves: [
           PlotCurveSpec(expression: f, color: c.accent, label: 'f($xVar)'),
           PlotCurveSpec(
@@ -633,7 +634,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
           ),
         ],
         guides: [?point],
-        caption: l.t('ui.the_dashed_guide_is_the_point_being_approached_w'),
+        caption: l.t(I18nKeys.ui_the_dashed_guide_is_the_point_being_approached_w),
       );
     }
 
@@ -653,7 +654,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
           xmin: window.$1,
           xmax: window.$2,
           color: c.warning,
-          label: l.t('ui.secant'),
+          label: l.t(I18nKeys.ui_secant),
           dashed: true,
         ),
       );
@@ -705,7 +706,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
             xmin: window.$1,
             xmax: window.$2,
             color: c.success,
-            label: l.t('ui.tangent_at_c'),
+            label: l.t(I18nKeys.ui_tangent_at_c),
           ),
         );
       }
@@ -718,12 +719,12 @@ class _TheoremsPageState extends State<TheoremsPage> {
       xmax: window.$2,
       variable: xVar,
       height: 330,
-      title: l.t('ui.curve_secant_and_the_promised_point'),
+      title: l.t(I18nKeys.ui_curve_secant_and_the_promised_point),
       curves: curves,
       extraSeries: [...series, ...tangents],
       markers: markers,
       guides: [a, b],
-      caption: l.t('ui.the_dashed_line_joins_the_two_endpoints_the_poin'),
+      caption: l.t(I18nKeys.ui_the_dashed_line_joins_the_two_endpoints_the_poin),
     );
   }
 
@@ -740,14 +741,14 @@ class _TheoremsPageState extends State<TheoremsPage> {
             children: [
               PageTitle(
                 icon: Icons.menu_book_rounded,
-                title: l.t('ui.theorems_of_the_derivative'),
+                title: l.t(I18nKeys.ui_theorems_of_the_derivative),
                 subtitle: l.t(
-                  'ui.every_theorem_stated_in_full_hypotheses_conclusi',
+                  I18nKeys.ui_every_theorem_stated_in_full_hypotheses_conclusi,
                 ),
               ),
               const SizedBox(height: 14),
               MathText(
-                l.t('ui.these_are_the_results_the_rest_of_the_calculus_r'),
+                l.t(I18nKeys.ui_these_are_the_results_the_rest_of_the_calculus_r),
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(height: 1.8),
               ),
@@ -776,7 +777,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      l.t('ui.the_mistakes_that_cost_marks'),
+                      l.t(I18nKeys.ui_the_mistakes_that_cost_marks),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
@@ -808,11 +809,11 @@ class _TheoremsPageState extends State<TheoremsPage> {
   }
 
   List<String> _commonPitfalls(L10n l) => [
-    l.t('ui.rolle_and_the_mvt_need_continuity_on_the_closed'),
-    l.t('ui.f_c_0_never_proves_an_extremum_on_its_own_the_si'),
-    l.t('ui.l_h_pital_requires_a_genuinely_indeterminate_for'),
-    l.t('ui.cauchy_needs_g_x_0_on_the_open_interval_which_is'),
-    l.t('ui.the_promised_point_c_is_guaranteed_to_exist_not'),
+    l.t(I18nKeys.ui_rolle_and_the_mvt_need_continuity_on_the_closed),
+    l.t(I18nKeys.ui_f_c_0_never_proves_an_extremum_on_its_own_the_si),
+    l.t(I18nKeys.ui_l_h_pital_requires_a_genuinely_indeterminate_for),
+    l.t(I18nKeys.ui_cauchy_needs_g_x_0_on_the_open_interval_which_is),
+    l.t(I18nKeys.ui_the_promised_point_c_is_guaranteed_to_exist_not),
   ];
 
   Widget _catalogueCard(TheoremEntry entry, int index) {
@@ -878,7 +879,7 @@ class _TheoremsPageState extends State<TheoremsPage> {
           if (entry.hypotheses(l).isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(
-              l.t('ui.hypotheses'),
+              l.t(I18nKeys.ui_hypotheses),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(fontWeight: FontWeight.w700, color: c.text),
             ),

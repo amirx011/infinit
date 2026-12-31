@@ -145,12 +145,12 @@ _acquire(BuildContext context, ScanSource source, L10n text) async {
         await showDialog<void>(
           context: context,
           builder: (context) => AlertDialog(
-            title: Text(text.t('scan.result.failed')),
-            content: Text(text.t('scan.error.image')),
+            title: Text(text.t(I18nKeys.scan_result_failed)),
+            content: Text(text.t(I18nKeys.scan_error_image)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(text.t('ui.close')),
+                child: Text(text.t(I18nKeys.ui_close)),
               ),
             ],
           ),
@@ -163,14 +163,14 @@ _acquire(BuildContext context, ScanSource source, L10n text) async {
       if (path == null) {
         if (!context.mounted) return null;
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(text.t('scan.import.empty'))));
+            .showSnackBar(SnackBar(content: Text(text.t(I18nKeys.scan_import_empty))));
         return null;
       }
       final image = await import.readPath(path);
       if (image == null) {
         if (!context.mounted) return null;
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(text.t('scan.error.image'))));
+            .showSnackBar(SnackBar(content: Text(text.t(I18nKeys.scan_error_image))));
         return null;
       }
       return (bytes: image.bytes, reading: null, ink: null);
@@ -200,21 +200,21 @@ class _SourceSheet extends StatelessWidget {
         (
           ScanSource.camera,
           Icons.photo_camera_outlined,
-          l10n.t('scan.source.camera'),
+          l10n.t(I18nKeys.scan_source_camera),
         ),
       (
         ScanSource.gallery,
         Icons.photo_library_outlined,
-        l10n.t('scan.source.gallery'),
+        l10n.t(I18nKeys.scan_source_gallery),
       ),
       if (desktop)
         (
           ScanSource.paste,
           Icons.content_paste_rounded,
-          l10n.t('scan.source.paste'),
+          l10n.t(I18nKeys.scan_source_paste),
         ),
-      (ScanSource.ink, Icons.draw_outlined, l10n.t('scan.source.handwrite')),
-      (ScanSource.type, Icons.keyboard_outlined, l10n.t('scan.source.type')),
+      (ScanSource.ink, Icons.draw_outlined, l10n.t(I18nKeys.scan_source_handwrite)),
+      (ScanSource.type, Icons.keyboard_outlined, l10n.t(I18nKeys.scan_source_type)),
     ];
     // The sheet lists up to five sources on Android (four on desktop); at 200%
     // text on a small phone they are taller than the screen, so the list scrolls
@@ -227,13 +227,13 @@ class _SourceSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              l10n.t('scan.entry_title'),
+              l10n.t(I18nKeys.scan_entry_title),
               style: Theme.of(context).textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 4),
             Text(
-              l10n.t('scan.entry_hint'),
+              l10n.t(I18nKeys.scan_entry_hint),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: c.muted),
               textAlign: TextAlign.center,
@@ -241,7 +241,7 @@ class _SourceSheet extends StatelessWidget {
             if (desktop) ...[
               const SizedBox(height: 6),
               Text(
-                l10n.t('scan.import.drop_hint'),
+                l10n.t(I18nKeys.scan_import_drop_hint),
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: c.muted),
                 textAlign: TextAlign.center,

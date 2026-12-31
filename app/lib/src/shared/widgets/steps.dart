@@ -73,7 +73,7 @@ class _StepsCardState extends State<_StepsCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionLabel(
-            widget.l10n.t('ui.solution_path'),
+            widget.l10n.t(I18nKeys.ui_solution_path),
             icon: Icons.route_outlined,
             trailing: steps.length < 2
                 ? null
@@ -87,7 +87,7 @@ class _StepsCardState extends State<_StepsCard> {
                     ),
                     child: Text(
                       widget.l10n.t(
-                        _allOpen ? 'ui.collapse_all' : 'ui.expand_all',
+                        _allOpen ? I18nKeys.ui_collapse_all : I18nKeys.ui_expand_all,
                       ),
                     ),
                   ),
@@ -210,7 +210,7 @@ class _StepBody extends StatelessWidget {
           MathBlock(
             math: step.math!,
             size: OdeType.title,
-            tooltip: l10n.t('ui.copy'),
+            tooltip: l10n.t(I18nKeys.ui_copy),
             onCopy: onCopy == null ? null : () => onCopy!(step.math),
           ),
         ..._note(context),

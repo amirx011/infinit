@@ -16,6 +16,7 @@ import '../../engine/native_engine.dart';
 import '../ui/theme.dart';
 import '../widgets/widgets.dart';
 import '../ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 export 'plot_models.dart';
 

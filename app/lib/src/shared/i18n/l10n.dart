@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
+
 import 'catalog.dart';
 
-/// One selectable interface language.  Everything about it (code, display
-/// names, direction and order) comes from the `__meta.*` keys of
-/// `assets/i18n/<code>.json`, so adding a language means adding one file.
+/// One selectable interface language.  Metadata comes from
+/// `assets/i18n/locales.json`; fixture maps without a manifest fall back to
+/// the catalogue's `__meta.*` keys.
 class AppLanguage {
   const AppLanguage(
     this.code,
@@ -26,14 +28,28 @@ const _fallbackLanguages = <AppLanguage>[
   AppLanguage('en', 'English', 'English', order: 0),
 ];
 
-/// The languages that have a loaded catalogue, sorted by `__meta.order`.
+/// The shipping languages from the manifest, sorted by order.  Draft entries
+/// are never listed.
 List<AppLanguage> get appLanguages {
   final i18n = I18n.instance;
+  final manifest = i18n.manifest;
+  if (manifest != null) {
+    return [
+      for (final entry in manifest.shipping)
+        AppLanguage(
+          entry.code,
+          entry.englishName,
+          entry.nativeName,
+          rtl: entry.rtl,
+          order: entry.order,
+        ),
+    ];
+  }
   final languages = <AppLanguage>[];
   for (final code in i18n.languages) {
-    final english = i18n.value(code, '__meta.english_name') ?? code;
-    final native = i18n.value(code, '__meta.native_name') ?? english;
-    final rtlFlag = i18n.value(code, '__meta.rtl');
+    final english = i18n.value(code, I18nKeys.meta_english_name) ?? code;
+    final native = i18n.value(code, I18nKeys.meta_native_name) ?? english;
+    final rtlFlag = i18n.value(code, I18nKeys.meta_rtl);
     languages.add(
       AppLanguage(
         code,
@@ -42,7 +58,7 @@ List<AppLanguage> get appLanguages {
         rtl: rtlFlag == null
             ? const {'fa', 'ar', 'he', 'ur'}.contains(code)
             : rtlFlag == 'true',
-        order: int.tryParse(i18n.value(code, '__meta.order') ?? '') ?? 999,
+        order: int.tryParse(i18n.value(code, I18nKeys.meta_order) ?? '') ?? 999,
       ),
     );
   }
@@ -69,10 +85,12 @@ const String kDefaultLanguage = String.fromEnvironment(
   defaultValue: 'en',
 );
 
-/// The first-launch locale, falling back to English when the build names a
-/// language the interface does not ship.
-Locale defaultLocale() =>
-    Locale(isSupportedLanguage(kDefaultLanguage) ? kDefaultLanguage : 'en');
+/// The first-launch locale, falling back to the manifest default when the
+/// build names a language the interface does not ship.
+Locale defaultLocale() {
+  if (isSupportedLanguage(kDefaultLanguage)) return Locale(kDefaultLanguage);
+  return Locale(I18n.instance.manifest?.defaultLanguage ?? 'en');
+}
 
 /// Digits for display-only numbers.
 ///

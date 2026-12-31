@@ -11,6 +11,7 @@ import 'package:infinit/app/shell/navigation/page_ids.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/models/library.dart';
+import 'support/locale_manifest.dart';
 
 Future<AppSettings> _load([Map<String, String>? initial]) async {
   final settings = AppSettings(persistence: MemorySettingsPersistence(initial));
@@ -159,7 +160,7 @@ void main() {
       expect((await _load({'locale': 'fa'})).locale, const Locale('fa'));
     });
     test('reads every supported locale', () async {
-      for (final code in ['en', 'fa', 'de', 'es', 'fr', 'ru']) {
+      for (final code in shippingLocaleCodes()) {
         expect((await _load({'locale': code})).locale, Locale(code));
       }
     });

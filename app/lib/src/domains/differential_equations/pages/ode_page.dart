@@ -10,6 +10,7 @@ import '../../../shared/ux/math_editor_field.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class OdePage extends StatefulWidget {
   const OdePage({
@@ -95,14 +96,14 @@ class _OdePageState extends State<OdePage> {
       setState(
         () => _error =
             widget.engineError ??
-            widget.l10n.t('ui.the_computation_engine_is_unavailable'),
+            widget.l10n.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     final text = _input.text.trim();
     if (text.isEmpty) {
       setState(
-        () => _error = widget.l10n.t('ui.enter_an_equation_example_y_y'),
+        () => _error = widget.l10n.t(I18nKeys.ui_enter_an_equation_example_y_y),
       );
       return;
     }
@@ -155,9 +156,9 @@ class _OdePageState extends State<OdePage> {
             children: [
               PageTitle(
                 icon: Icons.functions_rounded,
-                title: l.t('ui.differential_equation'),
+                title: l.t(I18nKeys.ui_differential_equation),
                 subtitle: l.t(
-                  'ui.enter_an_equation_the_exact_solution_and_step_by',
+                  I18nKeys.ui_enter_an_equation_the_exact_solution_and_step_by,
                 ),
               ),
               const SizedBox(height: 18),
@@ -173,7 +174,7 @@ class _OdePageState extends State<OdePage> {
               ),
               const SizedBox(height: 14),
               ExampleList(
-                label: l.t('ui.examples'),
+                label: l.t(I18nKeys.ui_examples),
                 entries: [
                   for (final ex in _examples)
                     ExampleEntry(ex, () {
@@ -191,7 +192,7 @@ class _OdePageState extends State<OdePage> {
                   childrenPadding: const EdgeInsets.only(top: 4, bottom: 4),
                   leading: Icon(Icons.tune_rounded, size: 20, color: c.muted),
                   title: Text(
-                    l.t('ui.advanced_options'),
+                    l.t(I18nKeys.ui_advanced_options),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   children: [
@@ -200,7 +201,7 @@ class _OdePageState extends State<OdePage> {
                         Expanded(
                           child: _smallField(
                             _xv,
-                            l.t('ui.independent_variable'),
+                            l.t(I18nKeys.ui_independent_variable),
                             'x',
                           ),
                         ),
@@ -208,7 +209,7 @@ class _OdePageState extends State<OdePage> {
                         Expanded(
                           child: _smallField(
                             _yv,
-                            l.t('ui.dependent_variable'),
+                            l.t(I18nKeys.ui_dependent_variable),
                             'y',
                           ),
                         ),
@@ -217,8 +218,8 @@ class _OdePageState extends State<OdePage> {
                     const SizedBox(height: 12),
                     _smallField(
                       _particular,
-                      l.t('ui.riccati_particular_solution_optional'),
-                      l.t('ui.e_g_tan_x'),
+                      l.t(I18nKeys.ui_riccati_particular_solution_optional),
+                      l.t(I18nKeys.ui_e_g_tan_x),
                     ),
                   ],
                 ),
@@ -239,11 +240,11 @@ class _OdePageState extends State<OdePage> {
                           )
                         : const Icon(Icons.play_arrow_rounded, size: 19),
                     label: Text(
-                      _busy ? l.t('ui.solving') : l.t('ui.solve_equation'),
+                      _busy ? l.t(I18nKeys.ui_solving) : l.t(I18nKeys.ui_solve_equation),
                     ),
                   );
                   final hint = Text(
-                    l.t('ui.exact_symbolic_answers_non_elementary_integrals'),
+                    l.t(I18nKeys.ui_exact_symbolic_answers_non_elementary_integrals),
                     style: Theme.of(context).textTheme.bodySmall,
                   );
                   if (constraints.maxWidth < 520) {
@@ -304,7 +305,7 @@ class _OdePageState extends State<OdePage> {
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
-                        l.t('ui.check_the_grouping'),
+                        l.t(I18nKeys.ui_check_the_grouping),
                         style: Theme.of(context).textTheme.titleSmall
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
@@ -313,13 +314,13 @@ class _OdePageState extends State<OdePage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  l.t('ui.the_input_can_be_read_in_two_ways'),
+                  l.t(I18nKeys.ui_the_input_can_be_read_in_two_ways),
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(height: 1.6),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  l.t('note.interpreted_as'),
+                  l.t(I18nKeys.note_interpreted_as),
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(fontWeight: FontWeight.w600),
                 ),
@@ -335,7 +336,7 @@ class _OdePageState extends State<OdePage> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  l.t('ui.did_you_mean'),
+                  l.t(I18nKeys.ui_did_you_mean),
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(fontWeight: FontWeight.w600),
                 ),
@@ -356,7 +357,7 @@ class _OdePageState extends State<OdePage> {
                     _solve();
                   },
                   icon: const Icon(Icons.check_rounded, size: 18),
-                  label: Text(l.t('ui.use_the_suggested_form')),
+                  label: Text(l.t(I18nKeys.ui_use_the_suggested_form)),
                 ),
               ],
             ),
@@ -373,9 +374,9 @@ class _OdePageState extends State<OdePage> {
                   l10n: l,
                   xVariable: _fieldX,
                   yVariable: _fieldY,
-                  title: l.t('ui.direction_field_solution_family'),
+                  title: l.t(I18nKeys.ui_direction_field_solution_family),
                   caption: l.t(
-                    'ui.each_arrow_is_the_local_slope_of_a_solution_the',
+                    I18nKeys.ui_each_arrow_is_the_local_slope_of_a_solution_the,
                   ),
                 )
               : OdeSolutionPlot(
@@ -384,16 +385,16 @@ class _OdePageState extends State<OdePage> {
                   l10n: l,
                   xVariable: _fieldX,
                   yVariable: _fieldY,
-                  title: l.t('ui.solution_family_numeric_rk4'),
+                  title: l.t(I18nKeys.ui_solution_family_numeric_rk4),
                   caption: l.t(
-                    'ui.higher_order_equations_have_no_single_slope_fiel',
+                    I18nKeys.ui_higher_order_equations_have_no_single_slope_fiel,
                   ),
                 ));
     final result = _result == null
         ? EmptyState(
             icon: Icons.insights_outlined,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_an_equation_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_an_equation_and_solve),
           )
         : Container(
             key: _resultKey,

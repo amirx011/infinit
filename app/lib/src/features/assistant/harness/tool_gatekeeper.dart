@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Result of a gatekeeper check; rejected calls never reach native FFI.
 class ToolGateDecision {
@@ -61,20 +62,20 @@ class ToolGatekeeper {
   ToolGateDecision authorize(String tool, Map<String, dynamic> args) {
     if (!whitelist.contains(tool)) {
       return ToolGateDecision.deny(
-        'assistant.err.unknown_tool',
+        I18nKeys.assistant_err_unknown_tool,
         'tool "$tool" is not available',
       );
     }
     if (_calls >= maxToolCalls) {
       return ToolGateDecision.deny(
-        'assistant.err.max_steps_exceeded',
+        I18nKeys.assistant_err_max_steps_exceeded,
         'tool-call budget of $maxToolCalls reached',
       );
     }
     final signature = _signature(tool, args);
     if (_seen.contains(signature)) {
       return ToolGateDecision.deny(
-        'assistant.err.tool_loop',
+        I18nKeys.assistant_err_tool_loop,
         'identical $tool call repeated; stopping the loop',
       );
     }
@@ -91,13 +92,13 @@ class ToolGatekeeper {
       final expr = '${args['expr'] ?? args['expression'] ?? ''}'.trim();
       if (expr.isEmpty) {
         return ToolGateDecision.deny(
-          'assistant.err.invalid_tool_args',
+          I18nKeys.assistant_err_invalid_tool_args,
           'calc_eval requires a non-empty expr',
         );
       }
       if (!looksLikeMathExpression(expr)) {
         return ToolGateDecision.deny(
-          'assistant.err.invalid_tool_args',
+          I18nKeys.assistant_err_invalid_tool_args,
           'calc_eval expr does not look like a math expression',
         );
       }
@@ -107,14 +108,14 @@ class ToolGatekeeper {
       final workbench = '${args['workbench'] ?? ''}'.trim();
       if (!allowedWorkbenches.contains(workbench)) {
         return ToolGateDecision.deny(
-          'assistant.err.invalid_tool_args',
+          I18nKeys.assistant_err_invalid_tool_args,
           'core_solve requires a known workbench',
         );
       }
       final payload = args['payload'];
       if (payload is! Map || payload.isEmpty) {
         return ToolGateDecision.deny(
-          'assistant.err.invalid_tool_args',
+          I18nKeys.assistant_err_invalid_tool_args,
           'core_solve requires a non-empty payload object',
         );
       }

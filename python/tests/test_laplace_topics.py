@@ -356,6 +356,8 @@ def test_answer_is_the_last_displayed_step(engine: Engine, name: str, params: di
 def test_laplace_keys_resolve_in_every_catalogue(engine: Engine) -> None:
     catalogues = {}
     for path in sorted((ROOT / "app" / "assets" / "i18n").glob("*.json")):
+        if path.name == "locales.json":
+            continue
         catalogues[path.stem] = json.loads(path.read_text(encoding="utf-8"))
     assert catalogues, "no translation catalogues found"
     keys = set()

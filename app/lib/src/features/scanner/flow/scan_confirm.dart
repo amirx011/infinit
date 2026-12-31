@@ -14,6 +14,7 @@ import '../engine/scanner_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/math_text.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 enum ScanConfirmAction { insert, review, again }
 
@@ -79,23 +80,23 @@ class ScanConfirmSheet extends StatelessWidget {
         ? FilledButton.icon(
             onPressed: onInsert,
             icon: const Icon(Icons.check_rounded, size: 18),
-            label: Text(l10n.t('scan.confirm.insert')),
+            label: Text(l10n.t(I18nKeys.scan_confirm_insert)),
           )
         : OutlinedButton.icon(
             onPressed: onInsert,
             icon: const Icon(Icons.check_rounded, size: 18),
-            label: Text(l10n.t('scan.confirm.insert')),
+            label: Text(l10n.t(I18nKeys.scan_confirm_insert)),
           );
     final Widget reviewButton = sure
         ? OutlinedButton.icon(
             onPressed: onReview,
             icon: const Icon(Icons.tune_rounded, size: 18),
-            label: Text(l10n.t('scan.confirm.review')),
+            label: Text(l10n.t(I18nKeys.scan_confirm_review)),
           )
         : FilledButton.icon(
             onPressed: onReview,
             icon: const Icon(Icons.tune_rounded, size: 18),
-            label: Text(l10n.t('scan.confirm.review')),
+            label: Text(l10n.t(I18nKeys.scan_confirm_review)),
           );
 
     return SafeArea(
@@ -118,7 +119,7 @@ class ScanConfirmSheet extends StatelessWidget {
                 Expanded(
                   child: Text(
                     l10n.t(
-                      hasReading ? 'scan.confirm.title' : 'scan.confirm.failed',
+                      hasReading ? I18nKeys.scan_confirm_title : I18nKeys.scan_confirm_failed,
                     ),
                     style: theme.textTheme.titleMedium,
                   ),
@@ -128,7 +129,7 @@ class ScanConfirmSheet extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               l10n.t(
-                hasReading ? 'scan.confirm.hint' : 'scan.confirm.failed_hint',
+                hasReading ? I18nKeys.scan_confirm_hint : I18nKeys.scan_confirm_failed_hint,
               ),
               style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
             ),
@@ -209,7 +210,7 @@ class ScanConfirmSheet extends StatelessWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        l10n.t('scan.confirm.unsure'),
+                        l10n.t(I18nKeys.scan_confirm_unsure),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: c.warning,
                         ),
@@ -227,7 +228,7 @@ class ScanConfirmSheet extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      l10n.t('scan.read_by.neural'),
+                      l10n.t(I18nKeys.scan_read_by_neural),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: c.muted,
                       ),
@@ -260,7 +261,7 @@ class ScanConfirmSheet extends StatelessWidget {
                 TextButton(
                   onPressed: () =>
                       Navigator.of(context).pop(ScanConfirmAction.again),
-                  child: Text(l10n.t('scan.confirm.again')),
+                  child: Text(l10n.t(I18nKeys.scan_confirm_again)),
                 ),
                 reviewButton,
                 if (hasReading) insertButton,

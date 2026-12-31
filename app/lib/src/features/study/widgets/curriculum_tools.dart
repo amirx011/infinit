@@ -17,6 +17,7 @@ import '../../scanner/flow/scan_button.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class CurriculumComputation extends StatelessWidget {
   const CurriculumComputation({
@@ -80,12 +81,12 @@ class _SolverLink extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionLabel(
-            l10n.t('ui.step_by_step_solution'),
+            l10n.t(I18nKeys.ui_step_by_step_solution),
             icon: Icons.calculate_rounded,
           ),
           const SizedBox(height: 10),
           Text(
-            l10n.t('ui.enter_an_equation_the_exact_solution_and_step_by'),
+            l10n.t(I18nKeys.ui_enter_an_equation_the_exact_solution_and_step_by),
             style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(height: 1.7),
           ),
@@ -95,7 +96,7 @@ class _SolverLink extends StatelessWidget {
           FilledButton.tonalIcon(
             onPressed: () => onSolve(article.input),
             icon: const Icon(Icons.open_in_new_rounded, size: 18),
-            label: Text(l10n.t('ui.solve_an_equation')),
+            label: Text(l10n.t(I18nKeys.ui_solve_an_equation)),
           ),
         ],
       ),
@@ -122,7 +123,7 @@ class _DirectionField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionLabel(
-            l10n.t('ui.set_up_and_evaluate'),
+            l10n.t(I18nKeys.ui_set_up_and_evaluate),
             icon: Icons.calculate_rounded,
           ),
           const SizedBox(height: 12),
@@ -130,9 +131,9 @@ class _DirectionField extends StatelessWidget {
             engine: engine,
             expression: article.input,
             l10n: l10n,
-            title: l10n.t('ui.direction_field_solution_family'),
+            title: l10n.t(I18nKeys.ui_direction_field_solution_family),
             caption: l10n.t(
-              'ui.each_arrow_is_the_local_slope_of_a_solution_the',
+              I18nKeys.ui_each_arrow_is_the_local_slope_of_a_solution_the,
             ),
           ),
         ],
@@ -176,7 +177,7 @@ class _ClassificationState extends State<_Classification> {
     if (engine == null) {
       setState(
         () =>
-            _error = widget.l10n.t('ui.the_computation_engine_is_unavailable'),
+            _error = widget.l10n.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
@@ -197,7 +198,7 @@ class _ClassificationState extends State<_Classification> {
           _result = result;
         } else {
           _error = result.error.isEmpty
-              ? widget.l10n.t('error.unknown_function')
+              ? widget.l10n.t(I18nKeys.error_unknown_function)
               : result.error;
         }
       });
@@ -221,7 +222,7 @@ class _ClassificationState extends State<_Classification> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionLabel(
-            l.t('ui.set_up_and_evaluate'),
+            l.t(I18nKeys.ui_set_up_and_evaluate),
             icon: Icons.calculate_rounded,
           ),
           const SizedBox(height: 12),
@@ -229,7 +230,7 @@ class _ClassificationState extends State<_Classification> {
             controller: _input,
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
-              labelText: l.t('ui.differential_equation'),
+              labelText: l.t(I18nKeys.ui_differential_equation),
               suffixIcon: ScanFieldButton(controller: _input, iconSize: 20),
             ),
           ),
@@ -237,7 +238,7 @@ class _ClassificationState extends State<_Classification> {
           FilledButton.tonalIcon(
             onPressed: _busy ? null : _classify,
             icon: const Icon(Icons.rule_rounded, size: 18),
-            label: Text(l.t('step.title.classify_the_equation')),
+            label: Text(l.t(I18nKeys.step_title_classify_the_equation)),
           ),
           if (_error != null) ...[
             const SizedBox(height: 10),
@@ -253,7 +254,7 @@ class _ClassificationState extends State<_Classification> {
               spacing: 10,
               runSpacing: 10,
               children: [
-                _Chip(text: l.t('ui.order', {'order': _result!.order})),
+                _Chip(text: l.t(I18nKeys.ui_order, {'order': _result!.order})),
                 _Chip(text: _typeLabel(l, _result!)),
               ],
             ),
@@ -307,7 +308,7 @@ class _ExistenceState extends State<_Existence> {
     if (engine == null) {
       setState(
         () =>
-            _error = widget.l10n.t('ui.the_computation_engine_is_unavailable'),
+            _error = widget.l10n.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
@@ -330,7 +331,7 @@ class _ExistenceState extends State<_Existence> {
           _result = result;
         } else {
           _error = result.error.isEmpty
-              ? widget.l10n.t('error.unknown_function')
+              ? widget.l10n.t(I18nKeys.error_unknown_function)
               : result.error;
         }
       });
@@ -356,7 +357,7 @@ class _ExistenceState extends State<_Existence> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionLabel(
-            l.t('ui.set_up_and_evaluate'),
+            l.t(I18nKeys.ui_set_up_and_evaluate),
             icon: Icons.calculate_rounded,
           ),
           const SizedBox(height: 12),
@@ -395,7 +396,7 @@ class _ExistenceState extends State<_Existence> {
           FilledButton.tonalIcon(
             onPressed: _busy ? null : _check,
             icon: const Icon(Icons.fact_check_outlined, size: 18),
-            label: Text(l.t('ui.analyse_the_function')),
+            label: Text(l.t(I18nKeys.ui_analyse_the_function)),
           ),
           if (_error != null) ...[
             const SizedBox(height: 10),
@@ -408,7 +409,7 @@ class _ExistenceState extends State<_Existence> {
           if (value != null) ...[
             const SizedBox(height: 14),
             Text(
-              l.t('ui.value_at_the_point'),
+              l.t(I18nKeys.ui_value_at_the_point),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),
@@ -419,7 +420,7 @@ class _ExistenceState extends State<_Existence> {
             if (result.gradient.length > 1) ...[
               const SizedBox(height: 12),
               Text(
-                l.t('ui.partial_derivatives'),
+                l.t(I18nKeys.ui_partial_derivatives),
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
@@ -434,7 +435,7 @@ class _ExistenceState extends State<_Existence> {
                 parseScalar(result.gradient[1].plain) != null) ...[
               const SizedBox(height: 12),
               MathText(
-                l.t('ui.a_unique_solution_passes_through_this_point'),
+                l.t(I18nKeys.ui_a_unique_solution_passes_through_this_point),
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(height: 1.6),
               ),
@@ -499,7 +500,7 @@ class _DifferenceState extends State<_Difference> {
     final y0 = _parse(_y0);
     if (a == null || b == null || y0 == null) {
       setState(() {
-        _error = widget.l10n.t('ui.enter_a_function');
+        _error = widget.l10n.t(I18nKeys.ui_enter_a_function);
         _values = null;
         _solvedA = null;
         _solvedB = null;
@@ -559,7 +560,7 @@ class _DifferenceState extends State<_Difference> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionLabel(
-            l.t('ui.set_up_and_evaluate'),
+            l.t(I18nKeys.ui_set_up_and_evaluate),
             icon: Icons.calculate_rounded,
           ),
           const SizedBox(height: 12),
@@ -594,7 +595,7 @@ class _DifferenceState extends State<_Difference> {
           FilledButton.tonalIcon(
             onPressed: _build,
             icon: const Icon(Icons.table_rows_rounded, size: 18),
-            label: Text(l.t('ui.show_the_answer_and_steps')),
+            label: Text(l.t(I18nKeys.ui_show_the_answer_and_steps)),
           ),
           if (_error != null) ...[
             const SizedBox(height: 10),
@@ -628,7 +629,7 @@ class _DifferenceState extends State<_Difference> {
             ],
             const SizedBox(height: 10),
             Text(
-              converges ? l.t('ui.converges') : l.t('ui.diverges_2'),
+              converges ? l.t(I18nKeys.ui_converges) : l.t(I18nKeys.ui_diverges_2),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: converges ? c.accent : c.warning,

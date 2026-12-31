@@ -15,6 +15,7 @@ import 'view3d.dart';
 import '../../../shared/charts/charts.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class ParamSurfacePlot extends StatefulWidget {
   const ParamSurfacePlot({
@@ -112,7 +113,7 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
         _busy = false;
         _mesh = null;
         _error = const PlotError(
-          'ui.the_native_engine_is_not_loaded_so_the_surface_c',
+          I18nKeys.ui_the_native_engine_is_not_loaded_so_the_surface_c,
         );
       });
       return;
@@ -167,8 +168,8 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
     if (!lo.isFinite || !hi.isFinite) return const SizedBox.shrink();
     final scale = lo.abs() > hi.abs() ? lo.abs() : hi.abs();
     final label = widget.curvatureMode == CurvatureMode.gaussian
-        ? widget.l10n.t('ui.gaussian_curvature')
-        : widget.l10n.t('ui.mean_curvature');
+        ? widget.l10n.t(I18nKeys.ui_gaussian_curvature)
+        : widget.l10n.t(I18nKeys.ui_mean_curvature);
     final neutral = Color.lerp(c.card, c.line, 0.45)!;
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -230,7 +231,7 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
               const SizedBox(width: 9),
               Expanded(
                 child: MathText(
-                  widget.title ?? widget.l10n.t('ui.graph'),
+                  widget.title ?? widget.l10n.t(I18nKeys.ui_graph),
                   style: Theme.of(context).textTheme.titleMedium
                       ?.copyWith(fontSize: OdeType.body),
                 ),
@@ -240,16 +241,16 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
                   onZoomIn: () => _camera.zoomBy(1.25),
                   onZoomOut: () => _camera.zoomBy(1 / 1.25),
                   onReset: _camera.reset,
-                  resetTooltip: widget.l10n.t('ui.reset_camera'),
+                  resetTooltip: widget.l10n.t(I18nKeys.ui_reset_camera),
                   onFullscreen: () => showPlotFullscreen(
                     context,
-                    title: widget.title ?? widget.l10n.t('ui.graph'),
+                    title: widget.title ?? widget.l10n.t(I18nKeys.ui_graph),
                     builder: (context, available) => Mesh3DView(
                       mesh: Mesh3DData.fromImplicit(mesh),
                       colors: context.colors,
                       height: math.max(180, available),
-                      graphLabel: widget.l10n.t('ui.graph'),
-                      resetLabel: widget.l10n.t('ui.reset_view'),
+                      graphLabel: widget.l10n.t(I18nKeys.ui_graph),
+                      resetLabel: widget.l10n.t(I18nKeys.ui_reset_view),
                       controller: _camera,
                     ),
                   ),
@@ -276,11 +277,11 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
               height: widget.height,
               child: Center(
                 child: ErrorBanner(
-                  title: widget.l10n.t('ui.could_not_draw_the_plot'),
+                  title: widget.l10n.t(I18nKeys.ui_could_not_draw_the_plot),
                   message: error,
-                  hint: widget.l10n.t('ui.try_a_smaller_interval'),
+                  hint: widget.l10n.t(I18nKeys.ui_try_a_smaller_interval),
                   onRetry: _load,
-                  retryLabel: widget.l10n.t('ui.try_again'),
+                  retryLabel: widget.l10n.t(I18nKeys.ui_try_again),
                 ),
               ),
             )
@@ -289,8 +290,8 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
               mesh: Mesh3DData.fromImplicit(mesh),
               colors: c,
               height: widget.height,
-              graphLabel: widget.l10n.t('ui.graph'),
-              resetLabel: widget.l10n.t('ui.reset_view'),
+              graphLabel: widget.l10n.t(I18nKeys.ui_graph),
+              resetLabel: widget.l10n.t(I18nKeys.ui_reset_view),
               curvatureMode: widget.curvatureMode,
               readyKey: const ValueKey('param-surface-ready'),
               controller: _camera,
@@ -302,7 +303,7 @@ class _ParamSurfacePlotState extends State<ParamSurfacePlot> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    widget.l10n.t('ui.param_triangles', {
+                    widget.l10n.t(I18nKeys.ui_param_triangles, {
                       'n': '${mesh.triangleCount}',
                     }),
                     style: Theme.of(context).textTheme.bodySmall,

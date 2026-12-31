@@ -174,7 +174,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         _sourceHeight = descriptor.height;
         if (_sourceWidth < 80 || _sourceHeight < 80) {
           setState(() {
-            _error = l.t('scan.error.tiny');
+            _error = l.t(I18nKeys.scan_error_tiny);
             _stage = _Stage.failed;
           });
           return;
@@ -239,8 +239,8 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       // raw exception string.
       setState(() {
         _error = error is FormatException
-            ? l.t('scan.error.image')
-            : l.t('ui.scanner_failed', {'error': '$error'});
+            ? l.t(I18nKeys.scan_error_image)
+            : l.t(I18nKeys.ui_scanner_failed, {'error': '$error'});
         _stage = _Stage.failed;
       });
     }
@@ -294,8 +294,8 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       if (!mounted || request != _recognizeRequest) return;
       setState(() {
         _error = error is ScannerUnavailable
-            ? l.t('scan.result.not_found')
-            : l.t('ui.scanner_failed', {'error': '$error'});
+            ? l.t(I18nKeys.scan_result_not_found)
+            : l.t(I18nKeys.ui_scanner_failed, {'error': '$error'});
         _stage = _Stage.failed;
       });
     }
@@ -349,11 +349,11 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
         var contrast = _contrast;
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) => AlertDialog(
-            title: Text(l.t('scan.adjust.title')),
+            title: Text(l.t(I18nKeys.scan_adjust_title)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(l.t('scan.adjust.brightness')),
+                Text(l.t(I18nKeys.scan_adjust_brightness)),
                 Slider(
                   value: brightness,
                   min: -60,
@@ -362,7 +362,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
                   onChanged: (value) =>
                       setDialogState(() => brightness = value),
                 ),
-                Text(l.t('scan.adjust.contrast')),
+                Text(l.t(I18nKeys.scan_adjust_contrast)),
                 Slider(
                   value: contrast,
                   min: 0.6,
@@ -375,12 +375,12 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(l.t('ui.cancel')),
+                child: Text(l.t(I18nKeys.ui_cancel)),
               ),
               FilledButton(
                 onPressed: () =>
                     Navigator.of(dialogContext).pop((brightness, contrast)),
-                child: Text(l.t('scan.action.apply')),
+                child: Text(l.t(I18nKeys.scan_action_apply)),
               ),
             ],
           ),
@@ -455,7 +455,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = l.t('ui.scanner_failed', {'error': '$error'});
+        _error = l.t(I18nKeys.ui_scanner_failed, {'error': '$error'});
       });
     }
   }
@@ -719,17 +719,17 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
   Widget _scaffold(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(l.t('scan.title')),
+        title: Text(l.t(I18nKeys.scan_title)),
         actions: [
           if (_result != null && widget.allowCrop)
             TextButton(
               onPressed: _cropAgain,
-              child: Text(l.t('scan.action.crop_again')),
+              child: Text(l.t(I18nKeys.scan_action_crop_again)),
             ),
           if (_result != null)
             TextButton(
               onPressed: _retake,
-              child: Text(l.t('scan.action.retake')),
+              child: Text(l.t(I18nKeys.scan_action_retake)),
             ),
         ],
       ),
@@ -747,7 +747,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        child: Text(l.t('ui.cancel')),
+                        child: Text(l.t(I18nKeys.ui_cancel)),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -756,7 +756,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
                       child: FilledButton.icon(
                         onPressed: _canUse ? _use : null,
                         icon: const Icon(Icons.check_rounded, size: 18),
-                        label: Text(l.t('scan.action.use')),
+                        label: Text(l.t(I18nKeys.scan_action_use)),
                       ),
                     ),
                   ],
@@ -817,8 +817,8 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
       case _Stage.failed:
         return _FailedView(
           l10n: l,
-          title: l.t('scan.result.failed'),
-          message: _error ?? l.t('scan.result.not_found'),
+          title: l.t(I18nKeys.scan_result_failed),
+          message: _error ?? l.t(I18nKeys.scan_result_not_found),
           onRetry: () => Navigator.of(context).pop(),
           onCropAgain: _cropAgain,
           onManual: () => setState(() {
@@ -886,7 +886,7 @@ class _ScanFlowPageState extends State<ScanFlowPage> {
                 // verdict needs no isolate round-trip.
                 _parseError = alternative.valid
                     ? null
-                    : l.t('scan.line.invalid');
+                    : l.t(I18nKeys.scan_line_invalid);
                 _validatedText = alternative.valid ? text.trim() : null;
               });
             },

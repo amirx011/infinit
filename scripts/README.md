@@ -20,7 +20,7 @@ agents and CI:
 
 | Script | What it checks | Report |
 |---|---|---|
-| `harness_i18n_guard.py` | L0 language leaks, stale allowlist entries and the English fallback baseline (reuses `python/tests/test_i18n_guard.py`) | `reports/harness_i18n_report.json` |
+| `harness_i18n_guard.py` | L0 language leaks, stale allowlist entries and English sentences left in shipping catalogues (reuses `python/tests/test_i18n_guard.py`) | `reports/harness_i18n_report.json` |
 | `harness_mathrecog_eval.py` | exact-match and average CER of the pinned formula readings in `testdata/mathrecog_eval.jsonl` against the recorded thresholds; regenerate the manifest from `scanner/tools/run_corpus.py --json-out` after a model/preprocessing change | `reports/harness_mathrecog_report.json` |
 | `run_all_harnesses.py` | runs both Python harnesses plus the Flutter UX smoke tests (`ux_matrix_test.dart`, `narrow_layout_test.dart`, `a11y_test.dart`), then writes one verdict | `reports/harness_summary.json` |
 

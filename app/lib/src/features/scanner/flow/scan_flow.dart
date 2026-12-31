@@ -30,6 +30,7 @@ import '../capture/capture_store.dart';
 import '../capture/desktop_import.dart';
 import '../processing/perspective.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 part 'scan_crop.dart';
 part 'scan_entry.dart';

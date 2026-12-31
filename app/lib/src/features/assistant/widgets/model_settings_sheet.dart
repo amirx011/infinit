@@ -4,12 +4,13 @@ import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../data/model_registry.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 const _templateKeys = <String, String>{
-  'auto_from_gguf': 'assistant.models.template_auto',
-  'chatml': 'assistant.models.template_chatml',
-  'llama3': 'assistant.models.template_llama3',
-  'gemma': 'assistant.models.template_gemma',
+  'auto_from_gguf': I18nKeys.assistant_models_template_auto,
+  'chatml': I18nKeys.assistant_models_template_chatml,
+  'llama3': I18nKeys.assistant_models_template_llama3,
+  'gemma': I18nKeys.assistant_models_template_gemma,
 };
 
 const _nCtxOptions = <int>[2048, 4096, 8192, 16384];
@@ -104,7 +105,7 @@ class _ModelSettingsSheetState extends State<_ModelSettingsSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        l.t('assistant.models.per_model_settings'),
+                        l.t(I18nKeys.assistant_models_per_model_settings),
                         style: theme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -126,7 +127,7 @@ class _ModelSettingsSheetState extends State<_ModelSettingsSheet> {
               initialValue: _mode,
               isExpanded: true,
               decoration: InputDecoration(
-                labelText: l.t('assistant.models.chat_template'),
+                labelText: l.t(I18nKeys.assistant_models_chat_template),
                 prefixIcon: Icon(
                   Icons.chat_bubble_outline_rounded,
                   color: c.muted,
@@ -147,16 +148,16 @@ class _ModelSettingsSheetState extends State<_ModelSettingsSheet> {
             SwitchListTile(
               key: const ValueKey('model-tool-calling'),
               contentPadding: EdgeInsets.zero,
-              title: Text(l.t('assistant.models.tool_calling')),
-              subtitle: Text(l.t('assistant.models.tool_calling_hint')),
+              title: Text(l.t(I18nKeys.assistant_models_tool_calling)),
+              subtitle: Text(l.t(I18nKeys.assistant_models_tool_calling_hint)),
               value: _toolCalling,
               onChanged: (value) => setState(() => _toolCalling = value),
             ),
             SwitchListTile(
               key: const ValueKey('model-thinking'),
               contentPadding: EdgeInsets.zero,
-              title: Text(l.t('assistant.models.thinking_toggle')),
-              subtitle: Text(l.t('assistant.models.thinking_hint')),
+              title: Text(l.t(I18nKeys.assistant_models_thinking_toggle)),
+              subtitle: Text(l.t(I18nKeys.assistant_models_thinking_hint)),
               value: _thinking,
               onChanged: (value) => setState(() => _thinking = value),
             ),
@@ -166,7 +167,7 @@ class _ModelSettingsSheetState extends State<_ModelSettingsSheet> {
               initialValue: _nCtx,
               isExpanded: true,
               decoration: InputDecoration(
-                labelText: l.t('assistant.models.n_ctx'),
+                labelText: l.t(I18nKeys.assistant_models_n_ctx),
                 prefixIcon: Icon(Icons.zoom_in_rounded, color: c.muted),
               ),
               items: [
@@ -183,7 +184,7 @@ class _ModelSettingsSheetState extends State<_ModelSettingsSheet> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(l.t('assistant.models.cancel')),
+                  child: Text(l.t(I18nKeys.assistant_models_cancel)),
                 ),
                 const SizedBox(width: OdeSpace.sm),
                 FilledButton.icon(
@@ -197,7 +198,7 @@ class _ModelSettingsSheetState extends State<_ModelSettingsSheet> {
                     ),
                   ),
                   icon: const Icon(Icons.check_rounded, size: 18),
-                  label: Text(l.t('assistant.models.save')),
+                  label: Text(l.t(I18nKeys.assistant_models_save)),
                 ),
               ],
             ),

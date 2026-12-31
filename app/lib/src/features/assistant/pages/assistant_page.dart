@@ -20,6 +20,7 @@ import '../model/model_provider.dart';
 import '../widgets/assistant_message_tile.dart';
 import '../widgets/assistant_model_settings_sheet.dart';
 import 'model_manager_page.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Context carried when a solved result asks the assistant for an explanation.
 class AssistantSeed {
@@ -330,13 +331,13 @@ class _AssistantPageState extends State<AssistantPage> {
   }
 
   String _seedPrompt(AssistantSeed seed) {
-    final buffer = StringBuffer()..writeln(_l.t('assistant.seed.intro'));
-    buffer.writeln(_l.t('assistant.seed.problem', {'problem': seed.problem}));
+    final buffer = StringBuffer()..writeln(_l.t(I18nKeys.assistant_seed_intro));
+    buffer.writeln(_l.t(I18nKeys.assistant_seed_problem, {'problem': seed.problem}));
     if (seed.result.trim().isNotEmpty) {
-      buffer.writeln(_l.t('assistant.seed.result', {'result': seed.result}));
+      buffer.writeln(_l.t(I18nKeys.assistant_seed_result, {'result': seed.result}));
     }
     if (seed.steps.isNotEmpty) {
-      buffer.writeln(_l.t('assistant.seed.steps_title'));
+      buffer.writeln(_l.t(I18nKeys.assistant_seed_steps_title));
       for (var i = 0; i < seed.steps.length; i++) {
         buffer.writeln('${i + 1}. ${seed.steps[i]}');
       }
@@ -432,9 +433,9 @@ class _AssistantPageState extends State<AssistantPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_l.t('assistant.models.ram_warning_title')),
+        title: Text(_l.t(I18nKeys.assistant_models_ram_warning_title)),
         content: Text(
-          _l.t('assistant.models.ram_warning_message', {
+          _l.t(I18nKeys.assistant_models_ram_warning_message, {
             'required': '${controller.selectedMinRamMb}',
             'available': '${profile.availableRamMb}',
           }),
@@ -442,12 +443,12 @@ class _AssistantPageState extends State<AssistantPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(_l.t('assistant.models.cancel')),
+            child: Text(_l.t(I18nKeys.assistant_models_cancel)),
           ),
           FilledButton(
             key: const ValueKey('assistant-confirm-load'),
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(_l.t('assistant.models.continue_anyway')),
+            child: Text(_l.t(I18nKeys.assistant_models_continue_anyway)),
           ),
         ],
       ),
@@ -663,7 +664,7 @@ class _AssistantPageState extends State<AssistantPage> {
     final fields = context['fields'];
     final hasPageContext =
         visible.isNotEmpty || (fields is Map && fields.isNotEmpty);
-    if (hasPageContext) add('assistant.starter.visible');
+    if (hasPageContext) add(I18nKeys.assistant_starter_visible);
 
     final signature = [
       context['title'],
@@ -684,11 +685,11 @@ class _AssistantPageState extends State<AssistantPage> {
       'dériv',
       'производ',
     ])) {
-      add('assistant.starter.derivative');
+      add(I18nKeys.assistant_starter_derivative);
     } else if (mentions(['integral', 'integrat', 'intégr', 'интеграл'])) {
-      add('assistant.starter.integral');
+      add(I18nKeys.assistant_starter_integral);
     } else if (mentions(['limit', 'grenzwert', 'límite', 'limite', 'предел'])) {
-      add('assistant.starter.limit');
+      add(I18nKeys.assistant_starter_limit);
     } else if (mentions([
       'matrix',
       'determinant',
@@ -697,7 +698,7 @@ class _AssistantPageState extends State<AssistantPage> {
       'матриц',
       'определит',
     ])) {
-      add('assistant.starter.matrix');
+      add(I18nKeys.assistant_starter_matrix);
     } else if (mentions([
       'ode',
       'differential equation',
@@ -706,18 +707,18 @@ class _AssistantPageState extends State<AssistantPage> {
       'équation différentielle',
       'дифференциальн',
     ])) {
-      add('assistant.starter.ode');
+      add(I18nKeys.assistant_starter_ode);
     } else if (!hasPageContext) {
-      add('assistant.starter.equation');
+      add(I18nKeys.assistant_starter_equation);
     }
 
     for (final key in const [
-      'assistant.starter.equation',
-      'assistant.starter.matrix',
-      'assistant.starter.limit',
-      'assistant.starter.integral',
-      'assistant.starter.derivative',
-      'assistant.starter.general',
+      I18nKeys.assistant_starter_equation,
+      I18nKeys.assistant_starter_matrix,
+      I18nKeys.assistant_starter_limit,
+      I18nKeys.assistant_starter_integral,
+      I18nKeys.assistant_starter_derivative,
+      I18nKeys.assistant_starter_general,
     ]) {
       if (picks.length >= 3) break;
       add(key);
@@ -757,7 +758,7 @@ class _AssistantPageState extends State<AssistantPage> {
           ),
           const SizedBox(height: OdeSpace.md),
           Text(
-            _l.t('assistant.empty_title'),
+            _l.t(I18nKeys.assistant_empty_title),
             textAlign: TextAlign.center,
             style: theme.titleMedium?.copyWith(
               fontSize: OdeType.title,
@@ -766,14 +767,14 @@ class _AssistantPageState extends State<AssistantPage> {
           ),
           const SizedBox(height: OdeSpace.xs + 2),
           Text(
-            _l.t('assistant.empty_message'),
+            _l.t(I18nKeys.assistant_empty_message),
             textAlign: TextAlign.center,
             style: theme.bodySmall,
           ),
           if (prompts.isNotEmpty) ...[
             const SizedBox(height: OdeSpace.lg),
             Text(
-              _l.t('assistant.starter_title'),
+              _l.t(I18nKeys.assistant_starter_title),
               textAlign: TextAlign.center,
               style: theme.labelSmall?.copyWith(
                 color: c.muted,
@@ -850,7 +851,7 @@ class _AssistantPageState extends State<AssistantPage> {
             onSubmitted: (_) => busy ? null : unawaited(_send()),
             style: theme.bodyMedium?.copyWith(height: 1.45),
             decoration: InputDecoration(
-              hintText: _l.t('assistant.input_hint'),
+              hintText: _l.t(I18nKeys.assistant_input_hint),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
@@ -878,8 +879,8 @@ class _AssistantPageState extends State<AssistantPage> {
                     Expanded(
                       child: Text(
                         busy
-                            ? _l.t('assistant.thinking')
-                            : _l.t('assistant.exact_core_note'),
+                            ? _l.t(I18nKeys.assistant_thinking)
+                            : _l.t(I18nKeys.assistant_exact_core_note),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.bodySmall,
@@ -895,7 +896,7 @@ class _AssistantPageState extends State<AssistantPage> {
                   onPressed: _cancel,
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                   icon: const Icon(Icons.stop_rounded, size: 18),
-                  label: Text(_l.t('assistant.cancel')),
+                  label: Text(_l.t(I18nKeys.assistant_cancel)),
                 )
               else
                 FilledButton.icon(
@@ -903,7 +904,7 @@ class _AssistantPageState extends State<AssistantPage> {
                   onPressed: _send,
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                   icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-                  label: Text(_l.t('assistant.send')),
+                  label: Text(_l.t(I18nKeys.assistant_send)),
                 ),
             ],
           ),
@@ -920,7 +921,7 @@ class _AssistantPageState extends State<AssistantPage> {
       key: const ValueKey('assistant-manage-models'),
       onPressed: _openManager,
       icon: const Icon(Icons.memory_rounded, size: 18),
-      label: Text(_l.t('assistant.models.manage')),
+      label: Text(_l.t(I18nKeys.assistant_models_manage)),
     );
 
     final header = <Widget>[];
@@ -928,7 +929,7 @@ class _AssistantPageState extends State<AssistantPage> {
       header.add(
         EmptyState(
           icon: Icons.error_outline_rounded,
-          title: _l.t('assistant.load_error_title'),
+          title: _l.t(I18nKeys.assistant_load_error_title),
           message: _l.t(controller.errorCode ?? LlmException.modelLoad),
           action: Wrap(
             spacing: OdeSpace.sm,
@@ -939,7 +940,7 @@ class _AssistantPageState extends State<AssistantPage> {
                 key: const ValueKey('assistant-retry-load'),
                 onPressed: _loadModel,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: Text(_l.t('assistant.retry')),
+                label: Text(_l.t(I18nKeys.assistant_retry)),
               ),
               managerButton,
             ],
@@ -951,7 +952,7 @@ class _AssistantPageState extends State<AssistantPage> {
         _loadStatusCard(
           context,
           title: controller.selectedName,
-          message: _l.t('assistant.loading_model'),
+          message: _l.t(I18nKeys.assistant_loading_model),
           trailing: const SizedBox(
             width: 18,
             height: 18,
@@ -968,15 +969,15 @@ class _AssistantPageState extends State<AssistantPage> {
           _offlineBanner(
             context,
             key: const ValueKey('assistant-unloaded-banner'),
-            title: _l.t('assistant.no_model_title'),
-            message: _l.t('assistant.no_model_message'),
-            note: _l.t('assistant.offline_core_docs_note'),
+            title: _l.t(I18nKeys.assistant_no_model_title),
+            message: _l.t(I18nKeys.assistant_no_model_message),
+            note: _l.t(I18nKeys.assistant_offline_core_docs_note),
             actions: [
               FilledButton.icon(
                 key: const ValueKey('assistant-open-model-manager'),
                 onPressed: _openManager,
                 icon: const Icon(Icons.download_rounded, size: 18),
-                label: Text(_l.t('assistant.open_model_manager')),
+                label: Text(_l.t(I18nKeys.assistant_open_model_manager)),
               ),
             ],
           ),
@@ -990,15 +991,15 @@ class _AssistantPageState extends State<AssistantPage> {
             icon: Icons.memory_rounded,
             title: controller.selectedName,
             message: ramMb > 0
-                ? _l.t('assistant.model_ram_requirement', {'mb': '$ramMb'})
-                : _l.t('assistant.model_load_hint'),
-            note: _l.t('assistant.offline_core_docs_note'),
+                ? _l.t(I18nKeys.assistant_model_ram_requirement, {'mb': '$ramMb'})
+                : _l.t(I18nKeys.assistant_model_load_hint),
+            note: _l.t(I18nKeys.assistant_offline_core_docs_note),
             actions: [
               FilledButton.icon(
                 key: const ValueKey('assistant-load-model'),
                 onPressed: _loadModel,
                 icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                label: Text(_l.t('assistant.load_model')),
+                label: Text(_l.t(I18nKeys.assistant_load_model)),
               ),
               managerButton,
             ],
@@ -1023,7 +1024,7 @@ class _AssistantPageState extends State<AssistantPage> {
               key: const ValueKey('assistant-unload'),
               onPressed: () => unawaited(_unload()),
               icon: const Icon(Icons.eject_rounded, size: 18),
-              label: Text(_l.t('assistant.unload_free_ram')),
+              label: Text(_l.t(I18nKeys.assistant_unload_free_ram)),
             ),
             managerButton,
           ],
@@ -1034,7 +1035,7 @@ class _AssistantPageState extends State<AssistantPage> {
         header.add(const SizedBox(height: OdeSpace.sm));
         header.add(
           Text(
-            _l.t('assistant.inspect_warning'),
+            _l.t(I18nKeys.assistant_inspect_warning),
             style: theme.bodySmall?.copyWith(color: c.warning),
           ),
         );
@@ -1065,14 +1066,14 @@ class _AssistantPageState extends State<AssistantPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _l.t('assistant.disabled.title'),
+                      _l.t(I18nKeys.assistant_disabled_title),
                       style: theme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      _l.t('assistant.enable.subtitle'),
+                      _l.t(I18nKeys.assistant_enable_subtitle),
                       style: theme.bodySmall,
                     ),
                   ],
@@ -1089,7 +1090,7 @@ class _AssistantPageState extends State<AssistantPage> {
                 key: const ValueKey('assistant-enable'),
                 onPressed: () => unawaited(settings.setAssistantEnabled(true)),
                 icon: const Icon(Icons.power_settings_new_rounded, size: 18),
-                label: Text(_l.t('assistant.disabled.enable')),
+                label: Text(_l.t(I18nKeys.assistant_disabled_enable)),
               ),
               OutlinedButton.icon(
                 key: const ValueKey('assistant-model-settings'),
@@ -1100,7 +1101,7 @@ class _AssistantPageState extends State<AssistantPage> {
                   onManageModels: _openManager,
                 ),
                 icon: const Icon(Icons.tune_rounded, size: 17),
-                label: Text(_l.t('ui.model_settings')),
+                label: Text(_l.t(I18nKeys.ui_model_settings)),
               ),
             ],
           ),
@@ -1196,7 +1197,7 @@ class _AssistantPageState extends State<AssistantPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title.isEmpty ? _l.t('assistant.title') : title,
+                      title.isEmpty ? _l.t(I18nKeys.assistant_title) : title,
                       style: theme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -1255,27 +1256,27 @@ class _AssistantHeader extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
     final (statusLabel, statusColor) = switch (controller.state) {
       AssistantEngineState.loaded => (
-        l10n.t('assistant.status.model_loaded'),
+        l10n.t(I18nKeys.assistant_status_model_loaded),
         c.success,
       ),
       AssistantEngineState.loading => (
-        l10n.t('assistant.status.model_loading'),
+        l10n.t(I18nKeys.assistant_status_model_loading),
         c.warning,
       ),
       AssistantEngineState.error => (
-        l10n.t('assistant.status.offline_core_ready'),
+        l10n.t(I18nKeys.assistant_status_offline_core_ready),
         c.warning,
       ),
       AssistantEngineState.unloaded => (
-        l10n.t('assistant.status.offline_core_ready'),
+        l10n.t(I18nKeys.assistant_status_offline_core_ready),
         c.accent,
       ),
     };
     final asking =
         contextTitle.trim().isEmpty ||
-            contextTitle.trim() == l10n.t('assistant.title')
+            contextTitle.trim() == l10n.t(I18nKeys.assistant_title)
         ? null
-        : l10n.t('assistant.asking_from', {'page': contextTitle});
+        : l10n.t(I18nKeys.assistant_asking_from, {'page': contextTitle});
     final closeKey = ValueKey(
       docked ? 'assistant-panel-toggle' : 'global-assistant-close',
     );
@@ -1299,7 +1300,7 @@ class _AssistantHeader extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                l10n.t('assistant.title'),
+                l10n.t(I18nKeys.assistant_title),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.titleSmall?.copyWith(
@@ -1343,14 +1344,14 @@ class _AssistantHeader extends StatelessWidget {
         if (onOpenSettings != null)
           iconButton(
             key: const ValueKey('assistant-model-settings'),
-            tooltip: l10n.t('ui.model_settings'),
+            tooltip: l10n.t(I18nKeys.ui_model_settings),
             icon: Icons.tune_rounded,
             onPressed: onOpenSettings,
           ),
         if (onNewChat != null)
           iconButton(
             key: const ValueKey('assistant-new-chat'),
-            tooltip: l10n.t('assistant.new_chat'),
+            tooltip: l10n.t(I18nKeys.assistant_new_chat),
             icon: Icons.add_comment_outlined,
             onPressed: onNewChat,
           ),
@@ -1358,7 +1359,7 @@ class _AssistantHeader extends StatelessWidget {
           iconButton(
             key: const ValueKey('assistant-panel-expand'),
             tooltip: l10n.t(
-              expanded ? 'assistant.collapse' : 'assistant.expand',
+              expanded ? I18nKeys.assistant_collapse : I18nKeys.assistant_expand,
             ),
             icon: expanded
                 ? Icons.close_fullscreen_rounded
@@ -1368,7 +1369,7 @@ class _AssistantHeader extends StatelessWidget {
         if (includeClose && onClose != null)
           iconButton(
             key: closeKey,
-            tooltip: l10n.t('assistant.close'),
+            tooltip: l10n.t(I18nKeys.assistant_close),
             icon: Icons.close_rounded,
             onPressed: onClose,
           ),
@@ -1414,7 +1415,7 @@ class _AssistantHeader extends StatelessWidget {
                   if (onClose != null)
                     iconButton(
                       key: closeKey,
-                      tooltip: l10n.t('assistant.close'),
+                      tooltip: l10n.t(I18nKeys.assistant_close),
                       icon: Icons.close_rounded,
                       onPressed: onClose,
                     ),

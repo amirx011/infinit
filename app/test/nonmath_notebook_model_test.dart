@@ -9,6 +9,7 @@ import 'package:infinit/src/features/notebook/model/notebook_document.dart';
 import 'package:infinit/src/features/notebook/model/notebook_session.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
+import 'support/locale_manifest.dart';
 
 KernelResult _kernelResult({
   bool ok = true,
@@ -330,7 +331,7 @@ void main() {
     test('template titles exist in all six locales', () {
       for (final template in NotebookTemplate.values) {
         final key = notebookTemplateTitleKey(template);
-        for (final code in ['en', 'fa', 'de', 'es', 'fr', 'ru']) {
+        for (final code in shippingLocaleCodes()) {
           final text = L10n(Locale(code)).t(key);
           expect(text, isNot(key), reason: '$code/$key');
         }

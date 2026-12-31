@@ -61,16 +61,16 @@ extension _MainPageFactory on HomeScreenState {
   /// access row never drops the reader into a single tool by accident.
   Widget _sectionHome(int index, L10n l10n) {
     final sections = _navSections(l10n);
-    final de = _findNavGroup(sections, l10n.t('ui.differential_equations'));
+    final de = _findNavGroup(sections, l10n.t(I18nKeys.ui_differential_equations));
     final calculus = _findNavGroup(
       sections,
-      l10n.t('ui.differential_integral'),
+      l10n.t(I18nKeys.ui_differential_integral),
     );
     final applications =
-        _findNavGroup(sections, l10n.t('ui.applications')) ??
-        _findNavGroup(sections, l10n.t('ui.area.applications'));
-    final series = _findNavGroup(sections, l10n.t('nav.group.calculus_series'));
-    final fourier = _findNavGroup(sections, l10n.t('nav.group.ch10'));
+        _findNavGroup(sections, l10n.t(I18nKeys.ui_applications)) ??
+        _findNavGroup(sections, l10n.t(I18nKeys.ui_area_applications));
+    final series = _findNavGroup(sections, l10n.t(I18nKeys.nav_group_calculus_series));
+    final fourier = _findNavGroup(sections, l10n.t(I18nKeys.nav_group_ch10));
 
     _DrawerEntry link(int page, IconData icon, String labelKey) =>
         _DrawerEntry.link(index: page, icon: icon, label: l10n.t(labelKey));
@@ -80,27 +80,27 @@ extension _MainPageFactory on HomeScreenState {
       kCalculusHomePage => calculus,
       kApplicationsHomePage => _DrawerEntry.group(
         icon: Icons.timeline_rounded,
-        label: l10n.t('ui.area.applications'),
-        hint: l10n.t('ui.area.applications.blurb'),
+        label: l10n.t(I18nKeys.ui_area_applications),
+        hint: l10n.t(I18nKeys.ui_area_applications_blurb),
         children: [
           ?applications,
           ?series,
-          link(24, Icons.architecture_rounded, 'ui.integral_applications'),
+          link(24, Icons.architecture_rounded, I18nKeys.ui_integral_applications),
           link(
             97,
             Icons.integration_instructions_rounded,
-            'topic.integration_techniques.title',
+            I18nKeys.topic_integration_techniques_title,
           ),
         ],
       ),
       kSeriesHomePage => _DrawerEntry.group(
         icon: Icons.multiline_chart_rounded,
-        label: l10n.t('ui.series_convergence'),
-        hint: l10n.t('ui.area.applications.blurb'),
+        label: l10n.t(I18nKeys.ui_series_convergence),
+        hint: l10n.t(I18nKeys.ui_area_applications_blurb),
         children: [
           ?series,
           ?fourier,
-          link(96, Icons.show_chart_rounded, 'topic.transcendental.title'),
+          link(96, Icons.show_chart_rounded, I18nKeys.topic_transcendental_title),
         ],
       ),
       kGeometryHomePage => _geometryGroup(l10n),
@@ -108,8 +108,8 @@ extension _MainPageFactory on HomeScreenState {
       kProbabilityHomePage => _probabilityGroup(l10n),
       kVisual3dHomePage => _DrawerEntry.group(
         icon: Icons.view_in_ar_rounded,
-        label: l10n.t('ui.home.visual3d'),
-        hint: l10n.t('ui.home.visual3d.blurb'),
+        label: l10n.t(I18nKeys.ui_home_visual3d),
+        hint: l10n.t(I18nKeys.ui_home_visual3d_blurb),
         children: _toolsBranches(l10n)
             .firstWhere((branch) => branch.id == 'visual3d')
             .children,

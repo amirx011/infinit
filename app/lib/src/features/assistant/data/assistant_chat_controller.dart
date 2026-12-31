@@ -22,6 +22,7 @@ import 'assistant_chat_message.dart';
 import 'assistant_engine_controller.dart';
 import 'assistant_persistence.dart';
 import 'llm_engine.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Conversation state and deterministic orchestrator driver.
 ///
@@ -413,7 +414,7 @@ class AssistantChatController extends ChangeNotifier {
           ? error.code
           : error is ModelProviderException
           ? _errorKeyForCode(error.code)
-          : 'assistant.err.internal';
+          : I18nKeys.assistant_err_internal;
       debugPrint('Infinit assistant: turn failed: $error');
     } finally {
       _activeOrchestrator = null;
@@ -475,9 +476,9 @@ class AssistantChatController extends ChangeNotifier {
       case AssistantErrorCode.coreTimeout:
         return LlmException.timeout;
       case AssistantErrorCode.coreError:
-        return 'assistant.err.core_unavailable';
+        return I18nKeys.assistant_err_core_unavailable;
       case AssistantErrorCode.modelUnavailable:
-        return 'assistant.warning.model_unavailable';
+        return I18nKeys.assistant_warning_model_unavailable;
       case AssistantErrorCode.contextFull:
       case 'CONTEXT_OVERFLOW':
       case 'ASSISTANT.ERR.CONTEXT_FULL':

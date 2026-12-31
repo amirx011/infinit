@@ -9,7 +9,7 @@ mixin _ModelManagerActions on _ModelManagerStateBase {
     final ok = await open(url);
     if (!ok && mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(_l.t('assistant.models.license_link_failed'))),
+        SnackBar(content: Text(_l.t(I18nKeys.assistant_models_license_link_failed))),
       );
     }
   }
@@ -39,7 +39,7 @@ mixin _ModelManagerActions on _ModelManagerStateBase {
               const SizedBox(width: OdeSpace.sm),
               Expanded(
                 child: Text(
-                  _l.t('assistant.models.license_notice', {
+                  _l.t(I18nKeys.assistant_models_license_notice, {
                     'license': spec.license,
                   }),
                   style: theme.bodySmall,
@@ -52,7 +52,7 @@ mixin _ModelManagerActions on _ModelManagerStateBase {
               key: ValueKey('license-terms-${spec.id}'),
               onPressed: () => _openLicenseTerms(spec),
               icon: const Icon(Icons.open_in_new_rounded, size: 16),
-              label: Text(_l.t('assistant.models.license_terms')),
+              label: Text(_l.t(I18nKeys.assistant_models_license_terms)),
             ),
         ],
       ),
@@ -153,7 +153,7 @@ mixin _ModelManagerActions on _ModelManagerStateBase {
       });
       if (cancelled) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(content: Text(_l.t('assistant.models.download_cancelled'))),
+          SnackBar(content: Text(_l.t(I18nKeys.assistant_models_download_cancelled))),
         );
       }
     } catch (_) {
@@ -177,16 +177,16 @@ mixin _ModelManagerActions on _ModelManagerStateBase {
         final c = context.colors;
         return AlertDialog(
           backgroundColor: c.card,
-          title: Text(_l.t('assistant.models.delete_confirm_title')),
+          title: Text(_l.t(I18nKeys.assistant_models_delete_confirm_title)),
           content: Text(
-            _l.t('assistant.models.delete_confirm_message', {
+            _l.t(I18nKeys.assistant_models_delete_confirm_message, {
               'name': entry.name,
             }),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text(_l.t('assistant.models.cancel')),
+              child: Text(_l.t(I18nKeys.assistant_models_cancel)),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -194,7 +194,7 @@ mixin _ModelManagerActions on _ModelManagerStateBase {
                 foregroundColor: c.card,
               ),
               onPressed: () => Navigator.of(context).pop(true),
-              child: Text(_l.t('assistant.models.delete')),
+              child: Text(_l.t(I18nKeys.assistant_models_delete)),
             ),
           ],
         );

@@ -6,6 +6,7 @@ import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/domains/calculus/data/theorems.dart';
 import 'package:infinit/src/shared/widgets/widgets.dart';
+import 'support/locale_manifest.dart';
 
 /// Every formula the app can show must typeset.
 ///
@@ -14,7 +15,7 @@ import 'package:infinit/src/shared/widgets/widgets.dart';
 /// corpus and the app tests that render real results. A parse error here is a
 /// content defect, not a layout judgement, so this test renders each string in
 /// both styles at the narrowest phone and the largest text size.
-const _languages = ['en', 'fa', 'de', 'es', 'fr', 'ru'];
+final _languages = shippingLocaleCodes();
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

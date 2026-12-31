@@ -11,6 +11,7 @@ import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/calc_widgets.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Integral workspace: single / double / triple, each in indefinite or
 /// definite form (definite mode asks for the two bounds of every variable).
@@ -138,13 +139,13 @@ class _IntegralPageState extends State<IntegralPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     final text = _input.text.trim();
     if (text.isEmpty) {
-      setState(() => _error = l.t('ui.enter_an_expression'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_an_expression));
       return;
     }
     final singleVar = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
@@ -161,7 +162,7 @@ class _IntegralPageState extends State<IntegralPage> {
         final hi = _hi[slot]!.text.trim();
         if (lo.isEmpty || hi.isEmpty) {
           setState(
-            () => _error = l.t('ui.enter_both_bounds_for_every_variable'),
+            () => _error = l.t(I18nKeys.ui_enter_both_bounds_for_every_variable),
           );
           return;
         }
@@ -217,14 +218,14 @@ class _IntegralPageState extends State<IntegralPage> {
               PageTitle(
                 tone: c.success,
                 icon: Icons.integration_instructions_rounded,
-                title: l.t('ui.integrals'),
+                title: l.t(I18nKeys.ui_integrals),
                 subtitle: l.t(
-                  'ui.single_double_and_triple_integrals_indefinite_or',
+                  I18nKeys.ui_single_double_and_triple_integrals_indefinite_or,
                 ),
               ),
               const SizedBox(height: 18),
               Text(
-                l.t('ui.order'),
+                l.t(I18nKeys.ui_order),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -233,17 +234,17 @@ class _IntegralPageState extends State<IntegralPage> {
                   ButtonSegment(
                     value: 1,
                     icon: const Icon(Icons.looks_one_outlined, size: 17),
-                    label: Text(l.t('ui.single')),
+                    label: Text(l.t(I18nKeys.ui_single)),
                   ),
                   ButtonSegment(
                     value: 2,
                     icon: const Icon(Icons.looks_two_outlined, size: 17),
-                    label: Text(l.t('ui.double')),
+                    label: Text(l.t(I18nKeys.ui_double)),
                   ),
                   ButtonSegment(
                     value: 3,
                     icon: const Icon(Icons.looks_3_outlined, size: 17),
-                    label: Text(l.t('ui.triple')),
+                    label: Text(l.t(I18nKeys.ui_triple)),
                   ),
                 ],
                 selected: {_dimension},
@@ -252,7 +253,7 @@ class _IntegralPageState extends State<IntegralPage> {
               ),
               const SizedBox(height: 16),
               Text(
-                l.t('ui.type'),
+                l.t(I18nKeys.ui_type),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -261,12 +262,12 @@ class _IntegralPageState extends State<IntegralPage> {
                   ButtonSegment(
                     value: false,
                     icon: const Icon(Icons.all_inclusive_rounded, size: 17),
-                    label: Text(l.t('ui.indefinite')),
+                    label: Text(l.t(I18nKeys.ui_indefinite)),
                   ),
                   ButtonSegment(
                     value: true,
                     icon: const Icon(Icons.straighten_rounded, size: 17),
-                    label: Text(l.t('ui.definite')),
+                    label: Text(l.t(I18nKeys.ui_definite)),
                   ),
                 ],
                 selected: {_definite},
@@ -276,7 +277,7 @@ class _IntegralPageState extends State<IntegralPage> {
               if (_definite) ...[
                 const SizedBox(height: 16),
                 Text(
-                  l.t('ui.bounds'),
+                  l.t(I18nKeys.ui_bounds),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 8),
@@ -301,7 +302,7 @@ class _IntegralPageState extends State<IntegralPage> {
                 focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
-                hint: l.t('ui.e_g_x_exp_x'),
+                hint: l.t(I18nKeys.ui_e_g_x_exp_x),
                 compact: true,
                 initialMode2D: false,
                 onSubmitted: () => _solve(),
@@ -319,7 +320,7 @@ class _IntegralPageState extends State<IntegralPage> {
                         fontSize: OdeType.body,
                       ),
                       decoration: InputDecoration(
-                        labelText: l.t('ui.variable'),
+                        labelText: l.t(I18nKeys.ui_variable),
                         isDense: true,
                       ),
                     ),
@@ -359,7 +360,7 @@ class _IntegralPageState extends State<IntegralPage> {
               ],
               const SizedBox(height: 14),
               ExampleList(
-                label: l.t('ui.examples'),
+                label: l.t(I18nKeys.ui_examples),
                 entries: [
                   for (final ex in _examples[_dimension]!)
                     ExampleEntry(ex, () {
@@ -385,7 +386,7 @@ class _IntegralPageState extends State<IntegralPage> {
                         size: 19,
                       ),
                 label: Text(
-                  _busy ? l.t('ui.integrating') : l.t('ui.compute_integral'),
+                  _busy ? l.t(I18nKeys.ui_integrating) : l.t(I18nKeys.ui_compute_integral),
                 ),
               ),
             ],
@@ -429,19 +430,19 @@ class _IntegralPageState extends State<IntegralPage> {
                     PlotCurveSpec(
                       expression: _result!.normalized!.plain,
                       color: c.accent,
-                      label: l.t('ui.integrand_f_x'),
+                      label: l.t(I18nKeys.ui_integrand_f_x),
                     ),
                     PlotCurveSpec(
                       expression: _result!.solution!.plain,
                       color: c.accentAlt,
-                      label: l.t('ui.antiderivative_f_x'),
+                      label: l.t(I18nKeys.ui_antiderivative_f_x),
                     ),
                   ],
                   xmin: -8,
                   xmax: 8,
-                  title: l.t('ui.integrand_and_antiderivative'),
+                  title: l.t(I18nKeys.ui_integrand_and_antiderivative),
                   caption: l.t(
-                    'ui.f_is_one_antiderivative_of_f_its_slope_at_every',
+                    I18nKeys.ui_f_is_one_antiderivative_of_f_its_slope_at_every,
                   ),
                 )
               : CurvePlot(
@@ -449,17 +450,17 @@ class _IntegralPageState extends State<IntegralPage> {
                   l10n: l,
                   expression: _result!.normalized!.plain,
                   variable: _result!.variable.isEmpty ? 'x' : _result!.variable,
-                  title: l.t('ui.integrand_over_the_bounds'),
+                  title: l.t(I18nKeys.ui_integrand_over_the_bounds),
                   caption: l.t(
-                    'ui.the_definite_integral_is_the_signed_area_between',
+                    I18nKeys.ui_the_definite_integral_is_the_signed_area_between,
                   ),
                 ))
         : null;
     final result = _result == null
         ? EmptyState(
             icon: Icons.insights_outlined,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_an_integral_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_an_integral_and_solve),
           )
         : Container(
             key: _resultKey,
@@ -544,11 +545,11 @@ class _BoundPair extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          field(lower, l10n.t('ui.from')),
+          field(lower, l10n.t(I18nKeys.ui_from)),
           const SizedBox(width: 6),
           Icon(Icons.arrow_forward_rounded, size: 15, color: c.muted),
           const SizedBox(width: 6),
-          field(upper, l10n.t('ui.to')),
+          field(upper, l10n.t(I18nKeys.ui_to)),
         ],
       ),
     );

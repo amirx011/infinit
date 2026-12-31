@@ -17,6 +17,7 @@ import '../engine/scanner_engine.dart';
 import '../../../shared/ui/theme.dart';
 import 'board_store.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 part 'board_page.dart';
 part 'board_ink.dart';

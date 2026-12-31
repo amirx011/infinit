@@ -84,7 +84,7 @@ class _SurfacePlotState extends State<SurfacePlot> {
       setState(() {
         _busy = false;
         _error = widget.l10n.t(
-          'ui.the_native_engine_is_not_loaded_so_the_surface_c',
+          I18nKeys.ui_the_native_engine_is_not_loaded_so_the_surface_c,
         );
       });
       return;
@@ -110,7 +110,7 @@ class _SurfacePlotState extends State<SurfacePlot> {
         _error = result.ok
             ? null
             : (result.error.isEmpty
-                  ? widget.l10n.t('ui.the_surface_could_not_be_sampled')
+                  ? widget.l10n.t(I18nKeys.ui_the_surface_could_not_be_sampled)
                   : result.error);
       });
     } catch (e) {
@@ -405,7 +405,7 @@ class _GeomScenePlotState extends State<GeomScenePlot> {
         _busy = false;
         if (!scene.ok) {
           _scene = null;
-          _error = widget.l10n.t('ui.preview_unavailable');
+          _error = widget.l10n.t(I18nKeys.ui_preview_unavailable);
         } else {
           _scene = scene;
         }
@@ -434,7 +434,7 @@ class _GeomScenePlotState extends State<GeomScenePlot> {
       maxZoom: 12.0,
       height: chartHeight,
       builder: (context, zoom, pan) => Semantics(
-        label: widget.l10n.t('ui.graph'),
+        label: widget.l10n.t(I18nKeys.ui_graph),
         child: CustomPaint(
           key: const ValueKey('geom-scene-ready'),
           painter: _GeomScenePainter(

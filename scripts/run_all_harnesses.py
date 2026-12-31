@@ -4,7 +4,7 @@
 Suites, in order:
 
   i18n_l0_guard   scripts/harness_i18n_guard.py   L0 leaks, stale allowlist,
-                                                  English fallback baseline
+                                                  English sentences in catalogues
   mathrecog_eval  scripts/harness_mathrecog_eval.py
                                                   golden recognizer accuracy
   ux_smoke        flutter test test/ux_matrix_test.dart

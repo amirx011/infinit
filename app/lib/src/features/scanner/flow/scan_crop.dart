@@ -47,9 +47,9 @@ class _CropStageState extends State<CropStage> {
     final c = context.colors;
     final quality = widget.quality;
     final hints = <String>[
-      if (quality != null && quality.isBlurry) widget.l10n.t('scan.hint.blur'),
-      if (quality != null && quality.isDark) widget.l10n.t('scan.hint.dark'),
-      if (quality != null && quality.isSmall) widget.l10n.t('scan.hint.small'),
+      if (quality != null && quality.isBlurry) widget.l10n.t(I18nKeys.scan_hint_blur),
+      if (quality != null && quality.isDark) widget.l10n.t(I18nKeys.scan_hint_dark),
+      if (quality != null && quality.isSmall) widget.l10n.t(I18nKeys.scan_hint_small),
     ];
     return Column(
       children: [
@@ -71,11 +71,11 @@ class _CropStageState extends State<CropStage> {
                 ),
                 TextButton(
                   onPressed: widget.onRetake,
-                  child: Text(widget.l10n.t('scan.action.retake')),
+                  child: Text(widget.l10n.t(I18nKeys.scan_action_retake)),
                 ),
                 TextButton(
                   onPressed: () => setState(() => _hintsDismissed = true),
-                  child: Text(widget.l10n.t('scan.action.continue')),
+                  child: Text(widget.l10n.t(I18nKeys.scan_action_continue)),
                 ),
               ],
             ),
@@ -169,7 +169,7 @@ class _CropStageState extends State<CropStage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text(
-            widget.l10n.t('scan.crop_hint'),
+            widget.l10n.t(I18nKeys.scan_crop_hint),
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: c.muted),
           ),
@@ -180,21 +180,21 @@ class _CropStageState extends State<CropStage> {
             children: [
               OutlinedButton(
                 onPressed: widget.onCancel,
-                child: Text(widget.l10n.t('ui.cancel')),
+                child: Text(widget.l10n.t(I18nKeys.ui_cancel)),
               ),
               const SizedBox(width: 10),
               IconButton(
-                tooltip: widget.l10n.t('scan.action.rotate'),
+                tooltip: widget.l10n.t(I18nKeys.scan_action_rotate),
                 onPressed: _busy ? null : widget.onRotate,
                 icon: const Icon(Icons.rotate_90_degrees_cw_outlined),
               ),
               IconButton(
-                tooltip: widget.l10n.t('scan.action.adjust'),
+                tooltip: widget.l10n.t(I18nKeys.scan_action_adjust),
                 onPressed: _busy ? null : widget.onAdjust,
                 icon: const Icon(Icons.tune_rounded),
               ),
               IconButton(
-                tooltip: widget.l10n.t('scan.action.reset'),
+                tooltip: widget.l10n.t(I18nKeys.scan_action_reset),
                 onPressed: () =>
                     setState(() => _corners = List<Offset>.of(_defaultCorners)),
                 icon: const Icon(Icons.crop_free_rounded),
@@ -216,7 +216,7 @@ class _CropStageState extends State<CropStage> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.document_scanner_outlined, size: 18),
-                  label: Text(widget.l10n.t('scan.action.recognize')),
+                  label: Text(widget.l10n.t(I18nKeys.scan_action_recognize)),
                 ),
               ),
             ],

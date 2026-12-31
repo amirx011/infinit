@@ -6,6 +6,7 @@ import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../pages/model_manager_page.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Opens the assistant model sheet: enable switches, the active model and the
 /// technical runtime fields the reader rarely needs.
@@ -68,14 +69,14 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
                         const SizedBox(width: OdeSpace.sm),
                         Expanded(
                           child: Text(
-                            l.t('ui.model_settings'),
+                            l.t(I18nKeys.ui_model_settings),
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
                         IconButton(
                           key: const ValueKey('assistant-model-settings-close'),
-                          tooltip: l.t('assistant.close'),
+                          tooltip: l.t(I18nKeys.assistant_close),
                           onPressed: () => Navigator.of(context).pop(),
                           icon: const Icon(Icons.close_rounded),
                         ),
@@ -92,8 +93,8 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
                           _SheetSwitch(
                             key: const ValueKey('settings-assistant-enabled'),
                             icon: Icons.psychology_alt_rounded,
-                            title: l.t('assistant.enable.title'),
-                            subtitle: l.t('assistant.enable.subtitle'),
+                            title: l.t(I18nKeys.assistant_enable_title),
+                            subtitle: l.t(I18nKeys.assistant_enable_subtitle),
                             value: settings.assistantEnabled,
                             onChanged: settings.setAssistantEnabled,
                           ),
@@ -101,8 +102,8 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
                           _SheetSwitch(
                             key: const ValueKey('settings-assistant-floating'),
                             icon: Icons.chat_bubble_outline_rounded,
-                            title: l.t('assistant.floating.title'),
-                            subtitle: l.t('assistant.floating.subtitle'),
+                            title: l.t(I18nKeys.assistant_floating_title),
+                            subtitle: l.t(I18nKeys.assistant_floating_subtitle),
                             value: settings.showAssistantFloatingButton,
                             onChanged: settings.assistantEnabled
                                 ? settings.setAssistantFloatingButton
@@ -115,12 +116,12 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               TypeBadge(
-                                l.t('assistant.models.active'),
+                                l.t(I18nKeys.assistant_models_active),
                                 icon: Icons.check_circle_outline_rounded,
                               ),
                               SelectableText(
                                 settings.activeModelId ??
-                                    l.t('assistant.models.none_active'),
+                                    l.t(I18nKeys.assistant_models_none_active),
                                 style: Theme.of(context).textTheme.bodyMedium,
                               ),
                             ],
@@ -152,7 +153,7 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
                               Icons.settings_suggest_rounded,
                               size: 17,
                             ),
-                            label: Text(l.t('assistant.models.manage')),
+                            label: Text(l.t(I18nKeys.assistant_models_manage)),
                           ),
                           const SizedBox(height: 12),
                           Theme(
@@ -168,7 +169,7 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
                                 color: c.muted,
                               ),
                               title: Text(
-                                l.t('ui.advanced'),
+                                l.t(I18nKeys.ui_advanced),
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(fontWeight: FontWeight.w600),
                               ),
@@ -187,7 +188,7 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
                               const SizedBox(width: 7),
                               Expanded(
                                 child: Text(
-                                  l.t('ui.llm_settings_note'),
+                                  l.t(I18nKeys.ui_llm_settings_note),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ),
@@ -212,7 +213,7 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
     final threads = settings.llmThreads;
     final ctx = settings.llmMaxCtx;
     final threadOptions = <(int, String)>[
-      (0, l.t('ui.llm_threads_auto')),
+      (0, l.t(I18nKeys.ui_llm_threads_auto)),
       (2, '2'),
       (4, '4'),
       (8, '8'),
@@ -233,7 +234,7 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
               initialValue: activeThread,
               isExpanded: true,
               decoration: InputDecoration(
-                labelText: l.t('ui.llm_threads'),
+                labelText: l.t(I18nKeys.ui_llm_threads),
                 prefixIcon: Icon(Icons.memory_rounded, color: c.muted),
               ),
               items: [
@@ -249,7 +250,7 @@ class _AssistantModelSettingsSheet extends StatelessWidget {
               initialValue: activeCtx,
               isExpanded: true,
               decoration: InputDecoration(
-                labelText: l.t('ui.llm_max_ctx'),
+                labelText: l.t(I18nKeys.ui_llm_max_ctx),
                 prefixIcon: Icon(Icons.zoom_in_rounded, color: c.muted),
               ),
               items: [
@@ -450,8 +451,8 @@ class _HfFieldsState extends State<_HfFields> {
       onTapOutside: (_) => FocusScope.of(context).unfocus(),
       onFieldSubmitted: (_) => _commitHost(),
       decoration: InputDecoration(
-        labelText: l.t('assistant.hf.host'),
-        hintText: l.t('assistant.hf.host_hint'),
+        labelText: l.t(I18nKeys.assistant_hf_host),
+        hintText: l.t(I18nKeys.assistant_hf_host_hint),
         prefixIcon: Icon(Icons.public_rounded, color: c.muted),
       ),
     );
@@ -463,8 +464,8 @@ class _HfFieldsState extends State<_HfFields> {
       onTapOutside: (_) => FocusScope.of(context).unfocus(),
       onFieldSubmitted: (_) => _commitToken(),
       decoration: InputDecoration(
-        labelText: l.t('assistant.hf.token'),
-        hintText: l.t('assistant.hf.token_hint'),
+        labelText: l.t(I18nKeys.assistant_hf_token),
+        hintText: l.t(I18nKeys.assistant_hf_token_hint),
         prefixIcon: Icon(Icons.key_rounded, color: c.muted),
       ),
     );

@@ -8,6 +8,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import 'capture_store.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class CaptureTile extends StatefulWidget {
   const CaptureTile({super.key, required this.l10n, this.store});
@@ -60,8 +61,8 @@ class _CaptureTileState extends State<CaptureTile> {
       SnackBar(
         content: Text(
           path == null
-              ? _l.t('ui.capture_export_failed')
-              : _l.t('ui.capture_exported', {'path': path}),
+              ? _l.t(I18nKeys.ui_capture_export_failed)
+              : _l.t(I18nKeys.ui_capture_exported, {'path': path}),
         ),
       ),
     );
@@ -71,16 +72,16 @@ class _CaptureTileState extends State<CaptureTile> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_l.t('ui.capture_clear')),
-        content: Text(_l.t('ui.capture_clear_confirm')),
+        title: Text(_l.t(I18nKeys.ui_capture_clear)),
+        content: Text(_l.t(I18nKeys.ui_capture_clear_confirm)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(_l.t('ui.cancel')),
+            child: Text(_l.t(I18nKeys.ui_cancel)),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(_l.t('ui.clear')),
+            child: Text(_l.t(I18nKeys.ui_clear)),
           ),
         ],
       ),
@@ -90,7 +91,7 @@ class _CaptureTileState extends State<CaptureTile> {
     if (!mounted) return;
     setState(() => _count = 0);
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(_l.t('ui.capture_cleared'))));
+        .showSnackBar(SnackBar(content: Text(_l.t(I18nKeys.ui_capture_cleared))));
   }
 
   @override
@@ -123,12 +124,12 @@ class _CaptureTileState extends State<CaptureTile> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      l.t('ui.handwriting_corpus'),
+                      l.t(I18nKeys.ui_handwriting_corpus),
                       style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      l.t('ui.handwriting_corpus_subtitle'),
+                      l.t(I18nKeys.ui_handwriting_corpus_subtitle),
                       style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(fontSize: OdeType.caption),
                     ),
@@ -151,25 +152,25 @@ class _CaptureTileState extends State<CaptureTile> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               TypeBadge(
-                l.t('ui.capture_count', {'count': l.n(_count)}),
+                l.t(I18nKeys.ui_capture_count, {'count': l.n(_count)}),
                 icon: Icons.inventory_2_outlined,
               ),
               OutlinedButton.icon(
                 onPressed: _busy || _count == 0 ? null : _export,
                 icon: const Icon(Icons.ios_share_rounded, size: 17),
-                label: Text(l.t('ui.capture_export')),
+                label: Text(l.t(I18nKeys.ui_capture_export)),
               ),
               OutlinedButton.icon(
                 onPressed: _busy || _count == 0 ? null : _confirmClear,
                 icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                label: Text(l.t('ui.capture_clear')),
+                label: Text(l.t(I18nKeys.ui_capture_clear)),
               ),
             ],
           ),
           if (_count >= CaptureStore.maxSamples) ...[
             const SizedBox(height: 8),
             Text(
-              l.t('ui.capture_full'),
+              l.t(I18nKeys.ui_capture_full),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: c.warning),
             ),

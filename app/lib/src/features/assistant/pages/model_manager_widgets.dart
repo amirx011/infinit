@@ -33,14 +33,14 @@ mixin _ModelManagerWidgets on _ModelManagerStateBase {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _l.t('assistant.models.ram_warning_title'),
+                    _l.t(I18nKeys.assistant_models_ram_warning_title),
                     style: theme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    _l.t('assistant.models.ram_warning_message', {
+                    _l.t(I18nKeys.assistant_models_ram_warning_message, {
                       'required': '$minRamMb',
                       'available': '${caps.availRamMb}',
                     }),
@@ -58,11 +58,11 @@ mixin _ModelManagerWidgets on _ModelManagerStateBase {
   @override
   Widget _tabSelector(BuildContext context) {
     final tabs = <(String, String, IconData)>[
-      ('catalog', 'assistant.models.tab_catalog', Icons.apps_rounded),
-      ('hf', 'assistant.models.tab_hf', Icons.cloud_download_outlined),
+      ('catalog', I18nKeys.assistant_models_tab_catalog, Icons.apps_rounded),
+      ('hf', I18nKeys.assistant_models_tab_hf, Icons.cloud_download_outlined),
       (
         'installed',
-        'assistant.models.tab_installed',
+        I18nKeys.assistant_models_tab_installed,
         Icons.sd_storage_outlined,
       ),
     ];

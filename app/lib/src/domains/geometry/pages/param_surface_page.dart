@@ -8,6 +8,7 @@ import '../../../shared/ui/theme.dart';
 import '../widgets/view3d.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class ParamSurfacePage extends StatefulWidget {
   const ParamSurfacePage({
@@ -134,11 +135,11 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
     if (drawing.xExpr.isEmpty ||
         drawing.yExpr.isEmpty ||
         drawing.zExpr.isEmpty) {
-      setState(() => _error = widget.l10n.t('ui.enter_a_function'));
+      setState(() => _error = widget.l10n.t(I18nKeys.ui_enter_a_function));
       return;
     }
     if (!(drawing.u0 < drawing.u1) || !(drawing.v0 < drawing.v1)) {
-      setState(() => _error = widget.l10n.t('plot.empty_window'));
+      setState(() => _error = widget.l10n.t(I18nKeys.plot_empty_window));
       return;
     }
     setState(() {
@@ -219,41 +220,41 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
               PageTitle(
                 tone: c.creative,
                 icon: Icons.grid_3x3_rounded,
-                title: l.t('ui.param_surface_3d'),
-                subtitle: l.t('ui.param_surface_3d_subtitle'),
+                title: l.t(I18nKeys.ui_param_surface_3d),
+                subtitle: l.t(I18nKeys.ui_param_surface_3d_subtitle),
               ),
               const SizedBox(height: 18),
-              _expressionField(_xExpr, l.t('ui.surface_x'), 'sin(u)*cos(v)'),
+              _expressionField(_xExpr, l.t(I18nKeys.ui_surface_x), 'sin(u)*cos(v)'),
               const SizedBox(height: 10),
-              _expressionField(_yExpr, l.t('ui.surface_y'), 'sin(u)*sin(v)'),
+              _expressionField(_yExpr, l.t(I18nKeys.ui_surface_y), 'sin(u)*sin(v)'),
               const SizedBox(height: 10),
-              _expressionField(_zExpr, l.t('ui.surface_z'), 'cos(u)'),
+              _expressionField(_zExpr, l.t(I18nKeys.ui_surface_z), 'cos(u)'),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  _smallField(_uVar, l.t('ui.variable')),
-                  _smallField(_vVar, l.t('ui.variable')),
-                  _smallField(_u0, 'u ${l.t('ui.window_from')}'),
-                  _smallField(_u1, 'u ${l.t('ui.window_to')}'),
-                  _smallField(_v0, 'v ${l.t('ui.window_from')}'),
-                  _smallField(_v1, 'v ${l.t('ui.window_to')}'),
+                  _smallField(_uVar, l.t(I18nKeys.ui_variable)),
+                  _smallField(_vVar, l.t(I18nKeys.ui_variable)),
+                  _smallField(_u0, 'u ${l.t(I18nKeys.ui_window_from)}'),
+                  _smallField(_u1, 'u ${l.t(I18nKeys.ui_window_to)}'),
+                  _smallField(_v0, 'v ${l.t(I18nKeys.ui_window_from)}'),
+                  _smallField(_v1, 'v ${l.t(I18nKeys.ui_window_to)}'),
                 ],
               ),
               const SizedBox(height: 14),
               Text(
-                l.t('ui.resolution'),
+                l.t(I18nKeys.ui_resolution),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
               ChoicePicker<int>(
                 options: [
-                  (16, l.t('ui.fast')),
-                  (24, l.t('ui.balanced')),
-                  (32, l.t('ui.fine')),
-                  (48, l.t('ui.ultra')),
+                  (16, l.t(I18nKeys.ui_fast)),
+                  (24, l.t(I18nKeys.ui_balanced)),
+                  (32, l.t(I18nKeys.ui_fine)),
+                  (48, l.t(I18nKeys.ui_ultra)),
                 ],
                 selected: _resolution,
                 onSelected: (value) {
@@ -263,15 +264,15 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
               ),
               const SizedBox(height: 14),
               Text(
-                l.t('ui.curvature'),
+                l.t(I18nKeys.ui_curvature),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
               ChoicePicker<CurvatureMode>(
                 options: [
-                  (CurvatureMode.none, l.t('ui.curvature_none')),
-                  (CurvatureMode.gaussian, l.t('ui.gaussian_curvature')),
-                  (CurvatureMode.mean, l.t('ui.mean_curvature')),
+                  (CurvatureMode.none, l.t(I18nKeys.ui_curvature_none)),
+                  (CurvatureMode.gaussian, l.t(I18nKeys.ui_gaussian_curvature)),
+                  (CurvatureMode.mean, l.t(I18nKeys.ui_mean_curvature)),
                 ],
                 selected: _curvatureMode,
                 onSelected: (value) {
@@ -280,7 +281,7 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
               ),
               const SizedBox(height: 14),
               ExampleList(
-                label: l.t('ui.examples'),
+                label: l.t(I18nKeys.ui_examples),
                 entries: [
                   for (final example in _examples)
                     ExampleEntry(example.label, () => _useExample(example)),
@@ -290,7 +291,7 @@ class _ParamSurfacePageState extends State<ParamSurfacePage> {
               FilledButton.icon(
                 onPressed: _draw,
                 icon: const Icon(Icons.grid_3x3_rounded, size: 19),
-                label: Text(l.t('ui.draw_surface')),
+                label: Text(l.t(I18nKeys.ui_draw_surface)),
               ),
             ],
           ),

@@ -8,6 +8,7 @@ import '../ui/breakpoints.dart';
 import '../ui/design.dart';
 import '../ui/theme.dart';
 import '../widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// The workbench body: the problem first, the answer below it.
 ///
@@ -291,7 +292,7 @@ class _PlotPlaceholder extends StatelessWidget {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      l10n.t('ui.plot_preview_title'),
+                      l10n.t(I18nKeys.ui_plot_preview_title),
                       style: text.titleMedium?.copyWith(
                         fontSize: OdeType.body,
                       ),
@@ -303,7 +304,7 @@ class _PlotPlaceholder extends StatelessWidget {
               if (fills) Expanded(child: grid) else SizedBox(height: 260, child: grid),
               const SizedBox(height: 12),
               Text(
-                l10n.t('ui.plot_preview_body'),
+                l10n.t(I18nKeys.ui_plot_preview_body),
                 textAlign: TextAlign.center,
                 style: text.bodySmall?.copyWith(color: c.muted, height: 1.45),
               ),

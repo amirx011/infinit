@@ -286,28 +286,28 @@ class PlotToolbar extends StatelessWidget {
         PlotActionButton(
           key: const ValueKey('plot-zoom-in'),
           icon: Icons.add_rounded,
-          tooltip: l10n.t('ui.zoom_in'),
+          tooltip: l10n.t(I18nKeys.ui_zoom_in),
           onPressed: onZoomIn,
         ),
       if (onZoomOut != null)
         PlotActionButton(
           key: const ValueKey('plot-zoom-out'),
           icon: Icons.remove_rounded,
-          tooltip: l10n.t('ui.zoom_out'),
+          tooltip: l10n.t(I18nKeys.ui_zoom_out),
           onPressed: onZoomOut,
         ),
       if (onReset != null)
         PlotActionButton(
           key: const ValueKey('plot-reset-view'),
           icon: Icons.restart_alt_rounded,
-          tooltip: resetTooltip ?? l10n.t('ui.reset_view'),
+          tooltip: resetTooltip ?? l10n.t(I18nKeys.ui_reset_view),
           onPressed: onReset,
         ),
       if (onToggleGrid != null)
         PlotActionButton(
           key: const ValueKey('plot-toggle-grid'),
           icon: Icons.grid_4x4_rounded,
-          tooltip: l10n.t('ui.toggle_grid'),
+          tooltip: l10n.t(I18nKeys.ui_toggle_grid),
           active: gridVisible ?? false,
           onPressed: onToggleGrid,
         ),
@@ -315,7 +315,7 @@ class PlotToolbar extends StatelessWidget {
         PlotActionButton(
           key: const ValueKey('plot-fullscreen'),
           icon: Icons.fullscreen_rounded,
-          tooltip: l10n.t('ui.fullscreen'),
+          tooltip: l10n.t(I18nKeys.ui_fullscreen),
           onPressed: onFullscreen,
         ),
     ];
@@ -388,7 +388,7 @@ class PlotCard extends StatelessWidget {
                       Expanded(
                         child: header ??
                             MathText(
-                              title ?? l10n.t('ui.graph'),
+                              title ?? l10n.t(I18nKeys.ui_graph),
                               style: Theme.of(dialogContext)
                                   .textTheme
                                   .titleMedium
@@ -396,7 +396,7 @@ class PlotCard extends StatelessWidget {
                             ),
                       ),
                       IconButton(
-                        tooltip: l10n.t('ui.exit_fullscreen'),
+                        tooltip: l10n.t(I18nKeys.ui_exit_fullscreen),
                         onPressed: () => Navigator.of(dialogContext).pop(),
                         icon: const Icon(Icons.fullscreen_exit_rounded),
                       ),
@@ -453,7 +453,7 @@ class PlotCard extends StatelessWidget {
                     PlotActionButton(
                       key: const ValueKey('plot-fullscreen'),
                       icon: Icons.fullscreen_rounded,
-                      tooltip: L10n.of(context).t('ui.fullscreen'),
+                      tooltip: L10n.of(context).t(I18nKeys.ui_fullscreen),
                       onPressed: () => _openFullscreen(context),
                     ),
                 ],
@@ -518,7 +518,7 @@ class _PlotCardHeader extends StatelessWidget {
     final label =
         header ??
         MathText(
-          title ?? l10n.t('ui.graph'),
+          title ?? l10n.t(I18nKeys.ui_graph),
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(fontSize: OdeType.body),
@@ -635,13 +635,13 @@ Future<void> showPlotFullscreen(
                     Expanded(
                       child: header ??
                           MathText(
-                            title ?? l10n.t('ui.graph'),
+                            title ?? l10n.t(I18nKeys.ui_graph),
                             style: Theme.of(dialogContext).textTheme.titleMedium
                                 ?.copyWith(fontSize: OdeType.body),
                           ),
                     ),
                     IconButton(
-                      tooltip: l10n.t('ui.exit_fullscreen'),
+                      tooltip: l10n.t(I18nKeys.ui_exit_fullscreen),
                       onPressed: () => Navigator.of(dialogContext).pop(),
                       icon: const Icon(Icons.fullscreen_exit_rounded),
                     ),

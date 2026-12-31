@@ -21,6 +21,7 @@ import '../data/notebook_templates.dart';
 import '../model/notebook_document.dart';
 import '../model/notebook_session.dart';
 import '../widgets/notebook_cell_card.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// A Jupyter/Colab-style math notebook.
 ///
@@ -190,16 +191,16 @@ class _NotebookPageState extends State<NotebookPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l.t('ui.notebook_restart')),
-        content: Text(l.t('ui.notebook_restart_confirm')),
+        title: Text(l.t(I18nKeys.ui_notebook_restart)),
+        content: Text(l.t(I18nKeys.ui_notebook_restart_confirm)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l.t('ui.cancel')),
+            child: Text(l.t(I18nKeys.ui_cancel)),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l.t('ui.notebook_restart')),
+            child: Text(l.t(I18nKeys.ui_notebook_restart)),
           ),
         ],
       ),
@@ -222,12 +223,12 @@ class _NotebookPageState extends State<NotebookPage> {
         content: Text(
           l.t(
             hadDefinitions
-                ? 'ui.notebook_definitions_removed'
-                : 'ui.notebook_cell_removed',
+                ? I18nKeys.ui_notebook_definitions_removed
+                : I18nKeys.ui_notebook_cell_removed,
           ),
         ),
         action: SnackBarAction(
-          label: l.t('ui.notebook_undo'),
+          label: l.t(I18nKeys.ui_notebook_undo),
           onPressed: _controller.undoRemove,
         ),
       ),
@@ -247,16 +248,16 @@ class _NotebookPageState extends State<NotebookPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l.t('ui.notebook_replace_title')),
-        content: Text(l.t('ui.notebook_replace_body')),
+        title: Text(l.t(I18nKeys.ui_notebook_replace_title)),
+        content: Text(l.t(I18nKeys.ui_notebook_replace_body)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l.t('ui.cancel')),
+            child: Text(l.t(I18nKeys.ui_cancel)),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l.t('ui.notebook_replace')),
+            child: Text(l.t(I18nKeys.ui_notebook_replace)),
           ),
         ],
       ),
@@ -275,7 +276,7 @@ class _NotebookPageState extends State<NotebookPage> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: Text(l.t('ui.notebook_templates')),
+          title: Text(l.t(I18nKeys.ui_notebook_templates)),
           content: SizedBox(
             width: 440,
             child: SingleChildScrollView(
@@ -306,7 +307,7 @@ class _NotebookPageState extends State<NotebookPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(l.t('ui.cancel')),
+              child: Text(l.t(I18nKeys.ui_cancel)),
             ),
           ],
         );
@@ -325,28 +326,28 @@ class _NotebookPageState extends State<NotebookPage> {
     final controller = TextEditingController(
       text: l.localizedPlaceholder(
         _workspace.savedName,
-        'ui.notebook_untitled',
+        I18nKeys.ui_notebook_untitled,
       ),
     );
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l.t('ui.notebook_name')),
+        title: Text(l.t(I18nKeys.ui_notebook_name)),
         content: TextField(
           controller: controller,
           autofocus: true,
           textInputAction: TextInputAction.done,
-          decoration: InputDecoration(hintText: l.t('ui.notebook_name_hint')),
+          decoration: InputDecoration(hintText: l.t(I18nKeys.ui_notebook_name_hint)),
           onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(l.t('ui.cancel')),
+            child: Text(l.t(I18nKeys.ui_cancel)),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: Text(l.t('ui.notebook_save')),
+            child: Text(l.t(I18nKeys.ui_notebook_save)),
           ),
         ],
       ),
@@ -366,19 +367,19 @@ class _NotebookPageState extends State<NotebookPage> {
     try {
       final saved = await store.save(
         id: asNew ? null : _workspace.savedId,
-        name: l.localizedPlaceholder(name, 'ui.notebook_untitled'),
+        name: l.localizedPlaceholder(name, I18nKeys.ui_notebook_untitled),
         document: _controller.document,
       );
       _workspace.markSaved(saved);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l.t('ui.notebook_saved', {'name': saved.name}))),
+        SnackBar(content: Text(l.t(I18nKeys.ui_notebook_saved, {'name': saved.name}))),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(l.t('ui.notebook_save_failed'))));
+      ).showSnackBar(SnackBar(content: Text(l.t(I18nKeys.ui_notebook_save_failed))));
     }
   }
 
@@ -394,11 +395,11 @@ class _NotebookPageState extends State<NotebookPage> {
         builder: (context, setDialogState) {
           final saved = store.saved;
           return AlertDialog(
-            title: Text(l.t('ui.notebook_saved_notebooks')),
+            title: Text(l.t(I18nKeys.ui_notebook_saved_notebooks)),
             content: SizedBox(
               width: 460,
               child: saved.isEmpty
-                  ? Text(l.t('ui.notebook_no_saved'))
+                  ? Text(l.t(I18nKeys.ui_notebook_no_saved))
                   : ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 400),
                       child: ListView.builder(
@@ -414,14 +415,14 @@ class _NotebookPageState extends State<NotebookPage> {
                               icon: Icons.menu_book_outlined,
                               title: l.localizedPlaceholder(
                                 entry.name,
-                                'ui.notebook_untitled',
+                                I18nKeys.ui_notebook_untitled,
                               ),
                               subtitle:
                                   '${_dateLabel(entry.updatedAt)} · '
-                                  '${l.t('ui.notebook_cells', {'n': '${entry.document.cells.length}'})}',
+                                  '${l.t(I18nKeys.ui_notebook_cells, {'n': '${entry.document.cells.length}'})}',
                               onTap: () => Navigator.of(context).pop(entry),
                               trailing: IconButton(
-                                tooltip: l.t('ui.delete'),
+                                tooltip: l.t(I18nKeys.ui_delete),
                                 icon: const Icon(
                                   Icons.delete_outline_rounded,
                                   size: 19,
@@ -442,7 +443,7 @@ class _NotebookPageState extends State<NotebookPage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(l.t('ui.cancel')),
+                child: Text(l.t(I18nKeys.ui_cancel)),
               ),
             ],
           );
@@ -467,7 +468,7 @@ class _NotebookPageState extends State<NotebookPage> {
 
   String _exportName() {
     final raw = widget.l10n
-        .localizedPlaceholder(_workspace.savedName, 'ui.notebook_untitled')
+        .localizedPlaceholder(_workspace.savedName, I18nKeys.ui_notebook_untitled)
         .trim();
     final cleaned = raw.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
     return cleaned.isEmpty ? 'notebook' : cleaned;
@@ -494,7 +495,7 @@ class _NotebookPageState extends State<NotebookPage> {
   void _showExportFailed() {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(widget.l10n.t('ui.notebook_export_failed'))),
+      SnackBar(content: Text(widget.l10n.t(I18nKeys.ui_notebook_export_failed))),
     );
   }
 
@@ -517,7 +518,7 @@ class _NotebookPageState extends State<NotebookPage> {
         ),
       );
       if (saved == null) return;
-      _showExported(l.t('ui.notebook_exported'), saved);
+      _showExported(l.t(I18nKeys.ui_notebook_exported), saved);
     } catch (_) {
       _showExportFailed();
     }
@@ -539,7 +540,7 @@ class _NotebookPageState extends State<NotebookPage> {
         ),
       );
       if (saved == null) return;
-      _showExported(l.t('ui.notebook_exported'), saved);
+      _showExported(l.t(I18nKeys.ui_notebook_exported), saved);
     } catch (_) {
       _showExportFailed();
     }
@@ -562,7 +563,7 @@ class _NotebookPageState extends State<NotebookPage> {
         typeGroup: const XTypeGroup(label: 'LaTeX', extensions: ['tex']),
       );
       if (saved == null) return;
-      _showExported(l.t('ui.notebook_exported'), saved);
+      _showExported(l.t(I18nKeys.ui_notebook_exported), saved);
     } catch (_) {
       _showExportFailed();
     }
@@ -586,7 +587,7 @@ class _NotebookPageState extends State<NotebookPage> {
         typeGroup: const XTypeGroup(label: 'HTML', extensions: ['html', 'htm']),
       );
       if (saved == null) return;
-      _showExported(l.t('ui.notebook_html_exported'), saved);
+      _showExported(l.t(I18nKeys.ui_notebook_html_exported), saved);
     } catch (_) {
       _showExportFailed();
     }
@@ -618,7 +619,7 @@ class _NotebookPageState extends State<NotebookPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(l.t('ui.notebook_import_failed'))));
+      ).showSnackBar(SnackBar(content: Text(l.t(I18nKeys.ui_notebook_import_failed))));
     }
   }
 
@@ -641,11 +642,11 @@ class _NotebookPageState extends State<NotebookPage> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l.t('ui.notebook_variables')),
+        title: Text(l.t(I18nKeys.ui_notebook_variables)),
         content: SizedBox(
           width: 460,
           child: definitions.isEmpty
-              ? Text(l.t('ui.notebook_no_variables'))
+              ? Text(l.t(I18nKeys.ui_notebook_no_variables))
               : ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 380),
                   child: ListView.builder(
@@ -670,10 +671,10 @@ class _NotebookPageState extends State<NotebookPage> {
                                 ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                           subtitle: count == null
-                              ? l.t('ui.notebook_defined', {
+                              ? l.t(I18nKeys.ui_notebook_defined, {
                                   'definition': definition.display,
                                 })
-                              : l.t('ui.notebook_defined_in', {'n': '$count'}),
+                              : l.t(I18nKeys.ui_notebook_defined_in, {'n': '$count'}),
                           onTap: () {
                             Navigator.of(context).pop();
                             _controller.requestFocus(definition.cellId);
@@ -687,7 +688,7 @@ class _NotebookPageState extends State<NotebookPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(l.t('ui.close')),
+            child: Text(l.t(I18nKeys.ui_close)),
           ),
         ],
       ),
@@ -702,11 +703,11 @@ class _NotebookPageState extends State<NotebookPage> {
       builder: (context) {
         final c = context.colors;
         return AlertDialog(
-          title: Text(l.t('ui.notebook_history')),
+          title: Text(l.t(I18nKeys.ui_notebook_history)),
           content: SizedBox(
             width: 500,
             child: history.isEmpty
-                ? Text(l.t('ui.notebook_history_empty'))
+                ? Text(l.t(I18nKeys.ui_notebook_history_empty))
                 : ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 420),
                     child: ListView.builder(
@@ -716,7 +717,7 @@ class _NotebookPageState extends State<NotebookPage> {
                         final entry = history[index];
                         final result = entry.result;
                         final answer = result == null
-                            ? l.t('ui.notebook_defined', {
+                            ? l.t(I18nKeys.ui_notebook_defined, {
                                 'definition': entry.source,
                               })
                             : (result.resultExpr.isNotEmpty
@@ -765,7 +766,7 @@ class _NotebookPageState extends State<NotebookPage> {
                                               MaterialTapTargetSize.shrinkWrap,
                                         ),
                                         child: Text(
-                                          l.t('ui.notebook_insert_out'),
+                                          l.t(I18nKeys.ui_notebook_insert_out),
                                         ),
                                       ),
                                   ],
@@ -804,7 +805,7 @@ class _NotebookPageState extends State<NotebookPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(l.t('ui.close')),
+              child: Text(l.t(I18nKeys.ui_close)),
             ),
           ],
         );
@@ -876,10 +877,10 @@ class _NotebookPageState extends State<NotebookPage> {
               sliver: SliverToBoxAdapter(
                 child: PageTitle(
                   icon: Icons.menu_book_outlined,
-                  title: l.t('ui.notebook'),
+                  title: l.t(I18nKeys.ui_notebook),
                   subtitle: l.localizedPlaceholder(
                     _workspace.savedName,
-                    'ui.notebook_untitled',
+                    I18nKeys.ui_notebook_untitled,
                   ),
                   compactSubtitle: true,
                 ),
@@ -939,7 +940,7 @@ class _NotebookPageState extends State<NotebookPage> {
                             onPressed: () => _controller.addCell(),
                             style: _compactOutlined,
                             icon: const Icon(Icons.add_rounded, size: 17),
-                            label: Text(l.t('ui.notebook_add_cell')),
+                            label: Text(l.t(I18nKeys.ui_notebook_add_cell)),
                           ),
                         );
                       }
@@ -985,13 +986,13 @@ class _NotebookPageState extends State<NotebookPage> {
           onPressed: _controller.canRun ? _controller.runAll : null,
           style: _compactFilled,
           icon: const Icon(Icons.play_arrow_rounded, size: 17),
-          label: Text(l.t('ui.notebook_run_all')),
+          label: Text(l.t(I18nKeys.ui_notebook_run_all)),
         ),
         if (_controller.hasStaleCells)
           if (narrow)
             _toolIcon(
               Icons.update_rounded,
-              l.t('ui.notebook_run_stale_cells'),
+              l.t(I18nKeys.ui_notebook_run_stale_cells),
               _controller.canRun
                   ? () => unawaited(_controller.runStaleCells())
                   : null,
@@ -1003,18 +1004,18 @@ class _NotebookPageState extends State<NotebookPage> {
                   : null,
               style: _compactText,
               icon: const Icon(Icons.update_rounded, size: 17),
-              label: Text(l.t('ui.notebook_run_stale_cells')),
+              label: Text(l.t(I18nKeys.ui_notebook_run_stale_cells)),
             ),
         const SizedBox(width: 4),
         if (narrow) ...[
           _toolIcon(
             Icons.add_rounded,
-            l.t('ui.notebook_add_cell'),
+            l.t(I18nKeys.ui_notebook_add_cell),
             () => _controller.addCell(),
           ),
           _toolIcon(
             Icons.notes_rounded,
-            l.t('ui.notebook_add_markdown'),
+            l.t(I18nKeys.ui_notebook_add_markdown),
             () => _controller.addCell(kind: NotebookCellKind.markdown),
           ),
         ] else
@@ -1031,14 +1032,14 @@ class _NotebookPageState extends State<NotebookPage> {
                 _toolbarAddButton(
                   key: const ValueKey('notebook-add-math'),
                   icon: Icons.add_rounded,
-                  label: l.t('ui.notebook_math'),
+                  label: l.t(I18nKeys.ui_notebook_math),
                   onTap: () => _controller.addCell(),
                 ),
                 Container(width: 1, height: 22, color: c.line),
                 _toolbarAddButton(
                   key: const ValueKey('notebook-add-note'),
                   icon: Icons.notes_rounded,
-                  label: l.t('ui.notebook_note'),
+                  label: l.t(I18nKeys.ui_notebook_note),
                   onTap: () =>
                       _controller.addCell(kind: NotebookCellKind.markdown),
                 ),
@@ -1048,7 +1049,7 @@ class _NotebookPageState extends State<NotebookPage> {
         const SizedBox(width: 6),
         _variablesPill(context, l, narrow: narrow, count: count),
         PopupMenuButton<_NotebookAction>(
-          tooltip: l.t('ui.notebook_file'),
+          tooltip: l.t(I18nKeys.ui_notebook_file),
           onSelected: _onAction,
           icon: const Icon(Icons.folder_outlined, size: 20),
           padding: const EdgeInsets.all(12),
@@ -1056,27 +1057,27 @@ class _NotebookPageState extends State<NotebookPage> {
             if (_workspace.store != null) ...[
               PopupMenuItem(
                 value: _NotebookAction.save,
-                child: _menuRow(Icons.save_outlined, l.t('ui.notebook_save')),
+                child: _menuRow(Icons.save_outlined, l.t(I18nKeys.ui_notebook_save)),
               ),
               PopupMenuItem(
                 value: _NotebookAction.saveAs,
                 child: _menuRow(
                   Icons.save_as_outlined,
-                  l.t('ui.notebook_save_as'),
+                  l.t(I18nKeys.ui_notebook_save_as),
                 ),
               ),
               PopupMenuItem(
                 value: _NotebookAction.open,
                 child: _menuRow(
                   Icons.folder_open_rounded,
-                  l.t('ui.notebook_open'),
+                  l.t(I18nKeys.ui_notebook_open),
                 ),
               ),
               PopupMenuItem(
                 value: _NotebookAction.newNotebook,
                 child: _menuRow(
                   Icons.note_add_outlined,
-                  l.t('ui.notebook_new'),
+                  l.t(I18nKeys.ui_notebook_new),
                 ),
               ),
               const PopupMenuDivider(),
@@ -1084,14 +1085,14 @@ class _NotebookPageState extends State<NotebookPage> {
                 value: _NotebookAction.import,
                 child: _menuRow(
                   Icons.file_upload_outlined,
-                  l.t('ui.notebook_import'),
+                  l.t(I18nKeys.ui_notebook_import),
                 ),
               ),
               PopupMenuItem(
                 value: _NotebookAction.export,
                 child: _menuRow(
                   Icons.file_download_outlined,
-                  l.t('ui.notebook_export'),
+                  l.t(I18nKeys.ui_notebook_export),
                 ),
               ),
             ],
@@ -1099,35 +1100,35 @@ class _NotebookPageState extends State<NotebookPage> {
               value: _NotebookAction.templates,
               child: _menuRow(
                 Icons.dashboard_customize_outlined,
-                l.t('ui.notebook_templates'),
+                l.t(I18nKeys.ui_notebook_templates),
               ),
             ),
             PopupMenuItem(
               value: _NotebookAction.exportMarkdown,
               child: _menuRow(
                 Icons.description_outlined,
-                l.t('ui.notebook_export_markdown'),
+                l.t(I18nKeys.ui_notebook_export_markdown),
               ),
             ),
             PopupMenuItem(
               value: _NotebookAction.exportLatex,
               child: _menuRow(
                 Icons.code_rounded,
-                l.t('ui.notebook_export_latex'),
+                l.t(I18nKeys.ui_notebook_export_latex),
               ),
             ),
             PopupMenuItem(
               value: _NotebookAction.exportHtml,
               child: _menuRow(
                 Icons.html_rounded,
-                l.t('ui.notebook_export_html'),
+                l.t(I18nKeys.ui_notebook_export_html),
               ),
             ),
           ],
         ),
         PopupMenuButton<_NotebookAction>(
           key: const ValueKey('notebook-overflow'),
-          tooltip: l.t('ui.notebook_more'),
+          tooltip: l.t(I18nKeys.ui_notebook_more),
           onSelected: _onAction,
           icon: const Icon(Icons.more_horiz_rounded, size: 21),
           padding: const EdgeInsets.all(12),
@@ -1137,7 +1138,7 @@ class _NotebookPageState extends State<NotebookPage> {
                 value: _NotebookAction.scan,
                 child: _menuRow(
                   Icons.document_scanner_outlined,
-                  l.t('ui.action_scan'),
+                  l.t(I18nKeys.ui_action_scan),
                 ),
               ),
             if (widget.onHandwrite != null)
@@ -1145,7 +1146,7 @@ class _NotebookPageState extends State<NotebookPage> {
                 value: _NotebookAction.handwrite,
                 child: _menuRow(
                   Icons.draw_outlined,
-                  l.t('ui.action_handwrite'),
+                  l.t(I18nKeys.ui_action_handwrite),
                 ),
               ),
             if (widget.onScan != null || widget.onHandwrite != null)
@@ -1154,7 +1155,7 @@ class _NotebookPageState extends State<NotebookPage> {
               value: _NotebookAction.markdown,
               child: _menuRow(
                 Icons.notes_rounded,
-                l.t('ui.notebook_add_markdown'),
+                l.t(I18nKeys.ui_notebook_add_markdown),
               ),
             ),
             PopupMenuItem(
@@ -1162,27 +1163,27 @@ class _NotebookPageState extends State<NotebookPage> {
               enabled: !_controller.busy,
               child: _menuRow(
                 Icons.restart_alt_rounded,
-                l.t('ui.notebook_restart'),
+                l.t(I18nKeys.ui_notebook_restart),
               ),
             ),
             PopupMenuItem(
               value: _NotebookAction.undo,
               enabled: _controller.hasUndo,
-              child: _menuRow(Icons.undo_rounded, l.t('ui.notebook_undo')),
+              child: _menuRow(Icons.undo_rounded, l.t(I18nKeys.ui_notebook_undo)),
             ),
             const PopupMenuDivider(),
             PopupMenuItem(
               value: _NotebookAction.clearOutputs,
               child: _menuRow(
                 Icons.layers_clear_outlined,
-                l.t('ui.notebook_clear_outputs'),
+                l.t(I18nKeys.ui_notebook_clear_outputs),
               ),
             ),
             PopupMenuItem(
               value: _NotebookAction.history,
               child: _menuRow(
                 Icons.history_rounded,
-                l.t('ui.notebook_history'),
+                l.t(I18nKeys.ui_notebook_history),
               ),
             ),
           ],
@@ -1237,7 +1238,7 @@ class _NotebookPageState extends State<NotebookPage> {
   }) {
     final c = context.colors;
     return Tooltip(
-      message: l.t('ui.notebook_variables'),
+      message: l.t(I18nKeys.ui_notebook_variables),
       child: OdeTapSurface(
         tapKey: const ValueKey('notebook-variables'),
         onTap: _toggleInspector,
@@ -1273,7 +1274,7 @@ class _NotebookPageState extends State<NotebookPage> {
                 if (!narrow) ...[
                   const SizedBox(width: 6),
                   Text(
-                    l.t('ui.notebook_variables'),
+                    l.t(I18nKeys.ui_notebook_variables),
                     style: TextStyle(
                       fontFamily: 'Vazirmatn',
                       fontSize: OdeType.label,
@@ -1336,7 +1337,7 @@ class _NotebookPageState extends State<NotebookPage> {
             onPressed: () => _controller.addCell(),
             style: _compactOutlined,
             icon: const Icon(Icons.add_rounded, size: 17),
-            label: Text(l.t('ui.notebook_add_cell')),
+            label: Text(l.t(I18nKeys.ui_notebook_add_cell)),
           ),
         ),
       ],
@@ -1605,7 +1606,7 @@ class _InspectorRail extends StatelessWidget {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    l10n.t('ui.notebook_variables'),
+                    l10n.t(I18nKeys.ui_notebook_variables),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -1631,7 +1632,7 @@ class _InspectorRail extends StatelessWidget {
                     ),
                   ),
                 IconButton(
-                  tooltip: l10n.t('ui.close'),
+                  tooltip: l10n.t(I18nKeys.ui_close),
                   onPressed: onClose,
                   icon: const Icon(Icons.close_rounded, size: 18),
                   constraints: const BoxConstraints.tightFor(
@@ -1648,7 +1649,7 @@ class _InspectorRail extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.all(12),
               child: Text(
-                l10n.t('ui.notebook_no_variables'),
+                l10n.t(I18nKeys.ui_notebook_no_variables),
                 style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
               ),
             )
@@ -1704,7 +1705,7 @@ class _InspectorRail extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    l10n.t('ui.notebook_history'),
+                    l10n.t(I18nKeys.ui_notebook_history),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -1717,7 +1718,7 @@ class _InspectorRail extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               child: Text(
-                l10n.t('ui.notebook_history_empty'),
+                l10n.t(I18nKeys.ui_notebook_history_empty),
                 style: theme.textTheme.bodySmall?.copyWith(color: c.muted),
               ),
             )
@@ -1756,7 +1757,7 @@ class _InspectorRail extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           tapTargetSize: MaterialTapTargetSize.padded,
                         ),
-                        child: Text(l10n.t('ui.notebook_insert_out')),
+                        child: Text(l10n.t(I18nKeys.ui_notebook_insert_out)),
                       ),
                   ],
                 ),
@@ -1798,7 +1799,7 @@ class _SessionStrip extends StatelessWidget {
               Icon(Icons.memory_rounded, size: 15, color: c.accent),
               const SizedBox(width: 7),
               Text(
-                l10n.t('ui.notebook_session'),
+                l10n.t(I18nKeys.ui_notebook_session),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: c.muted,
                   fontWeight: FontWeight.w700,
@@ -1829,7 +1830,7 @@ class _SessionStrip extends StatelessWidget {
                   minimumSize: const Size(0, 32),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
-                child: Text(l10n.t('ui.notebook_inspect')),
+                child: Text(l10n.t(I18nKeys.ui_notebook_inspect)),
               ),
             ],
           ),

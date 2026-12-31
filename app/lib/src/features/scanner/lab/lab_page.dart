@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../engine/scanner_engine.dart';
 import '../../../shared/ui/theme.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class ScannerLabPage extends StatefulWidget {
   const ScannerLabPage({super.key, required this.l10n, this.initialImage});
@@ -45,7 +46,7 @@ class _ScannerLabPageState extends State<ScannerLabPage> {
     final initial = widget.initialImage;
     if (initial != null && initial.isNotEmpty) {
       _image = initial;
-      _name = widget.l10n.t('scan.lab.initial');
+      _name = widget.l10n.t(I18nKeys.scan_lab_initial);
       _read();
     }
   }
@@ -94,11 +95,11 @@ class _ScannerLabPageState extends State<ScannerLabPage> {
     final c = context.colors;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l.t('scan.lab.title')),
+        title: Text(l.t(I18nKeys.scan_lab_title)),
         actions: [
           TextButton(
             onPressed: _busy ? null : _pick,
-            child: Text(l.t('ui.choose_image')),
+            child: Text(l.t(I18nKeys.ui_choose_image)),
           ),
           const SizedBox(width: 8),
         ],
@@ -166,7 +167,7 @@ class _ScannerLabPageState extends State<ScannerLabPage> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  l.t('scan.lab.pick'),
+                  l.t(I18nKeys.scan_lab_pick),
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: c.muted),
                   textAlign: TextAlign.center,
@@ -216,11 +217,11 @@ class _ScannerLabPageState extends State<ScannerLabPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          l.t('scan.lab.reading'),
+          l.t(I18nKeys.scan_lab_reading),
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: 8),
-        if (_name != null) row(l.t('scan.lab.file'), _name!),
+        if (_name != null) row(l.t(I18nKeys.scan_lab_file), _name!),
         if (_busy)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -229,19 +230,19 @@ class _ScannerLabPageState extends State<ScannerLabPage> {
         if (_error != null)
           Text(_error!, style: style?.copyWith(color: c.warning)),
         if (result != null) ...[
-          row(l.t('scan.lab.status'), result.status),
-          row(l.t('scan.lab.kind'), result.kind),
-          row(l.t('scan.lab.confidence'), result.confidence.toStringAsFixed(3)),
+          row(l.t(I18nKeys.scan_lab_status), result.status),
+          row(l.t(I18nKeys.scan_lab_kind), result.kind),
+          row(l.t(I18nKeys.scan_lab_confidence), result.confidence.toStringAsFixed(3)),
           if (result.warnings.isNotEmpty)
-            row(l.t('scan.lab.diagnostic'), result.warnings.join(', ')),
+            row(l.t(I18nKeys.scan_lab_diagnostic), result.warnings.join(', ')),
           row(
-            l.t('scan.lab.timing'),
+            l.t(I18nKeys.scan_lab_timing),
             'pre ${_ms(result, 'preprocess')} · '
             'enc ${_ms(result, 'encode')} · dec ${_ms(result, 'decode')}',
           ),
           const SizedBox(height: 8),
-          row(l.t('scan.lab.expression'), result.expression),
-          if (result.latex.isNotEmpty) row(l.t('scan.lab.latex'), result.latex),
+          row(l.t(I18nKeys.scan_lab_expression), result.expression),
+          if (result.latex.isNotEmpty) row(l.t(I18nKeys.scan_lab_latex), result.latex),
         ],
       ],
     );

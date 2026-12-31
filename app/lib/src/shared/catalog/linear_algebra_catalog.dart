@@ -7,25 +7,25 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'a',
-        labelKey: 'topic.linear_system.field.a.label',
+        labelKey: I18nKeys.topic_linear_system_field_a_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'b',
-        labelKey: 'topic.linear_system.field.b.label',
+        labelKey: I18nKeys.topic_linear_system_field_b_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'c',
-        labelKey: 'topic.linear_system.field.c.label',
+        labelKey: I18nKeys.topic_linear_system_field_c_label,
         initial: '-1',
         numeric: true,
       ),
       TopicField(
         'd',
-        labelKey: 'topic.linear_system.field.d.label',
+        labelKey: I18nKeys.topic_linear_system_field_d_label,
         initial: '0',
         numeric: true,
       ),
@@ -38,25 +38,25 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linear_solve.field.matrix.label',
-        hintKey: 'topic.linear_solve.field.matrix.hint',
+        labelKey: I18nKeys.topic_linear_solve_field_matrix_label,
+        hintKey: I18nKeys.topic_linear_solve_field_matrix_hint,
         initial: '2, 1; 1, -1',
         matrix: true,
       ),
       TopicField(
         'rhs',
-        labelKey: 'topic.linear_solve.field.rhs.label',
-        hintKey: 'topic.linear_solve.field.rhs.hint',
+        labelKey: I18nKeys.topic_linear_solve_field_rhs_label,
+        hintKey: I18nKeys.topic_linear_solve_field_rhs_hint,
         initial: '5; 1',
         matrix: true,
       ),
       TopicField(
         'method',
-        labelKey: 'topic.linear_solve.field.method.label',
+        labelKey: I18nKeys.topic_linear_solve_field_method_label,
         initial: 'gauss',
         choices: [
-          TopicChoice('gauss', 'topic.linear_solve.method.gauss'),
-          TopicChoice('cramer', 'topic.linear_solve.method.cramer'),
+          TopicChoice('gauss', I18nKeys.topic_linear_solve_method_gauss),
+          TopicChoice('cramer', I18nKeys.topic_linear_solve_method_cramer),
         ],
       ),
     ],
@@ -72,8 +72,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '1, 2, 3; 2, 4, 6; 1, 1, 1',
         matrix: true,
       ),
@@ -90,8 +90,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_det.field.matrix.label',
-        hintKey: 'topic.linalg_det.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_det_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_det_field_matrix_hint,
         initial: '1, 2; 3, 4',
         matrix: true,
       ),
@@ -108,8 +108,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_inverse.field.matrix.label',
-        hintKey: 'topic.linalg_inverse.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_inverse_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_inverse_field_matrix_hint,
         initial: '2, 1; 1, 1',
         matrix: true,
       ),
@@ -126,8 +126,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_lu.field.matrix.label',
-        hintKey: 'topic.linalg_lu.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_lu_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_lu_field_matrix_hint,
         initial: '4, 3; 6, 3',
         matrix: true,
       ),
@@ -144,15 +144,15 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'vectors',
-        labelKey: 'topic.linalg_span.field.vectors.label',
-        hintKey: 'topic.linalg_span.field.vectors.hint',
+        labelKey: I18nKeys.topic_linalg_span_field_vectors_label,
+        hintKey: I18nKeys.topic_linalg_span_field_vectors_hint,
         initial: '1, 0; 0, 1',
         matrix: true,
       ),
       TopicField(
         'target',
-        labelKey: 'topic.linalg_span.field.target.label',
-        hintKey: 'topic.linalg_span.field.target.hint',
+        labelKey: I18nKeys.topic_linalg_span_field_target_label,
+        hintKey: I18nKeys.topic_linalg_span_field_target_hint,
         initial: '3, 5',
       ),
     ],
@@ -168,8 +168,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'vectors',
-        labelKey: 'topic.linalg_independence.field.vectors.label',
-        hintKey: 'topic.linalg_independence.field.vectors.hint',
+        labelKey: I18nKeys.topic_linalg_independence_field_vectors_label,
+        hintKey: I18nKeys.topic_linalg_independence_field_vectors_hint,
         initial: '1, 2; 2, 4',
         matrix: true,
       ),
@@ -186,8 +186,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'vectors',
-        labelKey: 'topic.linalg_basis.field.vectors.label',
-        hintKey: 'topic.linalg_basis.field.vectors.hint',
+        labelKey: I18nKeys.topic_linalg_basis_field_vectors_label,
+        hintKey: I18nKeys.topic_linalg_basis_field_vectors_hint,
         initial: '1, 2, 3; 2, 4, 6; 1, 1, 1',
         matrix: true,
       ),
@@ -204,15 +204,15 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'basis',
-        labelKey: 'topic.linalg_coordinates.field.basis.label',
-        hintKey: 'topic.linalg_coordinates.field.basis.hint',
+        labelKey: I18nKeys.topic_linalg_coordinates_field_basis_label,
+        hintKey: I18nKeys.topic_linalg_coordinates_field_basis_hint,
         initial: '1, 1; 0, 1',
         matrix: true,
       ),
       TopicField(
         'vector',
-        labelKey: 'topic.linalg_coordinates.field.vector.label',
-        hintKey: 'topic.linalg_coordinates.field.vector.hint',
+        labelKey: I18nKeys.topic_linalg_coordinates_field_vector_label,
+        hintKey: I18nKeys.topic_linalg_coordinates_field_vector_hint,
         initial: '3, 5',
       ),
     ],
@@ -228,15 +228,15 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'basis_b',
-        labelKey: 'topic.linalg_change_basis.field.basis_b.label',
-        hintKey: 'topic.linalg_change_basis.field.basis_b.hint',
+        labelKey: I18nKeys.topic_linalg_change_basis_field_basis_b_label,
+        hintKey: I18nKeys.topic_linalg_change_basis_field_basis_b_hint,
         initial: '1, 0; 0, 1',
         matrix: true,
       ),
       TopicField(
         'basis_c',
-        labelKey: 'topic.linalg_change_basis.field.basis_c.label',
-        hintKey: 'topic.linalg_change_basis.field.basis_c.hint',
+        labelKey: I18nKeys.topic_linalg_change_basis_field_basis_c_label,
+        hintKey: I18nKeys.topic_linalg_change_basis_field_basis_c_hint,
         initial: '1, 1; 0, 1',
         matrix: true,
       ),
@@ -253,8 +253,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'vectors',
-        labelKey: 'topic.linalg_subspace.field.vectors.label',
-        hintKey: 'topic.linalg_subspace.field.vectors.hint',
+        labelKey: I18nKeys.topic_linalg_subspace_field_vectors_label,
+        hintKey: I18nKeys.topic_linalg_subspace_field_vectors_hint,
         initial: '1, 0; 0, 1; 1, 1',
         matrix: true,
       ),
@@ -271,15 +271,15 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'basis',
-        labelKey: 'topic.linalg_projection.field.basis.label',
-        hintKey: 'topic.linalg_projection.field.basis.hint',
+        labelKey: I18nKeys.topic_linalg_projection_field_basis_label,
+        hintKey: I18nKeys.topic_linalg_projection_field_basis_hint,
         initial: '1, 0; 0, 1',
         matrix: true,
       ),
       TopicField(
         'vector',
-        labelKey: 'topic.linalg_projection.field.vector.label',
-        hintKey: 'topic.linalg_projection.field.vector.hint',
+        labelKey: I18nKeys.topic_linalg_projection_field_vector_label,
+        hintKey: I18nKeys.topic_linalg_projection_field_vector_hint,
         initial: '3, 4',
       ),
     ],
@@ -295,8 +295,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'vectors',
-        labelKey: 'topic.linalg_gram_schmidt.field.vectors.label',
-        hintKey: 'topic.linalg_gram_schmidt.field.vectors.hint',
+        labelKey: I18nKeys.topic_linalg_gram_schmidt_field_vectors_label,
+        hintKey: I18nKeys.topic_linalg_gram_schmidt_field_vectors_hint,
         initial: '3, 4; 1, 0',
         matrix: true,
       ),
@@ -313,8 +313,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_qr.field.matrix.label',
-        hintKey: 'topic.linalg_qr.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_qr_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_qr_field_matrix_hint,
         initial: '1, 1; 1, 0; 0, 1',
         matrix: true,
       ),
@@ -331,15 +331,15 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_least_squares.field.matrix.label',
-        hintKey: 'topic.linalg_least_squares.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_least_squares_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_least_squares_field_matrix_hint,
         initial: '1, 0; 0, 1; 1, 1',
         matrix: true,
       ),
       TopicField(
         'rhs',
-        labelKey: 'topic.linalg_least_squares.field.rhs.label',
-        hintKey: 'topic.linalg_least_squares.field.rhs.hint',
+        labelKey: I18nKeys.topic_linalg_least_squares_field_rhs_label,
+        hintKey: I18nKeys.topic_linalg_least_squares_field_rhs_hint,
         initial: '1; 2; 3',
         matrix: true,
       ),
@@ -356,8 +356,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_diagonalize.field.matrix.label',
-        hintKey: 'topic.linalg_diagonalize.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_diagonalize_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_diagonalize_field_matrix_hint,
         initial: '2, 1; 1, 2',
         matrix: true,
       ),
@@ -374,15 +374,15 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_power.field.matrix.label',
-        hintKey: 'topic.linalg_power.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_power_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_power_field_matrix_hint,
         initial: '2, 1; 1, 2',
         matrix: true,
       ),
       TopicField(
         'power',
-        labelKey: 'topic.linalg_power.field.power.label',
-        hintKey: 'topic.linalg_power.field.power.hint',
+        labelKey: I18nKeys.topic_linalg_power_field_power_label,
+        hintKey: I18nKeys.topic_linalg_power_field_power_hint,
         initial: '3',
       ),
     ],
@@ -398,8 +398,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '1, 2; 2, 4; 3, 6',
         matrix: true,
       ),
@@ -416,14 +416,14 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'nodes',
-        labelKey: 'topic.linalg_graph.field.nodes.label',
-        hintKey: 'topic.linalg_graph.field.nodes.hint',
+        labelKey: I18nKeys.topic_linalg_graph_field_nodes_label,
+        hintKey: I18nKeys.topic_linalg_graph_field_nodes_hint,
         initial: '3',
       ),
       TopicField(
         'edges',
-        labelKey: 'topic.linalg_graph.field.edges.label',
-        hintKey: 'topic.linalg_graph.field.edges.hint',
+        labelKey: I18nKeys.topic_linalg_graph_field_edges_label,
+        hintKey: I18nKeys.topic_linalg_graph_field_edges_hint,
         initial: '1-2, 2-3, 3-1',
       ),
     ],
@@ -439,8 +439,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'signal',
-        labelKey: 'topic.linalg_fft.field.signal.label',
-        hintKey: 'topic.linalg_fft.field.signal.hint',
+        labelKey: I18nKeys.topic_linalg_fft_field_signal_label,
+        hintKey: I18nKeys.topic_linalg_fft_field_signal_hint,
         initial: '1, 2, 3, 4',
       ),
     ],
@@ -456,15 +456,15 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '1, 2; 3, 4',
         matrix: true,
       ),
       TopicField(
         'change',
-        labelKey: 'topic.linalg_similarity.field.change.label',
-        hintKey: 'topic.linalg_similarity.field.change.hint',
+        labelKey: I18nKeys.topic_linalg_similarity_field_change_label,
+        hintKey: I18nKeys.topic_linalg_similarity_field_change_hint,
         initial: '1, 1; 0, 1',
         matrix: true,
       ),
@@ -481,8 +481,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '0, 1; -1, 0',
         matrix: true,
       ),
@@ -499,8 +499,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '4, 2; 2, 3',
         matrix: true,
       ),
@@ -517,8 +517,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '3, 0; 0, 2',
         matrix: true,
       ),
@@ -535,8 +535,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '1, -2; 3, 4',
         matrix: true,
       ),
@@ -553,15 +553,15 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '2, 1; 1, 2',
         matrix: true,
       ),
       TopicField(
         'start',
-        labelKey: 'topic.linalg_power_iteration.field.start.label',
-        hintKey: 'topic.linalg_power_iteration.field.start.hint',
+        labelKey: I18nKeys.topic_linalg_power_iteration_field_start_label,
+        hintKey: I18nKeys.topic_linalg_power_iteration_field_start_hint,
         initial: '1, 0',
       ),
     ],
@@ -577,8 +577,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '2, 1; 1, 2',
         matrix: true,
       ),
@@ -595,27 +595,27 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '4, 1; 1, 3',
         matrix: true,
       ),
       TopicField(
         'rhs',
-        labelKey: 'topic.linalg_least_squares.field.rhs.label',
-        hintKey: 'topic.linalg_least_squares.field.rhs.hint',
+        labelKey: I18nKeys.topic_linalg_least_squares_field_rhs_label,
+        hintKey: I18nKeys.topic_linalg_least_squares_field_rhs_hint,
         initial: '1, 2',
         matrix: true,
       ),
       TopicField(
         'method',
-        labelKey: 'topic.linalg_iterative.field.method.label',
+        labelKey: I18nKeys.topic_linalg_iterative_field_method_label,
         initial: 'jacobi',
         choices: [
-          TopicChoice('jacobi', 'topic.linalg_iterative.method.jacobi'),
+          TopicChoice('jacobi', I18nKeys.topic_linalg_iterative_method_jacobi),
           TopicChoice(
             'gauss_seidel',
-            'topic.linalg_iterative.method.gauss_seidel',
+            I18nKeys.topic_linalg_iterative_method_gauss_seidel,
           ),
         ],
       ),
@@ -632,21 +632,21 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'objective',
-        labelKey: 'topic.linalg_lp.field.objective.label',
-        hintKey: 'topic.linalg_lp.field.objective.hint',
+        labelKey: I18nKeys.topic_linalg_lp_field_objective_label,
+        hintKey: I18nKeys.topic_linalg_lp_field_objective_hint,
         initial: '3, 2',
       ),
       TopicField(
         'constraints',
-        labelKey: 'topic.linalg_lp.field.constraints.label',
-        hintKey: 'topic.linalg_lp.field.constraints.hint',
+        labelKey: I18nKeys.topic_linalg_lp_field_constraints_label,
+        hintKey: I18nKeys.topic_linalg_lp_field_constraints_hint,
         initial: '1, 1; 1, 0; 0, 1',
         matrix: true,
       ),
       TopicField(
         'bounds',
-        labelKey: 'topic.linalg_lp.field.bounds.label',
-        hintKey: 'topic.linalg_lp.field.bounds.hint',
+        labelKey: I18nKeys.topic_linalg_lp_field_bounds_label,
+        hintKey: I18nKeys.topic_linalg_lp_field_bounds_hint,
         initial: '4, 2, 3',
       ),
     ],
@@ -662,8 +662,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '3, 0; 0, 2',
         matrix: true,
       ),
@@ -680,8 +680,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '2, 1; 1, 2',
         matrix: true,
       ),
@@ -698,25 +698,25 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix_a',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '1, 2; 3, 4',
         matrix: true,
       ),
       TopicField(
         'matrix_b',
-        labelKey: 'topic.field.matrix_b',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_field_matrix_b,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '5, 6; 7, 8',
         matrix: true,
       ),
       TopicField(
         'operation',
-        labelKey: 'topic.linalg_matrix_add.field.operation.label',
+        labelKey: I18nKeys.topic_linalg_matrix_add_field_operation_label,
         initial: 'add',
         choices: [
-          TopicChoice('add', 'topic.linalg_matrix_add.operation.add'),
-          TopicChoice('subtract', 'topic.linalg_matrix_add.operation.subtract'),
+          TopicChoice('add', I18nKeys.topic_linalg_matrix_add_operation_add),
+          TopicChoice('subtract', I18nKeys.topic_linalg_matrix_add_operation_subtract),
         ],
       ),
     ],
@@ -731,12 +731,12 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '1, 2; 3, 4',
         matrix: true,
       ),
-      TopicField('scalar', labelKey: 'topic.field.scalar', initial: '2'),
+      TopicField('scalar', labelKey: I18nKeys.topic_field_scalar, initial: '2'),
     ],
     examples: [
       'A = [[1, 2], [3, 4]], c = 2  →  2A',
@@ -749,15 +749,15 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix_a',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '1, 2; 3, 4',
         matrix: true,
       ),
       TopicField(
         'matrix_b',
-        labelKey: 'topic.field.matrix_b',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_field_matrix_b,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '5, 6; 7, 8',
         matrix: true,
       ),
@@ -773,8 +773,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '1, 2, 3; 4, 5, 6',
         matrix: true,
       ),
@@ -790,8 +790,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '1, 2; 3, 4',
         matrix: true,
       ),
@@ -807,8 +807,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '1, 2, 3; 2, 4, 6; 1, 1, 1',
         matrix: true,
       ),
@@ -824,15 +824,15 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.linalg_rank.field.matrix.label',
-        hintKey: 'topic.linalg_rank.field.matrix.hint',
+        labelKey: I18nKeys.topic_linalg_rank_field_matrix_label,
+        hintKey: I18nKeys.topic_linalg_rank_field_matrix_hint,
         initial: '2, 1; 1, -1',
         matrix: true,
       ),
       TopicField(
         'rhs',
-        labelKey: 'topic.linalg_least_squares.field.rhs.label',
-        hintKey: 'topic.linalg_least_squares.field.rhs.hint',
+        labelKey: I18nKeys.topic_linalg_least_squares_field_rhs_label,
+        hintKey: I18nKeys.topic_linalg_least_squares_field_rhs_hint,
         initial: '5; 1',
         matrix: true,
       ),
@@ -848,14 +848,14 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.matrix_numeric',
-        hintKey: 'topic.field.matrix_numeric.hint',
+        labelKey: I18nKeys.topic_field_matrix_numeric,
+        hintKey: I18nKeys.topic_field_matrix_numeric_hint,
         initial: '4, 1; 1, 3',
       ),
       TopicField(
         'rhs',
-        labelKey: 'topic.linalg_least_squares.field.rhs.label',
-        hintKey: 'topic.linalg_least_squares.field.rhs.hint',
+        labelKey: I18nKeys.topic_linalg_least_squares_field_rhs_label,
+        hintKey: I18nKeys.topic_linalg_least_squares_field_rhs_hint,
         initial: '1; 2',
       ),
     ],
@@ -870,8 +870,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.matrix_numeric',
-        hintKey: 'topic.field.matrix_numeric.hint',
+        labelKey: I18nKeys.topic_field_matrix_numeric,
+        hintKey: I18nKeys.topic_field_matrix_numeric_hint,
         initial: '2, 1; 1, 1',
       ),
     ],
@@ -886,8 +886,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.matrix_numeric',
-        hintKey: 'topic.field.matrix_numeric.hint',
+        labelKey: I18nKeys.topic_field_matrix_numeric,
+        hintKey: I18nKeys.topic_field_matrix_numeric_hint,
         initial: '4, 3; 6, 3',
       ),
     ],
@@ -902,8 +902,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.matrix_numeric',
-        hintKey: 'topic.field.matrix_numeric.hint',
+        labelKey: I18nKeys.topic_field_matrix_numeric,
+        hintKey: I18nKeys.topic_field_matrix_numeric_hint,
         initial: '1, 1; 1, 0; 0, 1',
       ),
     ],
@@ -918,8 +918,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.matrix_numeric',
-        hintKey: 'topic.field.matrix_numeric.hint',
+        labelKey: I18nKeys.topic_field_matrix_numeric,
+        hintKey: I18nKeys.topic_field_matrix_numeric_hint,
         initial: '4, 2; 2, 3',
       ),
     ],
@@ -934,8 +934,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.matrix_numeric',
-        hintKey: 'topic.field.matrix_numeric.hint',
+        labelKey: I18nKeys.topic_field_matrix_numeric,
+        hintKey: I18nKeys.topic_field_matrix_numeric_hint,
         initial: '3, 0; 0, 2',
       ),
     ],
@@ -950,8 +950,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.matrix_numeric',
-        hintKey: 'topic.field.matrix_numeric.hint',
+        labelKey: I18nKeys.topic_field_matrix_numeric,
+        hintKey: I18nKeys.topic_field_matrix_numeric_hint,
         initial: '2, 1; 1, 2',
       ),
     ],
@@ -966,14 +966,14 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.matrix_numeric',
-        hintKey: 'topic.field.matrix_numeric.hint',
+        labelKey: I18nKeys.topic_field_matrix_numeric,
+        hintKey: I18nKeys.topic_field_matrix_numeric_hint,
         initial: '1, 0; 0, 1; 1, 1',
       ),
       TopicField(
         'rhs',
-        labelKey: 'topic.linalg_least_squares.field.rhs.label',
-        hintKey: 'topic.linalg_least_squares.field.rhs.hint',
+        labelKey: I18nKeys.topic_linalg_least_squares_field_rhs_label,
+        hintKey: I18nKeys.topic_linalg_least_squares_field_rhs_hint,
         initial: '1; 2; 3',
       ),
     ],
@@ -988,8 +988,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.matrix_numeric',
-        hintKey: 'topic.field.matrix_numeric.hint',
+        labelKey: I18nKeys.topic_field_matrix_numeric,
+        hintKey: I18nKeys.topic_field_matrix_numeric_hint,
         initial: '1, -2; 3, 4',
       ),
     ],
@@ -1004,40 +1004,40 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.sparse_matrix',
-        hintKey: 'topic.field.sparse_matrix.hint',
+        labelKey: I18nKeys.topic_field_sparse_matrix,
+        hintKey: I18nKeys.topic_field_sparse_matrix_hint,
         initial: '1 1 4; 1 2 1; 2 1 1; 2 2 3',
       ),
       TopicField(
         'rhs',
-        labelKey: 'topic.linalg_least_squares.field.rhs.label',
-        hintKey: 'topic.linalg_least_squares.field.rhs.hint',
+        labelKey: I18nKeys.topic_linalg_least_squares_field_rhs_label,
+        hintKey: I18nKeys.topic_linalg_least_squares_field_rhs_hint,
         initial: '5; 4',
       ),
       TopicField(
         'method',
-        labelKey: 'topic.linalg_iterative.field.method.label',
+        labelKey: I18nKeys.topic_linalg_iterative_field_method_label,
         initial: 'bicgstab',
         choices: [
-          TopicChoice('cg', 'topic.linalg_sparse.method.cg'),
-          TopicChoice('bicgstab', 'topic.linalg_sparse.method.bicgstab'),
-          TopicChoice('gmres', 'topic.linalg_sparse.method.gmres'),
-          TopicChoice('jacobi', 'topic.linalg_iterative.method.jacobi'),
+          TopicChoice('cg', I18nKeys.topic_linalg_sparse_method_cg),
+          TopicChoice('bicgstab', I18nKeys.topic_linalg_sparse_method_bicgstab),
+          TopicChoice('gmres', I18nKeys.topic_linalg_sparse_method_gmres),
+          TopicChoice('jacobi', I18nKeys.topic_linalg_iterative_method_jacobi),
           TopicChoice(
             'gauss_seidel',
-            'topic.linalg_iterative.method.gauss_seidel',
+            I18nKeys.topic_linalg_iterative_method_gauss_seidel,
           ),
         ],
       ),
       TopicField(
         'max_iter',
-        labelKey: 'topic.field.max_iter',
+        labelKey: I18nKeys.topic_field_max_iter,
         initial: '2000',
         numeric: true,
       ),
       TopicField(
         'tol',
-        labelKey: 'topic.field.tolerance',
+        labelKey: I18nKeys.topic_field_tolerance,
         initial: '1e-8',
         numeric: true,
       ),
@@ -1053,28 +1053,28 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.sparse_matrix',
-        hintKey: 'topic.field.sparse_matrix.hint',
+        labelKey: I18nKeys.topic_field_sparse_matrix,
+        hintKey: I18nKeys.topic_field_sparse_matrix_hint,
         initial: '1 1 2; 1 2 1; 2 1 1; 2 2 2',
       ),
       TopicField(
         'method',
-        labelKey: 'topic.linalg_iterative.field.method.label',
+        labelKey: I18nKeys.topic_linalg_iterative_field_method_label,
         initial: 'power',
         choices: [
-          TopicChoice('power', 'topic.linalg_sparse_power.method.power'),
-          TopicChoice('inverse', 'topic.linalg_sparse_power.method.inverse'),
+          TopicChoice('power', I18nKeys.topic_linalg_sparse_power_method_power),
+          TopicChoice('inverse', I18nKeys.topic_linalg_sparse_power_method_inverse),
         ],
       ),
       TopicField(
         'max_iter',
-        labelKey: 'topic.field.max_iter',
+        labelKey: I18nKeys.topic_field_max_iter,
         initial: '1000',
         numeric: true,
       ),
       TopicField(
         'tol',
-        labelKey: 'topic.field.tolerance',
+        labelKey: I18nKeys.topic_field_tolerance,
         initial: '1e-8',
         numeric: true,
       ),
@@ -1090,8 +1090,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.complex_matrix',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_complex_matrix,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '1, i; -i, 2',
       ),
     ],
@@ -1108,17 +1108,17 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.complex_matrix',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_complex_matrix,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '1, 2; 3, 4',
       ),
       TopicField(
         'operation',
-        labelKey: 'topic.field.operation',
+        labelKey: I18nKeys.topic_field_operation,
         initial: 'schur',
         choices: [
-          TopicChoice('schur', 'topic.linalg_schur_polar.operation.schur'),
-          TopicChoice('polar', 'topic.linalg_schur_polar.operation.polar'),
+          TopicChoice('schur', I18nKeys.topic_linalg_schur_polar_operation_schur),
+          TopicChoice('polar', I18nKeys.topic_linalg_schur_polar_operation_polar),
         ],
       ),
     ],
@@ -1135,14 +1135,14 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix_a',
-        labelKey: 'topic.field.matrix_a',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_matrix_a,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '1, 0; 0, 2',
       ),
       TopicField(
         'matrix_b',
-        labelKey: 'topic.field.matrix_b',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_matrix_b,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '2, 1; 0, 1',
       ),
     ],
@@ -1159,8 +1159,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.complex_matrix',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_complex_matrix,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '2, 1; 0, 2',
       ),
     ],
@@ -1177,14 +1177,14 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.matrix_numeric',
-        hintKey: 'topic.field.matrix_numeric.hint',
+        labelKey: I18nKeys.topic_field_matrix_numeric,
+        hintKey: I18nKeys.topic_field_matrix_numeric_hint,
         initial: '4, 1; 1, 3',
       ),
       TopicField(
         'rhs',
-        labelKey: 'topic.field.rhs',
-        hintKey: 'topic.field.rhs.hint',
+        labelKey: I18nKeys.topic_field_rhs,
+        hintKey: I18nKeys.topic_field_rhs_hint,
         initial: '5, 4',
       ),
     ],
@@ -1201,28 +1201,28 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.complex_matrix',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_complex_matrix,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '4, 1; 1, 3',
       ),
       TopicField(
         'method',
-        labelKey: 'topic.field.method',
+        labelKey: I18nKeys.topic_field_method,
         initial: 'lanczos',
         choices: [
-          TopicChoice('lanczos', 'topic.linalg_krylov.method.lanczos'),
-          TopicChoice('arnoldi', 'topic.linalg_krylov.method.arnoldi'),
+          TopicChoice('lanczos', I18nKeys.topic_linalg_krylov_method_lanczos),
+          TopicChoice('arnoldi', I18nKeys.topic_linalg_krylov_method_arnoldi),
         ],
       ),
       TopicField(
         'max_iter',
-        labelKey: 'topic.field.max_iter',
+        labelKey: I18nKeys.topic_field_max_iter,
         initial: '50',
         numeric: true,
       ),
       TopicField(
         'tol',
-        labelKey: 'topic.field.tolerance',
+        labelKey: I18nKeys.topic_field_tolerance,
         initial: '1e-10',
         numeric: true,
       ),
@@ -1240,25 +1240,25 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.complex_matrix',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_complex_matrix,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '1, 2, 3; 4, 5, 6; 7, 8, 9',
       ),
       TopicField(
         'target_rank',
-        labelKey: 'topic.field.target_rank',
+        labelKey: I18nKeys.topic_field_target_rank,
         initial: '2',
         numeric: true,
       ),
       TopicField(
         'oversample',
-        labelKey: 'topic.field.oversample',
+        labelKey: I18nKeys.topic_field_oversample,
         initial: '2',
         numeric: true,
       ),
       TopicField(
         'power_iterations',
-        labelKey: 'topic.field.power_iterations',
+        labelKey: I18nKeys.topic_field_power_iterations,
         initial: '1',
         numeric: true,
       ),
@@ -1276,37 +1276,37 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.complex_matrix',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_complex_matrix,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '1, 0; 0, 0.01; 0, 0',
       ),
       TopicField(
         'rhs',
-        labelKey: 'topic.field.rhs',
-        hintKey: 'topic.field.rhs.hint',
+        labelKey: I18nKeys.topic_field_rhs,
+        hintKey: I18nKeys.topic_field_rhs_hint,
         initial: '1, 1, 0',
       ),
       TopicField(
         'method',
-        labelKey: 'topic.field.method',
+        labelKey: I18nKeys.topic_field_method,
         initial: 'tikhonov',
         choices: [
           TopicChoice(
             'tikhonov',
-            'topic.linalg_regularization.method.tikhonov',
+            I18nKeys.topic_linalg_regularization_method_tikhonov,
           ),
-          TopicChoice('tsvd', 'topic.linalg_regularization.method.tsvd'),
+          TopicChoice('tsvd', I18nKeys.topic_linalg_regularization_method_tsvd),
         ],
       ),
       TopicField(
         'lambda',
-        labelKey: 'topic.field.regularization_lambda',
+        labelKey: I18nKeys.topic_field_regularization_lambda,
         initial: '0.1',
         numeric: true,
       ),
       TopicField(
         'rel_tol',
-        labelKey: 'topic.field.rel_tol',
+        labelKey: I18nKeys.topic_field_rel_tol,
         initial: '1e-2',
         numeric: true,
       ),
@@ -1324,47 +1324,47 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'method',
-        labelKey: 'topic.field.method',
+        labelKey: I18nKeys.topic_field_method,
         initial: 'sylvester',
         choices: [
           TopicChoice(
             'sylvester',
-            'topic.linalg_matrix_equations.method.sylvester',
+            I18nKeys.topic_linalg_matrix_equations_method_sylvester,
           ),
           TopicChoice(
             'riccati',
-            'topic.linalg_matrix_equations.method.riccati',
+            I18nKeys.topic_linalg_matrix_equations_method_riccati,
           ),
         ],
       ),
       TopicField(
         'matrix_a',
-        labelKey: 'topic.field.matrix_a',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_matrix_a,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '1, 2; 0, 3',
       ),
       TopicField(
         'matrix_b',
-        labelKey: 'topic.field.matrix_b',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_matrix_b,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '-2, 1; 0, -4',
       ),
       TopicField(
         'matrix_c',
-        labelKey: 'topic.field.matrix_c',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_matrix_c,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '1, 0; 0, 1',
       ),
       TopicField(
         'matrix_q',
-        labelKey: 'topic.field.matrix_q',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_matrix_q,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '1, 0; 0, 1',
       ),
       TopicField(
         'matrix_r',
-        labelKey: 'topic.field.matrix_r',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_matrix_r,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '1, 0; 0, 1',
       ),
     ],
@@ -1381,17 +1381,17 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.field.complex_matrix',
-        hintKey: 'topic.field.complex_matrix.hint',
+        labelKey: I18nKeys.topic_field_complex_matrix,
+        hintKey: I18nKeys.topic_field_complex_matrix_hint,
         initial: '4, 1; 1, 3',
       ),
       TopicField(
         'method',
-        labelKey: 'topic.field.method',
+        labelKey: I18nKeys.topic_field_method,
         initial: 'sqrt',
         choices: [
-          TopicChoice('sqrt', 'topic.linalg_matrix_functions.method.sqrt'),
-          TopicChoice('log', 'topic.linalg_matrix_functions.method.log'),
+          TopicChoice('sqrt', I18nKeys.topic_linalg_matrix_functions_method_sqrt),
+          TopicChoice('log', I18nKeys.topic_linalg_matrix_functions_method_log),
         ],
       ),
     ],
@@ -1409,8 +1409,8 @@ final Map<String, TopicSpec> _linearAlgebraCatalog = {
     fields: [
       TopicField(
         'matrix',
-        labelKey: 'topic.matrix_eigen.field.matrix.label',
-        hintKey: 'topic.matrix_eigen.field.matrix.hint',
+        labelKey: I18nKeys.topic_matrix_eigen_field_matrix_label,
+        hintKey: I18nKeys.topic_matrix_eigen_field_matrix_hint,
         initial: '4, 1; 2, 3',
         matrix: true,
       ),

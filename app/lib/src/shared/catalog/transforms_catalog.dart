@@ -7,18 +7,18 @@ final Map<String, TopicSpec> _transformsFourierSeriesCatalog = {
     fields: [
       TopicField(
         'f',
-        labelKey: 'topic.fourier_series.field.f.label',
+        labelKey: I18nKeys.topic_fourier_series_field_f_label,
         initial: 'x',
       ),
       TopicField(
         'L',
-        labelKey: 'topic.fourier_series.field.L.label',
+        labelKey: I18nKeys.topic_fourier_series_field_L_label,
         initial: '3.141592653589793',
         numeric: true,
       ),
       TopicField(
         'n',
-        labelKey: 'topic.fourier_series.field.n.label',
+        labelKey: I18nKeys.topic_fourier_series_field_n_label,
         initial: '5',
         numeric: true,
       ),
@@ -34,7 +34,7 @@ final Map<String, TopicSpec> _transformsLaplaceCatalog = {
     fields: [
       TopicField(
         'f',
-        labelKey: 'topic.laplace.field.f.label',
+        labelKey: I18nKeys.topic_laplace_field_f_label,
         initial: 'e^(2*t)*sin(3*t)',
       ),
     ],
@@ -46,7 +46,7 @@ final Map<String, TopicSpec> _transformsLaplaceCatalog = {
     fields: [
       TopicField(
         'F',
-        labelKey: 'topic.inverse_laplace.field.F.label',
+        labelKey: I18nKeys.topic_inverse_laplace_field_F_label,
         initial: '1/(s^2+4)',
       ),
     ],
@@ -58,17 +58,17 @@ final Map<String, TopicSpec> _transformsLaplaceCatalog = {
     fields: [
       TopicField(
         'f',
-        labelKey: 'topic.convolution.field.f.label',
+        labelKey: I18nKeys.topic_convolution_field_f_label,
         initial: 't',
       ),
       TopicField(
         'g',
-        labelKey: 'topic.convolution.field.g.label',
+        labelKey: I18nKeys.topic_convolution_field_g_label,
         initial: 'sin(t)',
       ),
       TopicField(
         't',
-        labelKey: 'topic.convolution.field.t.label',
+        labelKey: I18nKeys.topic_convolution_field_t_label,
         initial: '1',
         numeric: true,
       ),
@@ -81,18 +81,18 @@ final Map<String, TopicSpec> _transformsLaplaceCatalog = {
     fields: [
       TopicField(
         'f',
-        labelKey: 'topic.transform_derivatives.field.f.label',
+        labelKey: I18nKeys.topic_transform_derivatives_field_f_label,
         initial: 't',
       ),
       TopicField(
         'y0',
-        labelKey: 'topic.transform_derivatives.field.y0.label',
+        labelKey: I18nKeys.topic_transform_derivatives_field_y0_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'v0',
-        labelKey: 'topic.transform_derivatives.field.v0.label',
+        labelKey: I18nKeys.topic_transform_derivatives_field_v0_label,
         initial: '0',
         numeric: true,
       ),
@@ -108,36 +108,36 @@ final Map<String, TopicSpec> _transformsLaplaceCatalog = {
     fields: [
       TopicField(
         'a',
-        labelKey: 'topic.laplace_ivp.field.a.label',
+        labelKey: I18nKeys.topic_laplace_ivp_field_a_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'b',
-        labelKey: 'topic.laplace_ivp.field.b.label',
+        labelKey: I18nKeys.topic_laplace_ivp_field_b_label,
         initial: '3',
         numeric: true,
       ),
       TopicField(
         'c',
-        labelKey: 'topic.laplace_ivp.field.c.label',
+        labelKey: I18nKeys.topic_laplace_ivp_field_c_label,
         initial: '2',
         numeric: true,
       ),
       TopicField(
         'g',
-        labelKey: 'topic.laplace_ivp.field.g.label',
+        labelKey: I18nKeys.topic_laplace_ivp_field_g_label,
         initial: 'e^t',
       ),
       TopicField(
         'y0',
-        labelKey: 'topic.laplace_ivp.field.y0.label',
+        labelKey: I18nKeys.topic_laplace_ivp_field_y0_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'v0',
-        labelKey: 'topic.laplace_ivp.field.v0.label',
+        labelKey: I18nKeys.topic_laplace_ivp_field_v0_label,
         initial: '0',
         numeric: true,
       ),
@@ -153,12 +153,12 @@ final Map<String, TopicSpec> _transformsLaplaceCatalog = {
     fields: [
       TopicField(
         'f',
-        labelKey: 'topic.step_functions.field.f.label',
+        labelKey: I18nKeys.topic_step_functions_field_f_label,
         initial: 't',
       ),
       TopicField(
         'shift',
-        labelKey: 'topic.step_functions.field.shift.label',
+        labelKey: I18nKeys.topic_step_functions_field_shift_label,
         initial: '1',
         numeric: true,
       ),
@@ -171,42 +171,42 @@ final Map<String, TopicSpec> _transformsLaplaceCatalog = {
     fields: [
       TopicField(
         'a',
-        labelKey: 'topic.discontinuous_forcing.field.a.label',
+        labelKey: I18nKeys.topic_discontinuous_forcing_field_a_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'b',
-        labelKey: 'topic.discontinuous_forcing.field.b.label',
+        labelKey: I18nKeys.topic_discontinuous_forcing_field_b_label,
         initial: '2',
         numeric: true,
       ),
       TopicField(
         'c',
-        labelKey: 'topic.discontinuous_forcing.field.c.label',
+        labelKey: I18nKeys.topic_discontinuous_forcing_field_c_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'f',
-        labelKey: 'topic.discontinuous_forcing.field.f.label',
+        labelKey: I18nKeys.topic_discontinuous_forcing_field_f_label,
         initial: '1',
       ),
       TopicField(
         'shift',
-        labelKey: 'topic.discontinuous_forcing.field.shift.label',
+        labelKey: I18nKeys.topic_discontinuous_forcing_field_shift_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'y0',
-        labelKey: 'topic.discontinuous_forcing.field.y0.label',
+        labelKey: I18nKeys.topic_discontinuous_forcing_field_y0_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'v0',
-        labelKey: 'topic.discontinuous_forcing.field.v0.label',
+        labelKey: I18nKeys.topic_discontinuous_forcing_field_v0_label,
         initial: '0',
         numeric: true,
       ),
@@ -222,43 +222,43 @@ final Map<String, TopicSpec> _transformsLaplaceCatalog = {
     fields: [
       TopicField(
         'a',
-        labelKey: 'topic.impulse.field.a.label',
+        labelKey: I18nKeys.topic_impulse_field_a_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'b',
-        labelKey: 'topic.impulse.field.b.label',
+        labelKey: I18nKeys.topic_impulse_field_b_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'c',
-        labelKey: 'topic.impulse.field.c.label',
+        labelKey: I18nKeys.topic_impulse_field_c_label,
         initial: '4',
         numeric: true,
       ),
       TopicField(
         'k',
-        labelKey: 'topic.impulse.field.k.label',
+        labelKey: I18nKeys.topic_impulse_field_k_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'shift',
-        labelKey: 'topic.impulse.field.shift.label',
+        labelKey: I18nKeys.topic_impulse_field_shift_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'y0',
-        labelKey: 'topic.impulse.field.y0.label',
+        labelKey: I18nKeys.topic_impulse_field_y0_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'v0',
-        labelKey: 'topic.impulse.field.v0.label',
+        labelKey: I18nKeys.topic_impulse_field_v0_label,
         initial: '0',
         numeric: true,
       ),
@@ -271,12 +271,12 @@ final Map<String, TopicSpec> _transformsLaplaceCatalog = {
     fields: [
       TopicField(
         'f',
-        labelKey: 'topic.fourier_transform.field.f.label',
+        labelKey: I18nKeys.topic_fourier_transform_field_f_label,
         initial: 'e^(-abs(x))',
       ),
       TopicField(
         'w',
-        labelKey: 'topic.fourier_transform.field.w.label',
+        labelKey: I18nKeys.topic_fourier_transform_field_w_label,
         initial: '1',
         numeric: true,
       ),
@@ -292,24 +292,24 @@ final Map<String, TopicSpec> _transformsFourierConvergenceCatalog = {
     fields: [
       TopicField(
         'f',
-        labelKey: 'topic.fourier_convergence.field.f.label',
+        labelKey: I18nKeys.topic_fourier_convergence_field_f_label,
         initial: 'x',
       ),
       TopicField(
         'L',
-        labelKey: 'topic.fourier_convergence.field.L.label',
+        labelKey: I18nKeys.topic_fourier_convergence_field_L_label,
         initial: '3.141592653589793',
         numeric: true,
       ),
       TopicField(
         'x0',
-        labelKey: 'topic.fourier_convergence.field.x0.label',
+        labelKey: I18nKeys.topic_fourier_convergence_field_x0_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'N',
-        labelKey: 'topic.fourier_convergence.field.N.label',
+        labelKey: I18nKeys.topic_fourier_convergence_field_N_label,
         initial: '20',
         numeric: true,
       ),
@@ -325,24 +325,24 @@ final Map<String, TopicSpec> _transformsFourierConvergenceCatalog = {
     fields: [
       TopicField(
         'f',
-        labelKey: 'topic.fourier_even_odd.field.f.label',
+        labelKey: I18nKeys.topic_fourier_even_odd_field_f_label,
         initial: 'x^2',
       ),
       TopicField(
         'L',
-        labelKey: 'topic.fourier_even_odd.field.L.label',
+        labelKey: I18nKeys.topic_fourier_even_odd_field_L_label,
         initial: '3.141592653589793',
         numeric: true,
       ),
       TopicField(
         'x0',
-        labelKey: 'topic.fourier_even_odd.field.x0.label',
+        labelKey: I18nKeys.topic_fourier_even_odd_field_x0_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'N',
-        labelKey: 'topic.fourier_even_odd.field.N.label',
+        labelKey: I18nKeys.topic_fourier_even_odd_field_N_label,
         initial: '10',
         numeric: true,
       ),

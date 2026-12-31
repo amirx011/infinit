@@ -265,28 +265,28 @@ class HomeScreenState extends State<HomeScreen> {
       return _DrawerEntry.link(
         index: kNotebookPage,
         icon: Icons.menu_book_outlined,
-        label: l10n.t('ui.notebook'),
+        label: l10n.t(I18nKeys.ui_notebook),
       );
     }
     if (page == kAssistantPage) {
       return _DrawerEntry.link(
         index: kAssistantPage,
         icon: Icons.psychology_alt_rounded,
-        label: l10n.t('ui.assistant'),
+        label: l10n.t(I18nKeys.ui_assistant),
       );
     }
     if (page == kToolsPage) {
       return _DrawerEntry.link(
         index: kToolsPage,
         icon: Icons.widgets_outlined,
-        label: l10n.t('ui.tools'),
+        label: l10n.t(I18nKeys.ui_tools),
       );
     }
     if (page == kVisual3dHomePage) {
       return _DrawerEntry.link(
         index: kVisual3dHomePage,
         icon: Icons.view_in_ar_rounded,
-        label: l10n.t('ui.home.visual3d'),
+        label: l10n.t(I18nKeys.ui_home_visual3d),
       );
     }
     for (final entry in _flattenNav(_navSections(l10n))) {
@@ -298,22 +298,22 @@ class HomeScreenState extends State<HomeScreen> {
   /// Title shown in the header. Every destination gets its navigation label,
   /// so the header and the drawer can never name the same screen differently.
   String _screenTitle(L10n l10n) {
-    if (_index == 0) return l10n.t('ui.home');
-    if (_index == kToolsPage) return l10n.t('ui.tools');
+    if (_index == 0) return l10n.t(I18nKeys.ui_home);
+    if (_index == kToolsPage) return l10n.t(I18nKeys.ui_tools);
     if (_index == kUniversalSolverPage || _index == kNotebookPage) {
-      return l10n.t('ui.notebook');
+      return l10n.t(I18nKeys.ui_notebook);
     }
-    if (_index == kAssistantPage) return l10n.t('ui.assistant');
-    if (_index == kDeHomePage) return l10n.t('ui.differential_equations');
-    if (_index == kCalculusHomePage) return l10n.t('ui.differential_integral');
-    if (_index == kApplicationsHomePage) return l10n.t('ui.area.applications');
-    if (_index == kSeriesHomePage) return l10n.t('ui.series_convergence');
-    if (_index == kGeometryHomePage) return l10n.t('ui.area.geometry');
-    if (_index == kDiscreteHomePage) return l10n.t('ui.area.discrete');
-    if (_index == kProbabilityHomePage) return l10n.t('ui.area.probability');
-    if (_index == kVisual3dHomePage) return l10n.t('ui.home.visual3d');
+    if (_index == kAssistantPage) return l10n.t(I18nKeys.ui_assistant);
+    if (_index == kDeHomePage) return l10n.t(I18nKeys.ui_differential_equations);
+    if (_index == kCalculusHomePage) return l10n.t(I18nKeys.ui_differential_integral);
+    if (_index == kApplicationsHomePage) return l10n.t(I18nKeys.ui_area_applications);
+    if (_index == kSeriesHomePage) return l10n.t(I18nKeys.ui_series_convergence);
+    if (_index == kGeometryHomePage) return l10n.t(I18nKeys.ui_area_geometry);
+    if (_index == kDiscreteHomePage) return l10n.t(I18nKeys.ui_area_discrete);
+    if (_index == kProbabilityHomePage) return l10n.t(I18nKeys.ui_area_probability);
+    if (_index == kVisual3dHomePage) return l10n.t(I18nKeys.ui_home_visual3d);
     if (_index == kGeometryLinePage) {
-      return l10n.t('topic.geom_line_2d.title');
+      return l10n.t(I18nKeys.topic_geom_line_2d_title);
     }
     if (_index >= kGeomTriangleSolverPage &&
         _index <= kGeomVoronoiDelaunayPage) {
@@ -321,38 +321,38 @@ class HomeScreenState extends State<HomeScreen> {
       if (topic != null) return l10n.t('topic.$topic.title');
     }
     if (_index == kGeomGlobalSurfacePage) {
-      return l10n.t('topic.geom_global_surface.title');
+      return l10n.t(I18nKeys.topic_geom_global_surface_title);
     }
     if (_index == kGeomPolygonClipPage) {
-      return l10n.t('topic.geom_polygon_clip.title');
+      return l10n.t(I18nKeys.topic_geom_polygon_clip_title);
     }
     if (_index == kGeomConvexHullPage) {
-      return l10n.t('topic.geom_convex_hull.title');
+      return l10n.t(I18nKeys.topic_geom_convex_hull_title);
     }
     if (_index == kGeomMeshSimplifyPage) {
-      return l10n.t('topic.geom_mesh_simplify.title');
+      return l10n.t(I18nKeys.topic_geom_mesh_simplify_title);
     }
     if (_index >= kLinalgArithmeticPage && _index <= kLinalgLastPage) {
       final topic = kTopicPages[_index];
       if (topic != null) return l10n.t('topic.$topic.title');
     }
-    if (_index == 22) return l10n.t('ui.settings');
-    if (_index == kSavedPage) return l10n.t('ui.library');
-    if (_index == kAboutPage) return l10n.t('ui.about');
-    if (_index == kImplicitSurfacePage) return l10n.t('ui.implicit_surface');
-    if (_index == kCurve3DPage) return l10n.t('ui.curve_3d');
-    if (_index == kParamSurfacePage) return l10n.t('ui.param_surface_3d');
-    return _navEntryFor(_index)?.label ?? l10n.t('ui.modules');
+    if (_index == 22) return l10n.t(I18nKeys.ui_settings);
+    if (_index == kSavedPage) return l10n.t(I18nKeys.ui_library);
+    if (_index == kAboutPage) return l10n.t(I18nKeys.ui_about);
+    if (_index == kImplicitSurfacePage) return l10n.t(I18nKeys.ui_implicit_surface);
+    if (_index == kCurve3DPage) return l10n.t(I18nKeys.ui_curve_3d);
+    if (_index == kParamSurfacePage) return l10n.t(I18nKeys.ui_param_surface_3d);
+    return _navEntryFor(_index)?.label ?? l10n.t(I18nKeys.ui_modules);
   }
 
   /// The top-level navigation group an entry belongs to; used as the History
   /// filter and shown as the area in its row.
   String _areaFor(int page) {
     final l10n = L10n(widget.settings.locale);
-    if (page == kAssistantPage) return l10n.t('ui.assistant');
-    if (page == kToolsPage) return l10n.t('ui.tools');
-    if (page == kVisual3dHomePage) return l10n.t('ui.home.visual3d');
-    if (page == kSavedPage) return l10n.t('ui.library');
+    if (page == kAssistantPage) return l10n.t(I18nKeys.ui_assistant);
+    if (page == kToolsPage) return l10n.t(I18nKeys.ui_tools);
+    if (page == kVisual3dHomePage) return l10n.t(I18nKeys.ui_home_visual3d);
+    if (page == kSavedPage) return l10n.t(I18nKeys.ui_library);
     for (final section in _navSections(l10n)) {
       for (final entry in _flattenNav([section])) {
         if (entry.index == page) return section.label;
@@ -428,7 +428,7 @@ class HomeScreenState extends State<HomeScreen> {
           index: page,
           icon: entry.icon,
           label: entry.label,
-          hint: l10n.t('ui.saved_problem'),
+          hint: l10n.t(I18nKeys.ui_saved_problem),
           category: _PaletteCategory.pinned,
         ),
       );
@@ -443,9 +443,9 @@ class HomeScreenState extends State<HomeScreen> {
             index: favorite.page,
             icon: entry?.icon ?? Icons.functions_rounded,
             label: favorite.input.trim().isEmpty
-                ? (entry?.label ?? l10n.t('ui.unknown_workbench'))
+                ? (entry?.label ?? l10n.t(I18nKeys.ui_unknown_workbench))
                 : favorite.input,
-            hint: l10n.t('ui.saved_problem'),
+            hint: l10n.t(I18nKeys.ui_saved_problem),
             category: _PaletteCategory.pinned,
           ),
         );
@@ -460,28 +460,28 @@ class HomeScreenState extends State<HomeScreen> {
           _DrawerEntry.link(
             index: kAssistantPage,
             icon: Icons.psychology_alt_rounded,
-            label: l10n.t('ui.assistant'),
-            hint: l10n.t('assistant.subtitle'),
+            label: l10n.t(I18nKeys.ui_assistant),
+            hint: l10n.t(I18nKeys.assistant_subtitle),
             category: _PaletteCategory.pages,
           ),
           _DrawerEntry.link(
             index: kSavedPage,
             icon: Icons.collections_bookmark_outlined,
-            label: l10n.t('ui.library'),
-            hint: l10n.t('ui.favorite_problems'),
+            label: l10n.t(I18nKeys.ui_library),
+            hint: l10n.t(I18nKeys.ui_favorite_problems),
             category: _PaletteCategory.pages,
           ),
           _DrawerEntry.link(
             index: kToolsPage,
             icon: Icons.widgets_outlined,
-            label: l10n.t('ui.tools'),
-            hint: l10n.t('ui.all_modules'),
+            label: l10n.t(I18nKeys.ui_tools),
+            hint: l10n.t(I18nKeys.ui_all_modules),
             category: _PaletteCategory.pages,
           ),
           _DrawerEntry.link(
             index: kAboutPage,
             icon: Icons.info_outline_rounded,
-            label: l10n.t('ui.about'),
+            label: l10n.t(I18nKeys.ui_about),
             category: _PaletteCategory.pages,
           ),
           ...tools,

@@ -10,6 +10,7 @@ import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/calc_widgets.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Continuity at a point, following the definition itself:
 /// the left limit and the right limit must both exist and be equal, and the
@@ -100,13 +101,13 @@ class _ContinuityPageState extends State<ContinuityPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     final text = _input.text.trim();
     if (text.isEmpty) {
-      setState(() => _error = l.t('ui.enter_a_function'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_a_function));
       return;
     }
     final variable = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
@@ -156,9 +157,9 @@ class _ContinuityPageState extends State<ContinuityPage> {
               PageTitle(
                 tone: c.accentAlt,
                 icon: Icons.timeline_rounded,
-                title: l.t('ui.continuity'),
+                title: l.t(I18nKeys.ui_continuity),
                 subtitle: l.t(
-                  'ui.a_function_is_continuous_at_a_point_when_the_lef',
+                  I18nKeys.ui_a_function_is_continuous_at_a_point_when_the_lef,
                 ),
               ),
               const SizedBox(height: 18),
@@ -174,7 +175,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
                   height: 1.5,
                 ),
                 decoration: InputDecoration(
-                  hintText: l.t('ui.e_g_x_2_4_x_2'),
+                  hintText: l.t(I18nKeys.ui_e_g_x_2_4_x_2),
                   prefixIcon: Icon(
                     Icons.edit_outlined,
                     size: 20,
@@ -196,7 +197,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
                       fontSize: OdeType.body,
                     ),
                     decoration: InputDecoration(
-                      labelText: l.t('ui.variable'),
+                      labelText: l.t(I18nKeys.ui_variable),
                       isDense: true,
                     ),
                   ),
@@ -209,7 +210,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
                       fontSize: OdeType.body,
                     ),
                     decoration: InputDecoration(
-                      labelText: l.t('ui.point'),
+                      labelText: l.t(I18nKeys.ui_point),
                       hintText: '0, 1, pi/2',
                       isDense: true,
                     ),
@@ -219,7 +220,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
               ),
               const SizedBox(height: 14),
               ExampleList(
-                label: l.t('ui.examples'),
+                label: l.t(I18nKeys.ui_examples),
                 entries: [
                   for (final ex in _examples)
                     ExampleEntry(ex.$1, () {
@@ -243,7 +244,7 @@ class _ContinuityPageState extends State<ContinuityPage> {
                       )
                     : const Icon(Icons.timeline_rounded, size: 19),
                 label: Text(
-                  _busy ? l.t('ui.checking') : l.t('ui.check_continuity'),
+                  _busy ? l.t(I18nKeys.ui_checking) : l.t(I18nKeys.ui_check_continuity),
                 ),
               ),
             ],
@@ -262,11 +263,11 @@ class _ContinuityPageState extends State<ContinuityPage> {
             xmax: _plotWindow.$2,
             height: 270,
             color: c.accent,
-            title: l.t('ui.around_point', {
+            title: l.t(I18nKeys.ui_around_point, {
               'var': _plottedVar,
               'point': _plottedPoint,
             }),
-            caption: l.t('ui.continuity_is_a_visual_agreement_the_curve_must'),
+            caption: l.t(I18nKeys.ui_continuity_is_a_visual_agreement_the_curve_must),
             guides: [?_guideX],
           );
     final result = Column(
@@ -275,8 +276,8 @@ class _ContinuityPageState extends State<ContinuityPage> {
         if (_result == null && _error == null)
           EmptyState(
             icon: Icons.timeline_rounded,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),

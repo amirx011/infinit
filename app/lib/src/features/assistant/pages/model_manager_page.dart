@@ -16,6 +16,7 @@ import '../data/local_model_importer.dart';
 import '../data/model_downloader.dart';
 import '../data/model_registry.dart';
 import '../widgets/model_settings_sheet.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 part 'model_manager_actions.dart';
 part 'model_manager_catalog_view.dart';
@@ -332,14 +333,14 @@ class _ModelManagerPageState extends _ModelManagerStateBase
       children: [
         PageTitle(
           icon: Icons.memory_rounded,
-          title: _l.t('assistant.models.title'),
-          subtitle: _l.t('assistant.models.subtitle'),
+          title: _l.t(I18nKeys.assistant_models_title),
+          subtitle: _l.t(I18nKeys.assistant_models_subtitle),
         ),
         const SizedBox(height: OdeSpace.lg),
         if (_storageError != null)
           EmptyState(
             icon: Icons.folder_off_outlined,
-            title: _l.t('assistant.models.storage_error_title'),
+            title: _l.t(I18nKeys.assistant_models_storage_error_title),
             message: _l.t(_storageError!),
           )
         else ...[
@@ -386,7 +387,7 @@ Future<void> showModelManagerPage(
       builder: (_) => Scaffold(
         backgroundColor: c.background,
         appBar: AppBar(
-          title: Text(l10n.t('assistant.models.title')),
+          title: Text(l10n.t(I18nKeys.assistant_models_title)),
           backgroundColor: c.background,
           surfaceTintColor: Colors.transparent,
         ),

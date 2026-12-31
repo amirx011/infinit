@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 part 'models.dart';
 part 'ode_catalog.dart';

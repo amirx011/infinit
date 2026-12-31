@@ -3,14 +3,13 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 
-const _allLanguages = [
-  'en',
-  'fa',
-  'de',
-  'es',
-  'fr',
-  'ru',
-];
+List<String> _shippingLanguages() {
+  final manifest = I18n.instance.manifest;
+  if (manifest == null) {
+    throw StateError('locales.json did not load');
+  }
+  return [for (final entry in manifest.shipping) entry.code];
+}
 
 /// Keys in `en.json`, the source catalogue.
 Map<String, String> _english() {
@@ -25,14 +24,17 @@ Map<String, String> _english() {
   return {for (final key in keys) key: catalog.value('en', key) ?? ''};
 }
 
-/// Every catalogue must share the English key set, or every gap must be
-/// written down in `docs/i18n/gaps.md`; nothing may be silently missing.
+/// Every shipping catalogue must share the English key set; nothing may be
+/// missing or empty.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => I18n.instance = await I18n.load());
 
-  test('all six catalogues load', () {
-    expect(I18n.instance.languages.toSet(), _allLanguages.toSet());
+  test('every shipping catalogue loads and drafts do not', () {
+    expect(
+      I18n.instance.languages.toSet(),
+      _shippingLanguages().toSet(),
+    );
   });
 
   test('Persian has every English key', () {
@@ -43,55 +45,15 @@ void main() {
     expect(missing, isEmpty, reason: missing.join('\n'));
   });
 
-  test('every missing key is listed in docs/i18n/gaps.md', () {
+  test('every shipping catalogue has every English key', () {
     final english = _english().keys.toSet();
-    // Only the machine-readable list at the end is authoritative; the prose
-    // above it may mention keys that are already translated.
-    final gaps = File('../docs/i18n/gaps.md').readAsStringSync();
-    final list = gaps.contains('## Complete list')
-        ? gaps.substring(gaps.indexOf('## Complete list'))
-        : gaps;
-    final documented = RegExp(r'`([a-z][a-z0-9_.]+)`')
-        .allMatches(list)
-        .map((m) => m.group(1)!)
-        .where(english.contains)
-        .toSet();
-
-    final missingByLanguage = <String, Set<String>>{};
-    for (final language in _allLanguages) {
-      if (language == 'en' || language == 'fa') continue;
-      missingByLanguage[language] = {
+    for (final language in _shippingLanguages()) {
+      final missing = [
         for (final key in english)
           if (I18n.instance.value(language, key) == null) key,
-      };
+      ];
+      expect(missing, isEmpty, reason: '$language:\n${missing.join('\n')}');
     }
-    final missingAnywhere = missingByLanguage.values
-        .expand((keys) => keys)
-        .toSet();
-
-    final undocumented = missingAnywhere.difference(documented);
-    expect(
-      undocumented,
-      isEmpty,
-      reason:
-          'Add these keys to docs/i18n/gaps.md:\n'
-          '${undocumented.join('\n')}',
-    );
-    final stale = documented.difference(missingAnywhere);
-    expect(
-      stale,
-      isEmpty,
-      reason:
-          'These keys are documented as gaps but now exist:\n'
-          '${stale.join('\n')}',
-    );
-
-    // The four non-base catalogues lag by exactly the same set.
-    final reference = missingByLanguage['de']!;
-    for (final entry in missingByLanguage.entries) {
-      expect(entry.value, reference, reason: '${entry.key} does not match de');
-    }
-    expect(reference.length, documented.length);
   });
 
   test('no Persian or Arabic text leaks into Dart sources', () {

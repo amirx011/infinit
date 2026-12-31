@@ -40,7 +40,7 @@ The same engine and Flutter interface run on Linux, Windows and Android in six l
 - **Numerical fallback is limited.** Only non-linear second-order equations get the labelled RK4 path, with `numeric_only = true`; every other failed equation stays unsolved.
 - **Parser limits.** Expression depth is 200; implicit multiplication is accepted (`2x` means `2*x`). Advanced complex matrices are accepted up to 80×80 with `i` or `j`, real dense workbench input up to 200×200, and sparse input up to 20,000 rows/columns and 400,000 nonzeros; iterative solvers report a diagnostic instead of an inexact answer at their step limit.
 - **Scanner accuracy.** The recognizer is a small INT8 model, strongest on clear printed formulas and the handwriting board; it does not claim 90–100% on arbitrary handwritten pages. Readings are shown for confirmation and can be edited or retyped.
-- **Translations.** English and Persian are hand-written; the four fallback catalogues fall back to English for the keys listed in [`docs/i18n/gaps.md`](docs/i18n/gaps.md).
+- **Translations.** All six shipping catalogues (`en`, `fa`, `de`, `es`, `fr`, `ru`) are complete and carry identical keys/placeholders; English is the source and Persian is locked. Missing-key fallback remains for safety, and the policy is in [`docs/i18n/README.md`](docs/i18n/README.md).
 
 ## Install
 

@@ -9,17 +9,17 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
         'task',
         'all',
         _riemannTaskChoices,
-        'topic.field.task',
+        I18nKeys.topic_field_task,
       ),
-      _textFieldWithKey('guu', '1', 'topic.geom_riemann_metric.field.guu'),
-      _textFieldWithKey('guv', '0', 'topic.geom_riemann_metric.field.guv'),
+      _textFieldWithKey('guu', '1', I18nKeys.topic_geom_riemann_metric_field_guu),
+      _textFieldWithKey('guv', '0', I18nKeys.topic_geom_riemann_metric_field_guv),
       _textFieldWithKey(
         'gvv',
         'sin(u)^2',
-        'topic.geom_riemann_metric.field.gvv',
+        I18nKeys.topic_geom_riemann_metric_field_gvv,
       ),
-      _textFieldWithKey('u0', '1', 'topic.geom_riemann_metric.field.u0'),
-      _textFieldWithKey('v0', '0.5', 'topic.geom_riemann_metric.field.v0'),
+      _textFieldWithKey('u0', '1', I18nKeys.topic_geom_riemann_metric_field_u0),
+      _textFieldWithKey('v0', '0.5', I18nKeys.topic_geom_riemann_metric_field_v0),
     ],
     examples: [
       'unit sphere metric: K = 1',
@@ -35,16 +35,16 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
         'task',
         'elements',
         _conicPropertyChoices,
-        'topic.field.task',
+        I18nKeys.topic_field_task,
       ),
-      _textFieldWithKey('a', '1', 'topic.field.a'),
-      _textFieldWithKey('b', '0', 'topic.field.b'),
-      _textFieldWithKey('c', '4', 'topic.field.c'),
-      _textFieldWithKey('d', '0', 'topic.field.conic_d'),
-      _textFieldWithKey('e', '0', 'topic.field.conic_e'),
-      _textFieldWithKey('f', '-4', 'topic.field.conic_f'),
-      _textFieldWithKey('px', '3', 'topic.field.point_x'),
-      _textFieldWithKey('py', '0', 'topic.field.point_y'),
+      _textFieldWithKey('a', '1', I18nKeys.topic_field_a),
+      _textFieldWithKey('b', '0', I18nKeys.topic_field_b),
+      _textFieldWithKey('c', '4', I18nKeys.topic_field_c),
+      _textFieldWithKey('d', '0', I18nKeys.topic_field_conic_d),
+      _textFieldWithKey('e', '0', I18nKeys.topic_field_conic_e),
+      _textFieldWithKey('f', '-4', I18nKeys.topic_field_conic_f),
+      _textFieldWithKey('px', '3', I18nKeys.topic_field_point_x),
+      _textFieldWithKey('py', '0', I18nKeys.topic_field_point_y),
     ],
     examples: [
       'x^2/4 + y^2 = 1: e = 0.8660, latus rectum 1',
@@ -58,32 +58,32 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'a',
-        labelKey: 'topic.geom_conic_classify.field.a.label',
+        labelKey: I18nKeys.topic_geom_conic_classify_field_a_label,
         initial: '1',
       ),
       TopicField(
         'b',
-        labelKey: 'topic.geom_conic_classify.field.b.label',
+        labelKey: I18nKeys.topic_geom_conic_classify_field_b_label,
         initial: '0',
       ),
       TopicField(
         'c',
-        labelKey: 'topic.geom_conic_classify.field.c.label',
+        labelKey: I18nKeys.topic_geom_conic_classify_field_c_label,
         initial: '1',
       ),
       TopicField(
         'd',
-        labelKey: 'topic.geom_conic_classify.field.d.label',
+        labelKey: I18nKeys.topic_geom_conic_classify_field_d_label,
         initial: '-2',
       ),
       TopicField(
         'e',
-        labelKey: 'topic.geom_conic_classify.field.e.label',
+        labelKey: I18nKeys.topic_geom_conic_classify_field_e_label,
         initial: '0',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.geom_conic_classify.field.f.label',
+        labelKey: I18nKeys.topic_geom_conic_classify_field_f_label,
         initial: '0',
       ),
     ],
@@ -99,52 +99,52 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'a',
-        labelKey: 'topic.geom_quadric_classify.field.a.label',
+        labelKey: I18nKeys.topic_geom_quadric_classify_field_a_label,
         initial: '1',
       ),
       TopicField(
         'b',
-        labelKey: 'topic.geom_quadric_classify.field.b.label',
+        labelKey: I18nKeys.topic_geom_quadric_classify_field_b_label,
         initial: '1',
       ),
       TopicField(
         'c',
-        labelKey: 'topic.geom_quadric_classify.field.c.label',
+        labelKey: I18nKeys.topic_geom_quadric_classify_field_c_label,
         initial: '1',
       ),
       TopicField(
         'd',
-        labelKey: 'topic.geom_quadric_classify.field.d.label',
+        labelKey: I18nKeys.topic_geom_quadric_classify_field_d_label,
         initial: '0',
       ),
       TopicField(
         'e',
-        labelKey: 'topic.geom_quadric_classify.field.e.label',
+        labelKey: I18nKeys.topic_geom_quadric_classify_field_e_label,
         initial: '0',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.geom_quadric_classify.field.f.label',
+        labelKey: I18nKeys.topic_geom_quadric_classify_field_f_label,
         initial: '0',
       ),
       TopicField(
         'g',
-        labelKey: 'topic.geom_quadric_classify.field.g.label',
+        labelKey: I18nKeys.topic_geom_quadric_classify_field_g_label,
         initial: '0',
       ),
       TopicField(
         'h',
-        labelKey: 'topic.geom_quadric_classify.field.h.label',
+        labelKey: I18nKeys.topic_geom_quadric_classify_field_h_label,
         initial: '0',
       ),
       TopicField(
         'i',
-        labelKey: 'topic.geom_quadric_classify.field.i.label',
+        labelKey: I18nKeys.topic_geom_quadric_classify_field_i_label,
         initial: '0',
       ),
       TopicField(
         'j',
-        labelKey: 'topic.geom_quadric_classify.field.j.label',
+        labelKey: I18nKeys.topic_geom_quadric_classify_field_j_label,
         initial: '-1',
       ),
     ],
@@ -160,13 +160,13 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'n',
-        labelKey: 'topic.geom_quadratic_form.field.n.label',
+        labelKey: I18nKeys.topic_geom_quadratic_form_field_n_label,
         initial: '2',
         numeric: true,
       ),
       TopicField(
         'm',
-        labelKey: 'topic.geom_quadratic_form.field.m.label',
+        labelKey: I18nKeys.topic_geom_quadratic_form_field_m_label,
         initial: '1, 2; 2, 1',
         matrix: true,
       ),
@@ -183,17 +183,17 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'xs',
-        labelKey: 'topic.geom_least_squares_fit.field.xs.label',
+        labelKey: I18nKeys.topic_geom_least_squares_fit_field_xs_label,
         initial: '0, 1, 2, 3',
       ),
       TopicField(
         'ys',
-        labelKey: 'topic.geom_least_squares_fit.field.ys.label',
+        labelKey: I18nKeys.topic_geom_least_squares_fit_field_ys_label,
         initial: '1, 3, 2, 5',
       ),
       TopicField(
         'degree',
-        labelKey: 'topic.geom_least_squares_fit.field.degree.label',
+        labelKey: I18nKeys.topic_geom_least_squares_fit_field_degree_label,
         initial: '1',
         numeric: true,
       ),
@@ -210,44 +210,44 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'form',
-        labelKey: 'topic.geom_surface_tangent.field.form.label',
+        labelKey: I18nKeys.topic_geom_surface_tangent_field_form_label,
         initial: 'parametric',
         choices: [
           TopicChoice(
             'parametric',
-            'topic.geom_surface_tangent.form.parametric',
+            I18nKeys.topic_geom_surface_tangent_form_parametric,
           ),
-          TopicChoice('graph', 'topic.geom_surface_tangent.form.graph'),
+          TopicChoice('graph', I18nKeys.topic_geom_surface_tangent_form_graph),
         ],
       ),
       TopicField(
         'x',
-        labelKey: 'topic.geom_surface_tangent.field.x.label',
+        labelKey: I18nKeys.topic_geom_surface_tangent_field_x_label,
         initial: 'sin(u)*cos(v)',
       ),
       TopicField(
         'y',
-        labelKey: 'topic.geom_surface_tangent.field.y.label',
+        labelKey: I18nKeys.topic_geom_surface_tangent_field_y_label,
         initial: 'sin(u)*sin(v)',
       ),
       TopicField(
         'z',
-        labelKey: 'topic.geom_surface_tangent.field.z.label',
+        labelKey: I18nKeys.topic_geom_surface_tangent_field_z_label,
         initial: 'cos(u)',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.geom_surface_tangent.field.f.label',
+        labelKey: I18nKeys.topic_geom_surface_tangent_field_f_label,
         initial: 'x^2 + y^2',
       ),
       TopicField(
         'u0',
-        labelKey: 'topic.geom_surface_tangent.field.u0.label',
+        labelKey: I18nKeys.topic_geom_surface_tangent_field_u0_label,
         initial: 'pi/2',
       ),
       TopicField(
         'v0',
-        labelKey: 'topic.geom_surface_tangent.field.v0.label',
+        labelKey: I18nKeys.topic_geom_surface_tangent_field_v0_label,
         initial: '0',
       ),
     ],
@@ -263,44 +263,44 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'form',
-        labelKey: 'topic.geom_first_fundamental.field.form.label',
+        labelKey: I18nKeys.topic_geom_first_fundamental_field_form_label,
         initial: 'parametric',
         choices: [
           TopicChoice(
             'parametric',
-            'topic.geom_first_fundamental.form.parametric',
+            I18nKeys.topic_geom_first_fundamental_form_parametric,
           ),
-          TopicChoice('graph', 'topic.geom_first_fundamental.form.graph'),
+          TopicChoice('graph', I18nKeys.topic_geom_first_fundamental_form_graph),
         ],
       ),
       TopicField(
         'x',
-        labelKey: 'topic.geom_first_fundamental.field.x.label',
+        labelKey: I18nKeys.topic_geom_first_fundamental_field_x_label,
         initial: 'sin(u)*cos(v)',
       ),
       TopicField(
         'y',
-        labelKey: 'topic.geom_first_fundamental.field.y.label',
+        labelKey: I18nKeys.topic_geom_first_fundamental_field_y_label,
         initial: 'sin(u)*sin(v)',
       ),
       TopicField(
         'z',
-        labelKey: 'topic.geom_first_fundamental.field.z.label',
+        labelKey: I18nKeys.topic_geom_first_fundamental_field_z_label,
         initial: 'cos(u)',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.geom_first_fundamental.field.f.label',
+        labelKey: I18nKeys.topic_geom_first_fundamental_field_f_label,
         initial: 'x^2 + y^2',
       ),
       TopicField(
         'u0',
-        labelKey: 'topic.geom_first_fundamental.field.u0.label',
+        labelKey: I18nKeys.topic_geom_first_fundamental_field_u0_label,
         initial: 'pi/2',
       ),
       TopicField(
         'v0',
-        labelKey: 'topic.geom_first_fundamental.field.v0.label',
+        labelKey: I18nKeys.topic_geom_first_fundamental_field_v0_label,
         initial: '0',
       ),
     ],
@@ -316,44 +316,44 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'form',
-        labelKey: 'topic.geom_second_fundamental.field.form.label',
+        labelKey: I18nKeys.topic_geom_second_fundamental_field_form_label,
         initial: 'parametric',
         choices: [
           TopicChoice(
             'parametric',
-            'topic.geom_second_fundamental.form.parametric',
+            I18nKeys.topic_geom_second_fundamental_form_parametric,
           ),
-          TopicChoice('graph', 'topic.geom_second_fundamental.form.graph'),
+          TopicChoice('graph', I18nKeys.topic_geom_second_fundamental_form_graph),
         ],
       ),
       TopicField(
         'x',
-        labelKey: 'topic.geom_second_fundamental.field.x.label',
+        labelKey: I18nKeys.topic_geom_second_fundamental_field_x_label,
         initial: 'sin(u)*cos(v)',
       ),
       TopicField(
         'y',
-        labelKey: 'topic.geom_second_fundamental.field.y.label',
+        labelKey: I18nKeys.topic_geom_second_fundamental_field_y_label,
         initial: 'sin(u)*sin(v)',
       ),
       TopicField(
         'z',
-        labelKey: 'topic.geom_second_fundamental.field.z.label',
+        labelKey: I18nKeys.topic_geom_second_fundamental_field_z_label,
         initial: 'cos(u)',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.geom_second_fundamental.field.f.label',
+        labelKey: I18nKeys.topic_geom_second_fundamental_field_f_label,
         initial: 'x^2 + y^2',
       ),
       TopicField(
         'u0',
-        labelKey: 'topic.geom_second_fundamental.field.u0.label',
+        labelKey: I18nKeys.topic_geom_second_fundamental_field_u0_label,
         initial: 'pi/2',
       ),
       TopicField(
         'v0',
-        labelKey: 'topic.geom_second_fundamental.field.v0.label',
+        labelKey: I18nKeys.topic_geom_second_fundamental_field_v0_label,
         initial: '0',
       ),
     ],
@@ -369,44 +369,44 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'form',
-        labelKey: 'topic.geom_surface_curvature.field.form.label',
+        labelKey: I18nKeys.topic_geom_surface_curvature_field_form_label,
         initial: 'parametric',
         choices: [
           TopicChoice(
             'parametric',
-            'topic.geom_surface_curvature.form.parametric',
+            I18nKeys.topic_geom_surface_curvature_form_parametric,
           ),
-          TopicChoice('graph', 'topic.geom_surface_curvature.form.graph'),
+          TopicChoice('graph', I18nKeys.topic_geom_surface_curvature_form_graph),
         ],
       ),
       TopicField(
         'x',
-        labelKey: 'topic.geom_surface_curvature.field.x.label',
+        labelKey: I18nKeys.topic_geom_surface_curvature_field_x_label,
         initial: 'sin(u)*cos(v)',
       ),
       TopicField(
         'y',
-        labelKey: 'topic.geom_surface_curvature.field.y.label',
+        labelKey: I18nKeys.topic_geom_surface_curvature_field_y_label,
         initial: 'sin(u)*sin(v)',
       ),
       TopicField(
         'z',
-        labelKey: 'topic.geom_surface_curvature.field.z.label',
+        labelKey: I18nKeys.topic_geom_surface_curvature_field_z_label,
         initial: 'cos(u)',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.geom_surface_curvature.field.f.label',
+        labelKey: I18nKeys.topic_geom_surface_curvature_field_f_label,
         initial: 'x^2 + y^2',
       ),
       TopicField(
         'u0',
-        labelKey: 'topic.geom_surface_curvature.field.u0.label',
+        labelKey: I18nKeys.topic_geom_surface_curvature_field_u0_label,
         initial: 'pi/2',
       ),
       TopicField(
         'v0',
-        labelKey: 'topic.geom_surface_curvature.field.v0.label',
+        labelKey: I18nKeys.topic_geom_surface_curvature_field_v0_label,
         initial: '0',
       ),
     ],
@@ -422,49 +422,49 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'form',
-        labelKey: 'topic.geom_surface_curves.field.form.label',
+        labelKey: I18nKeys.topic_geom_surface_curves_field_form_label,
         initial: 'parametric',
         choices: [
           TopicChoice(
             'parametric',
-            'topic.geom_surface_curves.form.parametric',
+            I18nKeys.topic_geom_surface_curves_form_parametric,
           ),
-          TopicChoice('graph', 'topic.geom_surface_curves.form.graph'),
+          TopicChoice('graph', I18nKeys.topic_geom_surface_curves_form_graph),
         ],
       ),
       TopicField(
         'x',
-        labelKey: 'topic.geom_surface_curves.field.x.label',
+        labelKey: I18nKeys.topic_geom_surface_curves_field_x_label,
         initial: 'sin(u)*cos(v)',
       ),
       TopicField(
         'y',
-        labelKey: 'topic.geom_surface_curves.field.y.label',
+        labelKey: I18nKeys.topic_geom_surface_curves_field_y_label,
         initial: 'sin(u)*sin(v)',
       ),
       TopicField(
         'z',
-        labelKey: 'topic.geom_surface_curves.field.z.label',
+        labelKey: I18nKeys.topic_geom_surface_curves_field_z_label,
         initial: 'cos(u)',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.geom_surface_curves.field.f.label',
+        labelKey: I18nKeys.topic_geom_surface_curves_field_f_label,
         initial: 'x^2 + y^2',
       ),
       TopicField(
         'u0',
-        labelKey: 'topic.geom_surface_curves.field.u0.label',
+        labelKey: I18nKeys.topic_geom_surface_curves_field_u0_label,
         initial: 'pi/2',
       ),
       TopicField(
         'v0',
-        labelKey: 'topic.geom_surface_curves.field.v0.label',
+        labelKey: I18nKeys.topic_geom_surface_curves_field_v0_label,
         initial: '0',
       ),
       TopicField(
         'theta',
-        labelKey: 'topic.geom_surface_curves.field.theta.label',
+        labelKey: I18nKeys.topic_geom_surface_curves_field_theta_label,
         initial: '0',
         numeric: true,
       ),
@@ -481,41 +481,41 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'form',
-        labelKey: 'topic.geom_christoffel.field.form.label',
+        labelKey: I18nKeys.topic_geom_christoffel_field_form_label,
         initial: 'parametric',
         choices: [
-          TopicChoice('parametric', 'topic.geom_christoffel.form.parametric'),
-          TopicChoice('graph', 'topic.geom_christoffel.form.graph'),
+          TopicChoice('parametric', I18nKeys.topic_geom_christoffel_form_parametric),
+          TopicChoice('graph', I18nKeys.topic_geom_christoffel_form_graph),
         ],
       ),
       TopicField(
         'x',
-        labelKey: 'topic.geom_christoffel.field.x.label',
+        labelKey: I18nKeys.topic_geom_christoffel_field_x_label,
         initial: 'sin(u)*cos(v)',
       ),
       TopicField(
         'y',
-        labelKey: 'topic.geom_christoffel.field.y.label',
+        labelKey: I18nKeys.topic_geom_christoffel_field_y_label,
         initial: 'sin(u)*sin(v)',
       ),
       TopicField(
         'z',
-        labelKey: 'topic.geom_christoffel.field.z.label',
+        labelKey: I18nKeys.topic_geom_christoffel_field_z_label,
         initial: 'cos(u)',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.geom_christoffel.field.f.label',
+        labelKey: I18nKeys.topic_geom_christoffel_field_f_label,
         initial: 'x^2 + y^2',
       ),
       TopicField(
         'u0',
-        labelKey: 'topic.geom_christoffel.field.u0.label',
+        labelKey: I18nKeys.topic_geom_christoffel_field_u0_label,
         initial: 'pi/2',
       ),
       TopicField(
         'v0',
-        labelKey: 'topic.geom_christoffel.field.v0.label',
+        labelKey: I18nKeys.topic_geom_christoffel_field_v0_label,
         initial: '0',
       ),
     ],
@@ -531,64 +531,64 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'form',
-        labelKey: 'topic.geom_geodesics.field.form.label',
+        labelKey: I18nKeys.topic_geom_geodesics_field_form_label,
         initial: 'parametric',
         choices: [
-          TopicChoice('parametric', 'topic.geom_geodesics.form.parametric'),
-          TopicChoice('graph', 'topic.geom_geodesics.form.graph'),
+          TopicChoice('parametric', I18nKeys.topic_geom_geodesics_form_parametric),
+          TopicChoice('graph', I18nKeys.topic_geom_geodesics_form_graph),
         ],
       ),
       TopicField(
         'x',
-        labelKey: 'topic.geom_geodesics.field.x.label',
+        labelKey: I18nKeys.topic_geom_geodesics_field_x_label,
         initial: 'sin(u)*cos(v)',
       ),
       TopicField(
         'y',
-        labelKey: 'topic.geom_geodesics.field.y.label',
+        labelKey: I18nKeys.topic_geom_geodesics_field_y_label,
         initial: 'sin(u)*sin(v)',
       ),
       TopicField(
         'z',
-        labelKey: 'topic.geom_geodesics.field.z.label',
+        labelKey: I18nKeys.topic_geom_geodesics_field_z_label,
         initial: 'cos(u)',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.geom_geodesics.field.f.label',
+        labelKey: I18nKeys.topic_geom_geodesics_field_f_label,
         initial: 'x^2 + y^2',
       ),
       TopicField(
         'u0',
-        labelKey: 'topic.geom_geodesics.field.u0.label',
+        labelKey: I18nKeys.topic_geom_geodesics_field_u0_label,
         initial: 'pi/2',
       ),
       TopicField(
         'v0',
-        labelKey: 'topic.geom_geodesics.field.v0.label',
+        labelKey: I18nKeys.topic_geom_geodesics_field_v0_label,
         initial: '0',
       ),
       TopicField(
         'theta',
-        labelKey: 'topic.geom_geodesics.field.theta.label',
+        labelKey: I18nKeys.topic_geom_geodesics_field_theta_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'speed',
-        labelKey: 'topic.geom_geodesics.field.speed.label',
+        labelKey: I18nKeys.topic_geom_geodesics_field_speed_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'tmax',
-        labelKey: 'topic.geom_geodesics.field.tmax.label',
+        labelKey: I18nKeys.topic_geom_geodesics_field_tmax_label,
         initial: '3',
         numeric: true,
       ),
       TopicField(
         'steps',
-        labelKey: 'topic.geom_geodesics.field.steps.label',
+        labelKey: I18nKeys.topic_geom_geodesics_field_steps_label,
         initial: '60',
         numeric: true,
       ),
@@ -605,120 +605,120 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'case',
-        labelKey: 'topic.geom_global_surface.field.case.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_case_label,
         initial: 'gauss_bonnet',
         choices: [
           TopicChoice(
             'gauss_bonnet',
-            'topic.geom_global_surface.case.gauss_bonnet',
+            I18nKeys.topic_geom_global_surface_case_gauss_bonnet,
           ),
           TopicChoice(
             'parallel_transport',
-            'topic.geom_global_surface.case.parallel_transport',
+            I18nKeys.topic_geom_global_surface_case_parallel_transport,
           ),
           TopicChoice(
             'minimal_surface',
-            'topic.geom_global_surface.case.minimal_surface',
+            I18nKeys.topic_geom_global_surface_case_minimal_surface,
           ),
         ],
       ),
       TopicField(
         'form',
-        labelKey: 'topic.geom_global_surface.field.form.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_form_label,
         initial: 'parametric',
         choices: [
           TopicChoice(
             'parametric',
-            'topic.geom_global_surface.form.parametric',
+            I18nKeys.topic_geom_global_surface_form_parametric,
           ),
-          TopicChoice('graph', 'topic.geom_global_surface.form.graph'),
+          TopicChoice('graph', I18nKeys.topic_geom_global_surface_form_graph),
         ],
       ),
       TopicField(
         'x',
-        labelKey: 'topic.geom_global_surface.field.x.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_x_label,
         initial: 'sin(u)*cos(v)',
       ),
       TopicField(
         'y',
-        labelKey: 'topic.geom_global_surface.field.y.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_y_label,
         initial: 'sin(u)*sin(v)',
       ),
       TopicField(
         'z',
-        labelKey: 'topic.geom_global_surface.field.z.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_z_label,
         initial: 'cos(u)',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.geom_global_surface.field.f.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_f_label,
         initial: 'x^2 + y^2',
       ),
       TopicField(
         'u1',
-        labelKey: 'topic.geom_global_surface.field.u1.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_u1_label,
         initial: '0',
       ),
       TopicField(
         'u2',
-        labelKey: 'topic.geom_global_surface.field.u2.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_u2_label,
         initial: 'pi',
       ),
       TopicField(
         'v1',
-        labelKey: 'topic.geom_global_surface.field.v1.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_v1_label,
         initial: '0',
       ),
       TopicField(
         'v2',
-        labelKey: 'topic.geom_global_surface.field.v2.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_v2_label,
         initial: '2*pi',
       ),
       TopicField(
         'chi',
-        labelKey: 'topic.geom_global_surface.field.chi.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_chi_label,
         initial: '2',
         numeric: true,
       ),
       TopicField(
         'samples',
-        labelKey: 'topic.geom_global_surface.field.samples.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_samples_label,
         initial: '64',
         numeric: true,
       ),
       TopicField(
         'curve_u',
-        labelKey: 'topic.geom_global_surface.field.curve_u.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_curve_u_label,
         initial: 'pi/3',
       ),
       TopicField(
         'curve_v',
-        labelKey: 'topic.geom_global_surface.field.curve_v.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_curve_v_label,
         initial: 't',
       ),
       TopicField(
         't0',
-        labelKey: 'topic.geom_global_surface.field.t0.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_t0_label,
         initial: '0',
       ),
       TopicField(
         't1',
-        labelKey: 'topic.geom_global_surface.field.t1.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_t1_label,
         initial: '2*pi',
       ),
       TopicField(
         'vector_u',
-        labelKey: 'topic.geom_global_surface.field.vector_u.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_vector_u_label,
         initial: '0',
       ),
       TopicField(
         'vector_v',
-        labelKey: 'topic.geom_global_surface.field.vector_v.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_vector_v_label,
         initial: '1',
       ),
       TopicField(
         'steps',
-        labelKey: 'topic.geom_global_surface.field.steps.label',
+        labelKey: I18nKeys.topic_geom_global_surface_field_steps_label,
         initial: '480',
         numeric: true,
       ),
@@ -736,60 +736,60 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'case',
-        labelKey: 'topic.geom_projective_2d.field.case.label',
+        labelKey: I18nKeys.topic_geom_projective_2d_field_case_label,
         initial: 'homography',
         choices: [
-          TopicChoice('homography', 'topic.geom_projective_2d.case.homography'),
-          TopicChoice('duality', 'topic.geom_projective_2d.case.duality'),
+          TopicChoice('homography', I18nKeys.topic_geom_projective_2d_case_homography),
+          TopicChoice('duality', I18nKeys.topic_geom_projective_2d_case_duality),
         ],
       ),
       TopicField(
         'givens',
-        labelKey: 'topic.geom_projective_2d.field.givens.label',
+        labelKey: I18nKeys.topic_geom_projective_2d_field_givens_label,
         initial: 'matrix',
         choices: [
-          TopicChoice('matrix', 'topic.geom_projective_2d.givens.matrix'),
+          TopicChoice('matrix', I18nKeys.topic_geom_projective_2d_givens_matrix),
           TopicChoice(
             'correspondences',
-            'topic.geom_projective_2d.givens.correspondences',
+            I18nKeys.topic_geom_projective_2d_givens_correspondences,
           ),
         ],
       ),
       TopicField(
         'conic',
-        labelKey: 'topic.geom_projective_2d.field.conic.label',
+        labelKey: I18nKeys.topic_geom_projective_2d_field_conic_label,
         initial: '1, 0, 0; 0, 1, 0; 0, 0, -1',
         matrix: true,
       ),
       TopicField(
         'h',
-        labelKey: 'topic.geom_projective_2d.field.h.label',
+        labelKey: I18nKeys.topic_geom_projective_2d_field_h_label,
         initial: '1, 0, 0; 0, 1, 0; 1, 0, 1',
         matrix: true,
       ),
       TopicField(
         'src',
-        labelKey: 'topic.geom_projective_2d.field.src.label',
+        labelKey: I18nKeys.topic_geom_projective_2d_field_src_label,
         initial: '0,0; 1,0; 1,1; 0,1',
       ),
       TopicField(
         'dst',
-        labelKey: 'topic.geom_projective_2d.field.dst.label',
+        labelKey: I18nKeys.topic_geom_projective_2d_field_dst_label,
         initial: '0,0; 2,0; 3,2; 0,1',
       ),
       TopicField(
         'p',
-        labelKey: 'topic.geom_projective_2d.field.p.label',
+        labelKey: I18nKeys.topic_geom_projective_2d_field_p_label,
         initial: '0, 1',
       ),
       TopicField(
         'line',
-        labelKey: 'topic.geom_projective_2d.field.line.label',
+        labelKey: I18nKeys.topic_geom_projective_2d_field_line_label,
         initial: '1, 0, 0',
       ),
       TopicField(
         'points',
-        labelKey: 'topic.geom_projective_2d.field.points.label',
+        labelKey: I18nKeys.topic_geom_projective_2d_field_points_label,
         initial: '0,0; 1,0; 2,0; 4,0',
       ),
     ],
@@ -805,42 +805,42 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'case',
-        labelKey: 'topic.geom_barycentric.field.case.label',
+        labelKey: I18nKeys.topic_geom_barycentric_field_case_label,
         initial: 'point',
         choices: [
-          TopicChoice('point', 'topic.geom_barycentric.case.point'),
-          TopicChoice('weights', 'topic.geom_barycentric.case.weights'),
-          TopicChoice('trilinear', 'topic.geom_barycentric.case.trilinear'),
+          TopicChoice('point', I18nKeys.topic_geom_barycentric_case_point),
+          TopicChoice('weights', I18nKeys.topic_geom_barycentric_case_weights),
+          TopicChoice('trilinear', I18nKeys.topic_geom_barycentric_case_trilinear),
         ],
       ),
       TopicField(
         'a',
-        labelKey: 'topic.geom_barycentric.field.a.label',
+        labelKey: I18nKeys.topic_geom_barycentric_field_a_label,
         initial: '0, 0',
       ),
       TopicField(
         'b',
-        labelKey: 'topic.geom_barycentric.field.b.label',
+        labelKey: I18nKeys.topic_geom_barycentric_field_b_label,
         initial: '1, 0',
       ),
       TopicField(
         'c',
-        labelKey: 'topic.geom_barycentric.field.c.label',
+        labelKey: I18nKeys.topic_geom_barycentric_field_c_label,
         initial: '0, 1',
       ),
       TopicField(
         'p',
-        labelKey: 'topic.geom_barycentric.field.p.label',
+        labelKey: I18nKeys.topic_geom_barycentric_field_p_label,
         initial: '1/4, 1/4',
       ),
       TopicField(
         'weights',
-        labelKey: 'topic.geom_barycentric.field.weights.label',
+        labelKey: I18nKeys.topic_geom_barycentric_field_weights_label,
         initial: '1/3, 1/3, 1/3',
       ),
       TopicField(
         'tri',
-        labelKey: 'topic.geom_barycentric.field.tri.label',
+        labelKey: I18nKeys.topic_geom_barycentric_field_tri_label,
         initial: '1, 1, 1',
       ),
     ],
@@ -856,44 +856,44 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'case',
-        labelKey: 'topic.geom_resultant_elim.field.case.label',
+        labelKey: I18nKeys.topic_geom_resultant_elim_field_case_label,
         initial: 'resultant',
         choices: [
-          TopicChoice('resultant', 'topic.geom_resultant_elim.case.resultant'),
+          TopicChoice('resultant', I18nKeys.topic_geom_resultant_elim_case_resultant),
           TopicChoice(
             'implicitize',
-            'topic.geom_resultant_elim.case.implicitize',
+            I18nKeys.topic_geom_resultant_elim_case_implicitize,
           ),
         ],
       ),
       TopicField(
         'var',
-        labelKey: 'topic.geom_resultant_elim.field.var.label',
+        labelKey: I18nKeys.topic_geom_resultant_elim_field_var_label,
         initial: 'x',
       ),
       TopicField(
         'param',
-        labelKey: 'topic.geom_resultant_elim.field.param.label',
+        labelKey: I18nKeys.topic_geom_resultant_elim_field_param_label,
         initial: 't',
       ),
       TopicField(
         'x_expr',
-        labelKey: 'topic.geom_resultant_elim.field.x_expr.label',
+        labelKey: I18nKeys.topic_geom_resultant_elim_field_x_expr_label,
         initial: 't',
       ),
       TopicField(
         'y_expr',
-        labelKey: 'topic.geom_resultant_elim.field.y_expr.label',
+        labelKey: I18nKeys.topic_geom_resultant_elim_field_y_expr_label,
         initial: 't^2',
       ),
       TopicField(
         'p',
-        labelKey: 'topic.geom_resultant_elim.field.p.label',
+        labelKey: I18nKeys.topic_geom_resultant_elim_field_p_label,
         initial: 'x^2 - 1',
       ),
       TopicField(
         'q',
-        labelKey: 'topic.geom_resultant_elim.field.q.label',
+        labelKey: I18nKeys.topic_geom_resultant_elim_field_q_label,
         initial: 'x - 2',
       ),
     ],
@@ -909,12 +909,12 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'points',
-        labelKey: 'topic.geom_bezier_spline.field.points.label',
+        labelKey: I18nKeys.topic_geom_bezier_spline_field_points_label,
         initial: '0,0; 1,2; 2,2; 3,0',
       ),
       TopicField(
         't',
-        labelKey: 'topic.geom_bezier_spline.field.t.label',
+        labelKey: I18nKeys.topic_geom_bezier_spline_field_t_label,
         initial: '1/2',
       ),
       _numField('degree', ''),
@@ -938,7 +938,7 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'points',
-        labelKey: 'topic.geom_voronoi_delaunay.field.points.label',
+        labelKey: I18nKeys.topic_geom_voronoi_delaunay_field_points_label,
         initial: '0,0; 1,0; 1,1; 0,1',
       ),
     ],
@@ -954,12 +954,12 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'subject',
-        labelKey: 'topic.geom_polygon_clip.field.subject.label',
+        labelKey: I18nKeys.topic_geom_polygon_clip_field_subject_label,
         initial: '0,0; 4,0; 4,4; 0,4',
       ),
       TopicField(
         'window',
-        labelKey: 'topic.geom_polygon_clip.field.window.label',
+        labelKey: I18nKeys.topic_geom_polygon_clip_field_window_label,
         initial: '1,1; 3,1; 3,3; 1,3',
       ),
     ],
@@ -975,7 +975,7 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'points',
-        labelKey: 'topic.geom_convex_hull.field.points.label',
+        labelKey: I18nKeys.topic_geom_convex_hull_field_points_label,
         initial: '0,0; 4,0; 4,4; 0,4; 2,2',
       ),
     ],
@@ -991,21 +991,21 @@ final Map<String, TopicSpec> _geometryAnalyticCatalog = {
     fields: [
       TopicField(
         'vertices',
-        labelKey: 'topic.geom_mesh_simplify.field.vertices.label',
+        labelKey: I18nKeys.topic_geom_mesh_simplify_field_vertices_label,
         initial:
             '-1,-1,-1; 1,-1,-1; 1,1,-1; -1,1,-1; '
             '-1,-1,1; 1,-1,1; 1,1,1; -1,1,1',
       ),
       TopicField(
         'faces',
-        labelKey: 'topic.geom_mesh_simplify.field.faces.label',
+        labelKey: I18nKeys.topic_geom_mesh_simplify_field_faces_label,
         initial:
             '1,3,2; 1,4,3; 5,6,7; 5,7,8; 1,2,6; 1,6,5; '
             '4,7,3; 4,8,7; 1,5,8; 1,8,4; 2,3,7; 2,7,6',
       ),
       TopicField(
         'target',
-        labelKey: 'topic.geom_mesh_simplify.field.target.label',
+        labelKey: I18nKeys.topic_geom_mesh_simplify_field_target_label,
         initial: '8',
         numeric: true,
       ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../i18n/l10n.dart';
 import '../ui/design.dart';
 import '../ui/theme.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// The three tabs of the mobile math keyboard from the redesign plan:
 /// numbers/operators, functions/calculus and letters/matrices.
@@ -146,9 +147,9 @@ const Map<MathKeyboardTab, List<_MathKey>> _keyboardKeys =
     };
 
 String _tabLabel(MathKeyboardTab tab, L10n l10n) => switch (tab) {
-  MathKeyboardTab.ops => l10n.t('ui.keyboard_ops'),
-  MathKeyboardTab.calc => l10n.t('ui.keyboard_calc'),
-  MathKeyboardTab.abc => l10n.t('ui.keyboard_abc'),
+  MathKeyboardTab.ops => l10n.t(I18nKeys.ui_keyboard_ops),
+  MathKeyboardTab.calc => l10n.t(I18nKeys.ui_keyboard_calc),
+  MathKeyboardTab.abc => l10n.t(I18nKeys.ui_keyboard_abc),
 };
 
 class _MathKeyboardState extends State<MathKeyboard> {
@@ -236,7 +237,7 @@ class _MathKeyboardState extends State<MathKeyboard> {
                     _IconKeyboardKey(
                       key: const ValueKey('math-keyboard-dismiss'),
                       icon: Icons.keyboard_hide_rounded,
-                      tooltip: widget.l10n.t('ui.keyboard_dismiss'),
+                      tooltip: widget.l10n.t(I18nKeys.ui_keyboard_dismiss),
                       onTap: widget.onDismiss,
                     ),
                   ],
@@ -246,24 +247,24 @@ class _MathKeyboardState extends State<MathKeyboard> {
                 children: [
                   _IconKeyboardKey(
                     icon: Icons.keyboard_alt_outlined,
-                    tooltip: widget.l10n.t('ui.keyboard_switch_system'),
+                    tooltip: widget.l10n.t(I18nKeys.ui_keyboard_switch_system),
                     onTap: widget.onToggleSystemKeyboard,
                     key: const ValueKey('math-keyboard-system'),
                   ),
                   const Spacer(),
                   _IconKeyboardKey(
                     icon: Icons.backspace_outlined,
-                    tooltip: widget.l10n.t('ui.keyboard_backspace'),
+                    tooltip: widget.l10n.t(I18nKeys.ui_keyboard_backspace),
                     onTap: widget.onBackspace,
                   ),
                   _IconKeyboardKey(
                     icon: Icons.keyboard_arrow_left_rounded,
-                    tooltip: widget.l10n.t('ui.keyboard_left'),
+                    tooltip: widget.l10n.t(I18nKeys.ui_keyboard_left),
                     onTap: widget.onMoveLeft,
                   ),
                   _IconKeyboardKey(
                     icon: Icons.keyboard_arrow_right_rounded,
-                    tooltip: widget.l10n.t('ui.keyboard_right'),
+                    tooltip: widget.l10n.t(I18nKeys.ui_keyboard_right),
                     onTap: widget.onMoveRight,
                   ),
                 ],

@@ -9,6 +9,7 @@ import '../../../features/scanner/flow/scan_button.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Domain and range of a real function, estimated by the native scan and
 /// illustrated with a curve, domain bands and range bands on the same axes.
@@ -86,13 +87,13 @@ class _DomainRangePageState extends State<DomainRangePage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     final text = _input.text.trim();
     if (text.isEmpty) {
-      setState(() => _error = l.t('ui.enter_a_function'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_a_function));
       return;
     }
     final xmin = double.tryParse(_xmin.text.trim().replaceAll('−', '-'));
@@ -100,7 +101,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
     if (xmin == null || xmax == null || !(xmin < xmax)) {
       setState(
         () =>
-            _error = l.t('ui.the_sampling_window_needs_two_numbers_with_the_l'),
+            _error = l.t(I18nKeys.ui_the_sampling_window_needs_two_numbers_with_the_l),
       );
       return;
     }
@@ -126,7 +127,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
           _windowVariable = variable;
         }
         if (!r.ok) {
-          _error = r.error.isEmpty ? l.t('ui.the_scan_failed') : r.error;
+          _error = r.error.isEmpty ? l.t(I18nKeys.ui_the_scan_failed) : r.error;
         }
       });
       revealWidget(_resultKey);
@@ -144,17 +145,17 @@ class _DomainRangePageState extends State<DomainRangePage> {
   String _kindLabel(String kind, L10n l) {
     switch (kind) {
       case 'rational':
-        return l.t('ui.rational');
+        return l.t(I18nKeys.ui_rational);
       case 'root':
-        return l.t('ui.radical');
+        return l.t(I18nKeys.ui_radical);
       case 'logarithm':
-        return l.t('ui.logarithmic');
+        return l.t(I18nKeys.ui_logarithmic);
       case 'trigonometric':
-        return l.t('ui.trigonometric');
+        return l.t(I18nKeys.ui_trigonometric);
       case 'mixed':
-        return l.t('ui.mixed');
+        return l.t(I18nKeys.ui_mixed);
       default:
-        return l.t('ui.polynomial');
+        return l.t(I18nKeys.ui_polynomial);
     }
   }
 
@@ -173,9 +174,9 @@ class _DomainRangePageState extends State<DomainRangePage> {
               PageTitle(
                 tone: c.info,
                 icon: Icons.explore_rounded,
-                title: l.t('ui.domain_range'),
+                title: l.t(I18nKeys.ui_domain_range),
                 subtitle: l.t(
-                  'ui.find_where_a_function_lives_and_which_values_it',
+                  I18nKeys.ui_find_where_a_function_lives_and_which_values_it,
                 ),
               ),
               const SizedBox(height: 18),
@@ -190,7 +191,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
                   height: 1.5,
                 ),
                 decoration: InputDecoration(
-                  hintText: l.t('ui.e_g_1_x_2_1'),
+                  hintText: l.t(I18nKeys.ui_e_g_1_x_2_1),
                   prefixIcon: Icon(
                     Icons.functions_rounded,
                     size: 20,
@@ -214,7 +215,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
                         fontSize: OdeType.body,
                       ),
                       decoration: InputDecoration(
-                        labelText: l.t('ui.variable'),
+                        labelText: l.t(I18nKeys.ui_variable),
                         isDense: true,
                       ),
                     ),
@@ -230,7 +231,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
                         fontSize: OdeType.body,
                       ),
                       decoration: InputDecoration(
-                        labelText: l.t('ui.window_from'),
+                        labelText: l.t(I18nKeys.ui_window_from),
                         isDense: true,
                       ),
                     ),
@@ -246,7 +247,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
                         fontSize: OdeType.body,
                       ),
                       decoration: InputDecoration(
-                        labelText: l.t('ui.window_to'),
+                        labelText: l.t(I18nKeys.ui_window_to),
                         isDense: true,
                       ),
                       onSubmitted: (_) => _compute(),
@@ -256,7 +257,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
               ),
               const SizedBox(height: 14),
               ExampleList(
-                label: l.t('ui.examples'),
+                label: l.t(I18nKeys.ui_examples),
                 entries: [
                   for (final ex in _examples)
                     ExampleEntry(ex.$1, () {
@@ -281,7 +282,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
                       )
                     : const Icon(Icons.explore_rounded, size: 19),
                 label: Text(
-                  _busy ? l.t('ui.scanning') : l.t('ui.find_domain_and_range'),
+                  _busy ? l.t(I18nKeys.ui_scanning) : l.t(I18nKeys.ui_find_domain_and_range),
                 ),
               ),
             ],
@@ -320,7 +321,7 @@ class _DomainRangePageState extends State<DomainRangePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       SectionLabel(
-                        l.t('ui.one_picture_two_sets'),
+                        l.t(I18nKeys.ui_one_picture_two_sets),
                         icon: Icons.insights_rounded,
                         trailing: TypeBadge(
                           _kindLabel(result.kind, l),
@@ -386,21 +387,21 @@ class _DomainRangePageState extends State<DomainRangePage> {
                   builder: (context, constraints) {
                     final wide = constraints.maxWidth >= 620;
                     final domainCard = _SetCard(
-                      title: l.t('ui.domain'),
-                      subtitle: l.t('ui.allowed_inputs_on_the_x_axis'),
+                      title: l.t(I18nKeys.ui_domain),
+                      subtitle: l.t(I18nKeys.ui_allowed_inputs_on_the_x_axis),
                       value: intervalsText(result.domain),
                       tone: c.accent,
                       icon: Icons.swap_horiz_rounded,
                       details: [
                         if (result.holes.isNotEmpty)
-                          l.t('ui.punctures_at', {
+                          l.t(I18nKeys.ui_punctures_at, {
                             'points': puncturedText(
                               result.holes,
                               emptySymbol: '·',
                             ),
                           }),
                         if (result.asymptotes.isNotEmpty)
-                          l.t('ui.vertical_asymptotes_at', {
+                          l.t(I18nKeys.ui_vertical_asymptotes_at, {
                             'points': puncturedText(
                               result.asymptotes,
                               emptySymbol: '·',
@@ -409,13 +410,13 @@ class _DomainRangePageState extends State<DomainRangePage> {
                       ],
                     );
                     final rangeCard = _SetCard(
-                      title: l.t('ui.range'),
-                      subtitle: l.t('ui.produced_outputs_on_the_y_axis'),
+                      title: l.t(I18nKeys.ui_range),
+                      subtitle: l.t(I18nKeys.ui_produced_outputs_on_the_y_axis),
                       value: intervalsText(result.range),
                       tone: c.accentAlt,
                       icon: Icons.swap_vert_rounded,
                       details: [
-                        l.t('ui.numeric_estimate_samples', {
+                        l.t(I18nKeys.ui_numeric_estimate_samples, {
                           'n': result.xs.length,
                         }),
                       ],
@@ -462,11 +463,11 @@ class _BandLegend extends StatelessWidget {
       spacing: 16,
       runSpacing: 8,
       children: [
-        _LegendDot(color: c.accent, label: l10n.t('ui.domain_band_x')),
-        _LegendDot(color: c.accentAlt, label: l10n.t('ui.range_band_y')),
+        _LegendDot(color: c.accent, label: l10n.t(I18nKeys.ui_domain_band_x)),
+        _LegendDot(color: c.accentAlt, label: l10n.t(I18nKeys.ui_range_band_y)),
         _LegendDot(
           color: c.warning,
-          label: l10n.t('ui.asymptote'),
+          label: l10n.t(I18nKeys.ui_asymptote),
           outlined: true,
         ),
       ],

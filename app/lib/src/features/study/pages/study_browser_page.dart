@@ -6,6 +6,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/theme.dart';
 import '../study_site.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// The hosted study library inside the app.
 ///
@@ -231,7 +232,7 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
       appBar: AppBar(
         toolbarHeight: 48,
         leading: IconButton(
-          tooltip: l.t('ui.back'),
+          tooltip: l.t(I18nKeys.ui_back),
           onPressed: _goBack,
           icon: const Icon(Icons.arrow_back_rounded),
         ),
@@ -240,8 +241,8 @@ class _StudyBrowserPageState extends State<StudyBrowserPage> {
           ? _Unavailable(
               l10n: l,
               messageKey: _error == 'webview-unavailable'
-                  ? 'ui.study_unavailable'
-                  : 'ui.study_site_failed',
+                  ? I18nKeys.ui_study_unavailable
+                  : I18nKeys.ui_study_site_failed,
               onOpenExternally: _openExternally,
             )
           : _controller == null
@@ -283,7 +284,7 @@ class _Unavailable extends StatelessWidget {
             FilledButton.icon(
               onPressed: onOpenExternally,
               icon: const Icon(Icons.open_in_new_rounded),
-              label: Text(l10n.t('ui.study_open_external')),
+              label: Text(l10n.t(I18nKeys.ui_study_open_external)),
             ),
           ],
         ),

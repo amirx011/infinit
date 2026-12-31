@@ -298,7 +298,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       if (spoken.isNotEmpty) {
         SemanticsService.sendAnnouncement(
           View.of(context),
-          l.t('scan.semantics.recognized', {'expression': spoken}),
+          l.t(I18nKeys.scan_semantics_recognized, {'expression': spoken}),
           Directionality.of(context),
         );
       }
@@ -306,7 +306,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       if (!mounted || request != _request || revision != _revision) return;
       setState(() {
         _recognizing = false;
-        _recognizeError = l.t('scan.board_unreadable');
+        _recognizeError = l.t(I18nKeys.scan_board_unreadable);
       });
     }
   }
@@ -628,16 +628,16 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
     final clear = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(l.t('scan.board_clear')),
-        content: Text(l.t('scan.board_clear_confirm')),
+        title: Text(l.t(I18nKeys.scan_board_clear)),
+        content: Text(l.t(I18nKeys.scan_board_clear_confirm)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l.t('ui.cancel')),
+            child: Text(l.t(I18nKeys.ui_cancel)),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l.t('ui.clear')),
+            child: Text(l.t(I18nKeys.ui_clear)),
           ),
         ],
       ),
@@ -676,15 +676,15 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       color: context.colors.muted,
     );
     final label = Text(
-      l.t('scan.board.resumed'),
+      l.t(I18nKeys.scan_board_resumed),
       style: Theme.of(context).textTheme.bodySmall,
     );
     final clear = TextButton(
       onPressed: _confirmClear,
-      child: Text(l.t('scan.board_clear')),
+      child: Text(l.t(I18nKeys.scan_board_clear)),
     );
     final close = IconButton(
-      tooltip: l.t('ui.close'),
+      tooltip: l.t(I18nKeys.ui_close),
       visualDensity: VisualDensity.compact,
       onPressed: () => setState(() => _resumeBanner = false),
       icon: const Icon(Icons.close_rounded, size: 18),
@@ -732,7 +732,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
           ),
           const SizedBox(width: 10),
           Text(
-            l.t('scan.processing'),
+            l.t(I18nKeys.scan_processing),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -752,7 +752,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
           ),
           TextButton(
             onPressed: _recognize,
-            child: Text(l.t('scan.action.recognize')),
+            child: Text(l.t(I18nKeys.scan_action_recognize)),
           ),
         ],
       );
@@ -762,7 +762,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
       return Align(
         alignment: AlignmentDirectional.centerStart,
         child: Text(
-          l.t('scan.board.empty_reading'),
+          l.t(I18nKeys.scan_board_empty_reading),
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: c.muted),
         ),
@@ -784,7 +784,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
             onErrorFallback: (_) => Text(
               (_result?.expression.isNotEmpty ?? false)
                   ? _result!.expression
-                  : l.t('scan.board_unreadable'),
+                  : l.t(I18nKeys.scan_board_unreadable),
               textDirection: TextDirection.ltr,
               style: TextStyle(fontSize: OdeType.title, color: c.text),
             ),
@@ -804,21 +804,21 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
         // to a bare ellipsis. The semantic label is unchanged.
         title: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.3,
-          child: Text(l.t('scan.handwrite')),
+          child: Text(l.t(I18nKeys.scan_handwrite)),
         ),
         actions: [
           IconButton(
-            tooltip: l.t('scan.board_undo'),
+            tooltip: l.t(I18nKeys.scan_board_undo),
             icon: const Icon(Icons.undo_rounded),
             onPressed: _undoStroke,
           ),
           IconButton(
-            tooltip: l.t('scan.board_redo'),
+            tooltip: l.t(I18nKeys.scan_board_redo),
             icon: const Icon(Icons.redo_rounded),
             onPressed: _redoStroke,
           ),
           IconButton(
-            tooltip: _eraser ? l.t('scan.board_pen') : l.t('scan.board_eraser'),
+            tooltip: _eraser ? l.t(I18nKeys.scan_board_pen) : l.t(I18nKeys.scan_board_eraser),
             isSelected: _eraser,
             icon: Icon(
               _eraser ? Icons.cleaning_services_rounded : Icons.edit_rounded,
@@ -826,7 +826,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
             onPressed: () => setState(() => _eraser = !_eraser),
           ),
           PopupMenuButton<String>(
-            tooltip: l.t('scan.board.more'),
+            tooltip: l.t(I18nKeys.scan_board_more),
             icon: const Icon(Icons.more_vert_rounded),
             onSelected: (value) {
               if (value == 'guides') {
@@ -839,11 +839,11 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
               CheckedPopupMenuItem<String>(
                 value: 'guides',
                 checked: _guideLines,
-                child: Text(l.t('scan.board.guides')),
+                child: Text(l.t(I18nKeys.scan_board_guides)),
               ),
               PopupMenuItem<String>(
                 value: 'clear',
-                child: Text(l.t('scan.board_clear')),
+                child: Text(l.t(I18nKeys.scan_board_clear)),
               ),
             ],
           ),
@@ -998,7 +998,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                           child: Text(
-                            l.t('scan.board_hint'),
+                            l.t(I18nKeys.scan_board_hint),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ),
@@ -1006,7 +1006,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                             child: Text(
-                              l.t('ui.scanner_unavailable', {
+                              l.t(I18nKeys.ui_scanner_unavailable, {
                                 'error': _scannerError!,
                               }),
                               style: Theme.of(context).textTheme.bodySmall
@@ -1079,7 +1079,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                               Expanded(
                                 child: OutlinedButton(
                                   onPressed: () => Navigator.of(context).pop(),
-                                  child: Text(l.t('ui.cancel')),
+                                  child: Text(l.t(I18nKeys.ui_cancel)),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -1114,7 +1114,7 @@ class _HandwritingBoardPageState extends State<HandwritingBoardPage> {
                                     Icons.arrow_forward_rounded,
                                     size: 18,
                                   ),
-                                  label: Text(l.t('scan.board_use')),
+                                  label: Text(l.t(I18nKeys.scan_board_use)),
                                 ),
                               ),
                             ],

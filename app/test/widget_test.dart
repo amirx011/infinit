@@ -920,7 +920,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(
-      find.text('3 critical point(s) were found in the given box.'),
+      find.text('3 critical points were found in the given box.'),
       findsOneWidget,
     );
     await _selectResultTab(tester, 'Verification');

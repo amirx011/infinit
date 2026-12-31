@@ -1,6 +1,7 @@
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/models/models.dart';
 import 'tool_links.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// The computation attached to an article.  Most sections hand the worked
 /// example to the shared equation solver; the conceptual sections get a small
@@ -77,7 +78,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 98,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y' = y*(2-y)"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y' = y*(2-y)"),
     ],
     input: "y' = y*(2-y)",
     tool: CurriculumTool.directionField,
@@ -91,7 +92,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 66,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y'' + 3*y' + 2*y = e^x"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y'' + 3*y' + 2*y = e^x"),
     ],
     input: "y'' + 3*y' + 2*y = e^x",
     tool: CurriculumTool.classification,
@@ -109,7 +110,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 99,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y' + y/x = x^2"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y' + y/x = x^2"),
     ],
     input: "y' + y/x = x^2",
     tool: CurriculumTool.solver,
@@ -127,7 +128,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 100,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y' = 4*x*y/(x^2+1)"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y' = 4*x*y/(x^2+1)"),
     ],
     input: "y' = 4*x*y/(x^2+1)",
     tool: CurriculumTool.solver,
@@ -145,7 +146,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 101,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "(2*x+y) + (x+2*y)*y' = 0"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "(2*x+y) + (x+2*y)*y' = 0"),
     ],
     input: "(2*x+y) + (x+2*y)*y' = 0",
     tool: CurriculumTool.solver,
@@ -163,7 +164,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 102,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y' = (x^2+y^2)/(x*y)"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y' = (x^2+y^2)/(x*y)"),
     ],
     input: "y' = (x^2+y^2)/(x*y)",
     tool: CurriculumTool.solver,
@@ -181,7 +182,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 103,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y' = y + y^2"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y' = y + y^2"),
     ],
     input: "y' = y + y^2",
     tool: CurriculumTool.solver,
@@ -199,7 +200,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 67,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y' = y^2"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y' = y^2"),
     ],
     input: "y^2",
     tool: CurriculumTool.existence,
@@ -233,7 +234,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 104,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y'' - 3*y' + 2*y = 0"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y'' - 3*y' + 2*y = 0"),
     ],
     input: "y'' - 3*y' + 2*y = 0",
     tool: CurriculumTool.solver,
@@ -251,8 +252,8 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 105,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y'' + y = 0"),
-      ToolLink(labelKey: 'topic.damped_oscillation.title', page: 51),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y'' + y = 0"),
+      ToolLink(labelKey: I18nKeys.topic_damped_oscillation_title, page: 51),
     ],
     input: "y'' + y = 0",
     tool: CurriculumTool.solver,
@@ -270,7 +271,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 106,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y'' + 4*y' + 4*y = 0"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y'' + 4*y' + 4*y = 0"),
     ],
     input: "y'' + 4*y' + 4*y = 0",
     tool: CurriculumTool.solver,
@@ -288,7 +289,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 107,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y'' - 3*y' + 2*y = e^x"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y'' - 3*y' + 2*y = e^x"),
     ],
     input: "y'' - 3*y' + 2*y = e^x",
     tool: CurriculumTool.solver,
@@ -306,7 +307,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 108,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y'' + y = sec(x)"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y'' + y = sec(x)"),
     ],
     input: "y'' + y = sec(x)",
     tool: CurriculumTool.solver,
@@ -324,8 +325,8 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 69,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y'' + 9*y = 5*cos(2*x)"),
-      ToolLink(labelKey: 'topic.spring_mass.title', page: 50),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y'' + 9*y = 5*cos(2*x)"),
+      ToolLink(labelKey: I18nKeys.topic_spring_mass_title, page: 50),
     ],
     input: "y'' + 9*y = 5*cos(2*x)",
     tool: CurriculumTool.solver,
@@ -343,7 +344,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 70,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y''' - y = 0"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y''' - y = 0"),
     ],
     input: "y''' - y = 0",
     tool: CurriculumTool.solver,
@@ -361,7 +362,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 109,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y''' - 3*y'' + 3*y' - y = 0"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y''' - 3*y'' + 3*y' - y = 0"),
     ],
     input: "y''' - 3*y'' + 3*y' - y = 0",
     tool: CurriculumTool.solver,
@@ -379,7 +380,7 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 110,
     links: [
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y''' - y'' = e^x"),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y''' - y'' = e^x"),
     ],
     input: "y''' - y'' = e^x",
     tool: CurriculumTool.solver,
@@ -397,8 +398,8 @@ final kCurriculumArticles = <CurriculumArticle>[
   CurriculumArticle(
     index: 71,
     links: [
-      ToolLink(labelKey: 'ui.wronskian', page: 3),
-      ToolLink(labelKey: 'ui.solve_an_equation', page: 2, seed: "y''' - y' = 1"),
+      ToolLink(labelKey: I18nKeys.ui_wronskian, page: 3),
+      ToolLink(labelKey: I18nKeys.ui_solve_an_equation, page: 2, seed: "y''' - y' = 1"),
     ],
     input: "y''' - y' = 1",
     tool: CurriculumTool.solver,

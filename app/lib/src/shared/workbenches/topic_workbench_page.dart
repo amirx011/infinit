@@ -20,6 +20,7 @@ import '../ui/theme.dart';
 import '../catalog/topic_catalog.dart';
 import '../ux/two_pane.dart';
 import '../widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class TopicWorkbenchPage extends StatefulWidget {
   const TopicWorkbenchPage({
@@ -163,7 +164,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
@@ -192,7 +193,7 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
           final value = parseScalar(text);
           if (value == null) {
             setState(() {
-              _error = l.t('ui.field_must_be_a_number', {
+              _error = l.t(I18nKeys.ui_field_must_be_a_number, {
                 'field': l.t(field.labelKey),
               });
               _result = null;
@@ -673,8 +674,8 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
                     : const Icon(Icons.play_arrow_rounded, size: 19),
                 label: Text(
                   _busy
-                      ? l.t('ui.computing')
-                      : l.t('ui.show_the_answer_and_steps'),
+                      ? l.t(I18nKeys.ui_computing)
+                      : l.t(I18nKeys.ui_show_the_answer_and_steps),
                 ),
               ),
             ],
@@ -689,8 +690,8 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
         if (r == null && _error == null)
           EmptyState(
             icon: spec.icon,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),
@@ -755,7 +756,7 @@ Widget? _curvatureProfile(
     xmin: isX ? -3 : -2 * math.pi,
     xmax: isX ? 3 : 2 * math.pi,
     variable: variable,
-    title: l.t('ui.geometry.curvature_profile'),
+    title: l.t(I18nKeys.ui_geometry_curvature_profile),
     height: 260,
   );
 }

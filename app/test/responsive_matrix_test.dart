@@ -11,10 +11,11 @@ import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/ui/breakpoints.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
+import 'support/locale_manifest.dart';
 
 /// Responsive regression matrix: the responsive shell, fluid grids, theme
 /// switching and RTL/LTR behaviour across explicit viewport sizes.
-const _locales = ['en', 'fa', 'de', 'es', 'fr', 'ru'];
+final _locales = shippingLocaleCodes();
 
 double _luminance(Color color) {
   double channel(double c) {

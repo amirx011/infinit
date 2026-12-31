@@ -8,6 +8,7 @@ import '../../engine/native_engine.dart';
 import '../ui/theme.dart';
 import '../widgets/widgets.dart';
 import '../ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Rewrites Persian and Arabic-Indic digits (and the Arabic decimal
 /// separator) to the ASCII forms the kernel parser reads.
@@ -50,16 +51,16 @@ String? mathInputProblem(String text, L10n l10n) {
           ? '['
           : '{';
       if (open.isEmpty || open.removeLast() != expected) {
-        return l10n.t('ui.input_problem_extra');
+        return l10n.t(I18nKeys.ui_input_problem_extra);
       }
     }
   }
-  if (open.isNotEmpty) return l10n.t('ui.input_problem_unclosed');
+  if (open.isNotEmpty) return l10n.t(I18nKeys.ui_input_problem_unclosed);
   if (RegExp(r'[+\-*/^=,(]$').hasMatch(value)) {
-    return l10n.t('ui.input_problem_trailing');
+    return l10n.t(I18nKeys.ui_input_problem_trailing);
   }
   if (RegExp(r'(?<!\d)\.(?!\d)').hasMatch(value)) {
-    return l10n.t('ui.input_problem_decimal');
+    return l10n.t(I18nKeys.ui_input_problem_decimal);
   }
   return null;
 }
@@ -191,11 +192,11 @@ const Map<_KeyTab, List<_Symbol>> _keys = <_KeyTab, List<_Symbol>>{
 };
 
 String _tabLabel(_KeyTab tab, L10n l10n) => switch (tab) {
-  _KeyTab.numbers => l10n.t('ui.keypad_numbers'),
-  _KeyTab.functions => l10n.t('ui.keypad_functions'),
-  _KeyTab.calculus => l10n.t('ui.keypad_calculus'),
-  _KeyTab.symbols => l10n.t('ui.keypad_symbols'),
-  _KeyTab.letters => l10n.t('ui.keypad_letters'),
+  _KeyTab.numbers => l10n.t(I18nKeys.ui_keypad_numbers),
+  _KeyTab.functions => l10n.t(I18nKeys.ui_keypad_functions),
+  _KeyTab.calculus => l10n.t(I18nKeys.ui_keypad_calculus),
+  _KeyTab.symbols => l10n.t(I18nKeys.ui_keypad_symbols),
+  _KeyTab.letters => l10n.t(I18nKeys.ui_keypad_letters),
 };
 
 /// The shared expression input: monospace text, a math palette, a live
@@ -458,8 +459,8 @@ class _MathInputFieldState extends State<MathInputField> {
                     Flexible(child: widget.trailing!),
                   IconButton(
                     tooltip: _showPalette
-                        ? l.t('ui.hide_keypad')
-                        : l.t('ui.show_keypad'),
+                        ? l.t(I18nKeys.ui_hide_keypad)
+                        : l.t(I18nKeys.ui_show_keypad),
                     visualDensity: VisualDensity.compact,
                     icon: Icon(
                       Icons.functions_rounded,
@@ -515,7 +516,7 @@ class _MathInputFieldState extends State<MathInputField> {
           Row(
             children: [
               Text(
-                l.t('ui.preview'),
+                l.t(I18nKeys.ui_preview),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   fontSize: OdeType.micro,
                   letterSpacing: 0.2,
@@ -525,7 +526,7 @@ class _MathInputFieldState extends State<MathInputField> {
               const Spacer(),
               if (!hasPreview && _previewText == text)
                 Text(
-                  l.t('ui.preview_unavailable'),
+                  l.t(I18nKeys.ui_preview_unavailable),
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(fontSize: OdeType.micro, color: c.muted),
                 ),

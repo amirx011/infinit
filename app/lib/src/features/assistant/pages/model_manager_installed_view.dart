@@ -44,11 +44,11 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _l.t('assistant.import.title'),
+                _l.t(I18nKeys.assistant_import_title),
                 style: theme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: OdeSpace.xs),
-              Text(_l.t('assistant.import.subtitle'), style: theme.bodySmall),
+              Text(_l.t(I18nKeys.assistant_import_subtitle), style: theme.bodySmall),
               const SizedBox(height: OdeSpace.md),
               Wrap(
                 spacing: OdeSpace.sm,
@@ -61,7 +61,7 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
                           ? null
                           : () => _importFile(copy: true),
                       icon: const Icon(Icons.upload_file_rounded, size: 18),
-                      label: Text(_l.t('assistant.import.import')),
+                      label: Text(_l.t(I18nKeys.assistant_import_import)),
                     )
                   else ...[
                     FilledButton.icon(
@@ -70,7 +70,7 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
                           ? null
                           : () => _importFile(copy: false),
                       icon: const Icon(Icons.link_rounded, size: 18),
-                      label: Text(_l.t('assistant.import.link')),
+                      label: Text(_l.t(I18nKeys.assistant_import_link)),
                     ),
                     OutlinedButton.icon(
                       key: const ValueKey('import-copy'),
@@ -78,7 +78,7 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
                           ? null
                           : () => _importFile(copy: true),
                       icon: const Icon(Icons.file_copy_outlined, size: 18),
-                      label: Text(_l.t('assistant.import.copy')),
+                      label: Text(_l.t(I18nKeys.assistant_import_copy)),
                     ),
                   ],
                 ],
@@ -91,7 +91,7 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 const SizedBox(height: OdeSpace.xs),
-                Text(_l.t('assistant.import.copying'), style: theme.bodySmall),
+                Text(_l.t(I18nKeys.assistant_import_copying), style: theme.bodySmall),
               ],
               if (_importError != null) _errorRow(context, _importError!),
             ],
@@ -108,7 +108,7 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
                 const SizedBox(width: OdeSpace.md),
                 Expanded(
                   child: Text(
-                    _l.t('assistant.models.none_installed_import'),
+                    _l.t(I18nKeys.assistant_models_none_installed_import),
                     style: theme.bodySmall,
                   ),
                 ),
@@ -126,9 +126,9 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
 
   @override
   String _sourceKey(ModelRegistryEntry entry) => switch (entry.source) {
-    ModelSource.catalog => 'assistant.models.source_catalog',
-    ModelSource.huggingFace => 'assistant.models.source_hf',
-    _ => 'assistant.models.source_local',
+    ModelSource.catalog => I18nKeys.assistant_models_source_catalog,
+    ModelSource.huggingFace => I18nKeys.assistant_models_source_hf,
+    _ => I18nKeys.assistant_models_source_local,
   };
 
   @override
@@ -207,7 +207,7 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
                     size: 18,
                     color: c.success,
                   ),
-                  label: Text(_l.t('assistant.models.active')),
+                  label: Text(_l.t(I18nKeys.assistant_models_active)),
                 ),
             ],
           ),
@@ -252,7 +252,7 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
                 ),
               if (missing)
                 TypeBadge(
-                  _l.t('assistant.models.missing_file'),
+                  _l.t(I18nKeys.assistant_models_missing_file),
                   tone: c.warning,
                   icon: Icons.broken_image_outlined,
                 ),
@@ -262,7 +262,7 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
             const SizedBox(height: OdeSpace.md),
             _ModelProgressPanel(
               fraction: fraction,
-              label: _l.t('assistant.import.copying'),
+              label: _l.t(I18nKeys.assistant_import_copying),
             ),
           ],
           if (error != null) _errorRow(context, error),
@@ -278,26 +278,26 @@ mixin _ModelManagerInstalledView on _ModelManagerStateBase {
                   key: ValueKey('relocate-${entry.id}'),
                   onPressed: busy ? null : () => _relocateEntry(entry),
                   icon: const Icon(Icons.folder_open_rounded, size: 18),
-                  label: Text(_l.t('assistant.models.relocate')),
+                  label: Text(_l.t(I18nKeys.assistant_models_relocate)),
                 ),
               if (!missing && !active)
                 FilledButton.icon(
                   key: ValueKey('installed-use-${entry.id}'),
                   onPressed: busy ? null : () => _activateEntry(entry),
                   icon: const Icon(Icons.offline_bolt_outlined, size: 18),
-                  label: Text(_l.t('assistant.models.use')),
+                  label: Text(_l.t(I18nKeys.assistant_models_use)),
                 ),
               OutlinedButton.icon(
                 key: ValueKey('model-settings-${entry.id}'),
                 onPressed: busy ? null : () => _openEntrySettings(entry),
                 icon: const Icon(Icons.tune_rounded, size: 18),
-                label: Text(_l.t('assistant.models.settings')),
+                label: Text(_l.t(I18nKeys.assistant_models_settings)),
               ),
               OutlinedButton.icon(
                 key: ValueKey('installed-delete-${entry.id}'),
                 onPressed: busy ? null : () => _deleteEntry(entry),
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                label: Text(_l.t('assistant.models.delete')),
+                label: Text(_l.t(I18nKeys.assistant_models_delete)),
               ),
             ],
           ),

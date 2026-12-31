@@ -22,7 +22,7 @@ class SolveStatusBar extends StatelessWidget {
         return Center(
           child: Semantics(
             liveRegion: true,
-            label: l10n.t('ui.solving'),
+            label: l10n.t(I18nKeys.ui_solving),
             child: Material(
               elevation: 6,
               borderRadius: BorderRadius.circular(OdeRadius.pill),
@@ -52,7 +52,7 @@ class SolveStatusBar extends StatelessWidget {
                     const SizedBox(width: OdeSpace.md),
                     Flexible(
                       child: Text(
-                        l10n.t('ui.solving'),
+                        l10n.t(I18nKeys.ui_solving),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -64,7 +64,7 @@ class SolveStatusBar extends StatelessWidget {
                     const SizedBox(width: OdeSpace.xs),
                     TextButton(
                       onPressed: NativeEngine.cancelAll,
-                      child: Text(l10n.t('ui.cancel')),
+                      child: Text(l10n.t(I18nKeys.ui_cancel)),
                     ),
                   ],
                 ),

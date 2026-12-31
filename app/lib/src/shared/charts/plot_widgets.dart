@@ -123,7 +123,7 @@ class _CurvePlotState extends State<CurvePlot> {
         if (!result.ok) {
           _sample = null;
           _error = result.error.isEmpty
-              ? widget.l10n.t('ui.could_not_sample_the_function')
+              ? widget.l10n.t(I18nKeys.ui_could_not_sample_the_function)
               : widget.l10n.t(result.error);
         } else {
           _sample = result;
@@ -361,7 +361,7 @@ class _FieldPlotState extends State<FieldPlot> {
           _field = null;
           _extraSamples = const [];
           _error = result.error.isEmpty
-              ? widget.l10n.t('ui.could_not_build_the_direction_field')
+              ? widget.l10n.t(I18nKeys.ui_could_not_build_the_direction_field)
               : widget.l10n.t(result.error);
         });
         return;
@@ -437,7 +437,7 @@ class _FieldPlotState extends State<FieldPlot> {
       final color = palette[i % palette.length];
       // The point is a numeric run inside a translated sentence: isolate it
       // so an RTL paragraph cannot move the minus sign after the digits.
-      final label = l.t('ui.solution_through', {
+      final label = l.t(I18nKeys.ui_solution_through, {
         'point': '\u2066(${_short(curve.icX)}, ${_short(curve.icY)})\u2069',
       });
       series.add(
@@ -736,7 +736,7 @@ class _MultiCurvePlotState extends State<MultiCurvePlot> {
         if (!mounted || generation != _generation) return;
         if (!r.ok) {
           failure ??= r.error.isEmpty
-              ? widget.l10n.t('ui.could_not_sample_the_function')
+              ? widget.l10n.t(I18nKeys.ui_could_not_sample_the_function)
               : widget.l10n.t(r.error);
           out.add(null);
         } else {
@@ -748,7 +748,7 @@ class _MultiCurvePlotState extends State<MultiCurvePlot> {
           out.add(null);
           continue;
         }
-        failure ??= widget.l10n.t('ui.plot_error');
+        failure ??= widget.l10n.t(I18nKeys.ui_plot_error);
         out.add(null);
       }
     }
@@ -926,7 +926,7 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
       setState(() {
         _busy = false;
         _error = widget.l10n.t(
-          'ui.the_native_engine_is_not_loaded_so_the_solution',
+          I18nKeys.ui_the_native_engine_is_not_loaded_so_the_solution,
         );
       });
       return;
@@ -952,7 +952,7 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
             ? null
             : (result.error.isEmpty
                   ? widget.l10n.t(
-                      'ui.the_solution_curves_could_not_be_computed',
+                      I18nKeys.ui_the_solution_curves_could_not_be_computed,
                     )
                   : result.error);
       });

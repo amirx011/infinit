@@ -11,6 +11,7 @@ import 'package:infinit/src/shared/models/models.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
 import 'package:infinit/src/shared/widgets/widgets.dart';
+import 'support/locale_manifest.dart';
 
 /// Regression guards for the small-phone layout bugs found in the UI audit.
 ///
@@ -18,7 +19,7 @@ import 'package:infinit/src/shared/widgets/widgets.dart';
 /// size it offers, so this is the tightest phone the reader can build. Every
 /// shipped catalogue is exercised: German, Spanish, French and Russian words
 /// are the ones that used to paint outside their cards.
-const _languages = ['en', 'fa', 'de', 'es', 'fr', 'ru'];
+final _languages = shippingLocaleCodes();
 
 /// Screens that carried a layout bug or that stress a distinct control: home,
 /// ODE (scan field), Wronskian (add-function row), theorem catalogue (pitfall

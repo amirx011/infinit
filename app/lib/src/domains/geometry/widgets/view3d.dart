@@ -12,6 +12,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/models/models.dart';
 import '../../../shared/ui/theme.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// A plot error kept as a catalogue key and its parameters so switching the
 /// interface language retranslates the banner without another computation.
@@ -23,7 +24,7 @@ class PlotError {
 
   String text(L10n l10n) => key.isNotEmpty && l10n.has(key)
       ? l10n.t(key, args)
-      : l10n.t('ui.plot_error');
+      : l10n.t(I18nKeys.ui_plot_error);
 }
 
 /// Converts an engine failure into a retranslatable error; null means the
@@ -31,11 +32,11 @@ class PlotError {
 PlotError? plotFailure(Object error) {
   if (error is EngineCancelled) return null;
   if (error is EngineTimeout) {
-    return PlotError('ui.engine_timed_out', {
+    return PlotError(I18nKeys.ui_engine_timed_out, {
       'seconds': '${NativeEngine.timeout.inSeconds}',
     });
   }
-  return const PlotError('ui.engine_error');
+  return const PlotError(I18nKeys.ui_engine_error);
 }
 
 class Vec3 {

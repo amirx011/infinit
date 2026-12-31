@@ -16,6 +16,7 @@ import '../../features/scanner/flow/scan_button.dart';
 import '../ui/theme.dart';
 import 'widgets.dart';
 import '../ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Samples the straight line y = m x + b across the plot window. The tangent and
 /// normal pages draw their lines from the exact symbolic slope the engine
@@ -214,10 +215,10 @@ class MonotoneStrip extends StatelessWidget {
   }
 
   String _trendLabel(String trend) => switch (trend) {
-    'increasing' => l10n.t('ui.increasing'),
-    'decreasing' => l10n.t('ui.decreasing'),
-    'constant' => l10n.t('ui.constant_function'),
-    'undecided' => l10n.t('ui.undecided'),
+    'increasing' => l10n.t(I18nKeys.ui_increasing),
+    'decreasing' => l10n.t(I18nKeys.ui_decreasing),
+    'constant' => l10n.t(I18nKeys.ui_constant_function),
+    'undecided' => l10n.t(I18nKeys.ui_undecided),
     _ => trend,
   };
 
@@ -504,7 +505,7 @@ class ExampleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ExampleList(
-      label: l10n.t('ui.examples'),
+      label: l10n.t(I18nKeys.ui_examples),
       entries: [for (final ex in examples) ExampleEntry(ex, () => onPick(ex))],
     );
   }

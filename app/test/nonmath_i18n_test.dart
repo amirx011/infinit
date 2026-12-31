@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 
-const _locales = ['en', 'fa', 'de', 'es', 'fr', 'ru'];
+import 'support/locale_manifest.dart';
+
+final _locales = shippingLocaleCodes();
 
 const _confirmText = {
   'en': ['Insert', 'Review', 'Retake', 'Read by the neural recogniser', ', '],
@@ -48,15 +50,6 @@ const _confirmText = {
   ],
 };
 
-const _metadata = {
-  'en': ['English', 'English', 'false', '0'],
-  'fa': ['Persian', 'فارسی', 'true', '4'],
-  'de': ['German', 'Deutsch', 'false', '3'],
-  'es': ['Spanish', 'Español', 'false', '1'],
-  'fr': ['French', 'Français', 'false', '2'],
-  'ru': ['Russian', 'Русский', 'false', '5'],
-};
-
 const _sampleKeys = [
   'scan.confirm.title',
   'scan.confirm.hint',
@@ -85,13 +78,15 @@ void main() {
 
   for (final code in _locales) {
     group('locale $code', () {
-      test('metadata names and direction are declared', () {
+      test('metadata names and direction match the manifest', () {
         final i18n = I18n.instance;
-        final meta = _metadata[code]!;
-        expect(i18n.value(code, '__meta.english_name'), meta[0]);
-        expect(i18n.value(code, '__meta.native_name'), meta[1]);
-        expect(i18n.value(code, '__meta.rtl'), meta[2]);
-        expect(i18n.value(code, '__meta.order'), meta[3]);
+        final entry = testLocaleManifest().shipping.firstWhere(
+          (candidate) => candidate.code == code,
+        );
+        expect(i18n.value(code, '__meta.english_name'), entry.englishName);
+        expect(i18n.value(code, '__meta.native_name'), entry.nativeName);
+        expect(i18n.value(code, '__meta.rtl'), entry.rtl ? 'true' : 'false');
+        expect(i18n.value(code, '__meta.order'), '${entry.order}');
       });
 
       test('appLanguages exposes this locale', () {
@@ -112,7 +107,22 @@ void main() {
 
       test('scan confirmation labels match the catalogue', () {
         final l10n = L10n(Locale(code));
-        final values = _confirmText[code]!;
+        final values = _confirmText[code];
+        const keys = [
+          'scan.confirm.insert',
+          'scan.confirm.review',
+          'scan.confirm.again',
+          'scan.read_by.neural',
+          'ui.list_separator',
+        ];
+        if (values == null) {
+          for (final key in keys) {
+            final text = l10n.t(key);
+            expect(text.trim(), isNotEmpty, reason: '$code/$key');
+            expect(text, isNot(key), reason: '$code/$key');
+          }
+          return;
+        }
         expect(l10n.t('scan.confirm.insert'), values[0]);
         expect(l10n.t('scan.confirm.review'), values[1]);
         expect(l10n.t('scan.confirm.again'), values[2]);
@@ -163,15 +173,11 @@ void main() {
   }
 
   group('catalogue behaviour', () {
-    test('appLanguages are ordered by metadata order', () {
-      expect(appLanguages.map((language) => language.code).toList(), [
-        'en',
-        'es',
-        'fr',
-        'de',
-        'fa',
-        'ru',
-      ]);
+    test('appLanguages are ordered by manifest order', () {
+      final expected = [
+        for (final entry in testLocaleManifest().shipping) entry.code,
+      ];
+      expect(appLanguages.map((language) => language.code).toList(), expected);
     });
 
     test('languageFor returns the matching locale', () {
@@ -200,24 +206,18 @@ void main() {
       expect(english('fa', 'scan.confirm.insert'), 'وارد کنید');
     });
 
-    test('keys that only English ships fall back to English in German', () {
+    test('German, Spanish and Russian ship translated catalogue values', () {
       expect(
         I18n.instance.text('de', 'check.anova_f_ratio'),
-        'F equals MS_between divided by MS_within',
+        'F ist gleich MS_between geteilt durch MS_within',
       );
-    });
-
-    test('keys that only English ships fall back to English in Russian', () {
-      expect(
-        I18n.instance.text('ru', 'check.anova_f_ratio'),
-        'F equals MS_between divided by MS_within',
-      );
-    });
-
-    test('keys that only English ships fall back to English in Spanish', () {
       expect(
         I18n.instance.text('es', 'check.anova_f_ratio'),
-        'F equals MS_between divided by MS_within',
+        'F es igual a MS_between dividido por MS_within',
+      );
+      expect(
+        I18n.instance.text('ru', 'check.anova_f_ratio'),
+        'F равен MS_between, делённому на MS_within',
       );
     });
 

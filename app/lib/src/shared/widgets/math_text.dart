@@ -7,6 +7,7 @@ import '../i18n/l10n.dart';
 import '../models/models.dart';
 import '../ui/design.dart';
 import '../ui/theme.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Tells page headers what the shell header already displays.
 ///
@@ -689,7 +690,7 @@ class MathText extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          l.t('ui.enlarge_formula'),
+                          l.t(I18nKeys.ui_enlarge_formula),
                           style: Theme.of(dialogContext).textTheme.titleSmall,
                         ),
                       ),
@@ -811,7 +812,7 @@ class MathText extends StatelessWidget {
                       hint: L10n(
                         Localizations.maybeLocaleOf(context) ??
                             const Locale('en'),
-                      ).t('ui.enlarge_formula'),
+                      ).t(I18nKeys.ui_enlarge_formula),
                       button: true,
                       onTap: () => _showEnlargedFormula(context, tex),
                       excludeSemantics: true,

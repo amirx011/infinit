@@ -12,6 +12,7 @@ import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/features/scanner/board/board.dart';
 import 'package:infinit/src/features/scanner/board/board_store.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
+import 'support/locale_manifest.dart';
 
 class _RecordingBoardStore extends BoardStore {
   _RecordingBoardStore({this.initial}) : super(android: true);
@@ -337,7 +338,7 @@ void main() {
     FlutterError.onError = (details) =>
         problems.add(details.exceptionAsString());
     try {
-      for (final language in const ['en', 'fa', 'de', 'es', 'fr', 'ru']) {
+      for (final language in shippingLocaleCodes()) {
         await tester.pumpWidget(
           MaterialApp(
             theme: buildOdeTheme(dark: false),

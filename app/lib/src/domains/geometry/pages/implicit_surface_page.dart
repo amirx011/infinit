@@ -7,6 +7,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class ImplicitSurfacePage extends StatefulWidget {
   const ImplicitSurfacePage({
@@ -113,13 +114,13 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
   void _draw() {
     final drawing = _readDrawing();
     if (drawing.expression.isEmpty) {
-      setState(() => _error = widget.l10n.t('ui.enter_a_function'));
+      setState(() => _error = widget.l10n.t(I18nKeys.ui_enter_a_function));
       return;
     }
     if (!(drawing.xmin < drawing.xmax) ||
         !(drawing.ymin < drawing.ymax) ||
         !(drawing.zmin < drawing.zmax)) {
-      setState(() => _error = widget.l10n.t('plot.empty_window'));
+      setState(() => _error = widget.l10n.t(I18nKeys.plot_empty_window));
       return;
     }
     setState(() {
@@ -186,8 +187,8 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
               PageTitle(
                 tone: c.creative,
                 icon: Icons.view_in_ar_rounded,
-                title: l.t('ui.implicit_surface'),
-                subtitle: l.t('ui.implicit_surface_subtitle'),
+                title: l.t(I18nKeys.ui_implicit_surface),
+                subtitle: l.t(I18nKeys.ui_implicit_surface_subtitle),
               ),
               const SizedBox(height: 18),
               TextField(
@@ -201,7 +202,7 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
                   height: 1.5,
                 ),
                 decoration: InputDecoration(
-                  labelText: l.t('ui.expression'),
+                  labelText: l.t(I18nKeys.ui_expression),
                   hintText: 'x^2 + y^2 + z^2 - 4',
                   prefixIcon: Icon(
                     Icons.functions_rounded,
@@ -217,9 +218,9 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
                 runSpacing: 10,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  _variableField(_xv, l.t('ui.variable')),
-                  _variableField(_yv, l.t('ui.variable')),
-                  _variableField(_zv, l.t('ui.variable')),
+                  _variableField(_xv, l.t(I18nKeys.ui_variable)),
+                  _variableField(_yv, l.t(I18nKeys.ui_variable)),
+                  _variableField(_zv, l.t(I18nKeys.ui_variable)),
                 ],
               ),
               const SizedBox(height: 12),
@@ -227,26 +228,26 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  _axisField(_xmin, 'x ${l.t('ui.window_from')}'),
-                  _axisField(_xmax, 'x ${l.t('ui.window_to')}'),
-                  _axisField(_ymin, 'y ${l.t('ui.window_from')}'),
-                  _axisField(_ymax, 'y ${l.t('ui.window_to')}'),
-                  _axisField(_zmin, 'z ${l.t('ui.window_from')}'),
-                  _axisField(_zmax, 'z ${l.t('ui.window_to')}'),
+                  _axisField(_xmin, 'x ${l.t(I18nKeys.ui_window_from)}'),
+                  _axisField(_xmax, 'x ${l.t(I18nKeys.ui_window_to)}'),
+                  _axisField(_ymin, 'y ${l.t(I18nKeys.ui_window_from)}'),
+                  _axisField(_ymax, 'y ${l.t(I18nKeys.ui_window_to)}'),
+                  _axisField(_zmin, 'z ${l.t(I18nKeys.ui_window_from)}'),
+                  _axisField(_zmax, 'z ${l.t(I18nKeys.ui_window_to)}'),
                 ],
               ),
               const SizedBox(height: 14),
               Text(
-                l.t('ui.resolution'),
+                l.t(I18nKeys.ui_resolution),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
               ChoicePicker<int>(
                 options: [
-                  (16, l.t('ui.fast')),
-                  (24, l.t('ui.balanced')),
-                  (32, l.t('ui.fine')),
-                  (48, l.t('ui.ultra')),
+                  (16, l.t(I18nKeys.ui_fast)),
+                  (24, l.t(I18nKeys.ui_balanced)),
+                  (32, l.t(I18nKeys.ui_fine)),
+                  (48, l.t(I18nKeys.ui_ultra)),
                 ],
                 selected: _resolution,
                 onSelected: (value) {
@@ -256,7 +257,7 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
               ),
               const SizedBox(height: 14),
               ExampleList(
-                label: l.t('ui.examples'),
+                label: l.t(I18nKeys.ui_examples),
                 entries: [
                   for (final example in _examples)
                     ExampleEntry(
@@ -269,7 +270,7 @@ class _ImplicitSurfacePageState extends State<ImplicitSurfacePage> {
               FilledButton.icon(
                 onPressed: _draw,
                 icon: const Icon(Icons.view_in_ar_rounded, size: 19),
-                label: Text(l.t('ui.draw_surface')),
+                label: Text(l.t(I18nKeys.ui_draw_surface)),
               ),
             ],
           ),

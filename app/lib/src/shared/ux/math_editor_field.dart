@@ -7,6 +7,7 @@ import '../../engine/native_engine.dart';
 import '../../features/scanner/flow/scan_button.dart';
 import '../../features/scanner/flow/scan_flow.dart';
 import 'math_input.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// The shared expression field with a two-dimensional and a linear mode.
 ///
@@ -150,14 +151,14 @@ class _MathEditorFieldState extends State<MathEditorField> {
                 ButtonSegment(
                   value: true,
                   label: Tooltip(
-                    message: l.t('ui.editor_2d'),
+                    message: l.t(I18nKeys.ui_editor_2d),
                     child: const Icon(Icons.functions_rounded, size: 18),
                   ),
                 ),
                 ButtonSegment(
                   value: false,
                   label: Tooltip(
-                    message: l.t('ui.editor_text'),
+                    message: l.t(I18nKeys.ui_editor_text),
                     child: const Icon(Icons.keyboard_alt_outlined, size: 18),
                   ),
                 ),
@@ -175,7 +176,7 @@ class _MathEditorFieldState extends State<MathEditorField> {
             controller: _editorController,
             focusNode: widget.focusNode,
             onSubmitted: widget.onSubmitted,
-            semanticsLabel: l.t('ui.editor_2d'),
+            semanticsLabel: l.t(I18nKeys.ui_editor_2d),
           )
         else
           MathInputField(

@@ -13,6 +13,7 @@ import '../../../shared/ux/math_editor_field.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class SeriesPage extends StatefulWidget {
   const SeriesPage({
@@ -94,7 +95,7 @@ class _SeriesPageState extends State<SeriesPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
@@ -102,7 +103,7 @@ class _SeriesPageState extends State<SeriesPage> {
     final start = int.tryParse(_start.text.trim());
     if (text.isEmpty || start == null) {
       setState(
-        () => _error = l.t('ui.enter_the_series_term_and_a_whole_start_index'),
+        () => _error = l.t(I18nKeys.ui_enter_the_series_term_and_a_whole_start_index),
       );
       return;
     }
@@ -152,9 +153,9 @@ class _SeriesPageState extends State<SeriesPage> {
             children: [
               PageTitle(
                 icon: Icons.waves_rounded,
-                title: l.t('ui.series_convergence'),
+                title: l.t(I18nKeys.ui_series_convergence),
                 subtitle: l.t(
-                  'ui.decide_whether_an_infinite_sum_settles_and_find',
+                  I18nKeys.ui_decide_whether_an_infinite_sum_settles_and_find,
                 ),
               ),
               const SizedBox(height: 18),
@@ -163,7 +164,7 @@ class _SeriesPageState extends State<SeriesPage> {
                 focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
-                hint: l.t('ui.e_g_1_n_2'),
+                hint: l.t(I18nKeys.ui_e_g_1_n_2),
                 compact: true,
                 initialMode2D: false,
                 onSubmitted: () => _run(),
@@ -173,11 +174,11 @@ class _SeriesPageState extends State<SeriesPage> {
                 children: [
                   LabelledField(
                     controller: _nv,
-                    label: l.t('ui.index_variable'),
+                    label: l.t(I18nKeys.ui_index_variable),
                   ),
                   LabelledField(
                     controller: _start,
-                    label: l.t('ui.start_index'),
+                    label: l.t(I18nKeys.ui_start_index),
                   ),
                 ],
               ),
@@ -204,7 +205,7 @@ class _SeriesPageState extends State<SeriesPage> {
                       )
                     : const Icon(Icons.waves_rounded, size: 19),
                 label: Text(
-                  _busy ? l.t('ui.computing') : l.t('ui.test_for_convergence'),
+                  _busy ? l.t(I18nKeys.ui_computing) : l.t(I18nKeys.ui_test_for_convergence),
                 ),
               ),
             ],
@@ -228,8 +229,8 @@ class _SeriesPageState extends State<SeriesPage> {
     final result = r == null
         ? EmptyState(
             icon: Icons.insights_outlined,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_series_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_series_and_solve),
           )
         : Container(
             key: _resultKey,
@@ -300,7 +301,7 @@ class _PartialSumPlot extends StatelessWidget {
         color: limitColor,
         width: 1.4,
         dashed: true,
-        label: l10n.t('ui.last_partial_sum'),
+        label: l10n.t(I18nKeys.ui_last_partial_sum),
       ),
     ];
     return Container(
@@ -314,7 +315,7 @@ class _PartialSumPlot extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           MathText(
-            l10n.t('ui.partial_sums_s_k'),
+            l10n.t(I18nKeys.ui_partial_sums_s_k),
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontSize: OdeType.body),
           ),
@@ -323,7 +324,7 @@ class _PartialSumPlot extends StatelessWidget {
             spec: PlotSpec(series: series, xLabel: 'k', yLabel: 'S_k'),
             height: 280,
             caption: l10n.t(
-              'ui.each_point_adds_one_more_term_flattening_suggest',
+              I18nKeys.ui_each_point_adds_one_more_term_flattening_suggest,
             ),
           ),
         ],

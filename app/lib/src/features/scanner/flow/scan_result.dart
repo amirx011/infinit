@@ -41,10 +41,10 @@ class _ResultView extends StatelessWidget {
     final valid = result.confidence >= 0.80 && !edited;
     final failed = result.expression.isEmpty;
     final status = failed
-        ? l10n.t('scan.result.failed')
+        ? l10n.t(I18nKeys.scan_result_failed)
         : valid
-        ? l10n.t('scan.result.valid')
-        : l10n.t('scan.result.review');
+        ? l10n.t(I18nKeys.scan_result_valid)
+        : l10n.t(I18nKeys.scan_result_review);
     final tone = failed
         ? c.warning
         : valid
@@ -206,7 +206,7 @@ class _ResultView extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              l10n.t('scan.read_by.neural'),
+              l10n.t(I18nKeys.scan_read_by_neural),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: c.muted),
             ),
@@ -215,7 +215,7 @@ class _ResultView extends StatelessWidget {
             TextButton.icon(
               onPressed: () => _copyLatex(context),
               icon: const Icon(Icons.code_rounded, size: 16),
-              label: Text(l10n.t('ui.copy_latex')),
+              label: Text(l10n.t(I18nKeys.ui_copy_latex)),
               style: TextButton.styleFrom(
                 minimumSize: const Size(0, 32),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -226,7 +226,7 @@ class _ResultView extends StatelessWidget {
       ),
       if (multiLine) ...[
         Text(
-          l10n.t('scan.result.lines'),
+          l10n.t(I18nKeys.scan_result_lines),
           style: Theme.of(context).textTheme.titleSmall,
         ),
         const SizedBox(height: 8),
@@ -235,7 +235,7 @@ class _ResultView extends StatelessWidget {
       if (result.alternatives.isNotEmpty) ...[
         const SizedBox(height: 8),
         Text(
-          l10n.t('scan.result.other_readings'),
+          l10n.t(I18nKeys.scan_result_other_readings),
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: c.accent),
         ),
@@ -317,8 +317,8 @@ class _ResultView extends StatelessWidget {
           fontSize: OdeType.title,
         ),
         decoration: InputDecoration(
-          labelText: l10n.t('ui.expression'),
-          hintText: l10n.t('scan.result.editor_hint'),
+          labelText: l10n.t(I18nKeys.ui_expression),
+          hintText: l10n.t(I18nKeys.scan_result_editor_hint),
           prefixIcon: Icon(Icons.edit_outlined, size: 20, color: c.muted),
         ),
       ),
@@ -326,7 +326,7 @@ class _ResultView extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            l10n.t('scan.stage.check'),
+            l10n.t(I18nKeys.scan_stage_check),
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: c.muted),
           ),
@@ -335,7 +335,7 @@ class _ResultView extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            l10n.t('scan.line.invalid'),
+            l10n.t(I18nKeys.scan_line_invalid),
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: c.warning),
           ),
@@ -352,7 +352,7 @@ class _ResultView extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  l10n.t('scan.result.partial'),
+                  l10n.t(I18nKeys.scan_result_partial),
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: c.warning),
                 ),
@@ -367,7 +367,7 @@ class _ResultView extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              l10n.t('scan.result.warning'),
+              l10n.t(I18nKeys.scan_result_warning),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: c.muted),
             ),
@@ -377,7 +377,7 @@ class _ResultView extends StatelessWidget {
       if (result.kind == 'matrix') ...[
         const SizedBox(height: 8),
         Text(
-          l10n.t('scan.result.matrix_shape', {
+          l10n.t(I18nKeys.scan_result_matrix_shape, {
             'rows': '${result.rows}',
             'columns': '${result.columns}',
           }),
@@ -394,7 +394,7 @@ class _ResultView extends StatelessWidget {
     await Clipboard.setData(ClipboardData(text: previewLatex));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+        .showSnackBar(SnackBar(content: Text(l10n.t(I18nKeys.ui_copied))));
   }
 
   Widget _lineCard(BuildContext context, int index) {
@@ -423,7 +423,7 @@ class _ResultView extends StatelessWidget {
                 onChanged: (value) => onLineToggle(index, value ?? false),
               ),
               Text(
-                l10n.t('scan.line.card', {'n': '${index + 1}'}),
+                l10n.t(I18nKeys.scan_line_card, {'n': '${index + 1}'}),
                 style: Theme.of(context).textTheme.labelLarge,
               ),
               if (invalid) ...[
@@ -432,25 +432,25 @@ class _ResultView extends StatelessWidget {
               ],
               const Spacer(),
               IconButton(
-                tooltip: l10n.t('scan.line.up'),
+                tooltip: l10n.t(I18nKeys.scan_line_up),
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.arrow_upward_rounded, size: 18),
                 onPressed: () => onLineMove(index, -1),
               ),
               IconButton(
-                tooltip: l10n.t('scan.line.down'),
+                tooltip: l10n.t(I18nKeys.scan_line_down),
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.arrow_downward_rounded, size: 18),
                 onPressed: () => onLineMove(index, 1),
               ),
               IconButton(
-                tooltip: l10n.t('scan.line.use'),
+                tooltip: l10n.t(I18nKeys.scan_line_use),
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 onPressed: () => onLineUse(index),
               ),
               IconButton(
-                tooltip: l10n.t('scan.line.delete'),
+                tooltip: l10n.t(I18nKeys.scan_line_delete),
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.close_rounded, size: 18),
                 onPressed: () => onLineToggle(index, false),
@@ -485,7 +485,7 @@ class _ResultView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
-                l10n.t('scan.line.invalid'),
+                l10n.t(I18nKeys.scan_line_invalid),
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: c.warning),
               ),
@@ -541,9 +541,9 @@ class _ResultImageScope extends InheritedWidget {
 
 String scanAnnouncement(L10n l, ScanResult result) {
   if (result.expression.isNotEmpty) {
-    return l.t('scan.semantics.recognized', {'expression': result.expression});
+    return l.t(I18nKeys.scan_semantics_recognized, {'expression': result.expression});
   }
   return l.t(
-    result.status == 'partial' ? 'scan.result.partial' : 'scan.result.failed',
+    result.status == 'partial' ? I18nKeys.scan_result_partial : I18nKeys.scan_result_failed,
   );
 }

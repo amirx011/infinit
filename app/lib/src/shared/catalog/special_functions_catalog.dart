@@ -7,19 +7,19 @@ final Map<String, TopicSpec> _specialFunctionsCatalog = {
     fields: [
       TopicField(
         'n',
-        labelKey: 'topic.special_legendre.field.n.label',
+        labelKey: I18nKeys.topic_special_legendre_field_n_label,
         initial: '2',
         numeric: true,
       ),
       TopicField(
         'x',
-        labelKey: 'topic.special_legendre.field.x.label',
+        labelKey: I18nKeys.topic_special_legendre_field_x_label,
         initial: '0.5',
         numeric: true,
       ),
       TopicField(
         'q',
-        labelKey: 'topic.special_legendre.field.q.label',
+        labelKey: I18nKeys.topic_special_legendre_field_q_label,
         initial: '0',
         numeric: true,
       ),
@@ -32,19 +32,19 @@ final Map<String, TopicSpec> _specialFunctionsCatalog = {
     fields: [
       TopicField(
         'nu',
-        labelKey: 'topic.special_bessel.field.nu.label',
+        labelKey: I18nKeys.topic_special_bessel_field_nu_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'x',
-        labelKey: 'topic.special_bessel.field.x.label',
+        labelKey: I18nKeys.topic_special_bessel_field_x_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'terms',
-        labelKey: 'topic.special_bessel.field.terms.label',
+        labelKey: I18nKeys.topic_special_bessel_field_terms_label,
         initial: '30',
         numeric: true,
       ),
@@ -60,30 +60,30 @@ final Map<String, TopicSpec> _specialFunctionSeriesCatalog = {
     fields: [
       TopicField(
         'f',
-        labelKey: 'topic.bessel_series.field.f.label',
+        labelKey: I18nKeys.topic_bessel_series_field_f_label,
         initial: '1 - x^2',
       ),
       TopicField(
         'nu',
-        labelKey: 'topic.bessel_series.field.nu.label',
+        labelKey: I18nKeys.topic_bessel_series_field_nu_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'L',
-        labelKey: 'topic.bessel_series.field.L.label',
+        labelKey: I18nKeys.topic_bessel_series_field_L_label,
         initial: '1',
         numeric: true,
       ),
       TopicField(
         'x0',
-        labelKey: 'topic.bessel_series.field.x0.label',
+        labelKey: I18nKeys.topic_bessel_series_field_x0_label,
         initial: '0.5',
         numeric: true,
       ),
       TopicField(
         'N',
-        labelKey: 'topic.bessel_series.field.N.label',
+        labelKey: I18nKeys.topic_bessel_series_field_N_label,
         initial: '12',
         numeric: true,
       ),

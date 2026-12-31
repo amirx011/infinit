@@ -98,7 +98,7 @@ class _Header extends StatelessWidget {
               if (onBack != null) ...[
                 const SizedBox(width: 0),
                 _RoundIconButton(
-                  tooltip: l10n.t('ui.back'),
+                  tooltip: l10n.t(I18nKeys.ui_back),
                   icon: Icons.arrow_back_rounded,
                   mirror: true,
                   onPressed: onBack!,
@@ -123,7 +123,7 @@ class _Header extends StatelessWidget {
               if (onShortcuts != null && !compact) ...[
                 const SizedBox(width: 4),
                 _RoundIconButton(
-                  tooltip: l10n.t('ui.keyboard_shortcuts'),
+                  tooltip: l10n.t(I18nKeys.ui_keyboard_shortcuts),
                   icon: Icons.keyboard_alt_outlined,
                   onPressed: onShortcuts!,
                 ),
@@ -134,8 +134,8 @@ class _Header extends StatelessWidget {
                 const SizedBox(width: 2),
                 _RoundIconButton(
                   tooltip: _isMobilePlatform
-                      ? l10n.t('ui.search_modules')
-                      : l10n.t('ui.search_modules_ctrl_k'),
+                      ? l10n.t(I18nKeys.ui_search_modules)
+                      : l10n.t(I18nKeys.ui_search_modules_ctrl_k),
                   icon: Icons.search_rounded,
                   onPressed: onSearch,
                 ),
@@ -155,7 +155,7 @@ class _Header extends StatelessWidget {
               if (showSettings) ...[
                 const SizedBox(width: 2),
                 _RoundIconButton(
-                  tooltip: l10n.t('ui.settings_ctrl'),
+                  tooltip: l10n.t(I18nKeys.ui_settings_ctrl),
                   icon: Icons.settings_rounded,
                   onPressed: onSettings,
                 ),
@@ -239,14 +239,14 @@ class _HeaderAssistantButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tooltip = l10n.t(open ? 'assistant.close' : 'assistant.open_global');
+    final tooltip = l10n.t(open ? I18nKeys.assistant_close : I18nKeys.assistant_open_global);
     final radius = BorderRadius.circular(OdeRadius.pill);
     return Tooltip(
       message: tooltip,
       child: Semantics(
         button: true,
         toggled: open,
-        label: l10n.t('ui.assistant'),
+        label: l10n.t(I18nKeys.ui_assistant),
         child: OdeTapSurface(
           tapKey: const ValueKey('header-assistant-toggle'),
           onTap: onPressed,
@@ -295,7 +295,7 @@ class _HeaderAssistantButton extends StatelessWidget {
                     if (showLabel) ...[
                       const SizedBox(width: 6),
                       Text(
-                        l10n.t('ui.assistant'),
+                        l10n.t(I18nKeys.ui_assistant),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -341,7 +341,7 @@ class _HeaderSearch extends StatelessWidget {
     final radius = BorderRadius.circular(9);
     return Semantics(
       button: true,
-      label: l10n.t('ui.search_modules_ctrl_k'),
+      label: l10n.t(I18nKeys.ui_search_modules_ctrl_k),
       child: OdeTapSurface(
         tapKey: const ValueKey('header-search'),
         onTap: onTap,
@@ -370,7 +370,7 @@ class _HeaderSearch extends StatelessWidget {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    l10n.t('ui.search_modules_2'),
+                    l10n.t(I18nKeys.ui_search_modules_2),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

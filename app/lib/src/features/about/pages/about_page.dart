@@ -12,6 +12,7 @@ import '../../../shared/ui/design.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key, required this.l10n, required this.engineVersion});
@@ -70,7 +71,7 @@ class _AboutPageState extends State<AboutPage> {
                         ),
                         const SizedBox(height: 2),
                         MathText(
-                          l.t('ui.about.tagline'),
+                          l.t(I18nKeys.ui_about_tagline),
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(height: 1.5),
                         ),
@@ -88,7 +89,7 @@ class _AboutPageState extends State<AboutPage> {
                 children: [
                   _Pill(
                     icon: Icons.numbers_rounded,
-                    label: l.t('ui.about.version', {
+                    label: l.t(I18nKeys.ui_about_version, {
                       'version': kAppVersion,
                       'build': '$kAppBuildNumber',
                     }),
@@ -96,14 +97,14 @@ class _AboutPageState extends State<AboutPage> {
                   _Pill(
                     icon: Icons.memory_rounded,
                     label: widget.engineVersion.isEmpty
-                        ? l.t('ui.about.engine_missing')
-                        : l.t('ui.about.engine', {
+                        ? l.t(I18nKeys.ui_about_engine_missing)
+                        : l.t(I18nKeys.ui_about_engine, {
                             'version': widget.engineVersion,
                           }),
                   ),
                   _Pill(
                     icon: Icons.cloud_off_rounded,
-                    label: l.t('ui.works_fully_offline'),
+                    label: l.t(I18nKeys.ui_works_fully_offline),
                   ),
                 ],
               ),
@@ -140,13 +141,13 @@ class _AboutPageState extends State<AboutPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l.t('ui.about.privacy_title'),
+                      l.t(I18nKeys.ui_about_privacy_title),
                       style: Theme.of(context).textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 4),
                     MathText(
-                      l.t('ui.about.privacy_body'),
+                      l.t(I18nKeys.ui_about_privacy_body),
                       style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(height: 1.55),
                     ),

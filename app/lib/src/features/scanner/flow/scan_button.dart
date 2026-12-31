@@ -10,6 +10,7 @@ import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/theme.dart';
 import 'scan_flow.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class ScanFieldButton extends StatelessWidget {
   const ScanFieldButton({
@@ -30,7 +31,7 @@ class ScanFieldButton extends StatelessWidget {
     final l10n = L10n(Localizations.localeOf(context));
     final c = context.colors;
     return IconButton(
-      tooltip: l10n.t('scan.button.tooltip'),
+      tooltip: l10n.t(I18nKeys.scan_button_tooltip),
       iconSize: iconSize,
       style: IconButton.styleFrom(
         foregroundColor: c.accent,
@@ -48,7 +49,7 @@ class ScanFieldButton extends StatelessWidget {
             fontSize: OdeType.caption,
             fontWeight: FontWeight.w600,
           );
-          final label = l10n.t('scan.button.label');
+          final label = l10n.t(I18nKeys.scan_button_label);
           // A field's suffix slot is narrower than the word in several
           // languages ("Сканировать" on a 390 dp phone). Measure the label
           // and drop it instead of letting the row paint past its box; the

@@ -13,6 +13,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class TangentPage extends StatefulWidget {
   const TangentPage({
@@ -83,14 +84,14 @@ class _TangentPageState extends State<TangentPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     final text = _input.text.trim();
     final at = _at.text.trim();
     if (text.isEmpty || at.isEmpty) {
-      setState(() => _error = l.t('ui.enter_a_function_and_a_point'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_a_function_and_a_point));
       return;
     }
     final xVar = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
@@ -138,16 +139,16 @@ class _TangentPageState extends State<TangentPage> {
             children: [
               PageTitle(
                 icon: Icons.show_chart_rounded,
-                title: l.t('ui.tangent_and_normal'),
+                title: l.t(I18nKeys.ui_tangent_and_normal),
                 subtitle: l.t(
-                  'ui.the_tangent_line_and_the_perpendicular_normal_at',
+                  I18nKeys.ui_the_tangent_line_and_the_perpendicular_normal_at,
                 ),
               ),
               const SizedBox(height: 18),
               ExpressionField(
                 controller: _input,
                 focusNode: _inputFocus,
-                hint: l.t('ui.e_g_x_2'),
+                hint: l.t(I18nKeys.ui_e_g_x_2),
                 onSubmitted: _run,
               ),
               const SizedBox(height: 12),
@@ -155,11 +156,11 @@ class _TangentPageState extends State<TangentPage> {
                 children: [
                   LabelledField(
                     controller: _xv,
-                    label: l.t('ui.variable'),
+                    label: l.t(I18nKeys.ui_variable),
                   ),
                   LabelledField(
                     controller: _at,
-                    label: l.t('ui.at_x_a'),
+                    label: l.t(I18nKeys.ui_at_x_a),
                   ),
                 ],
               ),
@@ -186,7 +187,7 @@ class _TangentPageState extends State<TangentPage> {
                       )
                     : const Icon(Icons.show_chart_rounded, size: 19),
                 label: Text(
-                  _busy ? l.t('ui.computing') : l.t('ui.find_the_two_lines'),
+                  _busy ? l.t(I18nKeys.ui_computing) : l.t(I18nKeys.ui_find_the_two_lines),
                 ),
               ),
             ],
@@ -201,8 +202,8 @@ class _TangentPageState extends State<TangentPage> {
         if (r == null && _error == null)
           EmptyState(
             icon: Icons.timeline_rounded,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),
@@ -243,7 +244,7 @@ class _TangentPageState extends State<TangentPage> {
           xmin: window.$1,
           xmax: window.$2,
           color: c.success,
-          label: l.t('ui.tangent'),
+          label: l.t(I18nKeys.ui_tangent),
         ),
       );
     }
@@ -255,7 +256,7 @@ class _TangentPageState extends State<TangentPage> {
           xmin: window.$1,
           xmax: window.$2,
           color: c.creative,
-          label: l.t('ui.normal_2'),
+          label: l.t(I18nKeys.ui_normal_2),
           dashed: true,
         ),
       );
@@ -269,7 +270,7 @@ class _TangentPageState extends State<TangentPage> {
       xmin: window.$1,
       xmax: window.$2,
       height: 340,
-      title: l.t('ui.curve_tangent_and_normal'),
+      title: l.t(I18nKeys.ui_curve_tangent_and_normal),
       extraSeries: series,
       guides: [_fieldAt],
       markers: fA == null
@@ -283,8 +284,8 @@ class _TangentPageState extends State<TangentPage> {
               ),
             ],
       caption: n == null
-          ? l.t('ui.the_tangent_is_horizontal_here_so_the_normal_is')
-          : l.t('ui.the_solid_line_is_the_tangent_and_the_dashed_lin'),
+          ? l.t(I18nKeys.ui_the_tangent_is_horizontal_here_so_the_normal_is)
+          : l.t(I18nKeys.ui_the_solid_line_is_the_tangent_and_the_dashed_lin),
     );
   }
 }

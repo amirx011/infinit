@@ -13,6 +13,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../widgets/curriculum_tools.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class CurriculumArticlePage extends StatelessWidget {
   const CurriculumArticlePage({
@@ -68,7 +69,7 @@ class CurriculumArticlePage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SectionLabel(
-                  l.t('ui.short_answer'),
+                  l.t(I18nKeys.ui_short_answer),
                   icon: Icons.short_text_rounded,
                 ),
                 const SizedBox(height: 10),
@@ -79,7 +80,7 @@ class CurriculumArticlePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 SectionLabel(
-                  l.t('ui.standard_form'),
+                  l.t(I18nKeys.ui_standard_form),
                   icon: Icons.functions_rounded,
                 ),
                 const SizedBox(height: 10),
@@ -94,7 +95,7 @@ class CurriculumArticlePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SectionLabel(
-                    l.t('ui.why_it_works'),
+                    l.t(I18nKeys.ui_why_it_works),
                     icon: Icons.account_tree_outlined,
                   ),
                   const SizedBox(height: 12),
@@ -119,7 +120,7 @@ class CurriculumArticlePage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SectionLabel(
-                  l.t('ui.algorithm'),
+                  l.t(I18nKeys.ui_algorithm),
                   icon: Icons.format_list_numbered_rounded,
                 ),
                 const SizedBox(height: 12),
@@ -139,7 +140,7 @@ class CurriculumArticlePage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SectionLabel(
-                  l.t('ui.worked_example'),
+                  l.t(I18nKeys.ui_worked_example),
                   icon: Icons.edit_note_rounded,
                 ),
                 const SizedBox(height: 12),
@@ -150,7 +151,7 @@ class CurriculumArticlePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 SectionLabel(
-                  l.t('ui.simplest_answer'),
+                  l.t(I18nKeys.ui_simplest_answer),
                   icon: Icons.check_circle_outline_rounded,
                 ),
                 const SizedBox(height: 8),
@@ -172,7 +173,7 @@ class CurriculumArticlePage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SectionLabel(
-                  l.t('ui.common_pitfalls'),
+                  l.t(I18nKeys.ui_common_pitfalls),
                   icon: Icons.warning_amber_rounded,
                 ),
                 const SizedBox(height: 10),
@@ -191,7 +192,7 @@ class CurriculumArticlePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SectionLabel(
-                    l.t('ui.practice_in_the_app'),
+                    l.t(I18nKeys.ui_practice_in_the_app),
                     icon: Icons.open_in_new_rounded,
                   ),
                   const SizedBox(height: 12),
@@ -204,7 +205,7 @@ class CurriculumArticlePage extends StatelessWidget {
                           onPressed: () => onOpen!(link.page, link.seed),
                           icon: const Icon(Icons.play_arrow_rounded, size: 18),
                           label: Text(
-                            l.t('ui.open_tool', {'tool': l.t(link.labelKey)}),
+                            l.t(I18nKeys.ui_open_tool, {'tool': l.t(link.labelKey)}),
                           ),
                         ),
                     ],

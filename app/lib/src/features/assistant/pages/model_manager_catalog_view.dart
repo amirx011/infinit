@@ -8,8 +8,8 @@ mixin _ModelManagerCatalogView on _ModelManagerStateBase {
     if (widget.catalog.isEmpty) {
       return EmptyState(
         icon: Icons.inventory_2_outlined,
-        title: _l.t('assistant.models.catalog_empty_title'),
-        message: _l.t('assistant.models.catalog_empty_message'),
+        title: _l.t(I18nKeys.assistant_models_catalog_empty_title),
+        message: _l.t(I18nKeys.assistant_models_catalog_empty_message),
       );
     }
     final models = sortModelsByQuality(widget.catalog);
@@ -26,7 +26,7 @@ mixin _ModelManagerCatalogView on _ModelManagerStateBase {
                 const SizedBox(width: OdeSpace.md),
                 Expanded(
                   child: Text(
-                    _l.t('assistant.models.none_installed'),
+                    _l.t(I18nKeys.assistant_models_none_installed),
                     style: theme.bodySmall,
                   ),
                 ),
@@ -63,7 +63,7 @@ mixin _ModelManagerCatalogView on _ModelManagerStateBase {
         spec.minRamMb > 0 ||
         spec.sizeBytes > 0 ||
         spec.license.isNotEmpty;
-    final progressLabel = _l.t('assistant.models.downloading', {
+    final progressLabel = _l.t(I18nKeys.assistant_models_downloading, {
       'received': _formatSize(received),
       'total': _formatSize(total),
     });
@@ -114,7 +114,7 @@ mixin _ModelManagerCatalogView on _ModelManagerStateBase {
                     size: 18,
                     color: c.success,
                   ),
-                  label: Text(_l.t('assistant.models.active')),
+                  label: Text(_l.t(I18nKeys.assistant_models_active)),
                 ),
             ],
           ),
@@ -126,7 +126,7 @@ mixin _ModelManagerCatalogView on _ModelManagerStateBase {
               children: [
                 if (spec.qualityRank > 0)
                   TypeBadge(
-                    _l.t('assistant.models.rank', {
+                    _l.t(I18nKeys.assistant_models_rank, {
                       'rank': '${spec.qualityRank}',
                     }),
                     key: ValueKey('rank-${spec.id}'),
@@ -194,8 +194,8 @@ mixin _ModelManagerCatalogView on _ModelManagerStateBase {
                   icon: const Icon(Icons.download_rounded, size: 18),
                   label: Text(
                     busy
-                        ? _l.t('assistant.models.downloading_short')
-                        : _l.t('assistant.models.download'),
+                        ? _l.t(I18nKeys.assistant_models_downloading_short)
+                        : _l.t(I18nKeys.assistant_models_download),
                   ),
                 ),
               if (_downloading.contains(spec.id))
@@ -203,21 +203,21 @@ mixin _ModelManagerCatalogView on _ModelManagerStateBase {
                   key: ValueKey('cancel-${spec.id}'),
                   onPressed: () => _cancelDownload(spec.id),
                   icon: const Icon(Icons.close_rounded, size: 18),
-                  label: Text(_l.t('assistant.models.cancel_download')),
+                  label: Text(_l.t(I18nKeys.assistant_models_cancel_download)),
                 ),
               if (installed && !active)
                 FilledButton.icon(
                   key: ValueKey('use-${spec.id}'),
                   onPressed: busy ? null : () => _activateSpec(spec),
                   icon: const Icon(Icons.offline_bolt_outlined, size: 18),
-                  label: Text(_l.t('assistant.models.use')),
+                  label: Text(_l.t(I18nKeys.assistant_models_use)),
                 ),
               if (installed)
                 OutlinedButton.icon(
                   key: ValueKey('delete-${spec.id}'),
                   onPressed: busy ? null : () => _deleteSpec(spec),
                   icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: Text(_l.t('assistant.models.delete')),
+                  label: Text(_l.t(I18nKeys.assistant_models_delete)),
                 ),
             ],
           ),

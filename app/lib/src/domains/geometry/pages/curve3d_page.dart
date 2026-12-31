@@ -7,6 +7,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class Curve3DPage extends StatefulWidget {
   const Curve3DPage({
@@ -99,11 +100,11 @@ class _Curve3DPageState extends State<Curve3DPage> {
     if (drawing.xExpr.isEmpty ||
         drawing.yExpr.isEmpty ||
         drawing.zExpr.isEmpty) {
-      setState(() => _error = widget.l10n.t('ui.enter_a_function'));
+      setState(() => _error = widget.l10n.t(I18nKeys.ui_enter_a_function));
       return;
     }
     if (!(drawing.t0 < drawing.t1)) {
-      setState(() => _error = widget.l10n.t('plot.empty_window'));
+      setState(() => _error = widget.l10n.t(I18nKeys.plot_empty_window));
       return;
     }
     setState(() {
@@ -181,38 +182,38 @@ class _Curve3DPageState extends State<Curve3DPage> {
               PageTitle(
                 tone: c.creative,
                 icon: Icons.timeline_rounded,
-                title: l.t('ui.curve_3d'),
-                subtitle: l.t('ui.curve_3d_subtitle'),
+                title: l.t(I18nKeys.ui_curve_3d),
+                subtitle: l.t(I18nKeys.ui_curve_3d_subtitle),
               ),
               const SizedBox(height: 18),
-              _expressionField(_xExpr, l.t('ui.curve_x'), 'cos(t)'),
+              _expressionField(_xExpr, l.t(I18nKeys.ui_curve_x), 'cos(t)'),
               const SizedBox(height: 10),
-              _expressionField(_yExpr, l.t('ui.curve_y'), 'sin(t)'),
+              _expressionField(_yExpr, l.t(I18nKeys.ui_curve_y), 'sin(t)'),
               const SizedBox(height: 10),
-              _expressionField(_zExpr, l.t('ui.curve_z'), 't/4'),
+              _expressionField(_zExpr, l.t(I18nKeys.ui_curve_z), 't/4'),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  _smallField(_var, l.t('ui.variable')),
-                  _smallField(_t0, 't ${l.t('ui.window_from')}'),
-                  _smallField(_t1, 't ${l.t('ui.window_to')}'),
+                  _smallField(_var, l.t(I18nKeys.ui_variable)),
+                  _smallField(_t0, 't ${l.t(I18nKeys.ui_window_from)}'),
+                  _smallField(_t1, 't ${l.t(I18nKeys.ui_window_to)}'),
                 ],
               ),
               const SizedBox(height: 14),
               Text(
-                l.t('ui.resolution'),
+                l.t(I18nKeys.ui_resolution),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
               ChoicePicker<int>(
                 options: [
-                  (120, l.t('ui.fast')),
-                  (240, l.t('ui.balanced')),
-                  (480, l.t('ui.fine')),
-                  (960, l.t('ui.ultra')),
+                  (120, l.t(I18nKeys.ui_fast)),
+                  (240, l.t(I18nKeys.ui_balanced)),
+                  (480, l.t(I18nKeys.ui_fine)),
+                  (960, l.t(I18nKeys.ui_ultra)),
                 ],
                 selected: _samples,
                 onSelected: (value) {
@@ -222,7 +223,7 @@ class _Curve3DPageState extends State<Curve3DPage> {
               ),
               const SizedBox(height: 14),
               ExampleList(
-                label: l.t('ui.examples'),
+                label: l.t(I18nKeys.ui_examples),
                 entries: [
                   for (final example in _examples)
                     ExampleEntry(example.label, () => _useExample(example)),
@@ -232,7 +233,7 @@ class _Curve3DPageState extends State<Curve3DPage> {
               FilledButton.icon(
                 onPressed: _draw,
                 icon: const Icon(Icons.timeline_rounded, size: 19),
-                label: Text(l.t('ui.draw_curve')),
+                label: Text(l.t(I18nKeys.ui_draw_curve)),
               ),
             ],
           ),

@@ -8,6 +8,7 @@ import 'package:infinit/src/shared/models/library.dart';
 import 'package:infinit/src/features/saved/pages/saved_page.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
 import 'package:infinit/src/shared/widgets/widgets.dart';
+import 'support/locale_manifest.dart';
 
 Future<AppSettings> _settings([SettingsPersistence? persistence]) async {
   final settings = AppSettings(
@@ -183,7 +184,7 @@ void main() {
   });
 
   testWidgets('empty saved problems keeps its localized copy', (tester) async {
-    for (final code in const ['en', 'fa', 'de', 'es', 'fr', 'ru']) {
+    for (final code in shippingLocaleCodes()) {
       final settings = await _settings();
       await settings.setLocale(Locale(code));
       final l10n = L10n(Locale(code));

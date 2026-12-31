@@ -10,6 +10,7 @@ import 'assistant_grammar.dart';
 import 'assistant_prompt.dart';
 import 'chat_template.dart';
 import 'tool_dispatcher.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 sealed class AssistantEvent {
   const AssistantEvent();
@@ -299,7 +300,7 @@ class MathOrchestrator {
         final call = _parseToolCall(decision);
         if (call == null) {
           yield const ErrorEvent(
-            'assistant.err.invalid_tool_call',
+            I18nKeys.assistant_err_invalid_tool_call,
             message: 'the model emitted a malformed tool call',
           );
           return;
@@ -312,7 +313,7 @@ class MathOrchestrator {
           final verdict = gate.authorize(tool, args);
           if (!verdict.allowed) {
             yield ErrorEvent(
-              verdict.code ?? 'assistant.err.invalid_tool_args',
+              verdict.code ?? I18nKeys.assistant_err_invalid_tool_args,
               message: verdict.message,
             );
             return;
@@ -342,7 +343,7 @@ class MathOrchestrator {
       // native runtime) or the model emitted the marker literally.
       if (decision.isNotEmpty && !decision.startsWith('<answer>')) {
         yield const ErrorEvent(
-          'assistant.err.invalid_tool_call',
+          I18nKeys.assistant_err_invalid_tool_call,
           message: 'the model neither called a tool nor started an answer',
         );
         return;
@@ -364,7 +365,7 @@ class MathOrchestrator {
       return;
     }
 
-    yield const ErrorEvent('assistant.err.max_steps_exceeded');
+    yield const ErrorEvent(I18nKeys.assistant_err_max_steps_exceeded);
   }
 
   /// Streams visible answer tokens and separate thought deltas.
@@ -517,6 +518,6 @@ class MathOrchestrator {
     if (error is LlmException) {
       return ErrorEvent(error.code, message: error.message);
     }
-    return ErrorEvent('assistant.err.internal', message: '$error');
+    return ErrorEvent(I18nKeys.assistant_err_internal, message: '$error');
   }
 }

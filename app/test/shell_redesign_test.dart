@@ -9,6 +9,7 @@ import 'package:infinit/src/shared/models/library.dart';
 import 'package:infinit/src/shared/ui/brand.dart';
 import 'package:infinit/src/shared/ui/design.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
+import 'support/locale_manifest.dart';
 
 Future<AppSettings> _settings({Locale locale = const Locale('en')}) async {
   final settings = AppSettings(persistence: MemorySettingsPersistence());
@@ -170,7 +171,7 @@ void main() {
     tester,
   ) async {
     for (final width in const [320.0, 360.0, 390.0]) {
-      for (final code in const ['en', 'fa', 'de', 'es', 'fr', 'ru']) {
+      for (final code in shippingLocaleCodes()) {
         _size(tester, width, 800);
         final settings = await _settings(locale: Locale(code));
         await tester.pumpWidget(

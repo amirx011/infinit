@@ -9,6 +9,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 enum _TrajectoryMode { envelope, orthogonal, oblique }
 
@@ -156,13 +157,13 @@ class _EnvelopePageState extends State<EnvelopePage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     final text = _input.text.trim();
     if (text.isEmpty) {
-      setState(() => _error = l.t('ui.enter_a_family_of_curves'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_a_family_of_curves));
       return;
     }
     final mode = _mode;
@@ -170,7 +171,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
     if (mode == _TrajectoryMode.oblique && angle == null) {
       setState(
         () =>
-            _error = l.t('ui.the_crossing_angle_must_be_a_number_between_0_an'),
+            _error = l.t(I18nKeys.ui_the_crossing_angle_must_be_a_number_between_0_an),
       );
       return;
     }
@@ -243,18 +244,18 @@ class _EnvelopePageState extends State<EnvelopePage> {
                     ? Icons.swap_calls_rounded
                     : Icons.join_inner_rounded,
                 title: oblique
-                    ? l.t('ui.oblique_trajectories')
+                    ? l.t(I18nKeys.ui_oblique_trajectories)
                     : orthogonal
-                    ? l.t('ui.orthogonal_trajectories')
-                    : l.t('ui.envelope_orthogonal_trajectories'),
+                    ? l.t(I18nKeys.ui_orthogonal_trajectories)
+                    : l.t(I18nKeys.ui_envelope_orthogonal_trajectories),
                 subtitle: oblique
-                    ? l.t('ui.differentiate_the_family_eliminate_its_parameter')
+                    ? l.t(I18nKeys.ui_differentiate_the_family_eliminate_its_parameter)
                     : orthogonal
                     ? l.t(
-                        'ui.differentiate_the_family_eliminate_its_parameter_2',
+                        I18nKeys.ui_differentiate_the_family_eliminate_its_parameter_2,
                       )
                     : l.t(
-                        'ui.eliminate_the_parameter_to_find_the_envelope_and',
+                        I18nKeys.ui_eliminate_the_parameter_to_find_the_envelope_and,
                       ),
               ),
               const SizedBox(height: 18),
@@ -270,7 +271,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
                   height: 1.5,
                 ),
                 decoration: InputDecoration(
-                  hintText: l.t('ui.e_g_y_c_x_c_2'),
+                  hintText: l.t(I18nKeys.ui_e_g_y_c_x_c_2),
                   prefixIcon: Icon(
                     Icons.timeline_rounded,
                     size: 20,
@@ -282,7 +283,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
               ),
               const SizedBox(height: 14),
               ExampleList(
-                label: l.t('ui.examples'),
+                label: l.t(I18nKeys.ui_examples),
                 entries: [
                   for (final ex in _examples)
                     ExampleEntry(ex, () {
@@ -300,7 +301,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
                       flex: 2,
                       child: _smallField(
                         _angle,
-                        l.t('ui.crossing_angle_degrees'),
+                        l.t(I18nKeys.ui_crossing_angle_degrees),
                         '45',
                       ),
                     ),
@@ -309,7 +310,7 @@ class _EnvelopePageState extends State<EnvelopePage> {
                       flex: 3,
                       child: Text(
                         l.t(
-                          'ui.the_trajectories_meet_every_family_member_at_thi',
+                          I18nKeys.ui_the_trajectories_meet_every_family_member_at_thi,
                         ),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
@@ -328,11 +329,11 @@ class _EnvelopePageState extends State<EnvelopePage> {
                   contentPadding: EdgeInsets.zero,
                   activeThumbColor: c.accent,
                   title: Text(
-                    l.t('ui.orthogonal_trajectories'),
+                    l.t(I18nKeys.ui_orthogonal_trajectories),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   subtitle: Text(
-                    l.t('ui.curves_that_intersect_the_family_at_right_angles'),
+                    l.t(I18nKeys.ui_curves_that_intersect_the_family_at_right_angles),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
@@ -344,22 +345,22 @@ class _EnvelopePageState extends State<EnvelopePage> {
                   childrenPadding: const EdgeInsets.only(top: 4, bottom: 4),
                   leading: Icon(Icons.tune_rounded, size: 20, color: c.muted),
                   title: Text(
-                    l.t('ui.advanced_options'),
+                    l.t(I18nKeys.ui_advanced_options),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   children: [
                     Row(
                       children: [
                         Expanded(
-                          child: _smallField(_cv, l.t('ui.parameter'), 'c'),
+                          child: _smallField(_cv, l.t(I18nKeys.ui_parameter), 'c'),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: _smallField(_xv, l.t('ui.variable_x'), 'x'),
+                          child: _smallField(_xv, l.t(I18nKeys.ui_variable_x), 'x'),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: _smallField(_yv, l.t('ui.variable_y'), 'y'),
+                          child: _smallField(_yv, l.t(I18nKeys.ui_variable_y), 'y'),
                         ),
                       ],
                     ),
@@ -381,12 +382,12 @@ class _EnvelopePageState extends State<EnvelopePage> {
                     : const Icon(Icons.alt_route_rounded, size: 19),
                 label: Text(
                   _busy
-                      ? l.t('ui.analysing')
+                      ? l.t(I18nKeys.ui_analysing)
                       : oblique
-                      ? l.t('ui.find_oblique_trajectories')
+                      ? l.t(I18nKeys.ui_find_oblique_trajectories)
                       : orthogonal
-                      ? l.t('ui.find_orthogonal_trajectories')
-                      : l.t('ui.analyse_family'),
+                      ? l.t(I18nKeys.ui_find_orthogonal_trajectories)
+                      : l.t(I18nKeys.ui_analyse_family),
                 ),
               ),
             ],
@@ -401,8 +402,8 @@ class _EnvelopePageState extends State<EnvelopePage> {
         if (_result == null && _error == null)
           EmptyState(
             icon: Icons.join_inner_rounded,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),
@@ -464,11 +465,11 @@ class _EnvelopePageState extends State<EnvelopePage> {
       ymin: -5,
       ymax: 5,
       title: oblique
-          ? l.t('ui.oblique_trajectories_direction_field')
-          : l.t('ui.orthogonal_trajectories_direction_field'),
+          ? l.t(I18nKeys.ui_oblique_trajectories_direction_field)
+          : l.t(I18nKeys.ui_orthogonal_trajectories_direction_field),
       caption: oblique
-          ? l.t('ui.the_arrows_are_the_slope_m_t_m_tan_1_m_tan_after')
-          : l.t('ui.the_arrows_are_the_slope_y_1_f_x_y_after_elimina'),
+          ? l.t(I18nKeys.ui_the_arrows_are_the_slope_m_t_m_tan_1_m_tan_after)
+          : l.t(I18nKeys.ui_the_arrows_are_the_slope_y_1_f_x_y_after_elimina),
       extraCurves: _familyOverlay(c),
     );
   }

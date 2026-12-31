@@ -7,29 +7,29 @@ final Map<String, TopicSpec> _calculusCatalog = {
     fields: [
       TopicField(
         'var',
-        labelKey: 'topic.transcendental.field.var.label',
+        labelKey: I18nKeys.topic_transcendental_field_var_label,
         initial: 'x',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.transcendental.field.f.label',
+        labelKey: I18nKeys.topic_transcendental_field_f_label,
         initial: 'e^x*sin(x)',
       ),
       TopicField(
         'a',
-        labelKey: 'topic.transcendental.field.a.label',
+        labelKey: I18nKeys.topic_transcendental_field_a_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'x0',
-        labelKey: 'topic.transcendental.field.x0.label',
+        labelKey: I18nKeys.topic_transcendental_field_x0_label,
         initial: '0.5',
         numeric: true,
       ),
       TopicField(
         'N',
-        labelKey: 'topic.transcendental.field.N.label',
+        labelKey: I18nKeys.topic_transcendental_field_N_label,
         initial: '5',
         numeric: true,
       ),
@@ -45,28 +45,28 @@ final Map<String, TopicSpec> _calculusCatalog = {
     fields: [
       TopicField(
         'var',
-        labelKey: 'topic.integration_techniques.field.var.label',
+        labelKey: I18nKeys.topic_integration_techniques_field_var_label,
         initial: 'x',
       ),
       TopicField(
         'technique',
-        labelKey: 'topic.integration_techniques.field.technique.label',
+        labelKey: I18nKeys.topic_integration_techniques_field_technique_label,
         initial: 'parts',
       ),
       TopicField(
         'f',
-        labelKey: 'topic.integration_techniques.field.f.label',
+        labelKey: I18nKeys.topic_integration_techniques_field_f_label,
         initial: 'x*e^x',
       ),
       TopicField(
         'a',
-        labelKey: 'topic.integration_techniques.field.a.label',
+        labelKey: I18nKeys.topic_integration_techniques_field_a_label,
         initial: '0',
         numeric: true,
       ),
       TopicField(
         'b',
-        labelKey: 'topic.integration_techniques.field.b.label',
+        labelKey: I18nKeys.topic_integration_techniques_field_b_label,
         initial: '1',
         numeric: true,
       ),

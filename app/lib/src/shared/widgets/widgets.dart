@@ -14,6 +14,7 @@ import 'math_text.dart';
 import '../models/solution_plan.dart';
 import '../ui/theme.dart';
 import '../ux/solve_journal.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 export 'math_text.dart';
 

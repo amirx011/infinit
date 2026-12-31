@@ -73,9 +73,9 @@ class _ProcessingViewState extends State<_ProcessingView> {
     final c = context.colors;
     final l = widget.l10n;
     final stages = [
-      l.t('scan.stage.prepare'),
-      l.t('scan.stage.recognize'),
-      l.t('scan.stage.check'),
+      l.t(I18nKeys.scan_stage_prepare),
+      l.t(I18nKeys.scan_stage_recognize),
+      l.t(I18nKeys.scan_stage_check),
     ];
     // Native stages are 1 (decode), 3 (encode/decode) and 6 (converted).
     const stageOf = [0, 0, 0, 1, 1, 1, 2];
@@ -122,7 +122,7 @@ class _ProcessingViewState extends State<_ProcessingView> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      l.t('scan.processing.slow'),
+                      l.t(I18nKeys.scan_processing_slow),
                       style: Theme.of(context).textTheme.bodySmall
                           ?.copyWith(color: c.warning),
                     ),
@@ -137,11 +137,11 @@ class _ProcessingViewState extends State<_ProcessingView> {
               children: [
                 TextButton(
                   onPressed: widget.onCancel,
-                  child: Text(l.t('ui.cancel')),
+                  child: Text(l.t(I18nKeys.ui_cancel)),
                 ),
                 TextButton(
                   onPressed: widget.onManual,
-                  child: Text(l.t('scan.action.manual')),
+                  child: Text(l.t(I18nKeys.scan_action_manual)),
                 ),
               ],
             ),
@@ -223,12 +223,12 @@ class _ManualEntryState extends State<_ManualEntry> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            widget.l10n.t('scan.manual.title'),
+            widget.l10n.t(I18nKeys.scan_manual_title),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 6),
           Text(
-            widget.l10n.t('scan.manual.hint'),
+            widget.l10n.t(I18nKeys.scan_manual_hint),
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: c.muted),
           ),
@@ -251,7 +251,7 @@ class _ManualEntryState extends State<_ManualEntry> {
           const SizedBox(height: 8),
           if (_validating)
             Text(
-              widget.l10n.t('scan.stage.check'),
+              widget.l10n.t(I18nKeys.scan_stage_check),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: c.muted),
             )
@@ -267,7 +267,7 @@ class _ManualEntryState extends State<_ManualEntry> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: widget.onCancel,
-                  child: Text(widget.l10n.t('ui.cancel')),
+                  child: Text(widget.l10n.t(I18nKeys.ui_cancel)),
                 ),
               ),
               const SizedBox(width: 10),
@@ -276,7 +276,7 @@ class _ManualEntryState extends State<_ManualEntry> {
                 child: FilledButton.icon(
                   onPressed: () => widget.onUse(_controller.text.trim()),
                   icon: const Icon(Icons.check_rounded, size: 18),
-                  label: Text(widget.l10n.t('scan.action.use')),
+                  label: Text(widget.l10n.t(I18nKeys.scan_action_use)),
                 ),
               ),
             ],
@@ -335,15 +335,15 @@ class _FailedView extends StatelessWidget {
               children: [
                 OutlinedButton(
                   onPressed: onCropAgain,
-                  child: Text(l10n.t('scan.action.crop_again')),
+                  child: Text(l10n.t(I18nKeys.scan_action_crop_again)),
                 ),
                 FilledButton(
                   onPressed: onRetry,
-                  child: Text(l10n.t('ui.back')),
+                  child: Text(l10n.t(I18nKeys.ui_back)),
                 ),
                 TextButton(
                   onPressed: onManual,
-                  child: Text(l10n.t('scan.action.manual')),
+                  child: Text(l10n.t(I18nKeys.scan_action_manual)),
                 ),
               ],
             ),

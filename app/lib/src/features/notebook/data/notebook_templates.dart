@@ -3,16 +3,17 @@
 // needed.
 import '../../../shared/i18n/l10n.dart';
 import '../model/notebook_document.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 enum NotebookTemplate { blank, calculus, ode, linalg, probability }
 
 String notebookTemplateTitleKey(NotebookTemplate template) {
   return switch (template) {
-    NotebookTemplate.blank => 'ui.notebook_template_blank',
-    NotebookTemplate.calculus => 'ui.notebook_template_calculus',
-    NotebookTemplate.ode => 'ui.notebook_template_ode',
-    NotebookTemplate.linalg => 'ui.notebook_template_linalg',
-    NotebookTemplate.probability => 'ui.notebook_template_probability',
+    NotebookTemplate.blank => I18nKeys.ui_notebook_template_blank,
+    NotebookTemplate.calculus => I18nKeys.ui_notebook_template_calculus,
+    NotebookTemplate.ode => I18nKeys.ui_notebook_template_ode,
+    NotebookTemplate.linalg => I18nKeys.ui_notebook_template_linalg,
+    NotebookTemplate.probability => I18nKeys.ui_notebook_template_probability,
   };
 }
 

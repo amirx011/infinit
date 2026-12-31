@@ -7,7 +7,7 @@ extension _ResultSolutionPlan on ResultView {
     return StepCard(
       index: result.steps.length + 1,
       title: Text(
-        l10n.t('ui.check_by_substitution'),
+        l10n.t(I18nKeys.ui_check_by_substitution),
         style: Theme.of(context).textTheme.titleMedium
             ?.copyWith(fontSize: OdeType.body, fontWeight: FontWeight.w700),
       ),
@@ -53,7 +53,7 @@ extension _ResultSolutionPlan on ResultView {
           Expanded(
             child: LocalizedSentence(
               l10n: l10n,
-              messageKey: 'note.interpreted_as',
+              messageKey: I18nKeys.note_interpreted_as,
               math: [
                 MathInline(
                   math: ExView(
@@ -141,7 +141,7 @@ extension _ResultSolutionPlan on ResultView {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionLabel(l10n.t('ui.validation'), icon: Icons.verified_outlined),
+          SectionLabel(l10n.t(I18nKeys.ui_validation), icon: Icons.verified_outlined),
           if (includeChecks && result.checks.isNotEmpty)
             const SizedBox(height: 12),
           if (includeChecks)
@@ -278,7 +278,7 @@ class _SolutionPlanBlock extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  l10n.t('ui.how_this_was_solved'),
+                  l10n.t(I18nKeys.ui_how_this_was_solved),
                   style: theme.titleSmall?.copyWith(
                     fontSize: OdeType.label,
                     fontWeight: FontWeight.w700,
@@ -302,17 +302,17 @@ class _SolutionPlanBlock extends StatelessWidget {
           ),
           if (plan != null && plan.form != null) ...[
             const SizedBox(height: 10),
-            label(l10n.t('ui.standard_form')),
+            label(l10n.t(I18nKeys.ui_standard_form)),
             math(plan.form!),
           ],
           if (plan != null && plan.substitution != null) ...[
             const SizedBox(height: 6),
-            label(l10n.t('ui.substitution')),
+            label(l10n.t(I18nKeys.ui_substitution)),
             math(plan.substitution!),
           ],
           if (plan != null && plan.steps.isNotEmpty) ...[
             const SizedBox(height: 6),
-            label(l10n.t('ui.key_formulas')),
+            label(l10n.t(I18nKeys.ui_key_formulas)),
             for (final line in plan.steps) math(line),
           ],
         ],

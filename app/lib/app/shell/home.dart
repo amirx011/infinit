@@ -201,7 +201,7 @@ class _SolveHomePageState extends State<SolveHomePage> {
         _solving = false;
         _result = null;
         _resultProblem = text;
-        _solveError = widget.engineError ?? l.t('ui.engine_error');
+        _solveError = widget.engineError ?? l.t(I18nKeys.ui_engine_error);
       });
       return;
     }
@@ -326,22 +326,22 @@ class _SolveHomePageState extends State<SolveHomePage> {
         settings.showAssistantFloatingButton && width < OdeBreakpoints.medium;
     final examples = <({String labelKey, String input, IconData icon})>[
       (
-        labelKey: 'ui.example_ode',
+        labelKey: I18nKeys.ui_example_ode,
         input: "y' = y",
         icon: Icons.functions_rounded,
       ),
       (
-        labelKey: 'ui.example_integral',
+        labelKey: I18nKeys.ui_example_integral,
         input: 'integral(x^2, x)',
         icon: Icons.integration_instructions_rounded,
       ),
       (
-        labelKey: 'ui.example_determinant',
+        labelKey: I18nKeys.ui_example_determinant,
         input: '[[1, 2], [3, 4]]',
         icon: Icons.grid_on_rounded,
       ),
       (
-        labelKey: 'ui.example_limit',
+        labelKey: I18nKeys.ui_example_limit,
         input: 'lim(sin(x)/x, x->0)',
         icon: Icons.show_chart_rounded,
       ),
@@ -429,7 +429,7 @@ class _SolveHomePageState extends State<SolveHomePage> {
                 ),
               ),
               const SizedBox(height: OdeSpace.xxxl),
-              SectionLabel(l.t('ui.areas'), icon: Icons.grid_view_rounded),
+              SectionLabel(l.t(I18nKeys.ui_areas), icon: Icons.grid_view_rounded),
               const SizedBox(height: OdeSpace.md),
               _Areas(l10n: l, onOpen: widget.onOpen),
             ],
@@ -570,7 +570,7 @@ class _SolveHero extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        l.t('ui.solve'),
+                        l.t(I18nKeys.ui_solve),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: body.titleLarge?.copyWith(
@@ -580,7 +580,7 @@ class _SolveHero extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        l.t('ui.solve_subtitle'),
+                        l.t(I18nKeys.ui_solve_subtitle),
                         maxLines: compact ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
                         style: body.bodySmall?.copyWith(
@@ -617,7 +617,7 @@ class _SolveHero extends StatelessWidget {
                         : 24,
                     onSubmitted: onSubmit,
                     showPalette: !compact,
-                    semanticsLabel: l.t('ui.editor_2d'),
+                    semanticsLabel: l.t(I18nKeys.ui_editor_2d),
                   ),
                 ),
               )
@@ -627,7 +627,7 @@ class _SolveHero extends StatelessWidget {
                 child: MathInputField(
                   controller: plainController,
                   l10n: l,
-                  hint: l.t('ui.solve_hint'),
+                  hint: l.t(I18nKeys.ui_solve_hint),
                   focusNode: textFocus,
                   compact: true,
                   fontSize: wide ? 20 : OdeType.title,
@@ -644,7 +644,7 @@ class _SolveHero extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                 label: Text(
-                  l.t('ui.solve'),
+                  l.t(I18nKeys.ui_solve),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -661,7 +661,7 @@ class _SolveHero extends StatelessWidget {
                       ),
                       icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                       label: Text(
-                        l.t('ui.solve'),
+                        l.t(I18nKeys.ui_solve),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -729,19 +729,19 @@ class _SolveHero extends StatelessWidget {
                 _PathAction(
                   key: const ValueKey('solve-action-scan'),
                   icon: Icons.photo_camera_outlined,
-                  label: l.t('ui.action_scan'),
+                  label: l.t(I18nKeys.ui_action_scan),
                   onTap: onScan,
                 ),
                 _PathAction(
                   key: const ValueKey('solve-action-handwrite'),
                   icon: Icons.draw_outlined,
-                  label: l.t('ui.action_handwrite'),
+                  label: l.t(I18nKeys.ui_action_handwrite),
                   onTap: onHandwrite,
                 ),
                 _PathAction(
                   key: const ValueKey('solve-action-notebook'),
                   icon: Icons.menu_book_outlined,
-                  label: l.t('ui.open_full_notebook'),
+                  label: l.t(I18nKeys.ui_open_full_notebook),
                   onTap: onOpenNotebook,
                 ),
               ],
@@ -750,7 +750,7 @@ class _SolveHero extends StatelessWidget {
             Divider(color: c.line, height: 1),
             const SizedBox(height: 12),
             Text(
-              l.t('ui.quick_examples'),
+              l.t(I18nKeys.ui_quick_examples),
               style: body.bodySmall?.copyWith(
                 color: c.muted,
                 fontWeight: FontWeight.w700,
@@ -853,7 +853,7 @@ class _HomeResultSection extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        l.t('ui.solving'),
+                        l.t(I18nKeys.ui_solving),
                         style: Theme.of(context).textTheme.bodyMedium
                             ?.copyWith(color: c.muted),
                       ),
@@ -864,10 +864,10 @@ class _HomeResultSection extends StatelessWidget {
             if (error != null)
               ErrorBanner(
                 key: const ValueKey('home-solve-error'),
-                title: l.t('ui.not_solved'),
+                title: l.t(I18nKeys.ui_not_solved),
                 message: error!,
                 onRetry: onEditInput,
-                retryLabel: l.t('ui.edit_input'),
+                retryLabel: l.t(I18nKeys.ui_edit_input),
               ),
             if (solved != null)
               Column(
@@ -881,7 +881,7 @@ class _HomeResultSection extends StatelessWidget {
                     runSpacing: 8,
                     children: [
                       SectionLabel(
-                        l.t('ui.answer'),
+                        l.t(I18nKeys.ui_answer),
                         icon: Icons.auto_awesome_rounded,
                       ),
                       Wrap(
@@ -896,7 +896,7 @@ class _HomeResultSection extends StatelessWidget {
                                 Icons.note_add_outlined,
                                 size: 18,
                               ),
-                              label: Text(l.t('ui.open_in_notebook')),
+                              label: Text(l.t(I18nKeys.ui_open_in_notebook)),
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, OdeTarget.min),
                                 padding: const EdgeInsets.symmetric(
@@ -928,7 +928,7 @@ class _HomeResultSection extends StatelessWidget {
                                 Icons.psychology_alt_rounded,
                                 size: 18,
                               ),
-                              label: Text(l.t('assistant.explain_with')),
+                              label: Text(l.t(I18nKeys.assistant_explain_with)),
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, OdeTarget.min),
                                 padding: const EdgeInsets.symmetric(
@@ -981,7 +981,7 @@ class _InputModeToggle extends StatelessWidget {
         ButtonSegment(
           value: true,
           label: Tooltip(
-            message: l10n.t('ui.editor_2d'),
+            message: l10n.t(I18nKeys.ui_editor_2d),
             child: Icon(
               Icons.functions_rounded,
               size: 18,
@@ -992,7 +992,7 @@ class _InputModeToggle extends StatelessWidget {
         ButtonSegment(
           value: false,
           label: Tooltip(
-            message: l10n.t('ui.editor_text'),
+            message: l10n.t(I18nKeys.ui_editor_text),
             child: Icon(
               Icons.keyboard_alt_outlined,
               size: 18,
@@ -1192,8 +1192,8 @@ class _ContinuityStrip extends StatelessWidget {
           key: ValueKey('home-pin-$page'),
           icon: byPage[page]!.icon,
           title: byPage[page]!.label,
-          subtitle: byPage[page]!.hint ?? l10n.t('ui.pinned'),
-          meta: l10n.t('ui.pinned'),
+          subtitle: byPage[page]!.hint ?? l10n.t(I18nKeys.ui_pinned),
+          meta: l10n.t(I18nKeys.ui_pinned),
           tint: c.accentSoft,
           onTap: () => onOpenPage(page),
         ),
@@ -1202,10 +1202,10 @@ class _ContinuityStrip extends StatelessWidget {
           key: ValueKey('home-saved-${entry.page}-${entry.at}'),
           icon: byPage[entry.page]?.icon ?? Icons.functions_rounded,
           title: entry.input.trim().isEmpty
-              ? l10n.t('ui.saved_problem')
+              ? l10n.t(I18nKeys.ui_saved_problem)
               : entry.input,
           subtitle: entry.answer,
-          meta: l10n.t('ui.saved_problem'),
+          meta: l10n.t(I18nKeys.ui_saved_problem),
           tint: c.accentAltSoft,
           onTap: () => onOpenFavorite(entry),
         ),
@@ -1246,14 +1246,14 @@ class _ContinuityStrip extends StatelessWidget {
           children: [
             Expanded(
               child: SectionLabel(
-                l10n.t('ui.continuity_title'),
+                l10n.t(I18nKeys.ui_continuity_title),
                 icon: Icons.history_rounded,
               ),
             ),
             if (saved.isNotEmpty || pinned.isNotEmpty)
               TextButton(
                 onPressed: onSeeAll,
-                child: Text(l10n.t('ui.see_all')),
+                child: Text(l10n.t(I18nKeys.ui_see_all)),
               ),
           ],
         ),
@@ -1587,7 +1587,7 @@ class _AreaCard extends StatelessWidget {
                   border: Border.all(color: c.line, width: OdeBorder.hairline),
                 ),
                 child: Text(
-                  l10n.t('ui.tool_count', {'count': '${area.toolCount}'}),
+                  l10n.t(I18nKeys.ui_tool_count, {'count': '${area.toolCount}'}),
                   style: body.bodySmall?.copyWith(
                     fontSize: OdeType.micro,
                     fontWeight: FontWeight.w600,
@@ -1683,8 +1683,8 @@ class _WideCard extends StatelessWidget {
               const SizedBox(width: 4),
               IconButton(
                 tooltip: saved
-                    ? l10n.t('ui.remove_from_favorites')
-                    : l10n.t('ui.add_to_favorites'),
+                    ? l10n.t(I18nKeys.ui_remove_from_favorites)
+                    : l10n.t(I18nKeys.ui_add_to_favorites),
                 onPressed: () => settings.toggleModuleFavorite(page),
                 icon: Icon(
                   saved

@@ -18,6 +18,7 @@ import '../../assistant/widgets/assistant_model_settings_sheet.dart';
 import '../../notebook/data/notebook_export_saver.dart';
 import '../../scanner/capture/capture_tile.dart';
 import '../../../engine/native_engine.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// One destination in the settings index.
 class _SettingsDestination {
@@ -56,22 +57,22 @@ class _SettingsPageState extends State<SettingsPage> {
       _SettingsDestination(
         key: _appearanceKey,
         icon: Icons.palette_outlined,
-        label: l.t('ui.appearance_language'),
+        label: l.t(I18nKeys.ui_appearance_language),
       ),
       _SettingsDestination(
         key: _mathKey,
         icon: Icons.calculate_outlined,
-        label: l.t('ui.math_preferences'),
+        label: l.t(I18nKeys.ui_math_preferences),
       ),
       _SettingsDestination(
         key: _assistantKey,
         icon: Icons.psychology_alt_outlined,
-        label: l.t('ui.assistant'),
+        label: l.t(I18nKeys.ui_assistant),
       ),
       _SettingsDestination(
         key: _dataKey,
         icon: Icons.cleaning_services_outlined,
-        label: l.t('ui.data_about'),
+        label: l.t(I18nKeys.ui_data_about),
       ),
     ];
   }
@@ -95,14 +96,14 @@ class _SettingsPageState extends State<SettingsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l.t('ui.restore_defaults')),
+        title: Text(l.t(I18nKeys.ui_restore_defaults)),
         content: Text(
-          l.t('ui.theme_accent_language_text_size_and_workspace_pr'),
+          l.t(I18nKeys.ui_theme_accent_language_text_size_and_workspace_pr),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l.t('ui.cancel')),
+            child: Text(l.t(I18nKeys.ui_cancel)),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -110,7 +111,7 @@ class _SettingsPageState extends State<SettingsPage> {
               foregroundColor: c.card,
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l.t('ui.restore')),
+            child: Text(l.t(I18nKeys.ui_restore)),
           ),
         ],
       ),
@@ -121,7 +122,7 @@ class _SettingsPageState extends State<SettingsPage> {
       final active = L10n(widget.settings.locale);
       setState(() => _active = 0);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(active.t('ui.default_preferences_restored'))),
+        SnackBar(content: Text(active.t(I18nKeys.ui_default_preferences_restored))),
       );
     }
   }
@@ -136,11 +137,11 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: Text(l.t('ui.data_subtitle')),
+        content: Text(l.t(I18nKeys.ui_data_subtitle)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l.t('ui.cancel')),
+            child: Text(l.t(I18nKeys.ui_cancel)),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -171,15 +172,15 @@ class _SettingsPageState extends State<SettingsPage> {
         SnackBar(
           content: Text(
             path == null
-                ? l.t('ui.preferences_export_cancelled')
-                : l.t('ui.preferences_exported', {'path': path}),
+                ? l.t(I18nKeys.ui_preferences_export_cancelled)
+                : l.t(I18nKeys.ui_preferences_exported, {'path': path}),
           ),
         ),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l.t('ui.preferences_export_failed'))),
+        SnackBar(content: Text(l.t(I18nKeys.ui_preferences_export_failed))),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -200,15 +201,15 @@ class _SettingsPageState extends State<SettingsPage> {
         SnackBar(
           content: Text(
             ok
-                ? active.t('ui.preferences_imported')
-                : active.t('ui.preferences_import_failed'),
+                ? active.t(I18nKeys.ui_preferences_imported)
+                : active.t(I18nKeys.ui_preferences_import_failed),
           ),
         ),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l.t('ui.preferences_import_failed'))),
+        SnackBar(content: Text(l.t(I18nKeys.ui_preferences_import_failed))),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -220,7 +221,7 @@ class _SettingsPageState extends State<SettingsPage> {
       ..clear()
       ..clearLiveImages();
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l.t('ui.cache_cleared'))));
+        .showSnackBar(SnackBar(content: Text(l.t(I18nKeys.ui_cache_cleared))));
   }
 
   @override
@@ -246,9 +247,9 @@ class _SettingsPageState extends State<SettingsPage> {
                     PageTitle(
                       tone: c.accentAlt,
                       icon: Icons.settings_rounded,
-                      title: l.t('ui.settings'),
+                      title: l.t(I18nKeys.ui_settings),
                       subtitle: l.t(
-                        'ui.tune_how_infinit_looks_reads_and_starts_ever',
+                        I18nKeys.ui_tune_how_infinit_looks_reads_and_starts_ever,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -257,7 +258,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       runSpacing: 8,
                       children: [
                         TypeBadge(
-                          l.t('ui.local_preferences'),
+                          l.t(I18nKeys.ui_local_preferences),
                           icon: Icons.lock_outline_rounded,
                         ),
                       ],
@@ -276,8 +277,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     _section(
                       key: _appearanceKey,
                       icon: Icons.palette_outlined,
-                      title: l.t('ui.appearance_language'),
-                      subtitle: l.t('ui.appearance_language_subtitle'),
+                      title: l.t(I18nKeys.ui_appearance_language),
+                      subtitle: l.t(I18nKeys.ui_appearance_language_subtitle),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -293,24 +294,24 @@ class _SettingsPageState extends State<SettingsPage> {
                     _section(
                       key: _mathKey,
                       icon: Icons.calculate_outlined,
-                      title: l.t('ui.math_preferences'),
-                      subtitle: l.t('ui.math_preferences_subtitle'),
+                      title: l.t(I18nKeys.ui_math_preferences),
+                      subtitle: l.t(I18nKeys.ui_math_preferences_subtitle),
                       child: _mathPreferences(context, s, l),
                     ),
                     const SizedBox(height: 16),
                     _section(
                       key: _assistantKey,
                       icon: Icons.psychology_alt_outlined,
-                      title: l.t('ui.assistant'),
-                      subtitle: l.t('ui.assistant_settings_subtitle'),
+                      title: l.t(I18nKeys.ui_assistant),
+                      subtitle: l.t(I18nKeys.ui_assistant_settings_subtitle),
                       child: _assistant(context, s, l),
                     ),
                     const SizedBox(height: 16),
                     _section(
                       key: _dataKey,
                       icon: Icons.cleaning_services_outlined,
-                      title: l.t('ui.data_about'),
-                      subtitle: l.t('ui.data_about_subtitle'),
+                      title: l.t(I18nKeys.ui_data_about),
+                      subtitle: l.t(I18nKeys.ui_data_about_subtitle),
                       child: _data(context, s, l),
                     ),
                   ],
@@ -390,7 +391,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _fieldLabel(context, l.t('ui.accent_palette')),
+        _fieldLabel(context, l.t(I18nKeys.ui_accent_palette)),
         const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -422,8 +423,8 @@ class _SettingsPageState extends State<SettingsPage> {
                                 label: l.t(palettes[start + column].labelKey),
                                 modeLabel: l.t(
                                   palettes[start + column].isDark
-                                      ? 'ui.dark'
-                                      : 'ui.light',
+                                      ? I18nKeys.ui_dark
+                                      : I18nKeys.ui_light,
                                 ),
                                 selected:
                                     s.palette == palettes[start + column].id,
@@ -450,7 +451,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _fieldLabel(context, l.t('ui.language')),
+        _fieldLabel(context, l.t(I18nKeys.ui_language)),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           key: ValueKey('locale-${current.code}'),
@@ -486,7 +487,7 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(width: 7),
             Flexible(
               child: Text(
-                current.rtl ? l.t('ui.right_to_left') : l.t('ui.left_to_right'),
+                current.rtl ? l.t(I18nKeys.ui_right_to_left) : l.t(I18nKeys.ui_left_to_right),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -496,8 +497,8 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 14),
           _SwitchRow(
             icon: Icons.pin_outlined,
-            title: l.t('ui.persian_digits'),
-            subtitle: l.t('ui.persian_digits_subtitle'),
+            title: l.t(I18nKeys.ui_persian_digits),
+            subtitle: l.t(I18nKeys.ui_persian_digits_subtitle),
             value: s.persianDigits,
             onChanged: s.setPersianDigits,
           ),
@@ -508,16 +509,16 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _typography(BuildContext context, AppSettings s, L10n l) {
     String labelFor(int index) => switch (index) {
-      0 => l.t('ui.small'),
-      1 => l.t('ui.normal'),
-      2 => l.t('ui.large'),
-      3 => l.t('ui.extra_large'),
+      0 => l.t(I18nKeys.ui_small),
+      1 => l.t(I18nKeys.ui_normal),
+      2 => l.t(I18nKeys.ui_large),
+      3 => l.t(I18nKeys.ui_extra_large),
       _ => l.n('${(kTextScaleOptions[index] * 100).round()}%'),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _fieldLabel(context, l.t('ui.text_formula_scale')),
+        _fieldLabel(context, l.t(I18nKeys.ui_text_formula_scale)),
         const SizedBox(height: 8),
         _OptionGrid(
           children: [
@@ -535,8 +536,8 @@ class _SettingsPageState extends State<SettingsPage> {
         _SwitchRow(
           key: const ValueKey('settings-high-contrast'),
           icon: Icons.contrast_rounded,
-          title: l.t('ui.high_contrast'),
-          subtitle: l.t('ui.high_contrast_subtitle'),
+          title: l.t(I18nKeys.ui_high_contrast),
+          subtitle: l.t(I18nKeys.ui_high_contrast_subtitle),
           value: s.highContrast,
           onChanged: s.setHighContrast,
         ),
@@ -544,8 +545,8 @@ class _SettingsPageState extends State<SettingsPage> {
         _SwitchRow(
           key: const ValueKey('settings-reduce-motion'),
           icon: Icons.motion_photos_off_rounded,
-          title: l.t('ui.reduce_motion'),
-          subtitle: l.t('ui.reduce_motion_subtitle'),
+          title: l.t(I18nKeys.ui_reduce_motion),
+          subtitle: l.t(I18nKeys.ui_reduce_motion_subtitle),
           value: s.reduceMotion,
           onChanged: s.setReduceMotion,
         ),
@@ -557,57 +558,57 @@ class _SettingsPageState extends State<SettingsPage> {
     final c = context.colors;
     final currentMode = s.inputModeFor(compact: false);
     final decimals = [
-      (0, l.t('ui.automatic')),
-      (2, l.t('ui.2_decimals')),
-      (4, l.t('ui.4_decimals')),
-      (6, l.t('ui.6_decimals')),
+      (0, l.t(I18nKeys.ui_automatic)),
+      (2, l.t(I18nKeys.ui_2_decimals)),
+      (4, l.t(I18nKeys.ui_4_decimals)),
+      (6, l.t(I18nKeys.ui_6_decimals)),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _fieldLabel(context, l.t('ui.input_mode')),
+        _fieldLabel(context, l.t(I18nKeys.ui_input_mode)),
         const SizedBox(height: 8),
         _OptionGrid(
           children: [
             _OptionTile(
               key: const ValueKey('input-mode-2d'),
               icon: Icons.draw_outlined,
-              label: l.t('ui.editor_2d'),
+              label: l.t(I18nKeys.ui_editor_2d),
               selected: currentMode == '2d',
               onTap: () => s.setInputMode('2d'),
             ),
             _OptionTile(
               key: const ValueKey('input-mode-text'),
               icon: Icons.keyboard_outlined,
-              label: l.t('ui.editor_text'),
+              label: l.t(I18nKeys.ui_editor_text),
               selected: currentMode == 'text',
               onTap: () => s.setInputMode('text'),
             ),
           ],
         ),
         const SizedBox(height: 18),
-        _fieldLabel(context, l.t('ui.angle_unit')),
+        _fieldLabel(context, l.t(I18nKeys.ui_angle_unit)),
         const SizedBox(height: 8),
         _OptionGrid(
           children: [
             _OptionTile(
               key: const ValueKey('angle-unit-deg'),
               icon: Icons.straighten_rounded,
-              label: l.t('ui.angle_degrees'),
+              label: l.t(I18nKeys.ui_angle_degrees),
               selected: s.angleUnit == 'deg',
               onTap: () => s.setAngleUnit('deg'),
             ),
             _OptionTile(
               key: const ValueKey('angle-unit-rad'),
               icon: Icons.rotate_right_rounded,
-              label: l.t('ui.angle_radians'),
+              label: l.t(I18nKeys.ui_angle_radians),
               selected: s.angleUnit == 'rad',
               onTap: () => s.setAngleUnit('rad'),
             ),
           ],
         ),
         const SizedBox(height: 18),
-        _fieldLabel(context, l.t('ui.decimal_places')),
+        _fieldLabel(context, l.t(I18nKeys.ui_decimal_places)),
         const SizedBox(height: 8),
         _OptionGrid(
           children: [
@@ -616,7 +617,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 icon: Icons.straighten_rounded,
                 label: label,
                 subtitle: value == 0
-                    ? l.t('ui.keeps_full_precision')
+                    ? l.t(I18nKeys.ui_keeps_full_precision)
                     : l.n(value.toStringAsFixed(value)),
                 selected: s.decimalPlaces == value,
                 onTap: () => s.setDecimalPlaces(value),
@@ -627,8 +628,8 @@ class _SettingsPageState extends State<SettingsPage> {
         _SwitchRow(
           key: const ValueKey('settings-copy-latex'),
           icon: Icons.functions_rounded,
-          title: l.t('ui.copy_as_latex'),
-          subtitle: l.t('ui.copy_as_latex_subtitle'),
+          title: l.t(I18nKeys.ui_copy_as_latex),
+          subtitle: l.t(I18nKeys.ui_copy_as_latex_subtitle),
           value: s.copyLatex,
           onChanged: s.setCopyLatex,
         ),
@@ -639,7 +640,7 @@ class _SettingsPageState extends State<SettingsPage> {
             const SizedBox(width: 7),
             Expanded(
               child: Text(
-                l.t('ui.symbolic_answers_are_always_exact_this_only_chan'),
+                l.t(I18nKeys.ui_symbolic_answers_are_always_exact_this_only_chan),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -656,8 +657,8 @@ class _SettingsPageState extends State<SettingsPage> {
         _SwitchRow(
           key: const ValueKey('settings-assistant-enabled'),
           icon: Icons.psychology_alt_rounded,
-          title: l.t('ui.assistant_enable'),
-          subtitle: l.t('ui.assistant_enable_subtitle'),
+          title: l.t(I18nKeys.ui_assistant_enable),
+          subtitle: l.t(I18nKeys.ui_assistant_enable_subtitle),
           value: s.assistantEnabled,
           onChanged: s.setAssistantEnabled,
         ),
@@ -665,13 +666,13 @@ class _SettingsPageState extends State<SettingsPage> {
         _SwitchRow(
           key: const ValueKey('settings-assistant-floating'),
           icon: Icons.chat_bubble_outline_rounded,
-          title: l.t('ui.assistant_quick_access'),
-          subtitle: l.t('ui.assistant_quick_access_subtitle'),
+          title: l.t(I18nKeys.ui_assistant_quick_access),
+          subtitle: l.t(I18nKeys.ui_assistant_quick_access_subtitle),
           value: s.showAssistantFloatingButton,
           onChanged: s.assistantEnabled ? s.setAssistantFloatingButton : null,
         ),
         const SizedBox(height: 16),
-        _fieldLabel(context, l.t('ui.model_settings')),
+        _fieldLabel(context, l.t(I18nKeys.ui_model_settings)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 10,
@@ -685,7 +686,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 l10n: l,
               ),
               icon: const Icon(Icons.tune_rounded, size: 17),
-              label: Text(l.t('ui.model_settings')),
+              label: Text(l.t(I18nKeys.ui_model_settings)),
             ),
             OutlinedButton.icon(
               key: const ValueKey('settings-assistant-manage-models'),
@@ -700,7 +701,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 onHfTokenChanged: s.setHfToken,
               ),
               icon: const Icon(Icons.settings_suggest_rounded, size: 17),
-              label: Text(l.t('assistant.models.manage')),
+              label: Text(l.t(I18nKeys.assistant_models_manage)),
             ),
           ],
         ),
@@ -718,7 +719,7 @@ class _SettingsPageState extends State<SettingsPage> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => Scaffold(
-          appBar: AppBar(title: Text(l.t('ui.about'))),
+          appBar: AppBar(title: Text(l.t(I18nKeys.ui_about))),
           body: Container(
             decoration: pageBackground(context.colors),
             child: SafeArea(
@@ -755,7 +756,7 @@ class _SettingsPageState extends State<SettingsPage> {
           runSpacing: 8,
           children: [
             TypeBadge(
-              l.t('ui.favorite_count', {'count': l.n(favorites)}),
+              l.t(I18nKeys.ui_favorite_count, {'count': l.n(favorites)}),
               icon: Icons.bookmark_rounded,
             ),
           ],
@@ -770,27 +771,27 @@ class _SettingsPageState extends State<SettingsPage> {
                   ? null
                   : () => _confirmClear(
                       l,
-                      title: l.t('ui.clear_favorites'),
+                      title: l.t(I18nKeys.ui_clear_favorites),
                       clear: () async {
                         await s.clearFavorites();
                         for (final page in List<int>.of(s.moduleFavorites)) {
                           await s.removeModuleFavorite(page);
                         }
                       },
-                      done: l.t('ui.favorites_cleared'),
+                      done: l.t(I18nKeys.ui_favorites_cleared),
                     ),
               icon: const Icon(Icons.bookmark_remove_outlined, size: 17),
-              label: Text(l.t('ui.clear_favorites')),
+              label: Text(l.t(I18nKeys.ui_clear_favorites)),
             ),
             OutlinedButton.icon(
               onPressed: () => _clearCache(l),
               icon: const Icon(Icons.cleaning_services_outlined, size: 17),
-              label: Text(l.t('ui.clear_cache')),
+              label: Text(l.t(I18nKeys.ui_clear_cache)),
             ),
           ],
         ),
         const SizedBox(height: 18),
-        _fieldLabel(context, l.t('ui.data')),
+        _fieldLabel(context, l.t(I18nKeys.ui_data)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 10,
@@ -799,12 +800,12 @@ class _SettingsPageState extends State<SettingsPage> {
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _exportData(s, l),
               icon: const Icon(Icons.file_download_outlined, size: 17),
-              label: Text(l.t('ui.export_data')),
+              label: Text(l.t(I18nKeys.ui_export_data)),
             ),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _importData(s, l),
               icon: const Icon(Icons.file_upload_outlined, size: 17),
-              label: Text(l.t('ui.import_data')),
+              label: Text(l.t(I18nKeys.ui_import_data)),
             ),
           ],
         ),
@@ -838,7 +839,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    l.t('ui.version_value', {'version': kAppVersion}),
+                    l.t(I18nKeys.ui_version_value, {'version': kAppVersion}),
                     textDirection: TextDirection.ltr,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -856,14 +857,14 @@ class _SettingsPageState extends State<SettingsPage> {
               key: const ValueKey('settings-about'),
               onPressed: () => _openAbout(l),
               icon: const Icon(Icons.info_outline_rounded, size: 17),
-              label: Text(l.t('ui.about')),
+              label: Text(l.t(I18nKeys.ui_about)),
             ),
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => LicencesPage(l10n: l)),
               ),
               icon: const Icon(Icons.gavel_rounded, size: 17),
-              label: Text(l.t('ui.licences')),
+              label: Text(l.t(I18nKeys.ui_licences)),
             ),
             OutlinedButton.icon(
               onPressed: () => _confirmReset(l),
@@ -872,7 +873,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 side: BorderSide(color: c.warning.withValues(alpha: 0.5)),
               ),
               icon: const Icon(Icons.restart_alt_rounded, size: 17),
-              label: Text(l.t('ui.restore_defaults_2')),
+              label: Text(l.t(I18nKeys.ui_restore_defaults_2)),
             ),
           ],
         ),

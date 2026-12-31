@@ -11,6 +11,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/math_editor_field.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class TaylorPage extends StatefulWidget {
   const TaylorPage({
@@ -82,7 +83,7 @@ class _TaylorPageState extends State<TaylorPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
@@ -90,7 +91,7 @@ class _TaylorPageState extends State<TaylorPage> {
     final center = double.tryParse(_center.text.trim().replaceAll('−', '-'));
     if (text.isEmpty || center == null) {
       setState(
-        () => _error = l.t('ui.enter_a_function_and_a_numeric_centre_a'),
+        () => _error = l.t(I18nKeys.ui_enter_a_function_and_a_numeric_centre_a),
       );
       return;
     }
@@ -140,9 +141,9 @@ class _TaylorPageState extends State<TaylorPage> {
             children: [
               PageTitle(
                 icon: Icons.polyline_rounded,
-                title: l.t('ui.taylor_maclaurin'),
+                title: l.t(I18nKeys.ui_taylor_maclaurin),
                 subtitle: l.t(
-                  'ui.approximate_a_function_by_a_polynomial_built_fro',
+                  I18nKeys.ui_approximate_a_function_by_a_polynomial_built_fro,
                 ),
               ),
               const SizedBox(height: 18),
@@ -151,7 +152,7 @@ class _TaylorPageState extends State<TaylorPage> {
                 focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
-                hint: l.t('ui.e_g_exp_x'),
+                hint: l.t(I18nKeys.ui_e_g_exp_x),
                 compact: true,
                 initialMode2D: false,
                 onSubmitted: () => _run(),
@@ -161,14 +162,14 @@ class _TaylorPageState extends State<TaylorPage> {
                 children: [
                   LabelledField(
                     controller: _xv,
-                    label: l.t('ui.variable'),
+                    label: l.t(I18nKeys.ui_variable),
                   ),
                   LabelledField(
                     controller: _center,
-                    label: l.t('ui.centre_a_0_maclaurin'),
+                    label: l.t(I18nKeys.ui_centre_a_0_maclaurin),
                   ),
                   InputDecorator(
-                    decoration: InputDecoration(labelText: l.t('ui.order_n')),
+                    decoration: InputDecoration(labelText: l.t(I18nKeys.ui_order_n)),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<int>(
                         value: _order,
@@ -206,7 +207,7 @@ class _TaylorPageState extends State<TaylorPage> {
                       )
                     : const Icon(Icons.polyline_rounded, size: 19),
                 label: Text(
-                  _busy ? l.t('ui.computing') : l.t('ui.build_the_polynomial'),
+                  _busy ? l.t(I18nKeys.ui_computing) : l.t(I18nKeys.ui_build_the_polynomial),
                 ),
               ),
             ],
@@ -238,20 +239,20 @@ class _TaylorPageState extends State<TaylorPage> {
                 expression: r.polynomial!.plain,
                 color: c.accentAlt,
                 dashed: true,
-                label: l.t('ui.taylor_polynomial'),
+                label: l.t(I18nKeys.ui_taylor_polynomial),
               ),
             ],
             xmin: _plotCenter - 5,
             xmax: _plotCenter + 5,
-            title: l.t('ui.function_and_taylor_polynomial'),
-            caption: l.t('ui.the_polynomial_agrees_with_f_at_the_centre_and_m'),
+            title: l.t(I18nKeys.ui_function_and_taylor_polynomial),
+            caption: l.t(I18nKeys.ui_the_polynomial_agrees_with_f_at_the_centre_and_m),
           )
         : null;
     final result = r == null
         ? EmptyState(
             icon: Icons.insights_outlined,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_function_and_a_centre_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_function_and_a_centre_and_solve),
           )
         : Container(
             key: _resultKey,

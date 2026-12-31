@@ -480,7 +480,7 @@ class _MathPlotState extends State<MathPlot> {
                                   emptyMessage:
                                       spec.emptyMessage ??
                                       L10n(Localizations.localeOf(context))
-                                          .t('plot.no_finite_samples'),
+                                          .t(I18nKeys.plot_no_finite_samples),
                                   window: window,
                                   hiddenLabels: controller.hiddenLabels,
                                   showGrid: gridVisible,
@@ -1505,10 +1505,10 @@ String? _plotFailure(Object error, L10n l10n) {
   // banner, exactly like the solve path.
   if (error is EngineCancelled) return null;
   return error is EngineTimeout
-      ? l10n.t('ui.plot_timed_out', {
+      ? l10n.t(I18nKeys.ui_plot_timed_out, {
           'seconds': '${NativeEngine.timeout.inSeconds}',
         })
-      : l10n.t('ui.plot_error');
+      : l10n.t(I18nKeys.ui_plot_error);
 }
 
 /// A failed plot with the one action that usually helps: sample again.
@@ -1533,11 +1533,11 @@ class _PlotFailure extends StatelessWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 6),
           child: ErrorBanner(
-            title: l10n.t('ui.could_not_draw_the_plot'),
+            title: l10n.t(I18nKeys.ui_could_not_draw_the_plot),
             message: message,
-            hint: l10n.t('ui.try_a_smaller_interval'),
+            hint: l10n.t(I18nKeys.ui_try_a_smaller_interval),
             onRetry: onRetry,
-            retryLabel: l10n.t('ui.try_again'),
+            retryLabel: l10n.t(I18nKeys.ui_try_again),
           ),
         ),
       ),

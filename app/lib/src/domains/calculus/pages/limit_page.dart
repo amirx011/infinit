@@ -10,6 +10,7 @@ import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/calc_widgets.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Limits: value at a point from both sides (or one side), with the limit laws,
 /// L'Hôpital and squeeze recorded as steps.
@@ -108,13 +109,13 @@ class _LimitPageState extends State<LimitPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     final text = _input.text.trim();
     if (text.isEmpty) {
-      setState(() => _error = l.t('ui.enter_an_expression'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_an_expression));
       return;
     }
     final variable = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
@@ -165,9 +166,9 @@ class _LimitPageState extends State<LimitPage> {
               PageTitle(
                 tone: c.warning,
                 icon: Icons.linear_scale_rounded,
-                title: l.t('ui.limits'),
+                title: l.t(I18nKeys.ui_limits),
                 subtitle: l.t(
-                  'ui.limit_laws_on_the_expression_tree_l_h_pital_for',
+                  I18nKeys.ui_limit_laws_on_the_expression_tree_l_h_pital_for,
                 ),
               ),
               const SizedBox(height: 18),
@@ -176,7 +177,7 @@ class _LimitPageState extends State<LimitPage> {
                 focusNode: _inputFocus,
                 l10n: l,
                 engine: widget.engine,
-                hint: l.t('ui.e_g_sin_x_x'),
+                hint: l.t(I18nKeys.ui_e_g_sin_x_x),
                 compact: true,
                 initialMode2D: false,
                 onSubmitted: () => _compute(),
@@ -193,7 +194,7 @@ class _LimitPageState extends State<LimitPage> {
                       fontSize: OdeType.body,
                     ),
                     decoration: InputDecoration(
-                      labelText: l.t('ui.variable'),
+                      labelText: l.t(I18nKeys.ui_variable),
                       isDense: true,
                     ),
                   ),
@@ -206,8 +207,8 @@ class _LimitPageState extends State<LimitPage> {
                       fontSize: OdeType.body,
                     ),
                     decoration: InputDecoration(
-                      labelText: l.t('ui.approaches'),
-                      hintText: l.t('ui.0_pi_2_inf'),
+                      labelText: l.t(I18nKeys.ui_approaches),
+                      hintText: l.t(I18nKeys.ui_0_pi_2_inf),
                       isDense: true,
                     ),
                     onSubmitted: (_) => _compute(),
@@ -219,17 +220,17 @@ class _LimitPageState extends State<LimitPage> {
                 segments: [
                   ButtonSegment(
                     value: 'both',
-                    label: Text(l.t('ui.two_sided')),
+                    label: Text(l.t(I18nKeys.ui_two_sided)),
                     icon: const Icon(Icons.compare_arrows_rounded, size: 17),
                   ),
                   ButtonSegment(
                     value: 'left',
-                    label: Text(l.t('ui.left')),
+                    label: Text(l.t(I18nKeys.ui_left)),
                     icon: const Icon(Icons.west_rounded, size: 17),
                   ),
                   ButtonSegment(
                     value: 'right',
-                    label: Text(l.t('ui.right')),
+                    label: Text(l.t(I18nKeys.ui_right)),
                     icon: const Icon(Icons.east_rounded, size: 17),
                   ),
                 ],
@@ -238,7 +239,7 @@ class _LimitPageState extends State<LimitPage> {
               ),
               const SizedBox(height: 14),
               ExampleList(
-                label: l.t('ui.examples'),
+                label: l.t(I18nKeys.ui_examples),
                 entries: [
                   for (final ex in _examples)
                     ExampleEntry(ex.$1, () {
@@ -262,7 +263,7 @@ class _LimitPageState extends State<LimitPage> {
                       )
                     : const Icon(Icons.linear_scale_rounded, size: 19),
                 label: Text(
-                  _busy ? l.t('ui.computing') : l.t('ui.compute_the_limit'),
+                  _busy ? l.t(I18nKeys.ui_computing) : l.t(I18nKeys.ui_compute_the_limit),
                 ),
               ),
             ],
@@ -302,11 +303,11 @@ class _LimitPageState extends State<LimitPage> {
             xmax: _plotWindow.$2,
             height: 280,
             color: c.accent,
-            title: l.t('ui.near_point', {
+            title: l.t(I18nKeys.ui_near_point, {
               'var': _plottedVar,
               'point': _plottedPoint,
             }),
-            caption: l.t('ui.the_dashed_guide_marks_the_point_being_approache'),
+            caption: l.t(I18nKeys.ui_the_dashed_guide_marks_the_point_being_approache),
             guides: [
               if (_guideX != null && !(_result!.limitInfinite)) _guideX!,
             ],
@@ -317,8 +318,8 @@ class _LimitPageState extends State<LimitPage> {
     final result = _result == null
         ? EmptyState(
             icon: Icons.insights_outlined,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_limit_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_limit_and_solve),
           )
         : Container(
             key: _resultKey,

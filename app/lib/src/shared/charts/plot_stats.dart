@@ -338,14 +338,14 @@ class DiscreteDistributionChart extends StatelessWidget {
             xs: xs,
             ys: pmf,
             color: c.accent,
-            label: l10n.t('plot.pmf'),
+            label: l10n.t(I18nKeys.plot_pmf),
             width: 2.4,
           ),
           PlotSeries(
             xs: xs,
             ys: cdf,
             color: c.accent.withValues(alpha: 0.55),
-            label: l10n.t('plot.cdf'),
+            label: l10n.t(I18nKeys.plot_cdf),
             width: 1.6,
             dashed: true,
           ),
@@ -523,13 +523,13 @@ class ContinuousPdfCdfChart extends StatelessWidget {
               color: c.accent.withValues(alpha: 0.35),
               fill: true,
               width: 0,
-              label: l10n.t('plot.cdf'),
+              label: l10n.t(I18nKeys.plot_cdf),
             ),
           PlotSeries(
             xs: xs,
             ys: ys,
             color: c.accent,
-            label: l10n.t('plot.pdf'),
+            label: l10n.t(I18nKeys.plot_pdf),
             width: 2.2,
           ),
         ],
@@ -539,7 +539,7 @@ class ContinuousPdfCdfChart extends StatelessWidget {
               x: cut,
               y: _pdf(cut),
               color: c.accent,
-              label: l10n.t('plot.mark'),
+              label: l10n.t(I18nKeys.plot_mark),
             ),
         ],
         bands: [?band],
@@ -639,13 +639,13 @@ class RejectionRegionChart extends StatelessWidget {
       ];
     }
 
-    final label = l10n.t('plot.rejection_region');
+    final label = l10n.t(I18nKeys.plot_rejection_region);
     final series = <PlotSeries>[
       PlotSeries(
         xs: xs,
         ys: ys,
         color: c.accent,
-        label: l10n.t('plot.pdf'),
+        label: l10n.t(I18nKeys.plot_pdf),
         width: 2.2,
       ),
     ];
@@ -677,7 +677,7 @@ class RejectionRegionChart extends StatelessWidget {
             x: statistic.clamp(-span, span),
             y: _pdf(statistic.clamp(-span, span)),
             color: c.creative,
-            label: l10n.t('plot.observed_statistic'),
+            label: l10n.t(I18nKeys.plot_observed_statistic),
           ),
         ],
         guides: guides,
@@ -747,7 +747,7 @@ class RegressionScatterChart extends StatelessWidget {
               intercept + slope * (maxX + 0.05 * spread),
             ],
             color: c.accent,
-            label: l10n.t('plot.fit'),
+            label: l10n.t(I18nKeys.plot_fit),
             width: 2.0,
           ),
         ],
@@ -809,7 +809,7 @@ class GraphTopologyView extends StatelessWidget {
     final c = context.colors;
     return ZoomableDiagramCard(
       header: Text(
-        l10n.t('ui.graph'),
+        l10n.t(I18nKeys.ui_graph),
         style: Theme.of(
           context,
         ).textTheme.titleMedium?.copyWith(fontSize: OdeType.body),
@@ -967,7 +967,7 @@ class SplineBasisChart extends StatelessWidget {
         yMin: 0,
         yMax: 1.05,
       ),
-      caption: l10n.t('plot.spline_basis'),
+      caption: l10n.t(I18nKeys.plot_spline_basis),
     );
   }
 }

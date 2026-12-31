@@ -14,6 +14,7 @@ import '../data/kernel_client.dart';
 import '../model/kernel_result.dart';
 import '../model/notebook_document.dart';
 import '../model/notebook_session.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class NotebookController extends ChangeNotifier {
   NotebookController({
@@ -453,7 +454,7 @@ class NotebookController extends ChangeNotifier {
       if (!_current(cell, token, epoch)) return;
       _writeError(
         cell,
-        engineFailureMessage(error, l10n) ?? l10n.t('ui.engine_error'),
+        engineFailureMessage(error, l10n) ?? l10n.t(I18nKeys.ui_engine_error),
         stamp: session.stamp(),
         token: token,
         epoch: epoch,
@@ -530,7 +531,7 @@ class NotebookController extends ChangeNotifier {
     if (kernel == null) {
       _writeError(
         cell,
-        engineError ?? l10n.t('ui.the_computation_engine_is_unavailable'),
+        engineError ?? l10n.t(I18nKeys.ui_the_computation_engine_is_unavailable),
         stamp: stamp,
         token: token,
         epoch: epoch,
@@ -606,7 +607,7 @@ class NotebookController extends ChangeNotifier {
       if (!_current(cell, token, epoch)) return;
       _writeError(
         cell,
-        engineFailureMessage(error, l10n) ?? l10n.t('ui.engine_error'),
+        engineFailureMessage(error, l10n) ?? l10n.t(I18nKeys.ui_engine_error),
         stamp: stamp,
         token: token,
         epoch: epoch,
@@ -629,7 +630,7 @@ class NotebookController extends ChangeNotifier {
     if (kernel == null) {
       _writeError(
         cell,
-        engineError ?? l10n.t('ui.the_computation_engine_is_unavailable'),
+        engineError ?? l10n.t(I18nKeys.ui_the_computation_engine_is_unavailable),
         stamp: session.stamp(),
         token: token,
         epoch: epoch,
@@ -641,7 +642,7 @@ class NotebookController extends ChangeNotifier {
     if (!_namePattern.hasMatch(definition.name)) {
       _writeError(
         cell,
-        l10n.t('ui.notebook_invalid_definition'),
+        l10n.t(I18nKeys.ui_notebook_invalid_definition),
         stamp: session.stamp(),
         token: token,
         epoch: epoch,
@@ -654,7 +655,7 @@ class NotebookController extends ChangeNotifier {
       if (!_namePattern.hasMatch(parameter) || !seenParameters.add(parameter)) {
         _writeError(
           cell,
-          l10n.t('ui.notebook_invalid_definition'),
+          l10n.t(I18nKeys.ui_notebook_invalid_definition),
           stamp: session.stamp(),
           token: token,
           epoch: epoch,
@@ -670,7 +671,7 @@ class NotebookController extends ChangeNotifier {
     if (_wouldRecurse(definition)) {
       _writeError(
         cell,
-        l10n.t('ui.notebook_recursive_definition'),
+        l10n.t(I18nKeys.ui_notebook_recursive_definition),
         stamp: session.stamp(),
         token: token,
         epoch: epoch,
@@ -684,7 +685,7 @@ class NotebookController extends ChangeNotifier {
       final message = (parsed['error'] ?? '').toString();
       _writeError(
         cell,
-        message.isEmpty ? l10n.t('ui.notebook_invalid_definition') : message,
+        message.isEmpty ? l10n.t(I18nKeys.ui_notebook_invalid_definition) : message,
         stamp: session.stamp(),
         token: token,
         epoch: epoch,
@@ -822,7 +823,7 @@ class NotebookController extends ChangeNotifier {
       if (number == null || number <= 0) {
         return (
           text: source,
-          error: l10n.t('ui.notebook_out_missing', {'n': rawNum}),
+          error: l10n.t(I18nKeys.ui_notebook_out_missing, {'n': rawNum}),
           outDeps: outDeps,
         );
       }
@@ -830,7 +831,7 @@ class NotebookController extends ChangeNotifier {
       if (entry == null) {
         return (
           text: source,
-          error: l10n.t('ui.notebook_out_missing', {'n': '$number'}),
+          error: l10n.t(I18nKeys.ui_notebook_out_missing, {'n': '$number'}),
           outDeps: outDeps,
         );
       }
@@ -847,7 +848,7 @@ class NotebookController extends ChangeNotifier {
       if (value.isEmpty) {
         return (
           text: source,
-          error: l10n.t('ui.notebook_out_empty', {'n': '$number'}),
+          error: l10n.t(I18nKeys.ui_notebook_out_empty, {'n': '$number'}),
           outDeps: outDeps,
         );
       }

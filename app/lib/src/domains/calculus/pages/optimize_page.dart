@@ -12,6 +12,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class OptimizePage extends StatefulWidget {
   const OptimizePage({
@@ -91,20 +92,20 @@ class _OptimizePageState extends State<OptimizePage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     final text = _input.text.trim();
     if (text.isEmpty) {
-      setState(() => _error = l.t('ui.enter_an_expression'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_an_expression));
       return;
     }
     final xVar = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
     final lo = _bound(_xmin, -2);
     final hi = _bound(_xmax, 2);
     if (!(lo < hi)) {
-      setState(() => _error = l.t('ui.the_interval_must_satisfy_a_b'));
+      setState(() => _error = l.t(I18nKeys.ui_the_interval_must_satisfy_a_b));
       return;
     }
     setState(() {
@@ -153,16 +154,16 @@ class _OptimizePageState extends State<OptimizePage> {
             children: [
               PageTitle(
                 icon: Icons.vertical_align_bottom_rounded,
-                title: l.t('ui.optimisation'),
+                title: l.t(I18nKeys.ui_optimisation),
                 subtitle: l.t(
-                  'ui.largest_and_smallest_value_of_a_function_on_a_cl',
+                  I18nKeys.ui_largest_and_smallest_value_of_a_function_on_a_cl,
                 ),
               ),
               const SizedBox(height: 18),
               ExpressionField(
                 controller: _input,
                 focusNode: _inputFocus,
-                hint: l.t('ui.e_g_x_3_3_x'),
+                hint: l.t(I18nKeys.ui_e_g_x_3_3_x),
                 onSubmitted: _run,
               ),
               const SizedBox(height: 12),
@@ -170,15 +171,15 @@ class _OptimizePageState extends State<OptimizePage> {
                 children: [
                   LabelledField(
                     controller: _xv,
-                    label: l.t('ui.variable'),
+                    label: l.t(I18nKeys.ui_variable),
                   ),
                   LabelledField(
                     controller: _xmin,
-                    label: l.t('ui.from_a'),
+                    label: l.t(I18nKeys.ui_from_a),
                   ),
                   LabelledField(
                     controller: _xmax,
-                    label: l.t('ui.to_b'),
+                    label: l.t(I18nKeys.ui_to_b),
                   ),
                 ],
               ),
@@ -206,8 +207,8 @@ class _OptimizePageState extends State<OptimizePage> {
                     : const Icon(Icons.vertical_align_bottom_rounded, size: 19),
                 label: Text(
                   _busy
-                      ? l.t('ui.comparing_candidates')
-                      : l.t('ui.find_the_extreme_values'),
+                      ? l.t(I18nKeys.ui_comparing_candidates)
+                      : l.t(I18nKeys.ui_find_the_extreme_values),
                 ),
               ),
             ],
@@ -222,8 +223,8 @@ class _OptimizePageState extends State<OptimizePage> {
         if (r == null && _error == null)
           EmptyState(
             icon: Icons.speed_rounded,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),
@@ -262,7 +263,7 @@ class _OptimizePageState extends State<OptimizePage> {
       xmin: _fieldMin,
       xmax: _fieldMax,
       height: 320,
-      title: l.t('ui.objective_and_its_candidates'),
+      title: l.t(I18nKeys.ui_objective_and_its_candidates),
       guides: [?maxX, ?minX],
       markers: [
         if (maxX != null && maxY != null)
@@ -280,7 +281,7 @@ class _OptimizePageState extends State<OptimizePage> {
             kind: PlotMarkerKind.point,
           ),
       ],
-      caption: l.t('ui.the_guide_lines_mark_where_the_extreme_values_oc'),
+      caption: l.t(I18nKeys.ui_the_guide_lines_mark_where_the_extreme_values_oc),
     );
   }
 }

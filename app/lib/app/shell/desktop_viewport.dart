@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../src/shared/i18n/l10n.dart';
 import '../../src/shared/ui/theme.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Renders the app the way a mobile browser renders a desktop site.
 ///
@@ -339,20 +340,20 @@ class _ZoomBar extends StatelessWidget {
           children: [
             if (onSearch != null)
               _ZoomButton(
-                tooltip: l10n.t('ui.search_modules'),
+                tooltip: l10n.t(I18nKeys.ui_search_modules),
                 icon: Icons.search_rounded,
                 onPressed: onSearch,
               ),
             if (onSettings != null)
               _ZoomButton(
-                tooltip: l10n.t('ui.settings'),
+                tooltip: l10n.t(I18nKeys.ui_settings),
                 icon: Icons.settings_rounded,
                 onPressed: onSettings,
               ),
             if (onSearch != null || onSettings != null)
               Container(width: 1, height: 20, color: c.line),
             _ZoomButton(
-              tooltip: l10n.t('ui.zoom_out'),
+              tooltip: l10n.t(I18nKeys.ui_zoom_out),
               icon: Icons.remove_rounded,
               onPressed: atFit ? null : onZoomOut,
             ),
@@ -368,7 +369,7 @@ class _ZoomBar extends StatelessWidget {
               ),
             ),
             _ZoomButton(
-              tooltip: l10n.t('ui.zoom_in'),
+              tooltip: l10n.t(I18nKeys.ui_zoom_in),
               icon: Icons.add_rounded,
               onPressed: zoom >= DesktopViewport.maxZoom - 0.001
                   ? null
@@ -376,7 +377,7 @@ class _ZoomBar extends StatelessWidget {
             ),
             Container(width: 1, height: 20, color: c.line),
             _ZoomButton(
-              tooltip: l10n.t('ui.fit_width'),
+              tooltip: l10n.t(I18nKeys.ui_fit_width),
               icon: Icons.fit_screen_rounded,
               onPressed: atFit ? null : onFit,
             ),

@@ -15,6 +15,7 @@ import '../data/model_downloader.dart';
 import '../data/model_memory_lifecycle.dart';
 import '../knowledge/knowledge_retriever.dart';
 import '../pages/assistant_page.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 /// Publishes the assistant panel state to the shell header.
 ///
@@ -355,7 +356,7 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
                 end: 12,
                 bottom: 12 + MediaQuery.paddingOf(context).bottom,
                 child: _AssistantFab(
-                  label: widget.l10n.t('assistant.open_global'),
+                  label: widget.l10n.t(I18nKeys.assistant_open_global),
                   onTap: _show,
                 ),
               ),

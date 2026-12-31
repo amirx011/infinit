@@ -15,6 +15,7 @@ import '../engine/scanner_engine.dart';
 import '../flow/scan_confirm.dart';
 import '../flow/scan_flow.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class CameraScanPage extends StatefulWidget {
   const CameraScanPage({super.key, required this.l10n});
@@ -117,7 +118,7 @@ class _CameraScanPageState extends State<CameraScanPage>
             continue;
           }
           if (result == null) {
-            setState(() => _error = l.t('scan.camera.unavailable'));
+            setState(() => _error = l.t(I18nKeys.scan_camera_unavailable));
             return;
           }
           setState(() {
@@ -135,13 +136,13 @@ class _CameraScanPageState extends State<CameraScanPage>
           if (!mounted || _paused || token != _startToken) continue;
           setState(() {
             _error = error.code == 'permission'
-                ? l.t('scan.camera.permission')
-                : l.t('scan.camera.unavailable');
+                ? l.t(I18nKeys.scan_camera_permission)
+                : l.t(I18nKeys.scan_camera_unavailable);
           });
           return;
         } on MissingPluginException {
           if (!mounted || _paused || token != _startToken) continue;
-          setState(() => _error = l.t('scan.camera.unavailable'));
+          setState(() => _error = l.t(I18nKeys.scan_camera_unavailable));
           return;
         }
       }
@@ -184,8 +185,8 @@ class _CameraScanPageState extends State<CameraScanPage>
       });
       _snack(
         error.code == 'permission'
-            ? l.t('scan.camera.permission')
-            : l.t('scan.camera.unavailable'),
+            ? l.t(I18nKeys.scan_camera_permission)
+            : l.t(I18nKeys.scan_camera_unavailable),
       );
       return;
     } catch (_) {
@@ -196,7 +197,7 @@ class _CameraScanPageState extends State<CameraScanPage>
         _busy = false;
         _detecting = false;
       });
-      _snack(l.t('scan.camera.unavailable'));
+      _snack(l.t(I18nKeys.scan_camera_unavailable));
       return;
     }
     if (!mounted) return;
@@ -205,7 +206,7 @@ class _CameraScanPageState extends State<CameraScanPage>
         _busy = false;
         _detecting = false;
       });
-      _snack(l.t('scan.camera.unavailable'));
+      _snack(l.t(I18nKeys.scan_camera_unavailable));
       return;
     }
     await _detect(bytes);
@@ -236,7 +237,7 @@ class _CameraScanPageState extends State<CameraScanPage>
     });
     final reading = result;
     if (reading == null) {
-      _snack(l.t('scan.confirm.failed'));
+      _snack(l.t(I18nKeys.scan_confirm_failed));
       return;
     }
     while (true) {
@@ -340,12 +341,12 @@ class _CameraScanPageState extends State<CameraScanPage>
     return Scaffold(
       backgroundColor: OdeColors.darkGutter,
       appBar: AppBar(
-        title: Text(l.t('scan.camera.title')),
+        title: Text(l.t(I18nKeys.scan_camera_title)),
         backgroundColor: OdeColors.darkGutter,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
-            tooltip: l.t('scan.camera.flash'),
+            tooltip: l.t(I18nKeys.scan_camera_flash),
             onPressed: texture == null ? null : _toggleTorch,
             icon: Icon(
               _torch ? Icons.flash_on_rounded : Icons.flash_off_rounded,
@@ -449,9 +450,9 @@ class _CameraScanPageState extends State<CameraScanPage>
                   // unlabelled box.
                   Semantics(
                     button: true,
-                    label: l.t('scan.camera.capture'),
+                    label: l.t(I18nKeys.scan_camera_capture),
                     child: Tooltip(
-                      message: l.t('scan.camera.capture'),
+                      message: l.t(I18nKeys.scan_camera_capture),
                       child: GestureDetector(
                         onTap: _busy || !ready ? null : _capture,
                         child: Container(
@@ -507,7 +508,7 @@ class _CameraHint extends StatelessWidget {
       top: 12,
       child: IgnorePointer(
         child: Text(
-          l10n.t('scan.camera.hint'),
+          l10n.t(I18nKeys.scan_camera_hint),
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: Colors.white,
@@ -534,7 +535,7 @@ class _DetectingOverlay extends StatelessWidget {
           const CircularProgressIndicator(),
           const SizedBox(height: 14),
           Text(
-            L10n(Localizations.localeOf(context)).t('scan.confirm.detecting'),
+            L10n(Localizations.localeOf(context)).t(I18nKeys.scan_confirm_detecting),
             style: const TextStyle(color: Colors.white, fontSize: OdeType.body),
           ),
         ],
@@ -656,7 +657,7 @@ class _ErrorView extends StatelessWidget {
           FilledButton.icon(
             onPressed: onRetry,
             icon: const Icon(Icons.refresh_rounded),
-            label: Text(l10n.t('scan.camera.retry')),
+            label: Text(l10n.t(I18nKeys.scan_camera_retry)),
           ),
         ],
       ),

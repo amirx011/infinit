@@ -1,0 +1,53 @@
+{
+  "default": "en",
+  "locales": [
+    {
+      "code": "en",
+      "english": "English",
+      "native": "English",
+      "rtl": false,
+      "order": 0,
+      "status": "shipping"
+    },
+    {
+      "code": "es",
+      "english": "Spanish",
+      "native": "Español",
+      "rtl": false,
+      "order": 1,
+      "status": "shipping"
+    },
+    {
+      "code": "fr",
+      "english": "French",
+      "native": "Français",
+      "rtl": false,
+      "order": 2,
+      "status": "shipping"
+    },
+    {
+      "code": "de",
+      "english": "German",
+      "native": "Deutsch",
+      "rtl": false,
+      "order": 3,
+      "status": "shipping"
+    },
+    {
+      "code": "fa",
+      "english": "Persian",
+      "native": "فارسی",
+      "rtl": true,
+      "order": 4,
+      "status": "shipping"
+    },
+    {
+      "code": "ru",
+      "english": "Russian",
+      "native": "Русский",
+      "rtl": false,
+      "order": 5,
+      "status": "shipping"
+    }
+  ]
+}

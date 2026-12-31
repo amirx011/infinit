@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 
 import '../../../engine/native_engine.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 typedef _StringCallNative = Pointer<Utf8> Function(Pointer<Utf8> request);
 typedef _StringCallDart = Pointer<Utf8> Function(Pointer<Utf8> request);
@@ -126,21 +127,21 @@ class ToolDispatcher {
           return await _coreSolve(args, notebookEnv);
         default:
           return _failure(
-            'assistant.err.unknown_tool',
+            I18nKeys.assistant_err_unknown_tool,
             'unknown tool "$tool"; expected calc_eval or core_solve',
           );
       }
     } on _ToolArgumentError catch (error) {
-      return _failure('assistant.err.invalid_tool_args', error.message);
+      return _failure(I18nKeys.assistant_err_invalid_tool_args, error.message);
     } on EngineUnavailable catch (error) {
-      return _failure('assistant.err.core_unavailable', error.message);
+      return _failure(I18nKeys.assistant_err_core_unavailable, error.message);
     } on TimeoutException {
       return _failure(
-        'assistant.err.core_unavailable',
+        I18nKeys.assistant_err_core_unavailable,
         'the exact math core timed out',
       );
     } catch (error) {
-      return _failure('assistant.err.tool_failed', '$error');
+      return _failure(I18nKeys.assistant_err_tool_failed, '$error');
     }
   }
 

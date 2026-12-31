@@ -13,6 +13,7 @@ import '../../../engine/native_engine.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class BehaviourPage extends StatefulWidget {
   const BehaviourPage({
@@ -92,20 +93,20 @@ class _BehaviourPageState extends State<BehaviourPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
     final text = _input.text.trim();
     if (text.isEmpty) {
-      setState(() => _error = l.t('ui.enter_an_expression'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_an_expression));
       return;
     }
     final xVar = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
     final lo = _bound(_xmin, -3);
     final hi = _bound(_xmax, 3);
     if (!(lo < hi)) {
-      setState(() => _error = l.t('ui.the_interval_must_satisfy_a_b'));
+      setState(() => _error = l.t(I18nKeys.ui_the_interval_must_satisfy_a_b));
       return;
     }
     setState(() {
@@ -154,16 +155,16 @@ class _BehaviourPageState extends State<BehaviourPage> {
             children: [
               PageTitle(
                 icon: Icons.insights_rounded,
-                title: l.t('ui.function_behaviour'),
+                title: l.t(I18nKeys.ui_function_behaviour),
                 subtitle: l.t(
-                  'ui.first_and_second_derivative_tests_monotonicity_i',
+                  I18nKeys.ui_first_and_second_derivative_tests_monotonicity_i,
                 ),
               ),
               const SizedBox(height: 18),
               ExpressionField(
                 controller: _input,
                 focusNode: _inputFocus,
-                hint: l.t('ui.e_g_x_3_3_x'),
+                hint: l.t(I18nKeys.ui_e_g_x_3_3_x),
                 onSubmitted: _run,
               ),
               const SizedBox(height: 12),
@@ -171,15 +172,15 @@ class _BehaviourPageState extends State<BehaviourPage> {
                 children: [
                   LabelledField(
                     controller: _xv,
-                    label: l.t('ui.variable'),
+                    label: l.t(I18nKeys.ui_variable),
                   ),
                   LabelledField(
                     controller: _xmin,
-                    label: l.t('ui.from_a'),
+                    label: l.t(I18nKeys.ui_from_a),
                   ),
                   LabelledField(
                     controller: _xmax,
-                    label: l.t('ui.to_b'),
+                    label: l.t(I18nKeys.ui_to_b),
                   ),
                 ],
               ),
@@ -206,7 +207,7 @@ class _BehaviourPageState extends State<BehaviourPage> {
                       )
                     : const Icon(Icons.insights_rounded, size: 19),
                 label: Text(
-                  _busy ? l.t('ui.analysing') : l.t('ui.analyse_the_function'),
+                  _busy ? l.t(I18nKeys.ui_analysing) : l.t(I18nKeys.ui_analyse_the_function),
                 ),
               ),
             ],
@@ -221,8 +222,8 @@ class _BehaviourPageState extends State<BehaviourPage> {
         if (r == null && _error == null)
           EmptyState(
             icon: Icons.insights_rounded,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),
@@ -265,7 +266,7 @@ class _BehaviourPageState extends State<BehaviourPage> {
       xmin: _fieldMin,
       xmax: _fieldMax,
       height: 320,
-      title: l.t('ui.curve_extrema_and_inflections'),
+      title: l.t(I18nKeys.ui_curve_extrema_and_inflections),
       guides: [...criticalX, ...inflectionX],
       markers: [
         for (final p in r.critical)
@@ -285,7 +286,7 @@ class _BehaviourPageState extends State<BehaviourPage> {
               kind: PlotMarkerKind.hole,
             ),
       ],
-      caption: l.t('ui.dashed_guides_mark_the_critical_points_and_infle'),
+      caption: l.t(I18nKeys.ui_dashed_guides_mark_the_critical_points_and_infle),
     );
   }
 }

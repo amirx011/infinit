@@ -109,7 +109,7 @@ class ResultView extends StatelessWidget {
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+        .showSnackBar(SnackBar(content: Text(l10n.t(I18nKeys.ui_copied))));
   }
 
   Future<void> _copyMath(BuildContext context, ExView? math) async {
@@ -122,7 +122,7 @@ class ResultView extends StatelessWidget {
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l10n.t('ui.copied'))));
+        .showSnackBar(SnackBar(content: Text(l10n.t(I18nKeys.ui_copied))));
   }
 
   @override
@@ -145,11 +145,11 @@ class ResultView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ErrorBanner(
-            title: l10n.t('ui.not_solved'),
+            title: l10n.t(I18nKeys.ui_not_solved),
             message: _errorMessage(),
             hint: _errorHint(),
             onRetry: onEditInput,
-            retryLabel: onEditInput == null ? null : l10n.t('ui.edit_input'),
+            retryLabel: onEditInput == null ? null : l10n.t(I18nKeys.ui_edit_input),
           ),
           if (tried != null) ...[const SizedBox(height: 12), tried],
         ],
@@ -197,20 +197,20 @@ class ResultView extends StatelessWidget {
       if (hasSteps)
         _ResultTab(
           icon: Icons.route_outlined,
-          label: l10n.t('ui.steps'),
+          label: l10n.t(I18nKeys.ui_steps),
           child: stepsBody,
         ),
       if (visual != null && !plotDocked)
         _ResultTab(
           icon: Icons.show_chart_rounded,
-          label: l10n.t('ui.plot'),
+          label: l10n.t(I18nKeys.ui_plot),
           child: result.numericOnly && result.mode != 'topic'
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _NoteRow(
                       icon: Icons.straighten_rounded,
-                      text: l10n.t('ui.numeric_graph_note'),
+                      text: l10n.t(I18nKeys.ui_numeric_graph_note),
                       color: c.warning,
                     ),
                     const SizedBox(height: 10),
@@ -222,13 +222,13 @@ class ResultView extends StatelessWidget {
       if (hasVerification)
         _ResultTab(
           icon: Icons.fact_check_outlined,
-          label: l10n.t('ui.verification'),
+          label: l10n.t(I18nKeys.ui_verification),
           child: verificationBody,
         ),
       if (familiesBody != null)
         _ResultTab(
           icon: Icons.layers_outlined,
-          label: l10n.t('ui.families'),
+          label: l10n.t(I18nKeys.ui_families),
           child: familiesBody,
         ),
     ];
@@ -303,7 +303,7 @@ class ResultView extends StatelessWidget {
       items.add(
         Padding(
           padding: const EdgeInsets.only(top: 14),
-          child: SectionLabel(l10n.t('ui.singular_solutions')),
+          child: SectionLabel(l10n.t(I18nKeys.ui_singular_solutions)),
         ),
       );
       for (final single in result.singular) {
@@ -320,7 +320,7 @@ class ResultView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionLabel(l10n.t('ui.families'), icon: Icons.layers_outlined),
+          SectionLabel(l10n.t(I18nKeys.ui_families), icon: Icons.layers_outlined),
           const SizedBox(height: 12),
           ...items,
           if (result.family.isNotEmpty) ...[
@@ -358,7 +358,7 @@ class ResultView extends StatelessWidget {
         'lagrange',
         'linear_sub',
       ];
-      intro = l10n.t('ui.first_order_not_matched');
+      intro = l10n.t(I18nKeys.ui_first_order_not_matched);
     } else if (result.errorCode == 'ode.f14') {
       forms = const [
         'linear_cc',
@@ -366,7 +366,7 @@ class ResultView extends StatelessWidget {
         'reduction_missing_x',
         'reduction_missing_y',
       ];
-      intro = l10n.t('ui.higher_order_not_matched');
+      intro = l10n.t(I18nKeys.ui_higher_order_not_matched);
     } else {
       return null;
     }
@@ -390,7 +390,7 @@ class ResultView extends StatelessWidget {
           ),
           leading: Icon(Icons.fact_check_outlined, size: 18, color: c.muted),
           title: Text(
-            l10n.t('ui.what_we_tried'),
+            l10n.t(I18nKeys.ui_what_we_tried),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),
@@ -470,9 +470,9 @@ class ResultView extends StatelessWidget {
       'bad_bounds',
       'bounds_missing',
     };
-    if (simplify.contains(code)) return l10n.t('ui.hint_simplify_or_numeric');
-    if (unsupported.contains(code)) return l10n.t('ui.hint_unsupported_family');
-    if (syntax.contains(code)) return l10n.t('ui.hint_check_syntax');
+    if (simplify.contains(code)) return l10n.t(I18nKeys.ui_hint_simplify_or_numeric);
+    if (unsupported.contains(code)) return l10n.t(I18nKeys.ui_hint_unsupported_family);
+    if (syntax.contains(code)) return l10n.t(I18nKeys.ui_hint_check_syntax);
     return null;
   }
 
@@ -487,49 +487,49 @@ class ResultView extends StatelessWidget {
       if (l10n.has(key)) return l10n.t(key, params);
     }
     if (result.error.isNotEmpty) return result.error;
-    return l10n.t('error.unavailable');
+    return l10n.t(I18nKeys.error_unavailable);
   }
 
   String _typeName() {
     if (result.mode == 'derivative') {
-      if (result.implicit) return l10n.t('ui.implicit_derivative');
+      if (result.implicit) return l10n.t(I18nKeys.ui_implicit_derivative);
       if (result.order > 3) {
-        return l10n.t('ui.derivative_of_order', {'order': result.order});
+        return l10n.t(I18nKeys.ui_derivative_of_order, {'order': result.order});
       }
       switch (result.order) {
         case 3:
-          return l10n.t('ui.third_derivative');
+          return l10n.t(I18nKeys.ui_third_derivative);
         case 2:
-          return l10n.t('ui.second_derivative');
+          return l10n.t(I18nKeys.ui_second_derivative);
         default:
-          return l10n.t('ui.first_derivative');
+          return l10n.t(I18nKeys.ui_first_derivative);
       }
     }
     if (result.mode == 'limit') {
-      if (result.side == 'left') return l10n.t('ui.left_hand_limit');
+      if (result.side == 'left') return l10n.t(I18nKeys.ui_left_hand_limit);
       if (result.side == 'right') {
-        return l10n.t('ui.right_hand_limit');
+        return l10n.t(I18nKeys.ui_right_hand_limit);
       }
-      return l10n.t('ui.limit');
+      return l10n.t(I18nKeys.ui_limit);
     }
     if (result.mode == 'continuity') {
-      return l10n.t('ui.continuity');
+      return l10n.t(I18nKeys.ui_continuity);
     }
     if (result.mode == 'integral') {
       final def = result.definite;
       switch (result.dimension) {
         case 3:
           return def
-              ? l10n.t('ui.triple_integral_definite')
-              : l10n.t('ui.triple_integral');
+              ? l10n.t(I18nKeys.ui_triple_integral_definite)
+              : l10n.t(I18nKeys.ui_triple_integral);
         case 2:
           return def
-              ? l10n.t('ui.double_integral_definite')
-              : l10n.t('ui.double_integral');
+              ? l10n.t(I18nKeys.ui_double_integral_definite)
+              : l10n.t(I18nKeys.ui_double_integral);
         default:
           return def
-              ? l10n.t('ui.definite_integral')
-              : l10n.t('ui.indefinite_integral');
+              ? l10n.t(I18nKeys.ui_definite_integral)
+              : l10n.t(I18nKeys.ui_indefinite_integral);
       }
     }
     final typeKey = 'ui.type.${result.typeId}';
@@ -615,7 +615,7 @@ class ResultView extends StatelessWidget {
         if (AssistantActionsScope.maybeOf(context) case final assistant?)
           primary(
             Icons.psychology_alt_rounded,
-            l10n.t('assistant.explain_with'),
+            l10n.t(I18nKeys.assistant_explain_with),
             () => assistant.onExplain(
               AssistantExplainRequest(
                 problem: trimmed,
@@ -630,7 +630,7 @@ class ResultView extends StatelessWidget {
       if (showScopeActions && notebook != null && trimmed.isNotEmpty)
         primary(
           Icons.menu_book_outlined,
-          l10n.t('ui.notebook_send_to_notebook'),
+          l10n.t(I18nKeys.ui_notebook_send_to_notebook),
           () => notebook.onSend(trimmed),
         ),
     ];
@@ -643,7 +643,7 @@ class ResultView extends StatelessWidget {
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.copy_rounded, size: 18),
-            title: Text(l10n.t('ui.copy_answer')),
+            title: Text(l10n.t(I18nKeys.ui_copy_answer)),
           ),
         ),
       if (_answerLatex.isNotEmpty)
@@ -653,7 +653,7 @@ class ResultView extends StatelessWidget {
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.code_rounded, size: 18),
-            title: Text(l10n.t('ui.copy_latex')),
+            title: Text(l10n.t(I18nKeys.ui_copy_latex)),
           ),
         ),
       if (entry != null && settings != null)
@@ -666,7 +666,7 @@ class ResultView extends StatelessWidget {
               saved ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
               size: 18,
             ),
-            title: Text(l10n.t(saved ? 'ui.saved_problem' : 'ui.save_problem')),
+            title: Text(l10n.t(saved ? I18nKeys.ui_saved_problem : I18nKeys.ui_save_problem)),
           ),
         ),
       if (onEditInput != null)
@@ -676,7 +676,7 @@ class ResultView extends StatelessWidget {
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.edit_outlined, size: 18),
-            title: Text(l10n.t('ui.edit_input')),
+            title: Text(l10n.t(I18nKeys.ui_edit_input)),
           ),
         ),
     ];
@@ -685,7 +685,7 @@ class ResultView extends StatelessWidget {
       actions.add(
         PopupMenuButton<String>(
           key: const ValueKey('result-more-actions'),
-          tooltip: l10n.t('ui.more_actions'),
+          tooltip: l10n.t(I18nKeys.ui_more_actions),
           icon: const Icon(Icons.more_horiz_rounded, size: 20),
           onSelected: (value) async {
             switch (value) {

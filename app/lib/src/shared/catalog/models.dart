@@ -100,43 +100,43 @@ class TopicSpec {
 const _oscillatorFields = <TopicField>[
   TopicField(
     'm',
-    labelKey: 'topic.oscillator.field.m.label',
+    labelKey: I18nKeys.topic_oscillator_field_m_label,
     initial: '1',
     numeric: true,
   ),
   TopicField(
     'c',
-    labelKey: 'topic.oscillator.field.c.label',
+    labelKey: I18nKeys.topic_oscillator_field_c_label,
     initial: '0.5',
     numeric: true,
   ),
   TopicField(
     'k',
-    labelKey: 'topic.oscillator.field.k.label',
+    labelKey: I18nKeys.topic_oscillator_field_k_label,
     initial: '4',
     numeric: true,
   ),
   TopicField(
     'f0',
-    labelKey: 'topic.oscillator.field.f0.label',
+    labelKey: I18nKeys.topic_oscillator_field_f0_label,
     initial: '0',
     numeric: true,
   ),
   TopicField(
     'w',
-    labelKey: 'topic.oscillator.field.w.label',
+    labelKey: I18nKeys.topic_oscillator_field_w_label,
     initial: '1',
     numeric: true,
   ),
   TopicField(
     'y0',
-    labelKey: 'topic.oscillator.field.y0.label',
+    labelKey: I18nKeys.topic_oscillator_field_y0_label,
     initial: '1',
     numeric: true,
   ),
   TopicField(
     'v0',
-    labelKey: 'topic.oscillator.field.v0.label',
+    labelKey: I18nKeys.topic_oscillator_field_v0_label,
     initial: '0',
     numeric: true,
   ),
@@ -187,256 +187,256 @@ TopicField _choiceFieldWithKey(
 ) => TopicField(key, labelKey: labelKey, initial: initial, choices: choices);
 
 const _pmfCdfChoices = [
-  TopicChoice('pmf', 'topic.choice.pmf'),
-  TopicChoice('cdf', 'topic.choice.cdf'),
-  TopicChoice('survival', 'topic.choice.survival'),
-  TopicChoice('mean', 'topic.choice.mean'),
-  TopicChoice('variance', 'topic.choice.variance'),
+  TopicChoice('pmf', I18nKeys.topic_choice_pmf),
+  TopicChoice('cdf', I18nKeys.topic_choice_cdf),
+  TopicChoice('survival', I18nKeys.topic_choice_survival),
+  TopicChoice('mean', I18nKeys.topic_choice_mean),
+  TopicChoice('variance', I18nKeys.topic_choice_variance),
 ];
 
 const _binomialPoissonChoices = [
   ..._pmfCdfChoices,
-  TopicChoice('normal_approx', 'topic.choice.normal_approx'),
+  TopicChoice('normal_approx', I18nKeys.topic_choice_normal_approx),
 ];
 
 const _correctionChoices = [
-  TopicChoice('true', 'topic.choice.with_correction'),
-  TopicChoice('false', 'topic.choice.without_correction'),
+  TopicChoice('true', I18nKeys.topic_choice_with_correction),
+  TopicChoice('false', I18nKeys.topic_choice_without_correction),
 ];
 
 const _tailChoices = [
-  TopicChoice('lower', 'topic.choice.lower_tail'),
-  TopicChoice('upper', 'topic.choice.upper_tail'),
+  TopicChoice('lower', I18nKeys.topic_choice_lower_tail),
+  TopicChoice('upper', I18nKeys.topic_choice_upper_tail),
 ];
 
 const _posthocChoices = [
-  TopicChoice('none', 'topic.choice.no_posthoc'),
-  TopicChoice('tukey', 'topic.choice.tukey'),
+  TopicChoice('none', I18nKeys.topic_choice_no_posthoc),
+  TopicChoice('tukey', I18nKeys.topic_choice_tukey),
 ];
 
 const _normalKindChoices = [
-  TopicChoice('pdf', 'topic.choice.pdf'),
-  TopicChoice('cdf', 'topic.choice.cdf'),
-  TopicChoice('survival', 'topic.choice.survival'),
-  TopicChoice('quantile', 'topic.choice.quantile'),
-  TopicChoice('mean', 'topic.choice.mean'),
-  TopicChoice('variance', 'topic.choice.variance'),
-  TopicChoice('mgf', 'topic.choice.mgf'),
-  TopicChoice('interval', 'topic.choice.interval'),
+  TopicChoice('pdf', I18nKeys.topic_choice_pdf),
+  TopicChoice('cdf', I18nKeys.topic_choice_cdf),
+  TopicChoice('survival', I18nKeys.topic_choice_survival),
+  TopicChoice('quantile', I18nKeys.topic_choice_quantile),
+  TopicChoice('mean', I18nKeys.topic_choice_mean),
+  TopicChoice('variance', I18nKeys.topic_choice_variance),
+  TopicChoice('mgf', I18nKeys.topic_choice_mgf),
+  TopicChoice('interval', I18nKeys.topic_choice_interval),
 ];
 
 const _partitionRestrictionChoices = [
-  TopicChoice('none', 'topic.choice.partition_none'),
-  TopicChoice('distinct', 'topic.choice.partition_distinct'),
-  TopicChoice('odd', 'topic.choice.partition_odd'),
-  TopicChoice('atmost', 'topic.choice.partition_atmost'),
+  TopicChoice('none', I18nKeys.topic_choice_partition_none),
+  TopicChoice('distinct', I18nKeys.topic_choice_partition_distinct),
+  TopicChoice('odd', I18nKeys.topic_choice_partition_odd),
+  TopicChoice('atmost', I18nKeys.topic_choice_partition_atmost),
 ];
 
 const _recurrenceTaskChoices = [
-  TopicChoice('linear', 'topic.choice.linear'),
-  TopicChoice('master', 'topic.choice.master'),
-  TopicChoice('akra', 'topic.choice.akra'),
+  TopicChoice('linear', I18nKeys.topic_choice_linear),
+  TopicChoice('master', I18nKeys.topic_choice_master),
+  TopicChoice('akra', I18nKeys.topic_choice_akra),
 ];
 
 const _genfuncTaskChoices = [
-  TopicChoice('recurrence', 'topic.choice.gf_recurrence'),
-  TopicChoice('rational', 'topic.choice.gf_rational'),
-  TopicChoice('convolution', 'topic.choice.gf_convolution'),
+  TopicChoice('recurrence', I18nKeys.topic_choice_gf_recurrence),
+  TopicChoice('rational', I18nKeys.topic_choice_gf_rational),
+  TopicChoice('convolution', I18nKeys.topic_choice_gf_convolution),
 ];
 
 const _genfuncKindChoices = [
-  TopicChoice('ogf', 'topic.choice.ogf'),
-  TopicChoice('egf', 'topic.choice.egf'),
+  TopicChoice('ogf', I18nKeys.topic_choice_ogf),
+  TopicChoice('egf', I18nKeys.topic_choice_egf),
 ];
 
 const _groupTaskChoices = [
-  TopicChoice('cayley', 'topic.choice.cayley'),
-  TopicChoice('permutation', 'topic.choice.permutation'),
-  TopicChoice('subgroup', 'topic.choice.subgroup'),
-  TopicChoice('verify', 'topic.choice.verify'),
+  TopicChoice('cayley', I18nKeys.topic_choice_cayley),
+  TopicChoice('permutation', I18nKeys.topic_choice_permutation),
+  TopicChoice('subgroup', I18nKeys.topic_choice_subgroup),
+  TopicChoice('verify', I18nKeys.topic_choice_verify),
 ];
 
 const _groupFamilyChoices = [
-  TopicChoice('zn', 'topic.choice.zn'),
-  TopicChoice('znstar', 'topic.choice.znstar'),
-  TopicChoice('sn', 'topic.choice.sn'),
-  TopicChoice('dn', 'topic.choice.dn'),
+  TopicChoice('zn', I18nKeys.topic_choice_zn),
+  TopicChoice('znstar', I18nKeys.topic_choice_znstar),
+  TopicChoice('sn', I18nKeys.topic_choice_sn),
+  TopicChoice('dn', I18nKeys.topic_choice_dn),
 ];
 
 const _jointTaskChoices = [
-  TopicChoice('summary', 'topic.choice.joint_summary'),
-  TopicChoice('conditional', 'topic.choice.joint_conditional'),
-  TopicChoice('independence', 'topic.choice.joint_independence'),
-  TopicChoice('lotus', 'topic.choice.joint_lotus'),
+  TopicChoice('summary', I18nKeys.topic_choice_joint_summary),
+  TopicChoice('conditional', I18nKeys.topic_choice_joint_conditional),
+  TopicChoice('independence', I18nKeys.topic_choice_joint_independence),
+  TopicChoice('lotus', I18nKeys.topic_choice_joint_lotus),
 ];
 
 const _moreFamilyChoices = [
-  TopicChoice('uniform', 'topic.choice.more_uniform'),
-  TopicChoice('uniform_disc', 'topic.choice.more_uniform_disc'),
-  TopicChoice('exponential', 'topic.choice.more_exponential'),
-  TopicChoice('weibull', 'topic.choice.more_weibull'),
-  TopicChoice('lognormal', 'topic.choice.more_lognormal'),
-  TopicChoice('cauchy', 'topic.choice.more_cauchy'),
-  TopicChoice('laplace', 'topic.choice.more_laplace'),
-  TopicChoice('pareto', 'topic.choice.more_pareto'),
-  TopicChoice('multinomial', 'topic.choice.more_multinomial'),
-  TopicChoice('bivariate_normal', 'topic.choice.more_bivariate'),
+  TopicChoice('uniform', I18nKeys.topic_choice_more_uniform),
+  TopicChoice('uniform_disc', I18nKeys.topic_choice_more_uniform_disc),
+  TopicChoice('exponential', I18nKeys.topic_choice_more_exponential),
+  TopicChoice('weibull', I18nKeys.topic_choice_more_weibull),
+  TopicChoice('lognormal', I18nKeys.topic_choice_more_lognormal),
+  TopicChoice('cauchy', I18nKeys.topic_choice_more_cauchy),
+  TopicChoice('laplace', I18nKeys.topic_choice_more_laplace),
+  TopicChoice('pareto', I18nKeys.topic_choice_more_pareto),
+  TopicChoice('multinomial', I18nKeys.topic_choice_more_multinomial),
+  TopicChoice('bivariate_normal', I18nKeys.topic_choice_more_bivariate),
 ];
 
 const _riemannTaskChoices = [
-  TopicChoice('all', 'topic.geom_riemann_metric.task.all'),
-  TopicChoice('christoffel', 'topic.geom_riemann_metric.task.christoffel'),
-  TopicChoice('curvature', 'topic.geom_riemann_metric.task.curvature'),
-  TopicChoice('geodesic', 'topic.geom_riemann_metric.task.geodesic'),
+  TopicChoice('all', I18nKeys.topic_geom_riemann_metric_task_all),
+  TopicChoice('christoffel', I18nKeys.topic_geom_riemann_metric_task_christoffel),
+  TopicChoice('curvature', I18nKeys.topic_geom_riemann_metric_task_curvature),
+  TopicChoice('geodesic', I18nKeys.topic_geom_riemann_metric_task_geodesic),
 ];
 
 const _conicPropertyChoices = [
-  TopicChoice('elements', 'topic.choice.conic_elements'),
-  TopicChoice('polar', 'topic.choice.conic_polar'),
-  TopicChoice('tangents', 'topic.choice.conic_tangents'),
-  TopicChoice('reflection', 'topic.choice.conic_reflection'),
+  TopicChoice('elements', I18nKeys.topic_choice_conic_elements),
+  TopicChoice('polar', I18nKeys.topic_choice_conic_polar),
+  TopicChoice('tangents', I18nKeys.topic_choice_conic_tangents),
+  TopicChoice('reflection', I18nKeys.topic_choice_conic_reflection),
 ];
 
 const _regressionTaskChoices = [
-  TopicChoice('fit', 'topic.choice.reg_fit'),
-  TopicChoice('tests', 'topic.choice.reg_tests'),
-  TopicChoice('vif', 'topic.choice.reg_vif'),
-  TopicChoice('poly', 'topic.choice.reg_poly'),
-  TopicChoice('logistic', 'topic.choice.reg_logistic'),
+  TopicChoice('fit', I18nKeys.topic_choice_reg_fit),
+  TopicChoice('tests', I18nKeys.topic_choice_reg_tests),
+  TopicChoice('vif', I18nKeys.topic_choice_reg_vif),
+  TopicChoice('poly', I18nKeys.topic_choice_reg_poly),
+  TopicChoice('logistic', I18nKeys.topic_choice_reg_logistic),
 ];
 
 const _proportionTestChoices = [
-  TopicChoice('one_proportion', 'topic.choice.prop_one'),
-  TopicChoice('two_proportion', 'topic.choice.prop_two'),
-  TopicChoice('binomial_exact', 'topic.choice.prop_exact_binomial'),
-  TopicChoice('fisher', 'topic.choice.prop_fisher'),
-  TopicChoice('mcnemar', 'topic.choice.prop_mcnemar'),
+  TopicChoice('one_proportion', I18nKeys.topic_choice_prop_one),
+  TopicChoice('two_proportion', I18nKeys.topic_choice_prop_two),
+  TopicChoice('binomial_exact', I18nKeys.topic_choice_prop_exact_binomial),
+  TopicChoice('fisher', I18nKeys.topic_choice_prop_fisher),
+  TopicChoice('mcnemar', I18nKeys.topic_choice_prop_mcnemar),
 ];
 
 const _estimationFamilyChoices = [
-  TopicChoice('normal', 'topic.choice.est_family_normal'),
-  TopicChoice('exponential', 'topic.choice.est_family_exponential'),
-  TopicChoice('bernoulli', 'topic.choice.est_family_bernoulli'),
-  TopicChoice('poisson', 'topic.choice.est_family_poisson'),
-  TopicChoice('uniform', 'topic.choice.est_family_uniform'),
+  TopicChoice('normal', I18nKeys.topic_choice_est_family_normal),
+  TopicChoice('exponential', I18nKeys.topic_choice_est_family_exponential),
+  TopicChoice('bernoulli', I18nKeys.topic_choice_est_family_bernoulli),
+  TopicChoice('poisson', I18nKeys.topic_choice_est_family_poisson),
+  TopicChoice('uniform', I18nKeys.topic_choice_est_family_uniform),
 ];
 
 const _estimationParameterChoices = [
-  TopicChoice('mean', 'topic.choice.est_parameter_mean'),
-  TopicChoice('variance', 'topic.choice.est_parameter_variance'),
-  TopicChoice('rate', 'topic.choice.est_parameter_rate'),
-  TopicChoice('prob', 'topic.choice.est_parameter_prob'),
-  TopicChoice('upper', 'topic.choice.est_parameter_upper'),
+  TopicChoice('mean', I18nKeys.topic_choice_est_parameter_mean),
+  TopicChoice('variance', I18nKeys.topic_choice_est_parameter_variance),
+  TopicChoice('rate', I18nKeys.topic_choice_est_parameter_rate),
+  TopicChoice('prob', I18nKeys.topic_choice_est_parameter_prob),
+  TopicChoice('upper', I18nKeys.topic_choice_est_parameter_upper),
 ];
 
 const _estimationTaskChoices = [
-  TopicChoice('moments', 'topic.choice.est_task_moments'),
-  TopicChoice('mle', 'topic.choice.est_task_mle'),
-  TopicChoice('bias', 'topic.choice.est_task_bias'),
-  TopicChoice('fisher', 'topic.choice.est_task_fisher'),
-  TopicChoice('crlb', 'topic.choice.est_task_crlb'),
-  TopicChoice('sufficiency', 'topic.choice.est_task_sufficiency'),
+  TopicChoice('moments', I18nKeys.topic_choice_est_task_moments),
+  TopicChoice('mle', I18nKeys.topic_choice_est_task_mle),
+  TopicChoice('bias', I18nKeys.topic_choice_est_task_bias),
+  TopicChoice('fisher', I18nKeys.topic_choice_est_task_fisher),
+  TopicChoice('crlb', I18nKeys.topic_choice_est_task_crlb),
+  TopicChoice('sufficiency', I18nKeys.topic_choice_est_task_sufficiency),
 ];
 
 const _moreTaskChoices = [
-  TopicChoice('density', 'topic.choice.more_density'),
-  TopicChoice('cdf', 'topic.choice.more_cdf'),
-  TopicChoice('moments', 'topic.choice.more_moments'),
-  TopicChoice('quantile', 'topic.choice.more_quantile'),
-  TopicChoice('memoryless', 'topic.choice.more_memoryless'),
-  TopicChoice('relations', 'topic.choice.more_relations'),
+  TopicChoice('density', I18nKeys.topic_choice_more_density),
+  TopicChoice('cdf', I18nKeys.topic_choice_more_cdf),
+  TopicChoice('moments', I18nKeys.topic_choice_more_moments),
+  TopicChoice('quantile', I18nKeys.topic_choice_more_quantile),
+  TopicChoice('memoryless', I18nKeys.topic_choice_more_memoryless),
+  TopicChoice('relations', I18nKeys.topic_choice_more_relations),
 ];
 
 const _expectationTaskChoices = [
-  TopicChoice('moments', 'topic.choice.expect_moments'),
-  TopicChoice('lotus', 'topic.choice.expect_lotus'),
-  TopicChoice('mgf', 'topic.choice.expect_mgf'),
-  TopicChoice('cgf', 'topic.choice.expect_cgf'),
+  TopicChoice('moments', I18nKeys.topic_choice_expect_moments),
+  TopicChoice('lotus', I18nKeys.topic_choice_expect_lotus),
+  TopicChoice('mgf', I18nKeys.topic_choice_expect_mgf),
+  TopicChoice('cgf', I18nKeys.topic_choice_expect_cgf),
 ];
 
 const _expectationSourceChoices = [
-  TopicChoice('pmf', 'topic.choice.expect_source_pmf'),
-  TopicChoice('pdf', 'topic.choice.expect_source_pdf'),
+  TopicChoice('pmf', I18nKeys.topic_choice_expect_source_pmf),
+  TopicChoice('pdf', I18nKeys.topic_choice_expect_source_pdf),
 ];
 
 const _stirlingKindChoices = [
-  TopicChoice('second', 'topic.choice.second_kind'),
-  TopicChoice('first', 'topic.choice.first_kind'),
-  TopicChoice('first_unsigned', 'topic.choice.first_kind_unsigned'),
+  TopicChoice('second', I18nKeys.topic_choice_second_kind),
+  TopicChoice('first', I18nKeys.topic_choice_first_kind),
+  TopicChoice('first_unsigned', I18nKeys.topic_choice_first_kind_unsigned),
 ];
 
 const _graphTaskChoices = [
-  TopicChoice('shortest', 'topic.choice.shortest'),
-  TopicChoice('mst', 'topic.choice.mst'),
-  TopicChoice('maxflow', 'topic.choice.maxflow'),
-  TopicChoice('bfs', 'topic.choice.bfs'),
-  TopicChoice('dfs', 'topic.choice.dfs'),
-  TopicChoice('bellman_ford', 'topic.choice.bellman_ford'),
-  TopicChoice('floyd', 'topic.choice.floyd'),
-  TopicChoice('order', 'topic.choice.order'),
+  TopicChoice('shortest', I18nKeys.topic_choice_shortest),
+  TopicChoice('mst', I18nKeys.topic_choice_mst),
+  TopicChoice('maxflow', I18nKeys.topic_choice_maxflow),
+  TopicChoice('bfs', I18nKeys.topic_choice_bfs),
+  TopicChoice('dfs', I18nKeys.topic_choice_dfs),
+  TopicChoice('bellman_ford', I18nKeys.topic_choice_bellman_ford),
+  TopicChoice('floyd', I18nKeys.topic_choice_floyd),
+  TopicChoice('order', I18nKeys.topic_choice_order),
 ];
 
 const _structTaskChoices = [
-  TopicChoice('connectivity', 'topic.choice.connectivity'),
-  TopicChoice('bipartite', 'topic.choice.bipartite'),
-  TopicChoice('eulerian', 'topic.choice.eulerian'),
-  TopicChoice('chromatic', 'topic.choice.chromatic'),
-  TopicChoice('trees', 'topic.choice.trees'),
+  TopicChoice('connectivity', I18nKeys.topic_choice_connectivity),
+  TopicChoice('bipartite', I18nKeys.topic_choice_bipartite),
+  TopicChoice('eulerian', I18nKeys.topic_choice_eulerian),
+  TopicChoice('chromatic', I18nKeys.topic_choice_chromatic),
+  TopicChoice('trees', I18nKeys.topic_choice_trees),
 ];
 
 const _corrMethodChoices = [
-  TopicChoice('pearson', 'topic.choice.pearson'),
-  TopicChoice('spearman', 'topic.choice.spearman'),
+  TopicChoice('pearson', I18nKeys.topic_choice_pearson),
+  TopicChoice('spearman', I18nKeys.topic_choice_spearman),
 ];
 
 const _quantileMethodChoices = [
-  TopicChoice('linear', 'topic.choice.quantile_linear'),
-  TopicChoice('inverted_cdf', 'topic.choice.quantile_inverted_cdf'),
+  TopicChoice('linear', I18nKeys.topic_choice_quantile_linear),
+  TopicChoice('inverted_cdf', I18nKeys.topic_choice_quantile_inverted_cdf),
   TopicChoice(
     'averaged_inverted_cdf',
-    'topic.choice.quantile_averaged_inverted_cdf',
+    I18nKeys.topic_choice_quantile_averaged_inverted_cdf,
   ),
   TopicChoice(
     'closest_observation',
-    'topic.choice.quantile_closest_observation',
+    I18nKeys.topic_choice_quantile_closest_observation,
   ),
   TopicChoice(
     'interpolated_inverted_cdf',
-    'topic.choice.quantile_interpolated_inverted_cdf',
+    I18nKeys.topic_choice_quantile_interpolated_inverted_cdf,
   ),
-  TopicChoice('hazen', 'topic.choice.quantile_hazen'),
-  TopicChoice('weibull', 'topic.choice.quantile_weibull'),
-  TopicChoice('median_unbiased', 'topic.choice.quantile_median_unbiased'),
-  TopicChoice('normal_unbiased', 'topic.choice.quantile_normal_unbiased'),
+  TopicChoice('hazen', I18nKeys.topic_choice_quantile_hazen),
+  TopicChoice('weibull', I18nKeys.topic_choice_quantile_weibull),
+  TopicChoice('median_unbiased', I18nKeys.topic_choice_quantile_median_unbiased),
+  TopicChoice('normal_unbiased', I18nKeys.topic_choice_quantile_normal_unbiased),
 ];
 
 const _binRuleChoices = [
-  TopicChoice('fd', 'topic.choice.bin_fd'),
-  TopicChoice('sturges', 'topic.choice.bin_sturges'),
-  TopicChoice('scott', 'topic.choice.bin_scott'),
+  TopicChoice('fd', I18nKeys.topic_choice_bin_fd),
+  TopicChoice('sturges', I18nKeys.topic_choice_bin_sturges),
+  TopicChoice('scott', I18nKeys.topic_choice_bin_scott),
 ];
 
 const _ciParameterChoices = [
-  TopicChoice('mean', 'topic.choice.parameter_mean'),
-  TopicChoice('proportion', 'topic.choice.parameter_proportion'),
-  TopicChoice('variance', 'topic.choice.parameter_variance'),
-  TopicChoice('difference', 'topic.choice.parameter_difference'),
+  TopicChoice('mean', I18nKeys.topic_choice_parameter_mean),
+  TopicChoice('proportion', I18nKeys.topic_choice_parameter_proportion),
+  TopicChoice('variance', I18nKeys.topic_choice_parameter_variance),
+  TopicChoice('difference', I18nKeys.topic_choice_parameter_difference),
 ];
 
 const _proportionMethodChoices = [
-  TopicChoice('wilson', 'topic.choice.method_wilson'),
-  TopicChoice('wald', 'topic.choice.method_wald'),
-  TopicChoice('clopper_pearson', 'topic.choice.method_clopper_pearson'),
+  TopicChoice('wilson', I18nKeys.topic_choice_method_wilson),
+  TopicChoice('wald', I18nKeys.topic_choice_method_wald),
+  TopicChoice('clopper_pearson', I18nKeys.topic_choice_method_clopper_pearson),
 ];
 
 const _testSideChoices = [
-  TopicChoice('two_sided', 'topic.choice.side_two_sided'),
-  TopicChoice('less', 'topic.choice.side_less'),
-  TopicChoice('greater', 'topic.choice.side_greater'),
+  TopicChoice('two_sided', I18nKeys.topic_choice_side_two_sided),
+  TopicChoice('less', I18nKeys.topic_choice_side_less),
+  TopicChoice('greater', I18nKeys.topic_choice_side_greater),
 ];
 
 const _twoSampleMethodChoices = [
-  TopicChoice('welch', 'topic.choice.method_welch'),
-  TopicChoice('pooled', 'topic.choice.method_pooled'),
-  TopicChoice('paired', 'topic.choice.method_paired'),
+  TopicChoice('welch', I18nKeys.topic_choice_method_welch),
+  TopicChoice('pooled', I18nKeys.topic_choice_method_pooled),
+  TopicChoice('paired', I18nKeys.topic_choice_method_paired),
 ];

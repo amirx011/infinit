@@ -65,6 +65,7 @@ import 'src/shared/ui/desktop_chrome.dart';
 import 'src/shared/ui/theme.dart';
 import 'src/shared/ux/solve_journal.dart';
 import 'src/shared/widgets/widgets.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 export 'app/shell/navigation/page_ids.dart';
 

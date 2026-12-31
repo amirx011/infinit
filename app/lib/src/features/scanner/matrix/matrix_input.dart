@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 const int kMatrixMaxSize = 8;
 
@@ -378,7 +379,7 @@ class _MatrixInputState extends State<MatrixInput> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    l.t('scan.matrix.rows'),
+                    l.t(I18nKeys.scan_matrix_rows),
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: c.muted),
                   ),
@@ -395,7 +396,7 @@ class _MatrixInputState extends State<MatrixInput> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    l.t('scan.matrix.columns'),
+                    l.t(I18nKeys.scan_matrix_columns),
                     style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: c.muted),
                   ),
@@ -407,35 +408,35 @@ class _MatrixInputState extends State<MatrixInput> {
                 ],
               ),
               IconButton(
-                tooltip: l.t('scan.matrix.identity'),
+                tooltip: l.t(I18nKeys.scan_matrix_identity),
                 visualDensity: VisualDensity.compact,
                 iconSize: 18,
                 icon: const Icon(Icons.filter_1_rounded),
                 onPressed: _identity,
               ),
               IconButton(
-                tooltip: l.t('scan.matrix.zero'),
+                tooltip: l.t(I18nKeys.scan_matrix_zero),
                 visualDensity: VisualDensity.compact,
                 iconSize: 18,
                 icon: const Icon(Icons.dialpad_rounded),
                 onPressed: () => _fill((_, _) => '0'),
               ),
               IconButton(
-                tooltip: l.t('scan.matrix.transpose'),
+                tooltip: l.t(I18nKeys.scan_matrix_transpose),
                 visualDensity: VisualDensity.compact,
                 iconSize: 18,
                 icon: const Icon(Icons.swap_horiz_rounded),
                 onPressed: _transpose,
               ),
               IconButton(
-                tooltip: l.t('scan.matrix.paste'),
+                tooltip: l.t(I18nKeys.scan_matrix_paste),
                 visualDensity: VisualDensity.compact,
                 iconSize: 18,
                 icon: const Icon(Icons.content_paste_rounded),
                 onPressed: _pasteFromClipboard,
               ),
               IconButton(
-                tooltip: l.t('scan.matrix.clear'),
+                tooltip: l.t(I18nKeys.scan_matrix_clear),
                 visualDensity: VisualDensity.compact,
                 iconSize: 18,
                 icon: const Icon(Icons.backspace_outlined),
@@ -526,7 +527,7 @@ class _MatrixInputState extends State<MatrixInput> {
           ),
           const SizedBox(height: 6),
           Text(
-            l.t('scan.matrix.hint'),
+            l.t(I18nKeys.scan_matrix_hint),
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: c.muted),
           ),

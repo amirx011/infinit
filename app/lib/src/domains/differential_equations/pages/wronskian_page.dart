@@ -10,6 +10,7 @@ import '../../../shared/ui/theme.dart';
 import '../../../shared/ux/two_pane.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../shared/ui/design.dart';
+import 'package:infinit/src/shared/i18n/i18n_keys.g.dart';
 
 class WronskianPage extends StatefulWidget {
   const WronskianPage({
@@ -84,7 +85,7 @@ class _WronskianPageState extends State<WronskianPage> {
       setState(
         () => _error =
             widget.engineError ??
-            l.t('ui.the_computation_engine_is_unavailable'),
+            l.t(I18nKeys.ui_the_computation_engine_is_unavailable),
       );
       return;
     }
@@ -93,7 +94,7 @@ class _WronskianPageState extends State<WronskianPage> {
         .where((s) => s.isNotEmpty)
         .toList(growable: false);
     if (fns.isEmpty) {
-      setState(() => _error = l.t('ui.enter_at_least_one_function'));
+      setState(() => _error = l.t(I18nKeys.ui_enter_at_least_one_function));
       return;
     }
     final variable = _xv.text.trim().isEmpty ? 'x' : _xv.text.trim();
@@ -153,9 +154,9 @@ class _WronskianPageState extends State<WronskianPage> {
               PageTitle(
                 tone: c.accentAlt,
                 icon: Icons.grid_on_rounded,
-                title: l.t('ui.wronskian_linear_independence'),
+                title: l.t(I18nKeys.ui_wronskian_linear_independence),
                 subtitle: l.t(
-                  'ui.build_the_wronskian_determinant_and_test_whether',
+                  I18nKeys.ui_build_the_wronskian_determinant_and_test_whether,
                 ),
               ),
               const SizedBox(height: 18),
@@ -193,7 +194,7 @@ class _WronskianPageState extends State<WronskianPage> {
                           fontSize: OdeType.title,
                         ),
                         decoration: InputDecoration(
-                          hintText: l.t('ui.e_g_sin_x'),
+                          hintText: l.t(I18nKeys.ui_e_g_sin_x),
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14,
@@ -209,7 +210,7 @@ class _WronskianPageState extends State<WronskianPage> {
                     ),
                     if (_functions.length > 1)
                       IconButton(
-                        tooltip: l.t('ui.remove_function'),
+                        tooltip: l.t(I18nKeys.ui_remove_function),
                         icon: Icon(
                           Icons.remove_circle_outline_rounded,
                           size: 20,
@@ -239,7 +240,7 @@ class _WronskianPageState extends State<WronskianPage> {
                                 _functions.add(TextEditingController(text: '')),
                           ),
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text(l.t('ui.add_function')),
+                    label: Text(l.t(I18nKeys.ui_add_function)),
                   ),
                   SizedBox(
                     width: 96,
@@ -252,7 +253,7 @@ class _WronskianPageState extends State<WronskianPage> {
                         fontSize: OdeType.body,
                       ),
                       decoration: InputDecoration(
-                        labelText: l.t('ui.variable'),
+                        labelText: l.t(I18nKeys.ui_variable),
                         isDense: true,
                       ),
                     ),
@@ -261,7 +262,7 @@ class _WronskianPageState extends State<WronskianPage> {
               ),
               const SizedBox(height: 14),
               ExampleList(
-                label: l.t('ui.examples'),
+                label: l.t(I18nKeys.ui_examples),
                 entries: [
                   for (final set in _exampleSets)
                     ExampleEntry(set.join(' , '), () => _loadExample(set)),
@@ -281,7 +282,7 @@ class _WronskianPageState extends State<WronskianPage> {
                       )
                     : const Icon(Icons.calculate_rounded, size: 19),
                 label: Text(
-                  _busy ? l.t('ui.computing') : l.t('ui.compute_wronskian'),
+                  _busy ? l.t(I18nKeys.ui_computing) : l.t(I18nKeys.ui_compute_wronskian),
                 ),
               ),
             ],
@@ -298,8 +299,8 @@ class _WronskianPageState extends State<WronskianPage> {
         if (_result == null && _error == null)
           EmptyState(
             icon: Icons.grid_on_rounded,
-            title: l.t('ui.answer_appears_here'),
-            message: l.t('ui.type_a_problem_and_solve'),
+            title: l.t(I18nKeys.ui_answer_appears_here),
+            message: l.t(I18nKeys.ui_type_a_problem_and_solve),
           ),
         if (_error != null) ...[
           const SizedBox(height: 16),
@@ -368,8 +369,8 @@ class _WronskianPageState extends State<WronskianPage> {
       curves: curves,
       xmin: -8,
       xmax: 8,
-      title: l.t('ui.functions_under_test'),
-      caption: l.t('ui.the_wronskian_is_built_from_these_curves_and_the'),
+      title: l.t(I18nKeys.ui_functions_under_test),
+      caption: l.t(I18nKeys.ui_the_wronskian_is_built_from_these_curves_and_the),
     );
   }
 }

@@ -2,29 +2,29 @@ part of 'widgets.dart';
 
 extension _ResultSpecializedAnswers on ResultView {
   String _joinFormNames(List<String> names) =>
-      names.join(l10n.t('ui.list_separator'));
+      names.join(l10n.t(I18nKeys.ui_list_separator));
 
   String _seriesTestLabel(String test) => switch (test) {
-    'geometric' => l10n.t('ui.geometric_series'),
-    'p-series' => l10n.t('ui.p_series'),
-    'ratio' => l10n.t('ui.ratio_test'),
-    'root' => l10n.t('ui.root_test'),
-    'alternating' => l10n.t('ui.alternating_series'),
-    'nth-term' => l10n.t('ui.nth_term_test'),
-    _ => l10n.t('ui.numeric_evidence'),
+    'geometric' => l10n.t(I18nKeys.ui_geometric_series),
+    'p-series' => l10n.t(I18nKeys.ui_p_series),
+    'ratio' => l10n.t(I18nKeys.ui_ratio_test),
+    'root' => l10n.t(I18nKeys.ui_root_test),
+    'alternating' => l10n.t(I18nKeys.ui_alternating_series),
+    'nth-term' => l10n.t(I18nKeys.ui_nth_term_test),
+    _ => l10n.t(I18nKeys.ui_numeric_evidence),
   };
 
   String _limitSideText(ExView? value, bool infinite, int sign) {
     if (value != null) return value.pretty;
     if (infinite) return sign < 0 ? '−∞' : '∞';
-    return l10n.t('ui.does_not_exist');
+    return l10n.t(I18nKeys.ui_does_not_exist);
   }
 
   /// Badge-ready LaTeX for the two one-sided limits.
   String _limitSideBadge(ExView? value, bool infinite, int sign) {
     if (value != null) return '\$${value.latex}\$';
     if (infinite) return sign < 0 ? r'$-\infty$' : r'$\infty$';
-    return l10n.t('ui.does_not_exist');
+    return l10n.t(I18nKeys.ui_does_not_exist);
   }
 
   String _limitSideLatex(ExView? value, bool infinite, int sign) {
@@ -60,29 +60,29 @@ extension _ResultSpecializedAnswers on ResultView {
   String _lawName(String id) {
     switch (id) {
       case 'constant':
-        return l10n.t('ui.constant_law');
+        return l10n.t(I18nKeys.ui_constant_law);
       case 'identity':
-        return l10n.t('ui.identity_law');
+        return l10n.t(I18nKeys.ui_identity_law);
       case 'sum':
-        return l10n.t('ui.sum_law');
+        return l10n.t(I18nKeys.ui_sum_law);
       case 'product':
-        return l10n.t('ui.product_law');
+        return l10n.t(I18nKeys.ui_product_law);
       case 'quotient':
-        return l10n.t('ui.quotient_law');
+        return l10n.t(I18nKeys.ui_quotient_law);
       case 'power':
-        return l10n.t('ui.power_law');
+        return l10n.t(I18nKeys.ui_power_law);
       case 'composite':
-        return l10n.t('ui.composition');
+        return l10n.t(I18nKeys.ui_composition);
       case 'lhopital':
-        return l10n.t('ui.l_h_pital');
+        return l10n.t(I18nKeys.ui_l_h_pital);
       case 'algebraic_simplification':
-        return l10n.t('ui.algebraic_simplification');
+        return l10n.t(I18nKeys.ui_algebraic_simplification);
       case 'exponential_rewrite':
-        return l10n.t('ui.exponential_rewrite');
+        return l10n.t(I18nKeys.ui_exponential_rewrite);
       case 'squeeze':
-        return l10n.t('ui.squeeze_law');
+        return l10n.t(I18nKeys.ui_squeeze_law);
       case 'two_sided':
-        return l10n.t('ui.two_sided_check');
+        return l10n.t(I18nKeys.ui_two_sided_check);
       default:
         return id;
     }
@@ -91,15 +91,15 @@ extension _ResultSpecializedAnswers on ResultView {
   String _discontinuityName(String kind) {
     switch (kind) {
       case 'removable':
-        return l10n.t('ui.removable_discontinuity');
+        return l10n.t(I18nKeys.ui_removable_discontinuity);
       case 'jump':
-        return l10n.t('ui.jump_discontinuity');
+        return l10n.t(I18nKeys.ui_jump_discontinuity);
       case 'infinite':
-        return l10n.t('ui.infinite_discontinuity');
+        return l10n.t(I18nKeys.ui_infinite_discontinuity);
       case 'oscillatory':
-        return l10n.t('ui.the_limit_does_not_exist');
+        return l10n.t(I18nKeys.ui_the_limit_does_not_exist);
       default:
-        return l10n.t('ui.not_continuous');
+        return l10n.t(I18nKeys.ui_not_continuous);
     }
   }
 
@@ -125,7 +125,7 @@ extension _ResultSpecializedAnswers on ResultView {
         ? '\\text{diverges}'
         : (solutionLatex ?? (result.hasNumeric ? valueText : '\\text{?}'));
     final rhsPretty = result.divergent
-        ? l10n.t('ui.diverges')
+        ? l10n.t(I18nKeys.ui_diverges)
         : (solutionPretty ?? (result.hasNumeric ? valueText : '?'));
 
     String latex;
@@ -244,64 +244,64 @@ extension _ResultSpecializedAnswers on ResultView {
   List<Widget> _behaviourAnswer(BuildContext context) {
     final out = <Widget>[];
     if (result.derivative != null) {
-      out.add(SectionLabel(l10n.t('ui.first_derivative_f')));
+      out.add(SectionLabel(l10n.t(I18nKeys.ui_first_derivative_f)));
       out.add(const SizedBox(height: 10));
       out.add(
         MathBlock(
           math: result.derivative!,
           accent: true,
           size: OdeType.headline,
-          tooltip: l10n.t('ui.copy'),
+          tooltip: l10n.t(I18nKeys.ui_copy),
           onCopy: () => _copyMath(context, result.derivative),
         ),
       );
       out.add(const SizedBox(height: 14));
     }
     if (result.secondDerivative != null) {
-      out.add(SectionLabel(l10n.t('ui.second_derivative_f')));
+      out.add(SectionLabel(l10n.t(I18nKeys.ui_second_derivative_f)));
       out.add(const SizedBox(height: 10));
       out.add(
         MathBlock(
           math: result.secondDerivative!,
           size: OdeType.titleLarge,
-          tooltip: l10n.t('ui.copy'),
+          tooltip: l10n.t(I18nKeys.ui_copy),
           onCopy: () => _copyMath(context, result.secondDerivative),
         ),
       );
       out.add(const SizedBox(height: 14));
     }
     if (result.critical.isNotEmpty) {
-      out.add(SectionLabel(l10n.t('ui.critical_points')));
+      out.add(SectionLabel(l10n.t(I18nKeys.ui_critical_points)));
       out.add(const SizedBox(height: 10));
       out.add(
         PointTable(
           points: result.critical,
           l10n: l10n,
           kindLabels: {
-            'maximum': l10n.t('ui.maximum'),
-            'minimum': l10n.t('ui.minimum'),
-            'inflection': l10n.t('ui.flat_point'),
-            'singular': l10n.t('ui.undefined'),
-            'undecided': l10n.t('ui.undecided'),
+            'maximum': l10n.t(I18nKeys.ui_maximum),
+            'minimum': l10n.t(I18nKeys.ui_minimum),
+            'inflection': l10n.t(I18nKeys.ui_flat_point),
+            'singular': l10n.t(I18nKeys.ui_undefined),
+            'undecided': l10n.t(I18nKeys.ui_undecided),
           },
         ),
       );
       out.add(const SizedBox(height: 14));
     }
     if (result.inflections.isNotEmpty) {
-      out.add(SectionLabel(l10n.t('ui.inflection_points')));
+      out.add(SectionLabel(l10n.t(I18nKeys.ui_inflection_points)));
       out.add(const SizedBox(height: 10));
       out.add(
         PointTable(
           points: result.inflections,
           l10n: l10n,
-          kindLabels: {'inflection': l10n.t('ui.inflection')},
+          kindLabels: {'inflection': l10n.t(I18nKeys.ui_inflection)},
         ),
       );
       out.add(const SizedBox(height: 14));
     }
     if (result.pieces.isNotEmpty) {
-      out.add(SectionLabel(l10n.t('ui.monotonicity')));
+      out.add(SectionLabel(l10n.t(I18nKeys.ui_monotonicity)));
       out.add(const SizedBox(height: 10));
       out.add(MonotoneStrip(pieces: result.pieces, l10n: l10n));
     }
@@ -313,18 +313,18 @@ extension _ResultSpecializedAnswers on ResultView {
     final out = <Widget>[];
     if (result.value != null) {
       out.add(
-        _valueLine(context, l10n.t('ui.value_at_the_point_f_a'), result.value!),
+        _valueLine(context, l10n.t(I18nKeys.ui_value_at_the_point_f_a), result.value!),
       );
       out.add(const SizedBox(height: 8));
     }
     if (result.slope != null) {
       out.add(
-        _valueLine(context, l10n.t('ui.tangent_slope_f_a'), result.slope!),
+        _valueLine(context, l10n.t(I18nKeys.ui_tangent_slope_f_a), result.slope!),
       );
       out.add(const SizedBox(height: 14));
     }
     if (result.tangent != null) {
-      out.add(SectionLabel(l10n.t('ui.tangent_line')));
+      out.add(SectionLabel(l10n.t(I18nKeys.ui_tangent_line)));
       out.add(const SizedBox(height: 10));
       final formula = ExView(
         plain: 'y = ${result.tangent!.plain}',
@@ -336,14 +336,14 @@ extension _ResultSpecializedAnswers on ResultView {
           math: formula,
           accent: true,
           size: OdeType.headline,
-          tooltip: l10n.t('ui.copy'),
+          tooltip: l10n.t(I18nKeys.ui_copy),
           onCopy: () => _copyMath(context, formula),
         ),
       );
       out.add(const SizedBox(height: 14));
     }
     if (result.normal != null) {
-      out.add(SectionLabel(l10n.t('ui.normal_line')));
+      out.add(SectionLabel(l10n.t(I18nKeys.ui_normal_line)));
       out.add(const SizedBox(height: 10));
       final vertical = result.normalSlope == null;
       final latex = vertical
@@ -361,7 +361,7 @@ extension _ResultSpecializedAnswers on ResultView {
           math: formula,
           accent: true,
           size: OdeType.headline,
-          tooltip: l10n.t('ui.copy'),
+          tooltip: l10n.t(I18nKeys.ui_copy),
           onCopy: () => _copyMath(context, formula),
         ),
       );
@@ -372,12 +372,12 @@ extension _ResultSpecializedAnswers on ResultView {
   /// Optimisation: the extreme values and where they occur.
   List<Widget> _optimiseAnswer(BuildContext context) {
     final out = <Widget>[];
-    out.add(SectionLabel(l10n.t('ui.extreme_values')));
+    out.add(SectionLabel(l10n.t(I18nKeys.ui_extreme_values)));
     out.add(const SizedBox(height: 12));
     if (result.maximum != null && result.maximumAt != null) {
       out.add(
         _labelledMath(
-          l10n.t('ui.maximum_2'),
+          l10n.t(I18nKeys.ui_maximum_2),
           ExView(
             plain: 'f(${result.maximumAt!.plain}) = ${result.maximum!.plain}',
             pretty:
@@ -392,7 +392,7 @@ extension _ResultSpecializedAnswers on ResultView {
     if (result.minimum != null && result.minimumAt != null) {
       out.add(
         _labelledMath(
-          l10n.t('ui.minimum_2'),
+          l10n.t(I18nKeys.ui_minimum_2),
           ExView(
             plain: 'f(${result.minimumAt!.plain}) = ${result.minimum!.plain}',
             pretty:
@@ -406,15 +406,15 @@ extension _ResultSpecializedAnswers on ResultView {
     }
     if (result.candidates.isNotEmpty) {
       out.add(const SizedBox(height: 8));
-      out.add(SectionLabel(l10n.t('ui.candidates_compared')));
+      out.add(SectionLabel(l10n.t(I18nKeys.ui_candidates_compared)));
       out.add(const SizedBox(height: 10));
       out.add(
         PointTable(
           points: result.candidates,
           l10n: l10n,
           kindLabels: {
-            'stationary': l10n.t('ui.stationary'),
-            'endpoint': l10n.t('ui.endpoint'),
+            'stationary': l10n.t(I18nKeys.ui_stationary),
+            'endpoint': l10n.t(I18nKeys.ui_endpoint),
           },
         ),
       );
@@ -426,14 +426,14 @@ extension _ResultSpecializedAnswers on ResultView {
   List<Widget> _relatedRatesAnswer(BuildContext context) {
     final out = <Widget>[];
     if (result.solution != null) {
-      out.add(SectionLabel(l10n.t('ui.isolated_rate')));
+      out.add(SectionLabel(l10n.t(I18nKeys.ui_isolated_rate)));
       out.add(const SizedBox(height: 10));
       out.add(
         MathBlock(
           math: result.solution!,
           accent: true,
           size: OdeType.headline,
-          tooltip: l10n.t('ui.copy'),
+          tooltip: l10n.t(I18nKeys.ui_copy),
           onCopy: () => _copyMath(context, result.solution),
         ),
       );
@@ -443,7 +443,7 @@ extension _ResultSpecializedAnswers on ResultView {
       out.add(
         _valueLine(
           context,
-          l10n.t('ui.at_this_instant'),
+          l10n.t(I18nKeys.ui_at_this_instant),
           ExView(
             plain: _formatNumber(
               result.numericValue,
@@ -466,7 +466,7 @@ extension _ResultSpecializedAnswers on ResultView {
   List<Widget> _theoremAnswer(BuildContext context) {
     final out = <Widget>[];
     if (result.mode == 'lhopital') {
-      out.add(SectionLabel(l10n.t('ui.limit')));
+      out.add(SectionLabel(l10n.t(I18nKeys.ui_limit)));
       out.add(const SizedBox(height: 10));
       String latex;
       String pretty;
@@ -478,7 +478,7 @@ extension _ResultSpecializedAnswers on ResultView {
         pretty = result.limitSign < 0 ? '−∞' : '∞';
       } else {
         latex = '\\text{does not exist}';
-        pretty = l10n.t('ui.does_not_exist');
+        pretty = l10n.t(I18nKeys.ui_does_not_exist);
       }
       out.add(
         MathBlock(
@@ -490,11 +490,11 @@ extension _ResultSpecializedAnswers on ResultView {
       return out;
     }
     if (result.slope != null) {
-      out.add(_valueLine(context, l10n.t('ui.secant_slope'), result.slope!));
+      out.add(_valueLine(context, l10n.t(I18nKeys.ui_secant_slope), result.slope!));
       out.add(const SizedBox(height: 10));
     }
     if (result.points.isNotEmpty) {
-      out.add(SectionLabel(l10n.t('ui.point_guaranteed_by_the_theorem')));
+      out.add(SectionLabel(l10n.t(I18nKeys.ui_point_guaranteed_by_the_theorem)));
       out.add(const SizedBox(height: 10));
       for (var i = 0; i < result.points.length; i++) {
         final point = result.points[i];
@@ -584,10 +584,10 @@ extension _ResultSpecializedAnswers on ResultView {
             child: MathText(
               ok
                   ? l10n.t(
-                      'ui.the_functions_are_linearly_independent_on_the_in',
+                      I18nKeys.ui_the_functions_are_linearly_independent_on_the_in,
                     )
                   : l10n.t(
-                      'ui.the_wronskian_is_zero_the_functions_are_linearly',
+                      I18nKeys.ui_the_wronskian_is_zero_the_functions_are_linearly,
                     ),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
