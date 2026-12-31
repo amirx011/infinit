@@ -339,14 +339,9 @@ class _MathPlotState extends State<MathPlot> {
       fontFamily: 'Vazirmatn',
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              height: widget.height,
+    final fill = _PlotFillScope.fillsOf(context);
+    final canvas = Container(
+      height: fill ? null : widget.height,
               decoration: BoxDecoration(
                 color: c.cardAlt,
                 borderRadius: BorderRadius.circular(16),
@@ -503,7 +498,14 @@ class _MathPlotState extends State<MathPlot> {
                   },
                 ),
               ),
-            ),
+            );
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (fill) Expanded(child: canvas) else canvas,
             if (showLegend) ...[
               const SizedBox(height: 10),
               Wrap(
@@ -577,12 +579,16 @@ class _PlotLegendPill extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 7),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontFamily: 'Vazirmatn',
-              color: visible ? c.text : c.muted,
-              decoration: visible ? null : TextDecoration.lineThrough,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontFamily: 'Vazirmatn',
+                color: visible ? c.text : c.muted,
+                decoration: visible ? null : TextDecoration.lineThrough,
+              ),
             ),
           ),
         ],

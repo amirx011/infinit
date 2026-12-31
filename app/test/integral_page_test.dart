@@ -56,6 +56,9 @@ void main() {
     await tester.tap(find.text('Compute integral'));
     await tester.pump();
     await _waitFor(tester, find.byType(ResultView));
+    // The definite integral plot is docked beside the answer on desktop and
+    // starts sampling right away; let it finish so no engine timer stays open.
+    await _waitFor(tester, find.byKey(const ValueKey('curve-ready')));
 
     final view = tester.widget<ResultView>(find.byType(ResultView));
     expect(view.result.ok, isTrue);

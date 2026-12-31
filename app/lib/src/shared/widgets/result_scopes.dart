@@ -113,6 +113,22 @@ class ResultPlotPaneScope extends InheritedWidget {
       docked != oldWidget.docked;
 }
 
+/// Tells a chart inside the docked plot pane that it owns the pane height.
+///
+/// The workbench gives the right pane a fixed tall slot so the graph reads
+/// like a graphing canvas instead of a short inline card. Chart cards check
+/// this scope together with tight incoming height and stretch their canvas to
+/// the pane; everywhere else plots keep their natural inline height.
+class PlotPaneScope extends InheritedWidget {
+  const PlotPaneScope({super.key, required super.child});
+
+  static bool fills(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PlotPaneScope>() != null;
+
+  @override
+  bool updateShouldNotify(PlotPaneScope oldWidget) => false;
+}
+
 /// Lets a solved workbench append its problem to the active notebook without
 /// knowing where the shared workspace lives.  Absent outside the app shell.
 class NotebookActionsScope extends InheritedWidget {

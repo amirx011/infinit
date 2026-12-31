@@ -251,8 +251,10 @@ class _HeaderAssistantButton extends StatelessWidget {
           tapKey: const ValueKey('header-assistant-toggle'),
           onTap: onPressed,
           borderRadius: radius,
-          color: open ? c.accentSoft : c.cardAlt,
-          hoverColor: c.accent.withValues(alpha: 0.10),
+          color: Colors.transparent,
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          splashColor: Colors.transparent,
           childBuilder: (context, hovered, focused) {
             final active = open || hovered || focused;
             return Container(
@@ -267,6 +269,11 @@ class _HeaderAssistantButton extends StatelessWidget {
                   7,
                 ),
                 decoration: BoxDecoration(
+                  color: open
+                      ? c.accentSoft
+                      : active
+                      ? c.accent.withValues(alpha: 0.10)
+                      : c.cardAlt,
                   borderRadius: radius,
                   border: Border.all(
                     color: open

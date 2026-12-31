@@ -74,9 +74,12 @@ class _InfinitAppState extends State<InfinitApp> {
               data: responsiveTheme,
               child: DesktopChromeSync(
               dark: dark,
-              background: chrome.background,
+              // Match the sidebar/gutter tone so the native title bar joins
+              // the sidebar instead of sitting above it as a lighter band.
+              background: chrome.backgroundAlt,
               foreground: chrome.text,
               muted: chrome.muted,
+              line: chrome.line,
               child: SettingsScope(
                 settings: settings,
                 // Shortcuts live above the virtual desktop window.  The zoom

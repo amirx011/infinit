@@ -22,6 +22,16 @@ abstract final class OdeBreakpoints {
   /// Width at which the workbench splits into two independently scrolling panes.
   static const double expanded = 1360;
 
+  /// Minimum width of the workbench body itself for the graph pane to dock
+  /// beside the input and answer. The shell subtracts navigation and gutters
+  /// before testing this, so a 1280 dp desktop window shows the graph beside
+  /// the workspace while narrower windows keep the stacked reading order.
+  static const double workbenchSplit = 900;
+
+  /// Whether a plot can dock beside the workbench at this body width.
+  static bool workbenchSplits(double workbenchWidth) =>
+      workbenchWidth >= workbenchSplit;
+
   /// Width at which the Assistant docks beside the workspace instead of
   /// opening as an overlay sheet.
   static const double assistantDock = 1280;

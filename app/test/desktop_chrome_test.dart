@@ -78,9 +78,10 @@ void main() {
       final args = chrome.first.arguments as Map;
       final expected = OdeColors.themed(palette: OdePalette.indigo, dark: true);
       expect(args['dark'], isTrue);
-      expect(args['background'], expected.background.toARGB32());
+      expect(args['background'], expected.backgroundAlt.toARGB32());
       expect(args['foreground'], expected.text.toARGB32());
       expect(args['muted'], expected.muted.toARGB32());
+      expect(args['line'], expected.line.toARGB32());
     });
   });
 
@@ -99,8 +100,9 @@ void main() {
       final args = chrome.last.arguments as Map;
       final expected = OdeColors.themed(palette: OdePalette.frost, dark: false);
       expect(args['dark'], isFalse);
-      expect(args['background'], expected.background.toARGB32());
+      expect(args['background'], expected.backgroundAlt.toARGB32());
       expect(args['foreground'], expected.text.toARGB32());
+      expect(args['line'], expected.line.toARGB32());
     });
   });
 
@@ -120,7 +122,7 @@ void main() {
         OdeColors.themed(
           palette: OdePalette.indigo,
           dark: true,
-        ).background.toARGB32(),
+        ).backgroundAlt.toARGB32(),
       );
     });
   });

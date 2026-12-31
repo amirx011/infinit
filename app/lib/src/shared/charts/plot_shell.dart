@@ -429,42 +429,74 @@ class PlotCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final bar = accent ?? c.accent;
-    final hasHeader = header != null || title != null;
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (hasHeader || actions.isNotEmpty) ...[
-          _PlotCardHeader(
-            title: title,
-            header: header,
-            bar: bar,
-            actions: [
-              ...actions,
-              if (fullscreen != null)
-                PlotActionButton(
-                  key: const ValueKey('plot-fullscreen'),
-                  icon: Icons.fullscreen_rounded,
-                  tooltip: L10n.of(context).t('ui.fullscreen'),
-                  onPressed: () => _openFullscreen(context),
-                ),
+    // On the docked desktop plot pane the card receives the pane's tight
+    // height. Stretch the canvas to that height so the graph reads like a
+    // graphing workspace instead of a short card floating at the top.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fill =
+            PlotPaneScope.fills(context) &&
+            constraints.hasBoundedHeight &&
+            (constraints.maxHeight - constraints.minHeight).abs() < 0.01;
+        final hasHeader = header != null || title != null;
+        final content = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hasHeader || actions.isNotEmpty) ...[
+              _PlotCardHeader(
+                title: title,
+                header: header,
+                bar: bar,
+                actions: [
+                  ...actions,
+                  if (fullscreen != null)
+                    PlotActionButton(
+                      key: const ValueKey('plot-fullscreen'),
+                      icon: Icons.fullscreen_rounded,
+                      tooltip: L10n.of(context).t('ui.fullscreen'),
+                      onPressed: () => _openFullscreen(context),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
             ],
+            if (fill)
+              Expanded(
+                child: _PlotFillScope(fills: true, child: child),
+              )
+            else
+              _PlotFillScope(fills: false, child: child),
+          ],
+        );
+        if (!framed) return content;
+        return Container(
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: c.line),
           ),
-          const SizedBox(height: 12),
-        ],
-        child,
-      ],
-    );
-    if (!framed) return content;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: c.line),
-      ),
-      padding: padding,
-      child: content,
+          padding: padding,
+          child: content,
+        );
+      },
     );
   }
+}
+
+/// Tells a chart body that [PlotCard] stretched it to the docked pane height,
+/// so canvases and rows inside it may flex instead of using fixed heights.
+class _PlotFillScope extends InheritedWidget {
+  const _PlotFillScope({required this.fills, required super.child});
+
+  final bool fills;
+
+  static bool fillsOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PlotFillScope>()?.fills ??
+      false;
+
+  @override
+  bool updateShouldNotify(_PlotFillScope oldWidget) =>
+      fills != oldWidget.fills;
 }
 
 class _PlotCardHeader extends StatelessWidget {

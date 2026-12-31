@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
@@ -85,9 +86,10 @@ void main() {
     expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
     expect(find.byKey(const ValueKey('notebook')), findsNothing);
-    // Desktop defaults to the text input.
-    expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
-    expect(find.byKey(const ValueKey('solve-2d-input')), findsNothing);
+    // The 2D editor is the default everywhere; text is opt-in.
+    expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-text-input')), findsNothing);
+    expect(find.byType(TextField), findsNothing);
     expect(find.byKey(const ValueKey('solve-submit')), findsOneWidget);
     expect(find.text('Ctrl'), findsOneWidget);
     // First-class input actions are directly visible.
@@ -185,6 +187,8 @@ void main() {
     final settings = await _settings();
     await _pumpShell(tester, settings);
 
+    await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '2+2');
     await tester.tap(find.byKey(const ValueKey('solve-submit')));
     await tester.pump();
@@ -213,6 +217,8 @@ void main() {
     final settings = await _settings();
     await _pumpShell(tester, settings);
 
+    await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '2+2');
     await tester.tap(find.byKey(const ValueKey('solve-submit')));
     await tester.pump();
@@ -325,15 +331,94 @@ void main() {
     expect(ultra[4]!.dy, greaterThan(ultra[0]!.dy));
   });
 
-  testWidgets('wide hero is centered and capped near 900 dp', (tester) async {
+  testWidgets('hero grows and centers on fullscreen desktop widths', (
+    tester,
+  ) async {
     final settings = await _settings();
     _size(tester, 1600, 1000);
     await _pumpHome(tester, settings, width: 1600);
-    final width = tester
+    final laptopWidth = tester
         .getSize(find.byKey(const ValueKey('solve-hero')))
         .width;
-    expect(width, lessThanOrEqualTo(900.5));
-    expect(width, greaterThan(700));
+    expect(laptopWidth, lessThanOrEqualTo(1280.5));
+    expect(laptopWidth, greaterThan(1100));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    _size(tester, 2400, 1200);
+    await _pumpHome(tester, settings, width: 2400);
+    final fullscreenWidth = tester
+        .getSize(find.byKey(const ValueKey('solve-hero')))
+        .width;
+    expect(fullscreenWidth, lessThanOrEqualTo(1560.5));
+    expect(fullscreenWidth, greaterThan(laptopWidth + 200));
+  });
+
+  testWidgets('2D Quick Solve caret blinks while focused', (tester) async {
+    _size(tester, 1280, 900);
+    final settings = await _settings();
+    await _pumpShell(tester, settings);
+
+    final input = tester.getRect(
+      find.byKey(const ValueKey('solve-2d-input')),
+    );
+    await tester.tapAt(input.topLeft + const Offset(80, 32));
+    await tester.pump();
+    final caret = find.byKey(const ValueKey('math-editor-caret'));
+    expect(caret, findsOneWidget);
+    expect(tester.widget<Opacity>(caret).opacity, 1);
+
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.widget<Opacity>(caret).opacity, 0);
+
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.widget<Opacity>(caret).opacity, 1);
+  });
+
+  testWidgets('desktop home focuses the Quick Solve input when it opens', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    _size(tester, 1280, 900);
+    final settings = await _settings();
+    await _pumpShell(tester, settings);
+
+    expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('math-editor-caret')), findsOneWidget);
+    expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('desktop text mode opens with the field focused', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    _size(tester, 1280, 900);
+    final settings = await _settings();
+    await settings.setInputMode('text');
+    await _pumpShell(tester, settings);
+
+    final field = find.descendant(
+      of: find.byKey(const ValueKey('solve-text-input')),
+      matching: find.byType(TextField),
+    );
+    expect(field, findsOneWidget);
+    expect(tester.widget<TextField>(field).focusNode?.hasFocus, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mobile home opens unfocused so no keyboard pops up', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    _size(tester, 390, 844);
+    final settings = await _settings();
+    await _pumpShell(tester, settings);
+
+    expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('math-editor-caret')), findsNothing);
+    expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Persian home is RTL and overflow-free on phone and desktop', (

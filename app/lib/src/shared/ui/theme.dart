@@ -531,6 +531,18 @@ class OdeColors extends ThemeExtension<OdeColors> {
         : (native?.surfaceHighest ??
               tint(base.surfaceHighest, dark ? 0.030 : 0.012));
 
+    // Dark palettes keep borders subtle: blend the native line toward the page
+    // background so cards, dividers and the desktop title-bar hairline stay
+    // visible without glowing. High contrast keeps its stronger line above.
+    final rawLine =
+        native?.line ??
+        (dark ? tint(base.line, 0.04) : tint(base.line, 0.02));
+    final line = highContrast
+        ? (dark ? const Color(0xFF454545) : const Color(0xFFB7C5DC))
+        : (dark
+              ? Color.alphaBlend(rawLine.withValues(alpha: 0.55), background)
+              : rawLine);
+
     return base.copyWith(
       background: background,
       backgroundAlt: backgroundAlt,
@@ -538,10 +550,7 @@ class OdeColors extends ThemeExtension<OdeColors> {
       card: card,
       cardAlt: cardAlt,
       surfaceHighest: surfaceHighest,
-      line: highContrast
-          ? (dark ? const Color(0xFF454545) : const Color(0xFFB7C5DC))
-          : (native?.line ??
-                (dark ? tint(base.line, 0.04) : tint(base.line, 0.02))),
+      line: line,
       text: highContrast
           ? (dark ? const Color(0xFFF5F5F5) : const Color(0xFF050A14))
           : (native?.text ?? base.text),
@@ -1052,14 +1061,11 @@ ThemeData buildOdeTheme({
   );
 }
 
-BoxDecoration pageBackground(OdeColors c) =>
-    c.background.computeLuminance() < 0.2
-    ? BoxDecoration(color: c.background)
-    : BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [c.backgroundAlt, c.background, c.background],
-          stops: const [0, 0.5, 1],
-        ),
-      );
+BoxDecoration pageBackground(OdeColors c) => BoxDecoration(
+  gradient: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [c.backgroundAlt, c.background, c.background],
+    stops: const [0, 0.5, 1],
+  ),
+);

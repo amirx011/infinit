@@ -36,6 +36,10 @@ class _PageLocation {
 }
 
 class HomeScreenState extends State<HomeScreen> {
+  /// Keeps the active page state alive when resizing crosses the workbench
+  /// split threshold and the shell swaps its stacked scroll wrapper for the
+  /// bounded two-pane body.
+  final _pageHostKey = GlobalKey(debugLabel: 'shell-page-host');
   final _desktopImport = DesktopImageImport();
   final _scroll = ScrollController();
   final List<_PageLocation> _history = <_PageLocation>[];
@@ -572,11 +576,17 @@ class HomeScreenState extends State<HomeScreen> {
                                 final railWidth = hasRail
                                     ? OdeBreakpoints.railWidth
                                     : 0.0;
+                                final workbenchWidth =
+                                    width -
+                                    sidebarWidth -
+                                    railWidth -
+                                    gutter * 2;
                                 final workbenchOwnsScroll =
                                     !notebookRoute &&
                                     _usesTwoPaneWorkbench(_index) &&
-                                    width - sidebarWidth - railWidth >=
-                                        OdeBreakpoints.expanded;
+                                    OdeBreakpoints.workbenchSplits(
+                                      workbenchWidth,
+                                    );
                                 final routedPage = AssistantActionsScope(
                                   onExplain: _explainWithAssistant,
                                   child: NotebookActionsScope(
@@ -645,7 +655,10 @@ class HomeScreenState extends State<HomeScreen> {
                                                       gutter,
                                                       0,
                                                     ),
-                                                child: animatedPage,
+                                                child: KeyedSubtree(
+                                                  key: _pageHostKey,
+                                                  child: animatedPage,
+                                                ),
                                               )
                                             : ListView(
                                                 key: const ValueKey(
@@ -662,7 +675,12 @@ class HomeScreenState extends State<HomeScreen> {
                                                       gutter,
                                                       48,
                                                     ),
-                                                children: [animatedPage],
+                                                children: [
+                                                  KeyedSubtree(
+                                                    key: _pageHostKey,
+                                                    child: animatedPage,
+                                                  ),
+                                                ],
                                               ),
                                       ),
                                     ),

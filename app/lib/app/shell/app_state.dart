@@ -136,12 +136,12 @@ class AppSettings extends ChangeNotifier {
   bool get persianDigits => _persianDigits;
 
   /// Persisted Quick Solve input mode: '2d', 'text' or null when the reader
-  /// has not chosen yet (mobile defaults to 2D, desktop to text).
+  /// has not chosen yet (2D is the default everywhere; text stays opt-in).
   String? get inputMode => _inputMode;
 
-  /// Resolves the input mode for the current layout tier.
-  String inputModeFor({required bool compact}) =>
-      _inputMode ?? (compact ? '2d' : 'text');
+  /// Resolves the input mode for the current layout tier. The 2D editor is
+  /// the default on every screen size; readers can switch to text explicitly.
+  String inputModeFor({required bool compact}) => _inputMode ?? '2d';
 
   /// Unit used to present angles: 'deg' (default) or 'rad'.
   String get angleUnit => _angleUnit;

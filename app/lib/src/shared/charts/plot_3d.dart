@@ -192,37 +192,44 @@ class _SurfacePlotState extends State<SurfacePlot> {
                 ),
               ],
             ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_busy)
-            PlotLoading(height: height)
-          else if (_error != null)
-            _PlotFailure(
+      child: Builder(
+        builder: (context) {
+          if (_busy) return PlotLoading(height: height);
+          if (_error != null) {
+            return _PlotFailure(
               message: _error!,
               height: height,
               l10n: widget.l10n,
               onRetry: _load,
-            )
-          else if (result != null) ...[
-            canvas!,
-            const SizedBox(height: 8),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                rangeText,
-                style: Theme.of(context).textTheme.bodySmall,
+            );
+          }
+          if (result == null) return const SizedBox.shrink();
+          final fill = _PlotFillScope.fillsOf(context);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (fill)
+                Expanded(child: canvas!)
+              else
+                canvas!,
+              const SizedBox(height: 8),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  rangeText,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
-            ),
-            if (widget.caption != null) ...[
-              const SizedBox(height: 6),
-              MathText(
-                widget.caption!,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              if (widget.caption != null) ...[
+                const SizedBox(height: 6),
+                MathText(
+                  widget.caption!,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ],
-          ],
-        ],
+          );
+        },
       ),
     );
   }

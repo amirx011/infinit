@@ -58,7 +58,10 @@ Future<void> _openGraphTab(WidgetTester tester) async {
   final graph = find.text('Plot');
   if (graph.evaluate().isEmpty) return;
   await tester.ensureVisible(graph.first);
-  await tester.pumpAndSettle();
+  // A docked chart may be showing its loading spinner; pumping a fixed frame
+  // rather than settling keeps fake test time from advancing past the
+  // engine's sampling timeout.
+  await tester.pump();
   await tester.tap(graph.first);
   await tester.pump();
 }
@@ -67,7 +70,7 @@ Future<void> _openGraphTab(WidgetTester tester) async {
 Future<void> _selectResultTab(WidgetTester tester, String label) async {
   final tab = find.text(label);
   await tester.ensureVisible(tab.first);
-  await tester.pumpAndSettle();
+  await tester.pump();
   await tester.tap(tab.first);
   await tester.pump();
 }
@@ -205,9 +208,9 @@ void main() {
     expect(find.byKey(const ValueKey('solve-hero')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-notebook')), findsNothing);
     expect(find.byKey(const ValueKey('notebook')), findsNothing);
-    expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
     expect(find.text('Run all'), findsNothing);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
     // Home is the focused Solve centerpiece plus a conditional resume strip.
     expect(find.byKey(const ValueKey('home-footer')), findsNothing);
     expect(find.byKey(const ValueKey('home-continuity')), findsNothing);
@@ -1574,7 +1577,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Persian keeps the home notebook cell editor left to right', (
+  testWidgets('Persian keeps the home text editor left to right', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1800));
@@ -1585,6 +1588,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Type here…'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
+    await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField).first).textDirection,
       TextDirection.ltr,
@@ -1671,7 +1676,7 @@ void main() {
     expect(find.text('Check by substitution'), findsOneWidget);
   });
 
-  testWidgets('puts Steps, Plot and Families behind one control', (
+  testWidgets('docks the solved ODE plot while result tabs switch in place', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1200, 4000));
@@ -1694,12 +1699,13 @@ void main() {
     expect(find.text('Key formulas'), findsOneWidget);
     expect(find.textContaining('First-order linear'), findsWidgets);
 
-    // The plot is one segment away and is built only when selected.
-    expect(find.byKey(const ValueKey('field-ready')), findsNothing);
-    await _openGraphTab(tester);
+    // On desktop the plot is docked beside the answer, so the result control
+    // drops its redundant Plot segment and the field starts sampling at once.
+    expect(find.text('Plot'), findsNothing);
     await _awaitEngine(tester, find.byKey(const ValueKey('field-ready')));
     expect(find.text('Direction field & solution family'), findsOneWidget);
-    expect(find.text('Solution path'), findsNothing);
+    // The Steps tab stays selected while the field is docked alongside it.
+    expect(find.text('Solution path'), findsOneWidget);
 
     // Families only exists when the engine names another form, so this
     // equation (one method only) has no third segment.
@@ -1710,7 +1716,10 @@ void main() {
     await _selectResultTab(tester, 'Steps');
     await tester.enterText(find.byType(TextField).first, "y' = y/x");
     await tester.tap(find.text('Solve equation'));
-    await _awaitEngine(tester, find.text('Solution path'));
+    // Wait for the new result (its Families segment) and its docked field so
+    // no sampling timer is left behind when the test finishes.
+    await _awaitEngine(tester, find.text('Families'));
+    await _awaitEngine(tester, find.byKey(const ValueKey('field-ready')));
     await _selectResultTab(tester, 'Families');
     expect(find.text('Families'), findsWidgets);
     expect(find.text('Homogeneous'), findsWidgets);

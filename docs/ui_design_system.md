@@ -33,7 +33,13 @@ theme exposes `background`, `backgroundAlt`, `surfaceLow`, `card`, `cardAlt`
 and `surfaceHighest` in ascending elevation order, plus `line`, `text`,
 `muted`, semantic status tints and palette accents. Cards, sheets, inputs and
 navigation rails pick from that hierarchy through tokens instead of inventing
-opaque fills.
+opaque fills. `pageBackground(c)` always paints the diagonal
+`backgroundAlt -> background` gradient in every palette, dark and light, so
+the transparent app header blends into the desktop sidebar at the top-left
+instead of showing a hard colour seam. Non-high-contrast dark palettes render
+`line` as the native line blended 55% over the page background, keeping card
+borders, dividers and the title-bar hairline faint; high contrast keeps its
+stronger line.
 
 | Role | Meaning | Light base | Dark base |
 |---|---|---|---|
@@ -113,8 +119,8 @@ all read the same thresholds.
 |---|---|---|---|---|---|
 | `compact` | `< 600` | 4-destination bottom `NavigationBar` (`nav-bottom`) | 12 dp below 360, otherwise 16 dp | 1.00x | stacked; Home Quick Solve docks the focus-gated 2D `MathKeyboard`, notebook cells toggle the inline 2D editor |
 | `medium` | `600–1023` | 72 dp `NavigationRail` (`nav-rail`) | 20 dp | 1.00x | stacked; fluid card grid |
-| `expanded` | `1024–1359` | collapsible sidebar (`nav-side`), 248 dp `sidebarWidth(1280)` | 24 dp | 1.04x | stacked full-width workbench (no cramped split); Assistant opens as overlay side sheet |
-| `ultra` | `>= 1360` | collapsible sidebar, 272 dp at 1360–1919 and 280 dp from 1920 | 28 dp, 32 dp from 1920 | 1.08x–1.12x, reaching 1.12x at 1920 | `TwoPaneWorkbench` splits 58/42 side by side |
+| `expanded` | `1024–1359` | collapsible sidebar (`nav-side`), 248 dp `sidebarWidth(1280)` | 24 dp | 1.04x | stacked full-width workbench below 1280 dp; from 1280 dp the graph docks beside the workspace; Assistant opens as overlay side sheet |
+| `ultra` | `>= 1360` | collapsible sidebar, 272 dp at 1360–1919 and 280 dp from 1920 | 28 dp, 32 dp from 1920 | 1.08x–1.12x, reaching 1.12x at 1920 | `TwoPaneWorkbench` splits 52/48 side by side with a full-height graph pane |
 
 Rules:
 
@@ -131,16 +137,22 @@ Rules:
   `columns = (width / (340 + 16)).ceil()`, clamped to 1–6; Library actions use
   `((width + 16) / (340 + 16)).floor()`, also clamped to 1–6, so a wider window
   adds columns and card width instead of a fixed cap.
-- `TwoPaneWorkbench` stacks below 1360 dp. At `>= 1360 dp` it renders a `Row`
-  with `Expanded(flex: 58)` for the scrollable input/result/steps pane and
-  `Expanded(flex: 42)` for the pinned plot pane, separated by
-  `two-pane-divider`. Before a plot exists the right pane shows the same-sized
-  `two-pane-plot-placeholder`, so solving never rearranges the layout. When the
-  shell gives the workbench a bounded height it stops wrapping the page in its
-  outer `ListView` (`workbench-wide-body`) and the workbench owns two
-  independent scroll views (`two-pane-left-scroll`, `two-pane-right-scroll`),
-  keeping the plot visible while the derivation scrolls. RTL keeps the input
-  pane on the start side, mirroring the split.
+- `TwoPaneWorkbench` stacks below `OdeBreakpoints.workbenchSplit` (900 dp of
+  workbench body width after subtracting navigation and gutters), so 1024 dp
+  and 1100 dp windows stay stacked while a 1280 dp desktop window has room to
+  dock the graph. Above the threshold it renders a `Row` with
+  `Expanded(flex: 52)` for the scrollable input/result/steps pane and
+  `Expanded(flex: 48)` for the pinned plot pane, separated by
+  `two-pane-divider`. The right pane gives its content the full pane height
+  inside `two-pane-right-scroll` through `PlotPaneScope`; plots stretch their
+  canvas to that tight height (legend and caption stay below), and the
+  pre-solve `two-pane-plot-placeholder` mirrors the same card chrome at the
+  same height, so solving never rearranges the layout. When the shell gives the
+  workbench a bounded height it stops wrapping the page in its outer `ListView`
+  (`workbench-wide-body`) and the workbench owns two independent scroll views
+  (`two-pane-left-scroll`, `two-pane-right-scroll`), keeping the plot visible
+  while the derivation scrolls. RTL keeps the input pane on the start side,
+  mirroring the split.
 - The notebook inspector width is
   `OdeBreakpoints.inspectorWidth(width) = clamp(width * 0.22, 280, 380)`.
 - The Assistant docks as a 400 dp side panel from `>= 1280 dp`
@@ -383,10 +395,15 @@ confused with a solver bug. A failed plot does the same in place, with a
 The shell has four top-level destinations in this exact order:
 
 1. **Home** (`solve-home`) — the decoupled Quick Solve centerpiece. The
-   centered hero holds the persisted 2D/Text input toggle, Solve action,
-   directly visible Scan, Handwrite and Open notebook actions
+   centered hero holds the persisted 2D/Text input toggle (2D by default on
+   every screen size), Solve action, directly visible Scan, Handwrite and
+   Open notebook actions
    (`solve-action-scan`/`solve-action-handwrite`/`solve-action-notebook`) and
-   four one-tap example chips (`solve-example-0..3`). Solving renders the
+   four one-tap example chips (`solve-example-0..3`). The hero and result
+   column grow with wide/fullscreen windows up to 1560 dp instead of stopping
+   at the laptop cap, and the focused 2D caret blinks. On desktop the input
+   receives focus automatically when Home opens; phones and tablets open
+   unfocused so no software keyboard appears. Solving renders the
    shared `ResultView` inline under the hero with `home-open-notebook` and
    `home-explain-assistant` actions. On compact phones the docked 2D
    `MathKeyboard` mounts only while the editor owns focus and is dismissed by
@@ -523,12 +540,12 @@ English is the canonical key source; Persian is a complete locked register.
 | `app/test/contrast_test.dart`, `app/test/theme_switch_test.dart` | WCAG AA contrast on all eight palettes in both modes/high contrast; native tonal surface hierarchy and palette selection |
 | `app/test/navigation_test.dart`, `app/test/narrow_layout_test.dart` | 4-tab shell tiers; Tools accordion first-open/toggle/search, branch persistence, Geometry categorization; Settings→About route; 320 dp plus 200% text across all six locales and the responsive width matrix |
 | `app/test/library_test.dart` | saved favorites/module bookmarks, full-width phone Library actions without About, Persian saved typography with no forced `SpaceGrotesk` |
-| `app/test/two_pane_test.dart` | 1280x800 stays stacked/full width; >= 1360 renders a Row with 58/42 flex; left input/result scroll independently of the pinned plot at 1920x1080 and 2560x1440; stable right-pane placeholder pre/post plot; RTL start-side input; shortcuts |
+| `app/test/two_pane_test.dart` | split starts at 900 dp workbench width (899 stays stacked); split renders a Row with 52/48 flex and a full-height plot slot; left input/result scroll independently of the pinned plot at 1920x1080 and 2560x1440; stable right-pane placeholder pre/post plot; RTL start-side input; shortcuts |
 | `app/test/assistant_page_test.dart` | 360x800 pinned composer outside the scrolling list and above `viewInsets`; 1024–1279 modal overlay with unchanged workspace width, docked 400 dp side panel at >= 1280; disabled banner one-tap enable; Model Settings sheet |
 | `app/test/settings_groups_test.dart`, `app/test/widget_test.dart` | three Settings sections, palette swatches, restored High contrast/Reduce motion/Copy as LaTeX switches with persistence, pruned/relocated controls, footer-free Home, notebook overflow Scan/Handwrite and Tools/Library discovery, persisted input mode |
 | `app/test/ux_matrix_test.dart` | intentional home/workbench/settings goldens at phone/tablet/desktop in light/dark and en/de plus Persian equal card heights |
-| `app/test/ui_polish_test.dart` | chrome/navigation, Quick Solve home + notebook overflow actions, wide two-pane shell, desktop interaction/surface polish: one-pixel hairlines across all eight palettes, sidebar/Tools branch/tool/header/palette hover+pointer+focus+Enter, ArrowDown+Enter palette selection |
-| `app/test/library_notebook_actions_test.dart`, `app/test/solve_home_test.dart`, `app/test/assistant_redesign_test.dart`, `app/test/shell_redesign_test.dart` | shell/sidebar/command palette, Quick Solve hero/keyboard/continuity/areas, Assistant header/starters/model cards, Tools accordion/Library/Notebook polish |
+| `app/test/ui_polish_test.dart` | chrome/navigation, Quick Solve home + notebook overflow actions, desktop workbench graph docking at 1280/1920 with stacked 1024, desktop interaction/surface polish: one-pixel hairlines across all eight palettes, sidebar/Tools branch/tool/header/palette hover+pointer+focus+Enter, ArrowDown+Enter palette selection |
+| `app/test/library_notebook_actions_test.dart`, `app/test/solve_home_test.dart`, `app/test/assistant_redesign_test.dart`, `app/test/shell_redesign_test.dart` | shell/sidebar/command palette, Quick Solve hero/keyboard/continuity/areas plus desktop autofocus (mobile stays unfocused), Assistant header/starters/model cards, Tools accordion/Library/Notebook polish |
 
 Verification matrix: all eight themes (`indigo`, `catppuccin`, `dracula`,
 `nord`, `gruvbox`, `tokyo_night`, `paper`, `frost`), High Contrast and all six
@@ -569,30 +586,39 @@ rasteriser.
 ## 10a. The workbench layout and the keyboard
 
 `TwoPaneWorkbench` (`app/lib/src/shared/ux/two_pane.dart`) is the shared wrapper
-for every solver page. Below `OdeBreakpoints.expanded` (1360 dp) the input,
-result and optional plot stack in one reading order and the workbench uses the
-full content width; a 1280x800 laptop is intentionally not split. At 1360 dp
-and above it renders a `Row`: the input, result and steps share the left 58%,
-and the right 42% is always the plot slot -- the live plot when supplied or a
-subtle `two-pane-plot-placeholder` preview before solving, so pushing a solve
-never shifts the layout. The split always sets
+for every solver page. Below `OdeBreakpoints.workbenchSplit` (900 dp of
+workbench body width) the input, result and optional plot stack in one reading
+order and the workbench uses the full content width. Above that threshold it
+renders a `Row`: the input, result and steps share the left 52%, and the right
+48% is always the plot slot -- the live plot when supplied or a
+`two-pane-plot-placeholder` preview before solving, so pushing a solve never
+shifts the layout. The right slot is as tall as the workbench viewport (at
+least 320 dp), and `PlotPaneScope` lets `PlotCard`/`MathPlot` stretch their
+canvas to that tight height like a graphing workspace instead of leaving a
+short card with dead space below. The split always sets
 `ResultPlotPaneScope(docked: true)` to drop the redundant Plot tab from the
-left result card. At wide desktop sizes the shell skips its outer `ListView`
-(`workbench-wide-body`) and hands the bounded height to the workbench, whose
-`two-pane-left-scroll` and `two-pane-right-scroll` scroll independently; a long
-derivation scrolls while the plot stays pinned in view (locked at 1920x1080
-and 2560x1440). An embedded instance with unbounded height keeps the split
-geometry without owning scroll controllers. In RTL the input stays on the
-start side (right) and the split mirrors. `1280`, `1920` and `2560` are covered
-explicitly in `two_pane_test.dart`, `responsive_matrix_test.dart` and
-`ui_polish_test.dart`.
+left result card. The shell computes the same body width (viewport minus
+sidebar, rail and horizontal gutters) to decide `workbench-wide-body`; when
+split it skips its outer `ListView` and hands the bounded height to the
+workbench, whose `two-pane-left-scroll` and `two-pane-right-scroll` scroll
+independently; a long derivation scrolls while the plot stays pinned in view
+(locked at 1280x800, 1920x1080 and 2560x1440). An embedded instance with
+unbounded height keeps the split geometry without owning scroll controllers or
+stretching charts; multi-figure topics scroll inside the bounded plot slot.
+In RTL the input stays on the start side (right) and the split mirrors.
+`1280`, `1920` and `2560` are covered explicitly in `two_pane_test.dart`,
+`responsive_matrix_test.dart` and `ui_polish_test.dart`.
 
 Home is the decoupled `SolveHomePage` (`solve-home`); it does not embed the
 notebook. The persisted input-mode preference (`input-mode-2d` /
-`input-mode-text`, compact defaults to 2D, desktop defaults to text) lives in
+`input-mode-text`, 2D by default everywhere, text stays opt-in) lives in
 Settings, and compact phones dock the three-tab `MathKeyboard` only while the
 2D editor has focus (`keyboard_hide`/outside tap dismisses it; it is not
-mounted while unfocused). The dedicated Notebook destination keeps plain-text
+mounted while unfocused). The focused 2D caret blinks and disappears when the
+editor loses focus. On desktop (Linux/Windows/macOS) Home requests focus for
+the active Quick Solve input after the first frame, so typing works
+immediately; mobile opens unfocused and only raises the keyboard after a tap.
+The dedicated Notebook destination keeps plain-text
 cells; each cell can toggle an inline 2D `MathEditorView` (`ui.editor_2d` /
 `ui.editor_text` tooltip) without raising the OS keyboard. The Assistant
 shares the same pinned-composer contract: a bounded `Column` places
@@ -660,17 +686,21 @@ Every workbench input and chart shares one responsive language.
   horizontally scrolling strip. `StepCard` has a numbered badge and vertical
   rail, a 48 dp header with `expanded` semantics, and an `AnimatedSize` body
   built only while expanded.
-- **Workbench placeholder.** The pre-solve `two-pane-plot-placeholder` paints
-  a coordinate grid (`two-pane-plot-placeholder-grid`) and sample curves
-  instead of a blank box, keeping a stable height before and after solving.
+- **Workbench placeholder.** The pre-solve `two-pane-plot-placeholder` mirrors
+  the chart card frame, header bar and full-height body, painting a coordinate
+  grid (`two-pane-plot-placeholder-grid`) and sample curves instead of a blank
+  box, keeping the same slot height before and after solving.
 - **Chart cards.** `PlotCard` owns the hairline frame, accent header, title or
   formula header, and an end `PlotToolbar` (`plot-zoom-in`, `plot-zoom-out`,
   `plot-reset-view`, `plot-toggle-grid`, `plot-fullscreen`) plus optional
-  caller `extra` actions (for example reset-camera). `InteractivePlot` and
-  `ZoomableDiagramCard` wrap canvases with responsive height
-  (`responsivePlotHeight`: compact clamps 240–280 dp, >= 1024 clamps 340–440
-  dp, mid widths keep the requested height). `showPlotFullscreen` opens a
-  themed modal that sizes the canvas with `fullscreenPlotHeight`.
+  caller `extra` actions (for example reset-camera). Inline charts use
+  responsive height (`responsivePlotHeight`: compact clamps 240–280 dp, >= 1024
+  clamps 340–440 dp, mid widths keep the requested height); inside the docked
+  desktop plot pane (`PlotPaneScope` with tight height) cards fill the slot
+  and their `MathPlot` canvas flexes while legend/caption keep natural height.
+  `InteractivePlot` and `ZoomableDiagramCard` follow the same rule.
+  `showPlotFullscreen` opens a themed modal that sizes the canvas with
+  `fullscreenPlotHeight`.
 - **`MathPlot`.** The canvas stays canvas-anchored at the top-left with height
   `widget.height`; wrappers own the card chrome. It supports hover crosshair
   with snapped readout and edge-aware label placement, clickable legend pills

@@ -2,6 +2,14 @@ part of '../../main.dart';
 
 // ---------------------------------------------------------------- home
 
+/// Width of the Quick Solve column. The hero fills the available content area
+/// on phones and tablets, and grows with the window on wide/fullscreen
+/// desktops instead of staying at a fixed laptop-width column.
+double _quickSolveMaxWidth(double viewportWidth) {
+  if (viewportWidth <= OdeBreakpoints.medium) return 900;
+  return (viewportWidth * 0.8).clamp(900.0, 1560.0);
+}
+
 /// The centerpiece Home page (`_index == 0`): a focused Quick Solve hero,
 /// a conditional continuity strip for pinned and saved work, and the seven
 /// mathematical domain cards generated from the Tools branches.
@@ -78,6 +86,18 @@ class _SolveHomePageState extends State<SolveHomePage> {
     final settings = SettingsScope.of(context);
     _is2D =
         settings.inputModeFor(compact: OdeBreakpoints.isCompact(width)) == '2d';
+    // On desktop the Home page opens directly into the Quick Solve input so a
+    // reader can start typing without clicking first. Phones and tablets keep
+    // the focus-gated keyboard; no software keyboard should pop up on launch.
+    if (!_isMobilePlatform) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_editorFocus.hasFocus || _textFocus.hasFocus) return;
+        final route = ModalRoute.of(context);
+        if (route != null && !route.isCurrent) return;
+        _focusInput();
+      });
+    }
   }
 
   @override
@@ -257,6 +277,8 @@ class _SolveHomePageState extends State<SolveHomePage> {
       });
     }
     final gutter = OdeBreakpoints.horizontalGutter(width);
+    final contentMaxWidth = _quickSolveMaxWidth(width);
+    final wide = !compact && width >= OdeBreakpoints.expanded;
     final focused = _editorFocus.hasFocus || _textFocus.hasFocus;
     final examples = <({String labelKey, String input, IconData icon})>[
       (
@@ -297,7 +319,7 @@ class _SolveHomePageState extends State<SolveHomePage> {
             children: [
               Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
+                  constraints: BoxConstraints(maxWidth: contentMaxWidth),
                   child: CallbackShortcuts(
                     bindings: <ShortcutActivator, VoidCallback>{
                       const SingleActivator(
@@ -312,6 +334,7 @@ class _SolveHomePageState extends State<SolveHomePage> {
                       child: _SolveHero(
                         l10n: l,
                         compact: compact,
+                        wide: wide,
                         desktop: desktop,
                         is2D: _is2D,
                         focused: focused,
@@ -336,6 +359,7 @@ class _SolveHomePageState extends State<SolveHomePage> {
                 const SizedBox(height: 16),
                 _HomeResultSection(
                   l10n: l,
+                  maxWidth: contentMaxWidth,
                   solving: _solving,
                   error: _solveError,
                   result: _result,
@@ -395,6 +419,7 @@ class _SolveHero extends StatelessWidget {
   const _SolveHero({
     required this.l10n,
     required this.compact,
+    required this.wide,
     required this.desktop,
     required this.is2D,
     required this.focused,
@@ -414,6 +439,7 @@ class _SolveHero extends StatelessWidget {
 
   final L10n l10n;
   final bool compact;
+  final bool wide;
   final bool desktop;
   final bool is2D;
   final bool focused;
@@ -450,7 +476,7 @@ class _SolveHero extends StatelessWidget {
         ],
       ),
       child: SoftCard(
-        padding: EdgeInsets.all(compact ? 14 : 24),
+        padding: EdgeInsets.all(compact ? 14 : wide ? 32 : 24),
         color: c.card,
         borderColor: focused ? c.accent.withValues(alpha: 0.62) : c.line,
         child: Column(
@@ -460,8 +486,8 @@ class _SolveHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: compact ? 36 : 42,
-                  height: compact ? 36 : 42,
+                  width: compact ? 36 : wide ? 48 : 42,
+                  height: compact ? 36 : wide ? 48 : 42,
                   decoration: BoxDecoration(
                     color: c.accentSoft,
                     borderRadius: BorderRadius.circular(12),
@@ -469,7 +495,7 @@ class _SolveHero extends StatelessWidget {
                   ),
                   child: Icon(
                     Icons.auto_awesome_rounded,
-                    size: compact ? 18 : 21,
+                    size: compact ? 18 : wide ? 24 : 21,
                     color: c.accent,
                   ),
                 ),
@@ -504,7 +530,7 @@ class _SolveHero extends StatelessWidget {
                 _InputModeToggle(l10n: l, is2D: is2D, onChanged: onModeChanged),
               ],
             ),
-            SizedBox(height: compact ? 14 : 18),
+            SizedBox(height: compact ? 14 : wide ? 20 : 18),
             if (is2D)
               TapRegion(
                 groupId: tapRegionGroup,
@@ -513,7 +539,7 @@ class _SolveHero extends StatelessWidget {
                   child: MathEditorView(
                     controller: editorController,
                     focusNode: editorFocus,
-                    fontSize: compact ? 21 : 24,
+                    fontSize: compact ? 21 : wide ? 28 : 24,
                     onSubmitted: onSubmit,
                     showPalette: !compact,
                     semanticsLabel: l.t('ui.editor_2d'),
@@ -529,6 +555,7 @@ class _SolveHero extends StatelessWidget {
                   hint: l.t('ui.solve_hint'),
                   focusNode: textFocus,
                   compact: true,
+                  fontSize: wide ? 20 : OdeType.title,
                   onSubmitted: (_) => onSubmit(),
                 ),
               ),
@@ -682,6 +709,7 @@ class _SolveHero extends StatelessWidget {
 class _HomeResultSection extends StatelessWidget {
   const _HomeResultSection({
     required this.l10n,
+    required this.maxWidth,
     required this.solving,
     required this.error,
     required this.result,
@@ -691,6 +719,7 @@ class _HomeResultSection extends StatelessWidget {
   });
 
   final L10n l10n;
+  final double maxWidth;
   final bool solving;
   final String? error;
   final SolveResult? result;
@@ -723,7 +752,7 @@ class _HomeResultSection extends StatelessWidget {
     final canExplain = assistant != null && solved != null && solved.ok;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 900),
+        constraints: BoxConstraints(maxWidth: maxWidth),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

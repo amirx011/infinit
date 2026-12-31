@@ -291,40 +291,62 @@ void main() {
     );
 
     testWidgets(
-      'wide desktop workbenches own their pane scrolling while 1280 stays stacked',
+      'desktop workbenches dock the graph beside the workspace',
       (tester) async {
-        _size(tester, 1920, 1080);
-        final settings = await _settings();
-        await settings.setStartPage(5);
-        await tester.pumpWidget(InfinitApp(settings: settings));
-        await tester.pump(const Duration(milliseconds: 300));
+        for (final entry in const [
+          (width: 1920.0, height: 1080.0, minPlotWidth: 500.0),
+          (width: 1280.0, height: 800.0, minPlotWidth: 380.0),
+        ]) {
+          _size(tester, entry.width, entry.height);
+          final settings = await _settings();
+          await settings.setStartPage(5);
+          await tester.pumpWidget(InfinitApp(settings: settings));
+          await tester.pump(const Duration(milliseconds: 300));
 
-        expect(tester.takeException(), isNull);
-        expect(
-          find.byKey(const ValueKey('workbench-wide-body')),
-          findsOneWidget,
-        );
-        expect(find.byKey(const ValueKey('home-scroll')), findsNothing);
-        expect(find.byKey(const ValueKey('two-pane-divider')), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('two-pane-left-scroll')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('two-pane-right-scroll')),
-          findsOneWidget,
-        );
-        final placeholder = find.byKey(
-          const ValueKey('two-pane-plot-placeholder'),
-        );
-        expect(placeholder, findsOneWidget);
-        expect(tester.getSize(placeholder).width, greaterThan(500));
+          expect(tester.takeException(), isNull, reason: '${entry.width}');
+          expect(
+            find.byKey(const ValueKey('workbench-wide-body')),
+            findsOneWidget,
+            reason: '${entry.width}',
+          );
+          expect(find.byKey(const ValueKey('home-scroll')), findsNothing);
+          expect(
+            find.byKey(const ValueKey('two-pane-divider')),
+            findsOneWidget,
+            reason: '${entry.width}',
+          );
+          expect(
+            find.byKey(const ValueKey('two-pane-left-scroll')),
+            findsOneWidget,
+            reason: '${entry.width}',
+          );
+          expect(
+            find.byKey(const ValueKey('two-pane-right-scroll')),
+            findsOneWidget,
+            reason: '${entry.width}',
+          );
+          final placeholder = find.byKey(
+            const ValueKey('two-pane-plot-placeholder'),
+          );
+          expect(placeholder, findsOneWidget, reason: '${entry.width}');
+          expect(
+            tester.getSize(placeholder).width,
+            greaterThan(entry.minPlotWidth),
+            reason: '${entry.width}',
+          );
+          expect(
+            tester.getSize(placeholder).height,
+            greaterThan(entry.height - 150),
+            reason: '${entry.width}',
+          );
 
-        await tester.pumpWidget(const SizedBox.shrink());
-        _size(tester, 1280, 800);
-        final laptop = await _settings();
-        await laptop.setStartPage(5);
-        await tester.pumpWidget(InfinitApp(settings: laptop));
+          await tester.pumpWidget(const SizedBox.shrink());
+        }
+
+        _size(tester, 1024, 768);
+        final narrow = await _settings();
+        await narrow.setStartPage(5);
+        await tester.pumpWidget(InfinitApp(settings: narrow));
         await tester.pump(const Duration(milliseconds: 300));
 
         expect(tester.takeException(), isNull);
@@ -383,7 +405,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('home-areas')), findsOneWidget);
-      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
 
       // The notebook keeps its own overflow menu for scan and handwrite.
       await _openDestination(tester, 'Notebook');
@@ -402,6 +425,8 @@ void main() {
         await tester.pumpWidget(InfinitApp(settings: settings));
         await tester.pump(const Duration(milliseconds: 300));
 
+        await tester.tap(find.byKey(const ValueKey('solve-mode-text')));
+        await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField).first, 'x^2 - 4 = 0');
         await tester.tap(find.byKey(const ValueKey('solve-submit')));
         await tester.pump();

@@ -216,6 +216,7 @@ class MathInputField extends StatefulWidget {
     this.autofocus = false,
     this.compact = false,
     this.focusNode,
+    this.fontSize = OdeType.title,
   });
 
   final TextEditingController controller;
@@ -235,6 +236,9 @@ class MathInputField extends StatefulWidget {
 
   /// Optional external focus, used by the result's "Edit input" action.
   final FocusNode? focusNode;
+
+  /// Typing size; the Quick Solve hero enlarges it on wide desktops.
+  final double fontSize;
 
   @override
   State<MathInputField> createState() => _MathInputFieldState();
@@ -422,10 +426,10 @@ class _MathInputFieldState extends State<MathInputField> {
             autofocus: widget.autofocus,
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.left,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'DejaVu Sans Mono',
-              fontFamilyFallback: ['monospace', 'Vazirmatn'],
-              fontSize: OdeType.title,
+              fontFamilyFallback: const ['monospace', 'Vazirmatn'],
+              fontSize: widget.fontSize,
               height: 1.5,
             ),
             decoration: InputDecoration(

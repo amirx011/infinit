@@ -57,13 +57,14 @@ static void my_application_set_brand_icon(GtkWindow* window) {
   }
 }
 
-// The app's own palette drives the title bar so it blends with the content
-// instead of the desktop theme.  Defaults mirror the dark ocean theme (the
+// The app's own palette drives the title bar so it blends with the sidebar
+// instead of the desktop theme.  Defaults mirror the dark charcoal gutter (the
 // app's startup theme); Dart refines them through `infinit/system_ui`.
 static gboolean g_chrome_dark = TRUE;
-static guint32 g_chrome_background = 0xFF181818;
+static guint32 g_chrome_background = 0xFF141414;
 static guint32 g_chrome_foreground = 0xFFECECEC;
 static guint32 g_chrome_muted = 0xFF9A9A9A;
+static guint32 g_chrome_line = 0xFF2B2B2B;
 
 // Modern, borderless window buttons for the custom header bar.  The system
 // decorations are replaced so the title bar matches the app instead of the
@@ -78,6 +79,7 @@ static void my_application_apply_window_css(void) {
       "  padding: 0 6px;"
       "  border-radius: 0;"
       "  border: none;"
+      "  border-bottom: 1px solid #%06x;"
       "  box-shadow: none;"
       "  background-image: none;"
       "  background-color: #%06x;"
@@ -123,6 +125,7 @@ static void my_application_apply_window_css(void) {
       "  background-color: #c01c28;"
       "  color: #ffffff;"
       "}",
+      g_chrome_line & 0xFFFFFF,
       g_chrome_background & 0xFFFFFF, g_chrome_muted & 0xFFFFFF,
       g_chrome_background & 0xFFFFFF, g_chrome_muted & 0xFFFFFF,
       g_chrome_foreground & 0xFFFFFF, g_chrome_muted & 0xFFFFFF,
@@ -602,6 +605,7 @@ static void system_ui_method_call_cb(FlMethodChannel* channel,
       read_chrome_color(args, "background", &g_chrome_background);
       read_chrome_color(args, "foreground", &g_chrome_foreground);
       read_chrome_color(args, "muted", &g_chrome_muted);
+      read_chrome_color(args, "line", &g_chrome_line);
     }
     my_application_apply_window_css();
     response = FL_METHOD_RESPONSE(

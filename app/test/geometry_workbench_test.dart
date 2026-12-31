@@ -57,10 +57,7 @@ void main() {
     expect(find.text('Distance from the point to the first line'), findsOneWidget);
     expect(find.text('Angle between the lines'), findsOneWidget);
 
-    final graph = find.text('Plot');
-    expect(graph, findsOneWidget);
-    await tester.tap(graph);
-    await tester.pump();
+    expect(find.text('Plot'), findsNothing);
     await _waitFor(tester, find.byKey(const ValueKey('geom-scene-ready')));
     expect(find.byType(GeomScenePlot), findsOneWidget);
   });
@@ -93,10 +90,7 @@ void main() {
     await tester.tap(solve);
     await _waitFor(tester, find.text('Simplest answer'));
 
-    final graph = find.text('Plot');
-    expect(graph, findsOneWidget);
-    await tester.tap(graph);
-    await tester.pump();
+    expect(find.text('Plot'), findsNothing);
     await _waitFor(tester, find.byKey(const ValueKey('geom-scene-ready')));
     expect(find.byType(GeomScenePlot), findsOneWidget);
     expect(find.byType(MultiCurvePlot), findsOneWidget);
@@ -219,10 +213,7 @@ void main() {
     await tester.tap(solve);
     await _waitFor(tester, find.text('Simplest answer'));
 
-    final graph = find.text('Plot');
-    expect(graph, findsOneWidget);
-    await tester.tap(graph);
-    await tester.pump();
+    expect(find.text('Plot'), findsNothing);
     await _waitFor(tester, find.byKey(const ValueKey('solid-preview-ready')));
     expect(find.byType(SolidPreview), findsOneWidget);
   });

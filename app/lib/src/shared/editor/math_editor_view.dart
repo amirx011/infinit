@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -178,6 +180,7 @@ class _MathEditorViewState extends State<MathEditorView> {
                           slot: widget.controller.root,
                           controller: widget.controller,
                           fontSize: widget.fontSize,
+                          focused: _focus.hasFocus,
                           onFocus: onFocus,
                         ),
                       ),
@@ -335,12 +338,16 @@ class _SlotWidget extends StatelessWidget {
     required this.slot,
     required this.controller,
     required this.fontSize,
+    required this.focused,
     required this.onFocus,
   });
 
   final MathSlot slot;
   final MathEditorController controller;
   final double fontSize;
+
+  /// Whether the editor owns focus; the blinking caret is only painted then.
+  final bool focused;
 
   /// Called after a tap moves the caret so the keyboard keeps its focus.
   final VoidCallback onFocus;
@@ -367,7 +374,7 @@ class _SlotWidget extends StatelessWidget {
               color: isFocusedSlot ? accent : Theme.of(context).dividerColor,
             ),
           ),
-          child: isFocusedSlot
+          child: isFocusedSlot && focused
               ? _Caret(height: fontSize * 0.9, color: accent)
               : null,
         ),
@@ -376,8 +383,16 @@ class _SlotWidget extends StatelessWidget {
 
     final items = <Widget>[];
     for (var i = 0; i <= slot.children.length; i++) {
-      if (isFocusedSlot && controller.cursor.index == i) {
-        items.add(_Caret(height: fontSize * 1.1, color: accent));
+      if (focused && isFocusedSlot && controller.cursor.index == i) {
+        items.add(
+          _Caret(
+            key: ValueKey(
+              'math-editor-caret-${identityHashCode(controller.cursor.slot)}-${controller.cursor.index}',
+            ),
+            height: fontSize * 1.1,
+            color: accent,
+          ),
+        );
       }
       if (i < slot.children.length) {
         final node = slot.children[i];
@@ -434,6 +449,7 @@ class _SlotWidget extends StatelessWidget {
               _SlotWidget(
                 slot: numerator,
                 controller: controller,
+                focused: focused,
                 onFocus: onFocus,
                 fontSize: fontSize * 0.82,
               ),
@@ -445,6 +461,7 @@ class _SlotWidget extends StatelessWidget {
               _SlotWidget(
                 slot: denominator,
                 controller: controller,
+                focused: focused,
                 onFocus: onFocus,
                 fontSize: fontSize * 0.82,
               ),
@@ -457,6 +474,7 @@ class _SlotWidget extends StatelessWidget {
         child: _SlotWidget(
           slot: exponent,
           controller: controller,
+          focused: focused,
           onFocus: onFocus,
           fontSize: fontSize * 0.7,
         ),
@@ -471,6 +489,7 @@ class _SlotWidget extends StatelessWidget {
               child: _SlotWidget(
                 slot: index,
                 controller: controller,
+                focused: focused,
                 onFocus: onFocus,
                 fontSize: fontSize * 0.55,
               ),
@@ -492,6 +511,7 @@ class _SlotWidget extends StatelessWidget {
             child: _SlotWidget(
               slot: radicand,
               controller: controller,
+              focused: focused,
               onFocus: onFocus,
               fontSize: fontSize * 0.92,
             ),
@@ -515,6 +535,7 @@ class _SlotWidget extends StatelessWidget {
                   _SlotWidget(
                     slot: upper,
                     controller: controller,
+                    focused: focused,
                     onFocus: onFocus,
                     fontSize: fontSize * 0.6,
                   ),
@@ -526,6 +547,7 @@ class _SlotWidget extends StatelessWidget {
                   _SlotWidget(
                     slot: lower,
                     controller: controller,
+                    focused: focused,
                     onFocus: onFocus,
                     fontSize: fontSize * 0.6,
                   ),
@@ -535,6 +557,7 @@ class _SlotWidget extends StatelessWidget {
             _SlotWidget(
               slot: body,
               controller: controller,
+              focused: focused,
               onFocus: onFocus,
               fontSize: fontSize,
             ),
@@ -551,6 +574,7 @@ class _SlotWidget extends StatelessWidget {
               _SlotWidget(
                 slot: diffVar,
                 controller: controller,
+                focused: focused,
                 onFocus: onFocus,
                 fontSize: fontSize,
               ),
@@ -561,19 +585,47 @@ class _SlotWidget extends StatelessWidget {
   }
 }
 
-class _Caret extends StatelessWidget {
-  const _Caret({required this.height, required this.color});
+class _Caret extends StatefulWidget {
+  const _Caret({super.key, required this.height, required this.color});
 
   final double height;
   final Color color;
 
   @override
+  State<_Caret> createState() => _CaretState();
+}
+
+class _CaretState extends State<_Caret> {
+  static const _period = Duration(milliseconds: 530);
+
+  Timer? _timer;
+  bool _visible = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(_period, (_) {
+      if (mounted) setState(() => _visible = !_visible);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 2,
-      height: height,
-      margin: const EdgeInsets.symmetric(horizontal: 1),
-      color: color,
+    return Opacity(
+      key: const ValueKey('math-editor-caret'),
+      opacity: _visible ? 1 : 0,
+      child: Container(
+        width: 2,
+        height: widget.height,
+        margin: const EdgeInsets.symmetric(horizontal: 1),
+        color: widget.color,
+      ),
     );
   }
 }

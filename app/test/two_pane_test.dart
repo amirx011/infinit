@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:infinit/src/shared/charts/charts.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/ui/theme.dart';
 import 'package:infinit/src/shared/ux/two_pane.dart';
@@ -81,7 +82,7 @@ void main() {
   });
 
   testWidgets(
-    'a wide window splits 58/42 with input and answer stacked in the left pane',
+    'a wide window splits 52/48 with input and answer stacked in the left pane',
     (tester) async {
       _size(tester, 1400);
       await tester.pumpWidget(_host());
@@ -94,7 +95,7 @@ void main() {
       );
       expect(
         row.children.whereType<Expanded>().map((child) => child.flex).toList(),
-        [58, 42],
+        [52, 48],
       );
 
       final input = tester.getTopLeft(find.byType(TextField));
@@ -110,6 +111,16 @@ void main() {
         tester.getTopLeft(placeholder).dx,
         greaterThan(input.dx + 200),
       );
+      // The docked graph pane uses the window height instead of leaving a
+      // short floating card at the top.
+      expect(
+        tester.getSize(placeholder).height,
+        greaterThan(700),
+      );
+      final grid = find.byKey(
+        const ValueKey('two-pane-plot-placeholder-grid'),
+      );
+      expect(tester.getSize(grid).height, greaterThan(500));
 
       final inputFlex = find
           .ancestor(of: find.byType(TextField), matching: find.byType(Expanded))
@@ -124,15 +135,15 @@ void main() {
       final inputWidth = tester.getSize(inputFlex).width;
       final resultWidth = tester.getSize(resultFlex).width;
       final total = inputWidth + resultWidth;
-      expect(inputWidth / total, closeTo(58 / 100, 0.01));
-      expect(resultWidth / total, closeTo(42 / 100, 0.01));
+      expect(inputWidth / total, closeTo(52 / 100, 0.01));
+      expect(resultWidth / total, closeTo(48 / 100, 0.01));
     },
   );
 
-  testWidgets('a 1280x800 laptop keeps the workspace stacked and full width', (
+  testWidgets('the desktop split starts at the workbench dock threshold', (
     tester,
   ) async {
-    _size(tester, 1280, 800);
+    _size(tester, 899, 800);
     await tester.pumpWidget(_host());
     await tester.pumpAndSettle();
 
@@ -140,7 +151,13 @@ void main() {
     final input = tester.getTopLeft(find.byType(TextField));
     final result = tester.getTopLeft(find.text('result side'));
     expect(result.dy, greaterThan(input.dy + 40));
-    expect(tester.getSize(find.byType(TextField)).width, greaterThan(1100));
+    expect(tester.getSize(find.byType(TextField)).width, greaterThan(850));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    _size(tester, 900, 800);
+    await tester.pumpWidget(_host());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('two-pane-divider')), findsOneWidget);
   });
 
   testWidgets(
@@ -191,7 +208,7 @@ void main() {
         );
         expect(
           row.children.whereType<Expanded>().map((child) => child.flex).toList(),
-          [58, 42],
+          [52, 48],
           reason: '$size',
         );
 
@@ -251,6 +268,37 @@ void main() {
       }
     },
   );
+
+  testWidgets('a docked chart fills the plot pane height', (tester) async {
+    _size(tester, 1600, 900);
+    const color = Color(0xFF3366FF);
+    final spec = PlotSpec(
+      series: [
+        PlotSeries(
+          xs: const [0, 1, 2],
+          ys: const [0, 1, 2],
+          color: color,
+          label: 'y = x',
+        ),
+      ],
+      xMin: 0,
+      xMax: 2,
+      yMin: 0,
+      yMax: 2,
+    );
+    await tester.pumpWidget(
+      _host(plot: InteractivePlot(spec: spec, title: 'Docked chart')),
+    );
+    await tester.pumpAndSettle();
+
+    final plot = find.byType(MathPlot);
+    expect(plot, findsOneWidget);
+    final card = find.ancestor(of: plot, matching: find.byType(PlotCard));
+    expect(card, findsOneWidget);
+    expect(tester.getSize(card).height, greaterThan(800));
+    expect(tester.getSize(plot).height, greaterThan(700));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('the right slot stays stable before and after the plot arrives', (
     tester,

@@ -547,28 +547,35 @@ class _FieldPlotState extends State<FieldPlot> {
                 ),
               ],
             ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (formula != null) formula,
-          if (_busy)
-            PlotLoading(height: height)
-          else if (_error != null)
-            _PlotFailure(
-              message: _error!,
-              height: height,
-              l10n: widget.l10n,
-              onRetry: _load,
-            )
-          else if (spec != null)
-            MathPlot(
-              key: const ValueKey('field-ready'),
-              spec: spec,
-              height: height,
-              caption: widget.caption,
-              controller: _controller,
-            ),
-        ],
+      child: Builder(
+        builder: (context) {
+          final fill = _PlotFillScope.fillsOf(context);
+          final plot = _busy
+              ? PlotLoading(height: height)
+              : _error != null
+              ? _PlotFailure(
+                  message: _error!,
+                  height: height,
+                  l10n: widget.l10n,
+                  onRetry: _load,
+                )
+              : spec != null
+              ? MathPlot(
+                  key: const ValueKey('field-ready'),
+                  spec: spec,
+                  height: height,
+                  caption: widget.caption,
+                  controller: _controller,
+                )
+              : const SizedBox.shrink();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (formula != null) formula,
+              if (fill) Expanded(child: plot) else plot,
+            ],
+          );
+        },
       ),
     );
   }
@@ -1078,28 +1085,35 @@ class _OdeSolutionPlotState extends State<OdeSolutionPlot> {
                 ),
               ],
             ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (formula != null) formula,
-          if (_busy)
-            PlotLoading(height: height)
-          else if (_error != null)
-            _PlotFailure(
-              message: _error!,
-              height: height,
-              l10n: widget.l10n,
-              onRetry: _load,
-            )
-          else if (spec != null)
-            MathPlot(
-              key: const ValueKey('ode-solution-ready'),
-              spec: spec,
-              height: height,
-              caption: widget.caption,
-              controller: _controller,
-            ),
-        ],
+      child: Builder(
+        builder: (context) {
+          final fill = _PlotFillScope.fillsOf(context);
+          final plot = _busy
+              ? PlotLoading(height: height)
+              : _error != null
+              ? _PlotFailure(
+                  message: _error!,
+                  height: height,
+                  l10n: widget.l10n,
+                  onRetry: _load,
+                )
+              : spec != null
+              ? MathPlot(
+                  key: const ValueKey('ode-solution-ready'),
+                  spec: spec,
+                  height: height,
+                  caption: widget.caption,
+                  controller: _controller,
+                )
+              : const SizedBox.shrink();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (formula != null) formula,
+              if (fill) Expanded(child: plot) else plot,
+            ],
+          );
+        },
       ),
     );
   }

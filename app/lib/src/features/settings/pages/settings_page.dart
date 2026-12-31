@@ -549,7 +549,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _mathPreferences(BuildContext context, AppSettings s, L10n l) {
     final c = context.colors;
-    final currentMode = s.inputMode;
+    final currentMode = s.inputModeFor(compact: false);
     final decimals = [
       (0, l.t('ui.automatic')),
       (2, l.t('ui.2_decimals')),

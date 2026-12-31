@@ -371,13 +371,22 @@ class _TopicWorkbenchPageState extends State<TopicWorkbenchPage> {
     if (chart != null) children.add(chart);
     if (children.isEmpty) return null;
     if (children.length == 1) return children.first;
-    return Column(
+    final stack = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < children.length; i++) ...[
           children[i],
           if (i != children.length - 1) const SizedBox(height: 16),
         ],
       ],
+    );
+    // In the docked desktop plot slot the pane has a fixed height, so a
+    // multi-figure topic scrolls inside its own pane instead of overflowing.
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.hasBoundedHeight
+          ? SingleChildScrollView(child: stack)
+          : stack,
     );
   }
 

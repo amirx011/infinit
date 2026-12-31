@@ -90,7 +90,10 @@ void main() {
     const gutter = Color(0xFF141414);
     const surface = Color(0xFF1F1F1F);
     const elevated = Color(0xFF252526);
-    const line = Color(0xFF2B2B2B);
+    final line = Color.alphaBlend(
+      const Color(0xFF2B2B2B).withValues(alpha: 0.55),
+      canvas,
+    );
 
     expect(theme.scaffoldBackgroundColor, canvas);
     expect(theme.colorScheme.surface, canvas);
@@ -154,7 +157,16 @@ void main() {
       expect(c.card, native.card, reason: palette.id);
       expect(c.cardAlt, native.cardAlt, reason: palette.id);
       expect(c.surfaceHighest, native.surfaceHighest, reason: palette.id);
-      expect(c.line, native.line, reason: palette.id);
+      expect(
+        c.line,
+        palette.isDark
+            ? Color.alphaBlend(
+                native.line.withValues(alpha: 0.55),
+                c.background,
+              )
+            : native.line,
+        reason: palette.id,
+      );
       expect(c.text, native.text, reason: palette.id);
       expect(c.muted, native.muted, reason: palette.id);
       expect(c.warning, native.warning, reason: palette.id);
@@ -164,6 +176,19 @@ void main() {
         palette.isDark ? palette.darkAccent : palette.lightAccent,
         reason: palette.id,
       );
+    }
+  });
+
+  test('page background blends from the gutter in every palette', () {
+    for (final palette in OdePalette.all) {
+      final c = OdeColors.themed(palette: palette, dark: palette.isDark);
+      final decoration = pageBackground(c);
+      final gradient = decoration.gradient! as LinearGradient;
+      expect(gradient.begin, Alignment.topLeft, reason: palette.id);
+      expect(gradient.end, Alignment.bottomRight, reason: palette.id);
+      expect(gradient.colors.first, c.backgroundAlt, reason: palette.id);
+      expect(gradient.colors.last, c.background, reason: palette.id);
+      expect(gradient.stops, const [0, 0.5, 1], reason: palette.id);
     }
   });
 

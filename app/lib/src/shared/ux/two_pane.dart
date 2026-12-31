@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -9,12 +11,13 @@ import '../widgets/widgets.dart';
 
 /// The workbench body: the problem first, the answer below it.
 ///
-/// Below 1360 dp the input and the answer stack in one reading order. At
-/// 1360 dp and above they split 58/42 with a hairline divider so a wide
-/// monitor shows the problem and the worked answer beside a pinned plot slot.
-/// When the parent gives bounded height (the shell does on wide desktops) each
-/// pane owns its vertical scroll, so scrolling a long derivation keeps the
-/// graph in view. The name is kept so the twenty workbench pages do not churn.
+/// Below [OdeBreakpoints.workbenchSplit] the input and answer stack in one
+/// reading order. At that width and above they split 52/48 with a hairline
+/// divider so the problem and worked answer sit beside a pinned, full-height
+/// graph pane. When the parent gives bounded height (the shell does on wide
+/// desktops) each pane owns its vertical scroll and the chart stretches to the
+/// pane like a graphing canvas, so scrolling a long derivation keeps the graph
+/// in view. The name is kept so the twenty workbench pages do not churn.
 class TwoPaneWorkbench extends StatefulWidget {
   const TwoPaneWorkbench({
     super.key,
@@ -49,6 +52,9 @@ class TwoPaneWorkbench extends StatefulWidget {
 }
 
 class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
+  static const int _inputFlex = 52;
+  static const int _plotFlex = 48;
+
   final _leftScroll = ScrollController();
   final _rightScroll = ScrollController();
 
@@ -97,7 +103,9 @@ class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
         autofocus: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final split = constraints.maxWidth >= OdeBreakpoints.expanded;
+            final split = OdeBreakpoints.workbenchSplits(
+              constraints.maxWidth,
+            );
             if (!split) {
               return ResultPlotPaneScope(
                 docked: false,
@@ -126,7 +134,7 @@ class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    flex: 58,
+                    flex: _inputFlex,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -142,20 +150,27 @@ class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
                     color: c.line,
                   ),
                   Expanded(
-                    flex: 42,
+                    flex: _plotFlex,
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(start: 20),
-                      child: rightPane,
+                      child: PlotPaneScope(child: rightPane),
                     ),
                   ),
                 ],
               );
             }
+            // Give the plot a tall fixed slot inside its own scroll view. The
+            // same box wraps the placeholder, so solving swaps content without
+            // moving the divider or resizing the graph pane.
+            final slotHeight = math.max(
+              320.0,
+              constraints.maxHeight - OdeSpace.xxl,
+            );
             return Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  flex: 58,
+                  flex: _inputFlex,
                   child: Scrollbar(
                     controller: _leftScroll,
                     child: SingleChildScrollView(
@@ -181,19 +196,21 @@ class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
                   color: c.line,
                 ),
                 Expanded(
-                  flex: 42,
-                  child: Scrollbar(
-                    controller: _rightScroll,
-                    child: SingleChildScrollView(
-                      key: const ValueKey('two-pane-right-scroll'),
+                  flex: _plotFlex,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 20),
+                    child: Scrollbar(
                       controller: _rightScroll,
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        20,
-                        0,
-                        0,
-                        OdeSpace.giant,
+                      child: SingleChildScrollView(
+                        key: const ValueKey('two-pane-right-scroll'),
+                        controller: _rightScroll,
+                        padding: EdgeInsets.zero,
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: slotHeight,
+                          child: PlotPaneScope(child: rightPane),
+                        ),
                       ),
-                      child: rightPane,
                     ),
                   ),
                 ),
@@ -207,6 +224,10 @@ class _TwoPaneWorkbenchState extends State<TwoPaneWorkbench> {
 }
 
 /// Stable pre-solve placeholder for the right-hand plot slot.
+///
+/// It mirrors the solved chart card (header bar, tall canvas, caption) so the
+/// pane already looks like the graph workspace before the first solve and the
+/// swap to a real plot keeps the same geometry.
 class _PlotPlaceholder extends StatelessWidget {
   const _PlotPlaceholder();
 
@@ -215,65 +236,81 @@ class _PlotPlaceholder extends StatelessWidget {
     final c = context.colors;
     final l10n = L10n.of(context);
     final text = Theme.of(context).textTheme;
-    return Container(
-      key: const ValueKey('two-pane-plot-placeholder'),
-      constraints: const BoxConstraints(minHeight: 320),
-      alignment: Alignment.center,
-      padding: const EdgeInsets.all(OdeSpace.xl),
+    final grid = Container(
       decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(OdeRadius.xl),
-        border: Border.all(color: c.line, width: OdeBorder.hairline),
+        color: c.cardAlt,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: c.line),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            height: 150,
-            width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      child: CustomPaint(
+        key: const ValueKey('two-pane-plot-placeholder-grid'),
+        painter: _PlotPlaceholderPainter(colors: c),
+        child: Center(
+          child: Container(
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: c.cardAlt,
+              color: c.accentSoft,
               borderRadius: BorderRadius.circular(OdeRadius.md),
-              border: Border.all(color: c.line),
+              border: Border.all(color: c.accent.withValues(alpha: 0.24)),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: CustomPaint(
-              key: const ValueKey('two-pane-plot-placeholder-grid'),
-              painter: _PlotPlaceholderPainter(colors: c),
-              child: Center(
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: c.accentSoft,
-                    borderRadius: BorderRadius.circular(OdeRadius.md),
-                    border: Border.all(
-                      color: c.accent.withValues(alpha: 0.24),
+            child: Icon(
+              Icons.show_chart_rounded,
+              color: c.accent,
+              size: 26,
+            ),
+          ),
+        ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fills = constraints.hasBoundedHeight;
+        return Container(
+          key: const ValueKey('two-pane-plot-placeholder'),
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: c.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 3,
+                    height: 17,
+                    decoration: BoxDecoration(
+                      color: c.accent,
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
-                  child: Icon(
-                    Icons.show_chart_rounded,
-                    color: c.accent,
-                    size: 24,
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      l10n.t('ui.plot_preview_title'),
+                      style: text.titleMedium?.copyWith(
+                        fontSize: OdeType.body,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ),
+              const SizedBox(height: 12),
+              if (fills) Expanded(child: grid) else SizedBox(height: 260, child: grid),
+              const SizedBox(height: 12),
+              Text(
+                l10n.t('ui.plot_preview_body'),
+                textAlign: TextAlign.center,
+                style: text.bodySmall?.copyWith(color: c.muted, height: 1.45),
+              ),
+            ],
           ),
-          const SizedBox(height: OdeSpace.lg),
-          Text(
-            l10n.t('ui.plot_preview_title'),
-            textAlign: TextAlign.center,
-            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: OdeSpace.sm),
-          Text(
-            l10n.t('ui.plot_preview_body'),
-            textAlign: TextAlign.center,
-            style: text.bodySmall?.copyWith(color: c.muted, height: 1.45),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
