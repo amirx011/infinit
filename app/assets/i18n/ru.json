@@ -5968,6 +5968,7 @@
  "ui.solve_hint": "Введите задачу, уравнение или интеграл…",
  "ui.solve_shortcut": "Решить текущую задачу",
  "ui.solve_subtitle": "Введите, отсканируйте или напишите — infinit подберёт подходящий решатель.",
+ "ui.solve_syntax_hint": "Синтаксис: {ode} · {integral} · {limit}",
  "ui.solving": "Решение…",
  "ui.squeeze_law": "правило сжатия",
  "ui.standard_form": "Стандартный вид",

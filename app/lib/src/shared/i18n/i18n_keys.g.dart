@@ -5977,6 +5977,7 @@ abstract final class I18nKeys {
   static const String ui_solve_hint = 'ui.solve_hint';
   static const String ui_solve_shortcut = 'ui.solve_shortcut';
   static const String ui_solve_subtitle = 'ui.solve_subtitle';
+  static const String ui_solve_syntax_hint = 'ui.solve_syntax_hint';
   static const String ui_solving = 'ui.solving';
   static const String ui_squeeze_law = 'ui.squeeze_law';
   static const String ui_standard_form = 'ui.standard_form';

@@ -5968,6 +5968,7 @@
  "ui.solve_hint": "Escribe un problema, ecuación o integral…",
  "ui.solve_shortcut": "Resolver el problema actual",
  "ui.solve_subtitle": "Escríbelo, escanéalo o dibújalo: infinit elige el solucionador.",
+ "ui.solve_syntax_hint": "Sintaxis: {ode} · {integral} · {limit}",
  "ui.solving": "Resolviendo…",
  "ui.squeeze_law": "ley del sándwich",
  "ui.standard_form": "Forma estándar",

@@ -634,6 +634,13 @@ class _SolveHero extends StatelessWidget {
                   onSubmitted: (_) => onSubmit(),
                 ),
               ),
+            const SizedBox(height: 8),
+            _SyntaxHint(
+              l10n: l,
+              ode: examples[0].input,
+              integral: examples[1].input,
+              limit: examples[3].input,
+            ),
             const SizedBox(height: 12),
             if (compact)
               FilledButton.icon(
@@ -1003,6 +1010,55 @@ class _InputModeToggle extends StatelessWidget {
       ],
       selected: {is2D},
       onSelectionChanged: (value) => onChanged(value.first),
+    );
+  }
+}
+
+/// Quiet inline syntax hint: shows a few tested inputs without blocking the
+/// editor or opening a dialog.
+class _SyntaxHint extends StatelessWidget {
+  const _SyntaxHint({
+    required this.l10n,
+    required this.ode,
+    required this.integral,
+    required this.limit,
+  });
+
+  final L10n l10n;
+  final String ode;
+  final String integral;
+  final String limit;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Row(
+      key: const ValueKey('solve-syntax-hint'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(
+            Icons.lightbulb_outline_rounded,
+            size: 15,
+            color: c.muted,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            l10n.t(I18nKeys.ui_solve_syntax_hint, {
+              'ode': ode,
+              'integral': integral,
+              'limit': limit,
+            }),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: c.muted,
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

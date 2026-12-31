@@ -369,6 +369,9 @@ Notebook handoff.
 - **Quick Solve centerpiece.** The hero (`solve-2d-input`/`solve-text-input`,
   persisted `solve-mode-2d`/`solve-mode-text`) solves inline into
   `home-result` and shows `home-open-notebook` plus `home-explain-assistant`.
+  Its non-modal inline syntax hint (`solve-syntax-hint`) shows tested inputs
+  (`y' = y`, `integral(x^2, x)`, `lim(sin(x)/x, x->0)`); all four
+  `solve-example-0..3` chips must solve to real engine results.
   The hero/result column is centered and capped at 900 dp up to the 1024 dp
   breakpoint, then grows with the window (80% of viewport width, max 1560 dp)
   and scales its padding/editor type on wide fullscreen desktops; the focused

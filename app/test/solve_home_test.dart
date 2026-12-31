@@ -93,6 +93,22 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(find.byKey(const ValueKey('solve-submit')), findsOneWidget);
     expect(find.text('Ctrl'), findsOneWidget);
+    final hint = find.byKey(const ValueKey('solve-syntax-hint'));
+    expect(hint, findsOneWidget);
+    expect(
+      find.descendant(
+        of: hint,
+        matching: find.textContaining("y' = y"),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: hint,
+        matching: find.textContaining('integral(x^2, x)'),
+      ),
+      findsOneWidget,
+    );
     // First-class input actions are directly visible.
     expect(find.byKey(const ValueKey('solve-action-scan')), findsOneWidget);
     expect(
@@ -138,6 +154,7 @@ void main() {
     await _pumpShell(tester, settings);
 
     expect(find.byKey(const ValueKey('solve-2d-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-syntax-hint')), findsOneWidget);
     expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
     expect(
       find.descendant(
@@ -196,6 +213,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(settings.inputMode, 'text');
     expect(find.byKey(const ValueKey('solve-text-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('solve-syntax-hint')), findsOneWidget);
 
     // A fresh shell with the same persisted settings starts in text mode.
     await tester.pumpWidget(const SizedBox.shrink());
@@ -261,38 +279,35 @@ void main() {
     expect(find.text('Out [1]'), findsOneWidget);
   });
 
-  testWidgets('quick examples fill and solve inline including matrix literals', (
+  testWidgets('all four examples fill and solve with real engine results', (
     tester,
   ) async {
     _size(tester, 1280, 950);
     final settings = await _settings();
     await _pumpShell(tester, settings);
 
-    // Matrix determinant of [[1, 2], [3, 4]] is -2 via the bare literal route.
-    final matrix = find.byKey(const ValueKey('solve-example-2'));
-    await tester.ensureVisible(matrix);
-    await tester.pumpAndSettle();
-    await tester.tap(matrix);
-    await tester.pump();
-    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-solve-error')), findsNothing);
-    final determinant = tester.widget<ResultView>(find.byType(ResultView).last);
-    expect(determinant.result.ok, isTrue);
-    expect(determinant.result.solution?.plain, contains('-2'));
-
-    // Integral example solves too.
-    final integral = find.byKey(const ValueKey('solve-example-1'));
-    await tester.ensureVisible(integral);
-    await tester.pumpAndSettle();
-    await tester.tap(integral);
-    await tester.pump();
-    await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
-    final integrated = tester.widget<ResultView>(find.byType(ResultView).last);
-    expect(integrated.result.ok, isTrue);
+    for (var i = 0; i < 4; i++) {
+      final example = find.byKey(ValueKey('solve-example-$i'));
+      await tester.ensureVisible(example);
+      await tester.pumpAndSettle();
+      await tester.tap(example);
+      await tester.pump();
+      await _awaitEngine(tester, find.byKey(const ValueKey('home-result')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-result')), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-solve-error')), findsNothing);
+      final solved = tester.widget<ResultView>(find.byType(ResultView).last);
+      expect(solved.result.ok, isTrue, reason: 'example $i');
+      expect(
+        solved.result.solution?.plain.trim(),
+        isNotEmpty,
+        reason: 'example $i',
+      );
+      if (i == 2) {
+        // Matrix determinant of [[1, 2], [3, 4]] is -2 via the bare literal route.
+        expect(solved.result.solution?.plain, contains('-2'));
+      }
+    }
   });
 
   testWidgets('continuity strip appears only with pinned or saved work', (
@@ -459,6 +474,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await _pumpShell(tester, settings);
       expect(find.byKey(const ValueKey('solve-home')), findsOneWidget);
+      expect(find.byKey(const ValueKey('solve-syntax-hint')), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'fa/$width');
     }
   });

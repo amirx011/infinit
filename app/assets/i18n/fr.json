@@ -5968,6 +5968,7 @@
  "ui.solve_hint": "Saisissez un problème, une équation ou une intégrale…",
  "ui.solve_shortcut": "Résoudre le problème actuel",
  "ui.solve_subtitle": "Saisissez, scannez ou écrivez : infinit choisit le bon solveur.",
+ "ui.solve_syntax_hint": "Syntaxe : {ode} · {integral} · {limit}",
  "ui.solving": "Résolution…",
  "ui.squeeze_law": "loi des gendarmes",
  "ui.standard_form": "Forme standard",

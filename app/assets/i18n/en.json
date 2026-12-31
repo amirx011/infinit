@@ -5968,6 +5968,7 @@
  "ui.solve_hint": "Type a problem, equation or integral…",
  "ui.solve_shortcut": "Solve the current problem",
  "ui.solve_subtitle": "Type it, scan it or write it — infinit picks the solver.",
+ "ui.solve_syntax_hint": "Syntax: {ode} · {integral} · {limit}",
  "ui.solving": "Solving…",
  "ui.squeeze_law": "squeeze law",
  "ui.standard_form": "Standard form",

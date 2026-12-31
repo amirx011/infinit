@@ -5968,6 +5968,7 @@
  "ui.solve_hint": "یک مسئله، معادله یا انتگرال بنویسید…",
  "ui.solve_shortcut": "حل مسئلهٔ فعلی",
  "ui.solve_subtitle": "آن را بنویسید، اسکن کنید یا دست‌نویس کنید؛ infinit حل‌کنندهٔ مناسب را انتخاب می‌کند.",
+ "ui.solve_syntax_hint": "نحو ورودی: {ode} · {integral} · {limit}",
  "ui.solving": "در حال حل…",
  "ui.squeeze_law": "قانون فشردگی",
  "ui.standard_form": "فرم استاندارد",
