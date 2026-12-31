@@ -3,6 +3,7 @@
 // writes, favourites and module bookmarks.
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
@@ -15,6 +16,18 @@ Future<AppSettings> _load([Map<String, String>? initial]) async {
   final settings = AppSettings(persistence: MemorySettingsPersistence(initial));
   await settings.load();
   return settings;
+}
+
+Future<T> _withPlatform<T>(
+  TargetPlatform platform,
+  Future<T> Function() body,
+) async {
+  debugDefaultTargetPlatformOverride = platform;
+  try {
+    return await body();
+  } finally {
+    debugDefaultTargetPlatformOverride = null;
+  }
 }
 
 LibraryEntry _entry({
@@ -38,8 +51,16 @@ void main() {
     test('locale starts as the build default', () async {
       expect((await _load()).locale, const Locale('en'));
     });
-    test('text scale starts at 1.0', () async {
-      expect((await _load()).textScale, 1.0);
+    test('text scale defaults to 100% on desktop', () async {
+      await _withPlatform(TargetPlatform.linux, () async {
+        expect((await _load()).textScale, 1.0);
+      });
+    });
+    test('text scale defaults to 90% on phones', () async {
+      await _withPlatform(TargetPlatform.android, () async {
+        expect((await _load()).textScale, 0.9);
+        expect((await _load({'text_scale': 'huge'})).textScale, 0.9);
+      });
     });
     test('reduce motion starts off', () async {
       expect((await _load()).reduceMotion, isFalse);
@@ -164,12 +185,19 @@ void main() {
     test('text scale below the floor clamps to 0.9', () async {
       expect((await _load({'text_scale': '0.2'})).textScale, 0.9);
     });
-    test('a non-numeric text scale falls back to 1.0', () async {
-      expect((await _load({'text_scale': 'huge'})).textScale, 1.0);
-    });
-    test('a non-finite text scale falls back to 1.0', () async {
-      expect((await _load({'text_scale': 'NaN'})).textScale, 1.0);
-      expect((await _load({'text_scale': 'Infinity'})).textScale, 1.0);
+    test(
+      'a non-numeric text scale falls back to the desktop default',
+      () async {
+        await _withPlatform(TargetPlatform.linux, () async {
+          expect((await _load({'text_scale': 'huge'})).textScale, 1.0);
+        });
+      },
+    );
+    test('a non-finite text scale falls back to the desktop default', () async {
+      await _withPlatform(TargetPlatform.linux, () async {
+        expect((await _load({'text_scale': 'NaN'})).textScale, 1.0);
+        expect((await _load({'text_scale': 'Infinity'})).textScale, 1.0);
+      });
     });
 
     test('reads boolean flags set to true', () async {
@@ -407,18 +435,20 @@ void main() {
     });
     test('setTextScale ignores a tiny difference', () async {
       final settings = await _load();
+      final initial = settings.textScale;
       var notified = 0;
       settings.addListener(() => notified++);
-      await settings.setTextScale(1.0005);
+      await settings.setTextScale(initial + 0.0005);
       expect(notified, 0);
     });
     test('setTextScale ignores non-finite values', () async {
       final settings = await _load();
+      final initial = settings.textScale;
       var notified = 0;
       settings.addListener(() => notified++);
       await settings.setTextScale(double.nan);
       await settings.setTextScale(double.infinity);
-      expect(settings.textScale, 1.0);
+      expect(settings.textScale, initial);
       expect(notified, 0);
     });
     test('setPalette accepts a known palette and notifies', () async {
@@ -628,24 +658,31 @@ void main() {
       expect(second.llmMaxCtx, 8192);
     });
     test('resetDefaults restores every preference', () async {
-      final settings = await _load({
-        'theme': 'light',
-        'locale': 'fa',
-        'palette': 'amber',
-        'text_scale': '1.25',
-        'desktop_mode': 'true',
-        'active_model_id': 'm1',
-        'llm_threads': '8',
+      await _withPlatform(TargetPlatform.linux, () async {
+        final settings = await _load({
+          'theme': 'light',
+          'locale': 'fa',
+          'palette': 'amber',
+          'text_scale': '1.25',
+          'desktop_mode': 'true',
+          'active_model_id': 'm1',
+          'llm_threads': '8',
+        });
+        await settings.resetDefaults();
+        expect(settings.isDark, isTrue);
+        expect(settings.locale, const Locale('en'));
+        expect(settings.palette, 'indigo');
+        expect(settings.textScale, 1.0);
+        expect(settings.desktopMode, isFalse);
+        expect(settings.activeModelId, isNull);
+        expect(settings.llmThreads, 0);
+        expect(settings.llmMaxCtx, 4096);
       });
-      await settings.resetDefaults();
-      expect(settings.isDark, isTrue);
-      expect(settings.locale, const Locale('en'));
-      expect(settings.palette, 'indigo');
-      expect(settings.textScale, 1.0);
-      expect(settings.desktopMode, isFalse);
-      expect(settings.activeModelId, isNull);
-      expect(settings.llmThreads, 0);
-      expect(settings.llmMaxCtx, 4096);
+      await _withPlatform(TargetPlatform.android, () async {
+        final settings = await _load({'text_scale': '1.25'});
+        await settings.resetDefaults();
+        expect(settings.textScale, 0.9);
+      });
     });
     test('resetDefaults persists the defaults', () async {
       final store = MemorySettingsPersistence({'palette': 'dracula'});

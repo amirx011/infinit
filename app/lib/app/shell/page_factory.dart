@@ -139,6 +139,7 @@ extension _MainPageFactory on HomeScreenState {
     onOpenNotebook: (source) => unawaited(_sendToNotebook(source)),
     onScan: _scanFromHome,
     onSaved: () => _open(kSavedPage),
+    onKeyboardVisibilityChanged: _setMathKeyboardVisible,
   );
 
   /// Notebook workspace shared by the Notebook destination and the Universal

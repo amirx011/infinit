@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../../shared/i18n/l10n.dart';
 import '../../../shared/ui/breakpoints.dart';
@@ -69,6 +70,7 @@ class GlobalAssistantHost extends StatefulWidget {
     this.onHfHostChanged,
     this.onHfTokenChanged,
     this.hideOnAssistantPage = false,
+    this.hideFloatingButton = false,
     this.enabled = true,
     this.floatingButton = true,
   });
@@ -93,6 +95,10 @@ class GlobalAssistantHost extends StatefulWidget {
   final Future<void> Function(String host)? onHfHostChanged;
   final Future<void> Function(String token)? onHfTokenChanged;
   final bool hideOnAssistantPage;
+
+  /// Hides the floating trigger on routes that own the full surface or already
+  /// offer their own assistant entry (for example the hosted study browser).
+  final bool hideFloatingButton;
   final bool enabled;
   final bool floatingButton;
 
@@ -104,6 +110,8 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
   bool _open = false;
   bool _expanded = false;
   bool _instantiated = false;
+  bool _scrolling = false;
+  Timer? _scrollTimer;
 
   /// Keeps the shell subtree alive when the host crosses the dock threshold
   /// and moves between the overlay and docked layouts.
@@ -191,13 +199,36 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
       _open = false;
       _expanded = false;
       _instantiated = false;
+      _scrollTimer?.cancel();
+      _scrolling = false;
     }
   }
 
   @override
   void dispose() {
+    _scrollTimer?.cancel();
     _unbindController();
     super.dispose();
+  }
+
+  /// Steps the floating trigger aside while the reader scrolls, then brings it
+  /// back once the page settles so it never sits on top of moving content.
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollStartNotification ||
+        notification is ScrollUpdateNotification) {
+      _scrollTimer?.cancel();
+      if (!_scrolling) setState(() => _scrolling = true);
+    } else if (notification is ScrollEndNotification ||
+        (notification is UserScrollNotification &&
+            notification.direction == ScrollDirection.idle)) {
+      _scrollTimer?.cancel();
+      if (_scrolling) {
+        _scrollTimer = Timer(const Duration(milliseconds: 550), () {
+          if (mounted && _scrolling) setState(() => _scrolling = false);
+        });
+      }
+    }
+    return false;
   }
 
   void _show() {
@@ -245,13 +276,16 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
       return widget.child;
     }
     final c = context.colors;
-    final scopedChild = KeyedSubtree(
-      key: _hostChildKey,
-      child: AssistantHostScope(
-        enabled: widget.floatingButton,
-        open: _open,
-        onToggle: _toggle,
-        child: widget.child,
+    final scopedChild = NotificationListener<ScrollNotification>(
+      onNotification: _onScrollNotification,
+      child: KeyedSubtree(
+        key: _hostChildKey,
+        child: AssistantHostScope(
+          enabled: widget.floatingButton,
+          open: _open,
+          onToggle: _toggle,
+          child: widget.child,
+        ),
       ),
     );
     return LayoutBuilder(
@@ -314,18 +348,15 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
             // the sidebar and the dock threshold the panel opens as an overlay
             // sheet instead of squeezing the workspace.
             if (!_open &&
-                !widget.hideOnAssistantPage &&
+                !_fabHidden(context) &&
                 widget.floatingButton &&
                 constraints.maxWidth < OdeBreakpoints.medium)
               PositionedDirectional(
-                end: 16,
-                bottom: 72,
-                child: FloatingActionButton(
-                  key: const ValueKey('global-assistant-fab'),
-                  heroTag: 'global-assistant-fab',
-                  tooltip: widget.l10n.t('assistant.open_global'),
-                  onPressed: _show,
-                  child: const Icon(Icons.psychology_alt_rounded),
+                end: 12,
+                bottom: 12 + MediaQuery.paddingOf(context).bottom,
+                child: _AssistantFab(
+                  label: widget.l10n.t('assistant.open_global'),
+                  onTap: _show,
                 ),
               ),
             if (_instantiated)
@@ -373,6 +404,13 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
       },
     );
   }
+
+  bool _fabHidden(BuildContext context) =>
+      !widget.floatingButton ||
+      widget.hideOnAssistantPage ||
+      widget.hideFloatingButton ||
+      _scrolling ||
+      View.of(context).viewInsets.bottom > 0;
 
   Widget _panel(
     BuildContext context, {
@@ -423,6 +461,61 @@ class _GlobalAssistantHostState extends State<GlobalAssistantHost> {
           onPanelExpand: compact ? null : _toggleExpanded,
           panelExpanded: _expanded,
           panelDocked: docked,
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact assistant trigger: a 42 dp visual circle inside a full 48 dp tap
+/// target, so it stays reachable without covering dense phone content.
+class _AssistantFab extends StatelessWidget {
+  const _AssistantFab({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onTap,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: SizedBox(
+          width: OdeTarget.min,
+          height: OdeTarget.min,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: const ValueKey('global-assistant-fab'),
+              excludeFromSemantics: true,
+              onTap: onTap,
+              customBorder: const CircleBorder(),
+              splashColor: scheme.primary.withValues(alpha: 0.18),
+              highlightColor: scheme.primary.withValues(alpha: 0.10),
+              child: Center(
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    shape: BoxShape.circle,
+                    boxShadow: OdeElevation.card(dark),
+                  ),
+                  child: Icon(
+                    Icons.psychology_alt_rounded,
+                    size: 20,
+                    color: scheme.onPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

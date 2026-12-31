@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
 import 'package:infinit/main.dart';
 import 'package:infinit/src/features/settings/settings_store.dart';
+import 'package:infinit/src/shared/editor/math_editor_view.dart';
 import 'package:infinit/src/shared/i18n/catalog.dart';
 import 'package:infinit/src/shared/i18n/l10n.dart';
 import 'package:infinit/src/shared/models/library.dart';
@@ -99,10 +100,27 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('solve-action-notebook')), findsOneWidget);
-    // Four one-tap examples.
+    // Four one-tap examples keep a full tap target around a compact pill.
     for (var i = 0; i < 4; i++) {
-      expect(find.byKey(ValueKey('solve-example-$i')), findsOneWidget);
+      final chip = find.byKey(ValueKey('solve-example-$i'));
+      expect(chip, findsOneWidget);
+      expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
     }
+    for (final pill
+        in find.byKey(const ValueKey('solve-example-visual')).evaluate()) {
+      final height = (pill.renderObject! as RenderBox).size.height;
+      expect(height, lessThan(34));
+    }
+    // Pills hug their label, so the first two share a row instead of each
+    // stretching across the full wrap width.
+    final first = tester.getTopLeft(
+      find.byKey(const ValueKey('solve-example-0')),
+    );
+    final second = tester.getTopLeft(
+      find.byKey(const ValueKey('solve-example-1')),
+    );
+    expect(second.dy, closeTo(first.dy, 0.5));
+    expect(second.dx, greaterThan(first.dx));
     // Seven domain cards generated from the Tools branches.
     for (var i = 0; i < 7; i++) {
       expect(find.byKey(ValueKey('home-area-$i')), findsOneWidget);
@@ -131,12 +149,18 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
     await tester.pump();
+    await tester.pump();
     expect(find.byKey(const ValueKey('math-keyboard')), findsOneWidget);
+    // The docked math keyboard owns the bottom edge, so the floating trigger
+    // steps aside instead of covering its keys.
+    expect(find.byKey(const ValueKey('global-assistant-fab')), findsNothing);
 
     // Dismissing via the keyboard's hide control collapses it again.
     await tester.tap(find.byIcon(Icons.keyboard_hide_rounded).first);
     await tester.pump();
+    await tester.pump();
     expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
+    expect(find.byKey(const ValueKey('global-assistant-fab')), findsOneWidget);
 
     // Re-focus and solve inline with the docked keys.
     await tester.tap(find.byKey(const ValueKey('solve-2d-input')));
@@ -358,14 +382,19 @@ void main() {
     final settings = await _settings();
     await _pumpShell(tester, settings);
 
-    final input = tester.getRect(
-      find.byKey(const ValueKey('solve-2d-input')),
-    );
+    final input = tester.getRect(find.byKey(const ValueKey('solve-2d-input')));
     await tester.tapAt(input.topLeft + const Offset(80, 32));
     await tester.pump();
     final caret = find.byKey(const ValueKey('math-editor-caret'));
     expect(caret, findsOneWidget);
     expect(tester.widget<Opacity>(caret).opacity, 1);
+    final editor = tester.widget<MathEditorView>(find.byType(MathEditorView));
+    expect(
+      tester.getSize(caret).height,
+      closeTo(editor.fontSize * 1.1, 0.5),
+      reason: 'the empty-slot caret matches the text caret height',
+    );
+    expect(tester.getSize(caret).width, lessThanOrEqualTo(4.5));
 
     await tester.pump(const Duration(milliseconds: 600));
     expect(tester.widget<Opacity>(caret).opacity, 0);

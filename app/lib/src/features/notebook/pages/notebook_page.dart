@@ -881,6 +881,7 @@ class _NotebookPageState extends State<NotebookPage> {
                     _workspace.savedName,
                     'ui.notebook_untitled',
                   ),
+                  compactSubtitle: true,
                 ),
               ),
             ),

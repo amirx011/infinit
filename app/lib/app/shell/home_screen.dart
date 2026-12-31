@@ -46,6 +46,7 @@ class HomeScreenState extends State<HomeScreen> {
   int _index = 0;
   bool _sidebarCollapsed = false;
   bool _shellHasSidebar = false;
+  bool _mathKeyboardVisible = false;
   String? _odeSeed;
 
   /// The branch selected in the Tools hub, kept across opening a tool and Back.
@@ -504,6 +505,13 @@ class HomeScreenState extends State<HomeScreen> {
 
   void toggleSidebar() => _toggleSidebar();
 
+  /// Keeps the floating assistant trigger out of the way while the docked
+  /// two-dimensional math keyboard covers the bottom of the Quick Solve page.
+  void _setMathKeyboardVisible(bool visible) {
+    if (!mounted || _mathKeyboardVisible == visible) return;
+    setState(() => _mathKeyboardVisible = visible);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n(widget.settings.locale);
@@ -536,6 +544,7 @@ class HomeScreenState extends State<HomeScreen> {
                 floatingButton: widget.settings.showAssistantFloatingButton,
                 controller: _assistantController,
                 hideOnAssistantPage: _index == kAssistantPage,
+                hideFloatingButton: _mathKeyboardVisible,
                 contextProvider: () => _assistantContext(l10n),
                 activeModelId: widget.settings.activeModelId,
                 llmThreads: widget.settings.llmThreads,
@@ -673,7 +682,15 @@ class HomeScreenState extends State<HomeScreen> {
                                                       gutter,
                                                       20,
                                                       gutter,
-                                                      48,
+                                                      widget
+                                                                  .settings
+                                                                  .showAssistantFloatingButton &&
+                                                              shellConstraints
+                                                                      .maxWidth <
+                                                                  OdeBreakpoints
+                                                                      .medium
+                                                          ? 88
+                                                          : 48,
                                                     ),
                                                 children: [
                                                   KeyedSubtree(

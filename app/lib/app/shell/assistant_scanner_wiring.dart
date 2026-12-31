@@ -19,6 +19,7 @@ extension _MainAssistantScannerWiring on HomeScreenState {
     required Map<String, dynamic> Function() contextProvider,
     required Widget child,
     bool hideOnAssistantPage = false,
+    bool hideFloatingButton = false,
   }) {
     return GlobalAssistantHost(
       l10n: l10n,
@@ -26,6 +27,7 @@ extension _MainAssistantScannerWiring on HomeScreenState {
       floatingButton: widget.settings.showAssistantFloatingButton,
       controller: _assistantController,
       hideOnAssistantPage: hideOnAssistantPage,
+      hideFloatingButton: hideFloatingButton,
       contextProvider: contextProvider,
       activeModelId: widget.settings.activeModelId,
       llmThreads: widget.settings.llmThreads,
@@ -54,6 +56,7 @@ extension _MainAssistantScannerWiring on HomeScreenState {
         MaterialPageRoute<void>(
           builder: (_) => _withAssistantHost(
             l10n: l10n,
+            hideFloatingButton: true,
             contextProvider: () => <String, dynamic>{
               'title': l10n.t('ui.study_library'),
               'page': 'study_library',

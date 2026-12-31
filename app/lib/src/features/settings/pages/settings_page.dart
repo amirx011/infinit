@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/shell/app_state.dart';
 import '../../../app_version.dart';
 import '../../../shared/i18n/l10n.dart';
+import '../../../shared/ui/breakpoints.dart';
 import '../../../shared/ui/design.dart';
 import '../../../shared/ui/theme.dart';
 import '../../../shared/widgets/widgets.dart';
@@ -230,37 +231,42 @@ class _SettingsPageState extends State<SettingsPage> {
         final s = widget.settings;
         final l = L10n(s.locale);
         final c = context.colors;
+        final compact = OdeBreakpoints.isCompact(
+          MediaQuery.sizeOf(context).width,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SoftCard(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  PageTitle(
-                    tone: c.accentAlt,
-                    icon: Icons.settings_rounded,
-                    title: l.t('ui.settings'),
-                    subtitle: l.t(
-                      'ui.tune_how_infinit_looks_reads_and_starts_ever',
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      TypeBadge(
-                        l.t('ui.local_preferences'),
-                        icon: Icons.lock_outline_rounded,
+            if (!compact) ...[
+              SoftCard(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    PageTitle(
+                      tone: c.accentAlt,
+                      icon: Icons.settings_rounded,
+                      title: l.t('ui.settings'),
+                      subtitle: l.t(
+                        'ui.tune_how_infinit_looks_reads_and_starts_ever',
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        TypeBadge(
+                          l.t('ui.local_preferences'),
+                          icon: Icons.lock_outline_rounded,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
+            ],
             LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 880;

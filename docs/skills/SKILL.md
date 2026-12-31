@@ -374,12 +374,21 @@ Notebook handoff.
   three-tab `MathKeyboard` (`math-keyboard`) only while the 2D editor owns
   focus, with `keyboard_hide`/`math-keyboard-dismiss` and outside-tap
   dismissal. Actions `solve-action-scan`/`solve-action-handwrite`/
-  `solve-action-notebook` and examples `solve-example-0..3` are visible; bare
-  matrix literals route through `NativeKernelClient.matrixLiteralPayload` to
-  `linalg_det`. `_ContinuityStrip` appears only with pinned tools or saved
-  problems (`home-continuity`, `home-pin-$page`, `home-saved-$page-$at`).
-  Seven domain cards (`home-areas`, `home-area-$i`) mirror `_toolsBranches`
-  1:1 in Tools order with 1/2/3/4 balanced columns.
+  `solve-action-notebook` and examples `solve-example-0..3` are visible; each
+  example keeps a 48 dp tap target around a compact pill (`solve-example-visual`
+  under 34 dp tall). Wrap children must hug their label: a bare `SizedBox` +
+  `Center` stretches to the wrap width and puts every pill on its own row; use
+  `Center(widthFactor: 1, ...)`. Bare matrix literals route through
+  `NativeKernelClient.matrixLiteralPayload` to `linalg_det`. Compact solves
+  auto-scroll the result section into view. `_ContinuityStrip` appears only
+  with pinned tools or saved problems (`home-continuity`, `home-pin-$page`,
+  `home-saved-$page-$at`). Seven domain cards (`home-areas`, `home-area-$i`)
+  mirror `_toolsBranches` 1:1 in Tools order with 1/2/3/4 balanced columns.
+- **2D caret:** an empty focused root slot used to paint the caret inside a
+  bordered rounded box, which looked like a stray placeholder. Empty slots now
+  render only `_Caret` (2 dp wide, `fontSize * 1.1` high, same as text slots)
+  with the `math-editor-caret` opacity blink; unfocused empty slots are plain
+  text-width spacers. `solve_home_test.dart` locks caret geometry and opacity.
 - Former Home footer affordances live in their own destinations and menus:
   saved problems and favorite modules (with Assistant and Study library
   actions) in Library (`SavedPage`, `saved`); pinned/favorite tools in the
@@ -462,17 +471,23 @@ has four focused sections (including Assistant). The presentation contract lives
   (`OdeBreakpoints.assistantDock`, `global-assistant-panel`, separated by a
   1 px divider); between 1024 and
   1279 it opens as a modal overlay side sheet (`global-assistant-barrier`,
-  max 480 dp) that leaves the workspace width untouched, and below 1024 the
-  shell keeps the floating FAB (`global-assistant-fab`,
-  `global-assistant-close`). On desktop the header carries the compact
-  assistant pill (`header-assistant-toggle`) instead of the FAB, wired
-  through `AssistantHostScope` and shown when `settings.showAssistantFloatingButton`
-  is true (assistant enabled + floating button). When local assistant is
-  disabled, `AssistantPage` shows `assistant-disabled-banner` with
-  `assistant-enable` and `assistant-model-settings`; the separate header
-  settings button is hidden while that banner owns the entry. The Settings
-  Assistant section exposes the same enable/floating switches plus model
-  settings and Manage models buttons.
+  max 480 dp) that leaves the workspace width untouched. Below 1024 the shell
+  adds a compact floating trigger (`global-assistant-fab`: 42 dp visual circle
+  inside a 48 dp tap target, inset by the bottom safe padding) and the header
+  carries `header-assistant-toggle` on all tiers, wired through
+  `AssistantHostScope` and shown when `settings.showAssistantFloatingButton`
+  is true (assistant enabled + floating button). The FAB is dynamic: absent
+  while the assistant is open or on its page, when `hideFloatingButton` is set
+  (the hosted Study library route and while Home's docked 2D `MathKeyboard` is
+  visible), while the soft keyboard is up (`viewInsets.bottom > 0`), and while
+  any page scroll is active (returns ~550 ms after settling); scrollable pages
+  reserve 88 dp bottom padding when it can appear. Do not regress this to a
+  56 dp Material `FloatingActionButton` or leave it mounted on Study. When
+  local assistant is disabled, `AssistantPage` shows
+  `assistant-disabled-banner` with `assistant-enable` and
+  `assistant-model-settings`; the separate header settings button is hidden
+  while that banner owns the entry. The Settings Assistant section exposes the
+  same enable/floating switches plus model settings and Manage models buttons.
 - Settings has exactly four sections: Appearance & Language (eight palette
   swatches `palette-option-<id>`, six locales, text/formula scale, Persian
   digits when `fa`, `settings-high-contrast` and `settings-reduce-motion`
@@ -491,6 +506,17 @@ has four focused sections (including Assistant). The presentation contract lives
   oblique trajectory angles; `exportPreferences()`/`importPreferences()`
   round-trip the preferences JSON. Settings goldens and tests that read
   check messages must follow the segment and section contracts above.
+- **Text scale:** `kTextScaleOptions = [0.9, 1.0, 1.12, 1.25]`; labels are
+  `ui.small`..`ui.extra_large` = Normal / Large / Extra large / Huge across all
+  six catalogues (no "Small" label). Phones (Android/iOS via
+  `defaultTargetPlatform`) default to 0.9 and desktop windows to 1.0, including
+  invalid/missing stored values and `resetDefaults`; legacy words `normal` →
+  1.0 and `large` → 1.12 still migrate. Flutter widget tests report
+  `defaultTargetPlatform` as Android, so tests asserting the desktop default
+  must override the platform and reset it, and apps/goldens rely on explicit
+  `uxSettings(textScale: 1)` where the pixel size matters. On compact widths
+  Settings suppresses its redundant top intro card; Notebook's `PageTitle`
+  uses `compactSubtitle: true` so the document name survives the compact shell.
 
 ### 2.6 Workbench, chart, QA, interaction and chrome contracts
 
@@ -591,10 +617,14 @@ has four focused sections (including Assistant). The presentation contract lives
   `assistant-disabled-banner`, `assistant-enable`,
   `assistant-model-settings`.
 - **Goldens & gates:** `design_system.png` and 24 `matrix/*.png` goldens are
-  reviewed before `--update-goldens`; the component gallery pass intentionally
-  updated only `design_system.png`, so the 24 matrix goldens remain unchanged. Gates after UI changes:
-  `cd app && flutter analyze --no-pub` (0 errors/warnings; local-SDK info
-  lints remain), full `flutter test --no-pub` with
+  reviewed before `--update-goldens`. The Quick Solve/compact/FAB/text-scale
+  pass updated all 24 matrix goldens together with the flattened
+  `pageBackground` from the prior commit (its `theme_switch_test.dart` check
+  was stale and now asserts a flat fill); a matrix visual change is not
+  finished until all 24 goldens are regenerated and a sample reviewed. Gates
+  after UI changes: `cd app && flutter analyze --no-pub` (0
+  errors/warnings; local-SDK info lints remain), full
+  `flutter test --no-pub` with
   `LD_LIBRARY_PATH="$PWD/../scanner/third_party/onnxruntime/lib"`, and
   `cd python && python3 -m pytest tests/test_i18n_guard.py -q` (all pass).
   Never download or push without explicit owner approval; always use

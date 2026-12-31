@@ -179,16 +179,12 @@ void main() {
     }
   });
 
-  test('page background blends from the gutter in every palette', () {
+  test('page background stays a flat fill in every palette', () {
     for (final palette in OdePalette.all) {
       final c = OdeColors.themed(palette: palette, dark: palette.isDark);
       final decoration = pageBackground(c);
-      final gradient = decoration.gradient! as LinearGradient;
-      expect(gradient.begin, Alignment.topLeft, reason: palette.id);
-      expect(gradient.end, Alignment.bottomRight, reason: palette.id);
-      expect(gradient.colors.first, c.backgroundAlt, reason: palette.id);
-      expect(gradient.colors.last, c.background, reason: palette.id);
-      expect(gradient.stops, const [0, 0.5, 1], reason: palette.id);
+      expect(decoration.color, c.background, reason: palette.id);
+      expect(decoration.gradient, isNull, reason: palette.id);
     }
   });
 

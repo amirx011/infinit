@@ -24,6 +24,7 @@ class SolveHomePage extends StatefulWidget {
     this.engine,
     this.engineError,
     this.scrollController,
+    this.onKeyboardVisibilityChanged,
   });
 
   final L10n l10n;
@@ -40,6 +41,10 @@ class SolveHomePage extends StatefulWidget {
   final NativeEngine? engine;
   final String? engineError;
   final ScrollController? scrollController;
+
+  /// Reports whether the compact docked MathKeyboard is currently covering the
+  /// bottom of the page so the shell can step the assistant FAB aside.
+  final ValueChanged<bool>? onKeyboardVisibilityChanged;
 
   @override
   State<SolveHomePage> createState() => _SolveHomePageState();
@@ -58,7 +63,9 @@ class _SolveHomePageState extends State<SolveHomePage> {
   bool _is2D = false;
   bool _modeInitialized = false;
   bool _syncing = false;
+  final _resultSectionKey = GlobalKey();
   bool _solving = false;
+  bool _reportedKeyboard = false;
   SolveResult? _result;
   String? _resultProblem;
   String? _solveError;
@@ -75,6 +82,17 @@ class _SolveHomePageState extends State<SolveHomePage> {
 
   void _onFocusChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _reportKeyboard(bool visible) {
+    if (_reportedKeyboard == visible) return;
+    _reportedKeyboard = visible;
+    final callback = widget.onKeyboardVisibilityChanged;
+    if (callback == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      callback(visible);
+    });
   }
 
   @override
@@ -102,6 +120,13 @@ class _SolveHomePageState extends State<SolveHomePage> {
 
   @override
   void dispose() {
+    if (_reportedKeyboard) {
+      _reportedKeyboard = false;
+      final callback = widget.onKeyboardVisibilityChanged;
+      if (callback != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => callback(false));
+      }
+    }
     _editorController.removeListener(_syncToPlain);
     _plainController.removeListener(_syncFromPlain);
     _editorFocus.removeListener(_onFocusChanged);
@@ -223,6 +248,21 @@ class _SolveHomePageState extends State<SolveHomePage> {
       _result = error == null ? result : null;
       _solveError = error;
     });
+    if (OdeBreakpoints.isCompact(MediaQuery.sizeOf(context).width)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final resultContext = _resultSectionKey.currentContext;
+        if (resultContext == null) return;
+        unawaited(
+          Scrollable.ensureVisible(
+            resultContext,
+            alignment: 0.06,
+            duration: OdeMotion.of(context, OdeMotion.base),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      });
+    }
   }
 
   void _focusInput() {
@@ -280,6 +320,10 @@ class _SolveHomePageState extends State<SolveHomePage> {
     final contentMaxWidth = _quickSolveMaxWidth(width);
     final wide = !compact && width >= OdeBreakpoints.expanded;
     final focused = _editorFocus.hasFocus || _textFocus.hasFocus;
+    final keyboardShown = compact && _is2D && _editorFocus.hasFocus;
+    _reportKeyboard(keyboardShown);
+    final fabVisible =
+        settings.showAssistantFloatingButton && width < OdeBreakpoints.medium;
     final examples = <({String labelKey, String input, IconData icon})>[
       (
         labelKey: 'ui.example_ode',
@@ -314,7 +358,7 @@ class _SolveHomePageState extends State<SolveHomePage> {
               gutter,
               compact ? 14 : 22,
               gutter,
-              48,
+              fabVisible ? 88 : 48,
             ),
             children: [
               Center(
@@ -357,17 +401,20 @@ class _SolveHomePageState extends State<SolveHomePage> {
               ),
               if (_solving || _solveError != null || _result != null) ...[
                 const SizedBox(height: 16),
-                _HomeResultSection(
-                  l10n: l,
-                  maxWidth: contentMaxWidth,
-                  solving: _solving,
-                  error: _solveError,
-                  result: _result,
-                  problem: _resultProblem,
-                  onEditInput: _focusInput,
-                  onOpenNotebook: _resultProblem == null
-                      ? null
-                      : () => widget.onOpenNotebook(_resultProblem!),
+                KeyedSubtree(
+                  key: _resultSectionKey,
+                  child: _HomeResultSection(
+                    l10n: l,
+                    maxWidth: contentMaxWidth,
+                    solving: _solving,
+                    error: _solveError,
+                    result: _result,
+                    problem: _resultProblem,
+                    onEditInput: _focusInput,
+                    onOpenNotebook: _resultProblem == null
+                        ? null
+                        : () => widget.onOpenNotebook(_resultProblem!),
+                  ),
                 ),
               ],
               const SizedBox(height: OdeSpace.xxl),
@@ -388,7 +435,7 @@ class _SolveHomePageState extends State<SolveHomePage> {
             ],
           ),
         ),
-        if (compact && _is2D && _editorFocus.hasFocus)
+        if (keyboardShown)
           TapRegion(
             groupId: _inputTapGroup,
             onTapOutside: (_) => _editorFocus.unfocus(),
@@ -476,7 +523,13 @@ class _SolveHero extends StatelessWidget {
         ],
       ),
       child: SoftCard(
-        padding: EdgeInsets.all(compact ? 14 : wide ? 32 : 24),
+        padding: EdgeInsets.all(
+          compact
+              ? 14
+              : wide
+              ? 32
+              : 24,
+        ),
         color: c.card,
         borderColor: focused ? c.accent.withValues(alpha: 0.62) : c.line,
         child: Column(
@@ -486,8 +539,16 @@ class _SolveHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: compact ? 36 : wide ? 48 : 42,
-                  height: compact ? 36 : wide ? 48 : 42,
+                  width: compact
+                      ? 36
+                      : wide
+                      ? 48
+                      : 42,
+                  height: compact
+                      ? 36
+                      : wide
+                      ? 48
+                      : 42,
                   decoration: BoxDecoration(
                     color: c.accentSoft,
                     borderRadius: BorderRadius.circular(12),
@@ -495,7 +556,11 @@ class _SolveHero extends StatelessWidget {
                   ),
                   child: Icon(
                     Icons.auto_awesome_rounded,
-                    size: compact ? 18 : wide ? 24 : 21,
+                    size: compact
+                        ? 18
+                        : wide
+                        ? 24
+                        : 21,
                     color: c.accent,
                   ),
                 ),
@@ -516,7 +581,7 @@ class _SolveHero extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         l.t('ui.solve_subtitle'),
-                        maxLines: compact ? 2 : 2,
+                        maxLines: compact ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
                         style: body.bodySmall?.copyWith(
                           color: c.muted,
@@ -530,7 +595,13 @@ class _SolveHero extends StatelessWidget {
                 _InputModeToggle(l10n: l, is2D: is2D, onChanged: onModeChanged),
               ],
             ),
-            SizedBox(height: compact ? 14 : wide ? 20 : 18),
+            SizedBox(
+              height: compact
+                  ? 14
+                  : wide
+                  ? 20
+                  : 18,
+            ),
             if (is2D)
               TapRegion(
                 groupId: tapRegionGroup,
@@ -539,7 +610,11 @@ class _SolveHero extends StatelessWidget {
                   child: MathEditorView(
                     controller: editorController,
                     focusNode: editorFocus,
-                    fontSize: compact ? 21 : wide ? 28 : 24,
+                    fontSize: compact
+                        ? 21
+                        : wide
+                        ? 28
+                        : 24,
                     onSubmitted: onSubmit,
                     showPalette: !compact,
                     semanticsLabel: l.t('ui.editor_2d'),
@@ -684,8 +759,8 @@ class _SolveHero extends StatelessWidget {
             const SizedBox(height: 8),
             Wrap(
               key: const ValueKey('solve-examples'),
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 for (var i = 0; i < examples.length; i++)
                   _ExampleChip(
@@ -1022,44 +1097,55 @@ class _ExampleChip extends StatelessWidget {
         child: OdeTapSurface(
           onTap: onTap,
           borderRadius: BorderRadius.circular(OdeRadius.pill),
-          color: c.card,
-          hoverColor: c.accentSoft,
-          childBuilder: (context, hovered, focused) => Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(OdeRadius.pill),
-              border: Border.all(
-                color: (hovered || focused)
-                    ? c.accent.withValues(alpha: 0.42)
-                    : c.line,
-                width: OdeBorder.hairline,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 15,
-                  color: (hovered || focused) ? c.accent : c.muted,
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: (hovered || focused) ? c.accent : c.text,
-                      fontWeight: FontWeight.w600,
-                      fontSize: OdeType.caption,
+          color: Colors.transparent,
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          splashColor: Colors.transparent,
+          childBuilder: (context, hovered, focused) {
+            final active = hovered || focused;
+            return SizedBox(
+              height: OdeTarget.min,
+              child: Center(
+                widthFactor: 1,
+                child: Container(
+                  key: const ValueKey('solve-example-visual'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: active ? c.accentSoft : c.card,
+                    borderRadius: BorderRadius.circular(OdeRadius.pill),
+                    border: Border.all(
+                      color: active ? c.accent.withValues(alpha: 0.42) : c.line,
+                      width: OdeBorder.hairline,
                     ),
                   ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 13, color: active ? c.accent : c.muted),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: active ? c.accent : c.text,
+                                fontWeight: FontWeight.w600,
+                                fontSize: OdeType.caption,
+                                height: 1.2,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );

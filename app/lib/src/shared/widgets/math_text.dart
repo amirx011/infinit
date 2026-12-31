@@ -41,6 +41,7 @@ class PageTitle extends StatelessWidget {
     required this.title,
     this.subtitle = '',
     this.tone,
+    this.compactSubtitle = false,
   });
 
   final IconData icon;
@@ -51,13 +52,18 @@ class PageTitle extends StatelessWidget {
   final String subtitle;
   final Color? tone;
 
+  /// Keeps a meaningful [subtitle] (such as a document name) visible on
+  /// compact layouts even when the shell header already shows the title.
+  final bool compactSubtitle;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final accent = tone ?? c.accent;
     final shell = ShellPageTitleScope.maybeOf(context);
     if (shell != null && shell.headerTitle.trim() == title.trim()) {
-      if (shell.compact || subtitle.trim().isEmpty) {
+      if (subtitle.trim().isEmpty) return const SizedBox.shrink();
+      if (shell.compact && !compactSubtitle) {
         return const SizedBox.shrink();
       }
       return MathText(subtitle, style: Theme.of(context).textTheme.bodySmall);

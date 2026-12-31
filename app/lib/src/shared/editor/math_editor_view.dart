@@ -358,25 +358,24 @@ class _SlotWidget extends StatelessWidget {
     final accent = Theme.of(context).colorScheme.primary;
 
     if (slot.isEmpty) {
+      final caretHeight = fontSize * 1.1;
+      final showCaret = isFocusedSlot && focused;
       return GestureDetector(
         excludeFromSemantics: true,
+        behavior: HitTestBehavior.opaque,
         onTap: () {
           controller.setCursor(slot, 0);
           onFocus();
         },
-        child: Container(
+        child: SizedBox(
           width: fontSize * 0.75,
-          height: fontSize * 1.1,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(
-              color: isFocusedSlot ? accent : Theme.of(context).dividerColor,
-            ),
+          height: caretHeight,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: showCaret
+                ? _Caret(height: caretHeight, color: accent)
+                : const SizedBox.shrink(),
           ),
-          child: isFocusedSlot && focused
-              ? _Caret(height: fontSize * 0.9, color: accent)
-              : null,
         ),
       );
     }

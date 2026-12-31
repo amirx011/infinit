@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
@@ -255,6 +256,39 @@ void main() {
     expect(reloaded.highContrast, isTrue);
     expect(reloaded.reduceMotion, isTrue);
     expect(reloaded.copyLatex, isTrue);
+  });
+
+  testWidgets('text scale labels start at Normal for 90% and shift up', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final settings = await _settings();
+    expect(settings.textScale, 0.9);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SettingsPage(
+              settings: settings,
+              l10n: const L10n(Locale('en')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final label in const ['Normal', 'Large', 'Extra large', 'Huge']) {
+      expect(find.text(label), findsWidgets, reason: label);
+    }
+    expect(find.text('Small'), findsNothing);
+    expect(find.text('90%'), findsOneWidget);
   });
 
   test('every preference survives a restart', () async {

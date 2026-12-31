@@ -1052,6 +1052,79 @@ void main() {
     );
   });
 
+  testWidgets(
+    'floating assistant trigger is compact and steps aside when busy',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = _TrackingAssistantController();
+      addTearDown(controller.dispose);
+
+      addTearDown(tester.view.resetViewInsets);
+
+      Widget build({bool hidden = false, Widget? child}) => MaterialApp(
+        theme: buildOdeTheme(dark: false, palette: OdePalette.indigo),
+        home: Scaffold(
+          body: GlobalAssistantHost(
+            l10n: const L10n(Locale('en')),
+            controller: controller,
+            storage: storage,
+            catalog: [spec],
+            contextProvider: () => const {'title': 'Home'},
+            hideFloatingButton: hidden,
+            child: child ?? const Center(child: Text('Child page')),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(build());
+      await tester.pump();
+      final fab = find.byKey(const ValueKey('global-assistant-fab'));
+      expect(fab, findsOneWidget);
+      // A full 48 dp tap target wraps a smaller 42 dp visual circle.
+      expect(tester.getSize(fab).width, 48);
+      expect(tester.getSize(fab).height, 48);
+      expect(find.byType(FloatingActionButton), findsNothing);
+
+      await tester.pumpWidget(build(hidden: true));
+      await tester.pump();
+      expect(fab, findsNothing);
+
+      await tester.pumpWidget(build());
+      await tester.pump();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pump();
+      expect(fab, findsNothing);
+      tester.view.resetViewInsets();
+      await tester.pump();
+      expect(fab, findsOneWidget);
+
+      await tester.pumpWidget(
+        build(
+          child: ListView(
+            key: const ValueKey('fab-scroll'),
+            children: const [
+              SizedBox(height: 400),
+              SizedBox(height: 1600, child: Text('Long page')),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(fab, findsOneWidget);
+      await tester.drag(
+        find.byKey(const ValueKey('fab-scroll')),
+        const Offset(0, -300),
+      );
+      await tester.pump();
+      expect(fab, findsNothing);
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(fab, findsOneWidget);
+    },
+  );
+
   testWidgets('floating button can be disabled while assistant is enabled', (
     tester,
   ) async {

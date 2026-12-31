@@ -83,8 +83,18 @@ class AppSettings extends ChangeNotifier {
 
   final SettingsPersistence _persistence;
 
+  static bool get _mobilePlatform =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  /// Phones start at 90% because 100% overflowed dense cards on Android;
+  /// desktop windows keep the 100% default.
+  static double get _platformDefaultTextScale =>
+      _mobilePlatform ? kTextScaleOptions.first : 1.0;
+
   Locale _locale = defaultLocale();
-  double _textScale = 1.0;
+  double _textScale = _platformDefaultTextScale;
   bool _reduceMotion = false;
   String _palette = 'indigo';
   bool _highContrast = false;
@@ -182,10 +192,7 @@ class AppSettings extends ChangeNotifier {
       _assistantEnabled && _assistantFloatingButton;
 
   bool get loaded => _loaded;
-  bool get isMobile =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
+  bool get isMobile => _mobilePlatform;
 
   /// Page opened at launch: the last visited one when the reader asked for it.
   int get resumePage => _restoreSession ? _lastPage : _startPage;
@@ -241,8 +248,9 @@ class AppSettings extends ChangeNotifier {
   static double _readTextScale(String? raw) {
     // Older builds wrote the words "normal" and "large".
     if (raw == 'large') return 1.12;
+    if (raw == 'normal') return 1.0;
     final value = double.tryParse(raw ?? '');
-    if (value == null || !value.isFinite) return 1.0;
+    if (value == null || !value.isFinite) return _platformDefaultTextScale;
     final clamped = value.clamp(
       kTextScaleOptions.first,
       kTextScaleOptions.last,
@@ -622,7 +630,7 @@ class AppSettings extends ChangeNotifier {
 
   void _resetFields() {
     _locale = defaultLocale();
-    _textScale = 1.0;
+    _textScale = _platformDefaultTextScale;
     _reduceMotion = false;
     _palette = 'indigo';
     _highContrast = false;
