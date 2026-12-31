@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
@@ -265,8 +264,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
 
     final settings = await _settings();
     expect(settings.textScale, 0.9);
@@ -289,7 +286,7 @@ void main() {
     }
     expect(find.text('Small'), findsNothing);
     expect(find.text('90%'), findsOneWidget);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   test('every preference survives a restart', () async {
     final store = MemorySettingsPersistence();

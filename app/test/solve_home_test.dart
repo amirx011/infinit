@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinit/app/shell/app_state.dart';
@@ -421,8 +420,6 @@ void main() {
   testWidgets('desktop home focuses the Quick Solve input when it opens', (
     tester,
   ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     _size(tester, 1280, 900);
     final settings = await _settings();
     await _pumpShell(tester, settings);
@@ -431,11 +428,9 @@ void main() {
     expect(find.byKey(const ValueKey('math-editor-caret')), findsOneWidget);
     expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('desktop text mode opens with the field focused', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     _size(tester, 1280, 900);
     final settings = await _settings();
     await settings.setInputMode('text');
@@ -448,13 +443,11 @@ void main() {
     expect(field, findsOneWidget);
     expect(tester.widget<TextField>(field).focusNode?.hasFocus, isTrue);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('mobile home opens unfocused so no keyboard pops up', (
     tester,
   ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     _size(tester, 390, 844);
     final settings = await _settings();
     await _pumpShell(tester, settings);
@@ -463,7 +456,7 @@ void main() {
     expect(find.byKey(const ValueKey('math-editor-caret')), findsNothing);
     expect(find.byKey(const ValueKey('math-keyboard')), findsNothing);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('Persian home is RTL and overflow-free on phone and desktop', (
     tester,

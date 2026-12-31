@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:ui' show PointerDeviceKind, Tristate;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
@@ -385,8 +384,6 @@ void main() {
     testWidgets('home is the Solve centerpiece with inline input actions', (
       tester,
     ) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       _size(tester, 1280, 1800);
       final settings = await _settings();
       await tester.pumpWidget(InfinitApp(settings: settings));
@@ -415,7 +412,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Scan'), findsOneWidget);
       expect(find.text('Handwrite'), findsOneWidget);
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
     testWidgets(
       'home solves in place and Open in Notebook carries the problem',
@@ -655,8 +652,6 @@ void main() {
       'header buttons show hover/focus feedback and keyboard activation',
       (tester) async {
         _size(tester, 1500, 1000);
-        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
         final temp = await tester.runAsync(
           () => Directory.systemTemp.createTemp('infinit-polish-'),
         );
@@ -713,6 +708,7 @@ void main() {
         expect(focusedSide.color, colors.accent);
         expect(focusedSide.width, OdeBorder.focusRing);
       },
+      variant: TargetPlatformVariant.only(TargetPlatform.linux),
     );
 
     testWidgets(

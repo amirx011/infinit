@@ -14,8 +14,6 @@ void main() {
   });
 
   testWidgets('the source sheet offers every Android way in', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await tester.pumpWidget(
       MaterialApp(
         theme: buildOdeTheme(dark: false),
@@ -43,7 +41,7 @@ void main() {
     await tester.tap(find.text(l10n.t('scan.source.type')));
     await tester.pumpAndSettle();
     expect(find.text(l10n.t('scan.entry_title')), findsNothing);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('the source sheet fits a 320 dp phone at 200 percent text', (
     tester,
